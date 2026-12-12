@@ -59,7 +59,7 @@ export async function listSalesInvoicesRegister(
   const isPaginated = Boolean(opts);
   const limit = opts?.limit !== undefined ? Math.min(Math.max(opts.limit, 1), 500) : undefined;
   const offset = Math.max(opts?.offset ?? 0, 0);
-  const slim = Boolean(opts?.slim);
+  const slim = !canSi || Boolean(opts?.slim);
   const todayIso = todayIsoDate();
 
   return withTenantTx(
@@ -82,10 +82,10 @@ export async function listSalesInvoicesRegister(
         }).from(salesInvoices).where(invWhere),
         limit !== undefined ? baseInvQ.limit(limit).offset(offset) : baseInvQ,
         tx.select({ id: businessUnits.id, code: businessUnits.code, name: businessUnits.name }).from(businessUnits).where(eq(businessUnits.organizationId, organizationId)).orderBy(asc(businessUnits.priorityRank)),
-        tx.select({ id: employees.id, name: employees.name, commissionRateBps: employees.commissionRateBps }).from(employees)
+        !canSi ? Promise.resolve([]) : tx.select({ id: employees.id, name: employees.name, commissionRateBps: employees.commissionRateBps }).from(employees)
           .where(and(eq(employees.organizationId, organizationId), eq(employees.commissionEligible, true), eq(employees.status, 'active')))
           .orderBy(asc(employees.name)),
-        tx.select({ code: accounts.code, name: accounts.name }).from(accounts)
+        !canSi ? Promise.resolve([]) : tx.select({ code: accounts.code, name: accounts.name }).from(accounts)
           .where(and(eq(accounts.organizationId, organizationId), eq(accounts.isBankOrCash, true),
             eq(accounts.status, 'active'), eq(accounts.allowPaymentReceipt, true)))
           .orderBy(asc(accounts.code)),
@@ -112,7 +112,7 @@ export async function listSalesInvoicesRegister(
         !defaults ? Promise.resolve([]) : tx.select({ id: stockLots.id, productId: stockLots.productId, lotCode: stockLots.lotCode, serialNumber: stockLots.serialNumber, qtyRemainingBase: stockLots.qtyRemainingBase, supplierWarrantyUntil: stockLots.supplierWarrantyUntil }).from(stockLots).where(and(eq(stockLots.organizationId, organizationId), eq(stockLots.warehouseId, defaults.mainWarehouseId), sql`${stockLots.qtyRemainingBase} > 0`)),
         slim ? Promise.resolve(new Map<string, bigint>()) : queryPartyBalancesAsOfTx(tx, organizationId, 'customer'),
         loadSalesCreditSummariesTx(tx, organizationId, pageScIds),
-        listActivePriceListsSummaryTx(tx, organizationId),
+        canSi ? listActivePriceListsSummaryTx(tx, organizationId) : Promise.resolve([]),
       ]);
       const custPriceMap = !slim && custRows.length > 0
         ? await getCustomerPriceListMapTx(tx, organizationId, custRows.map((c) => c.id))
@@ -174,7 +174,7 @@ export async function listSalesInvoicesRegister(
             returnItems: scSummary?.items, restockType: scSummary?.restockType, journalEntryId: i.journalEntryId,
           };
         }),
-        customers: custRows.map((c) => ({
+        customers: !canSi ? [] : custRows.map((c) => ({
           id: c.id, accountNumber: c.accountNumber, name: c.businessName, phone: c.phone ?? '',
           termDays: c.termDays, creditLimit: minorToNumber(c.creditLimitMinor),
           openBalance: minorToNumber(balByCust.get(c.id) ?? 0n), defaultDiscountPct: c.defaultDiscountBps / 100,

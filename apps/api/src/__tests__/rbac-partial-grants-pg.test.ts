@@ -130,6 +130,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('RBAC partial-grant section filtering
     session = { ...session, actorRole: 'clerk', permissions: { sales_credits: ['view'] } };
     const credReg = (await (await app.request('/api/sales/invoices')).json()) as { invoices: Array<{ id: string; docType: string }> };
 
+    expect(credReg).toMatchObject({ customers: [], products: [], bankAccounts: [], salespeople: [], priceLists: [] });
     expect(credReg.invoices.length).toBe(1);
     expect(credReg.invoices[0]?.id).toBe(scId);
     expect((await app.request('/api/sales/pipeline')).status).toBe(200);
