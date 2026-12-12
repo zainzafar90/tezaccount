@@ -37,7 +37,10 @@ for (const width of [375, 1440]) {
     await choose('Combined Account Balances Summary');
     await button('Customers').press('Enter');
     await page.getByRole('option', { name: new RegExp(name) }).click();
+    await expect(button('Customers')).toHaveAttribute('aria-expanded', 'true');
     await page.keyboard.press('Escape');
+    await expect(button('Customers')).toBeFocused();
+    await expect(show).toBeVisible();
     await show.press('Space');
     const requests: string[] = [];
 

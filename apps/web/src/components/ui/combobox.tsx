@@ -39,7 +39,6 @@ export function Combobox({
   const fallbackId = useId();
   const inputId = id ?? fallbackId;
   const tabCommitBlockedRef = useRef(false);
-  const refocusGuardRef = useRef(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [query, setQuery] = useState('');
   const selected = useMemo(() => options.find((opt) => opt.value === value) ?? null, [options, value]);
@@ -77,12 +76,6 @@ export function Combobox({
           return;
         }
 
-        refocusGuardRef.current = true;
-        requestAnimationFrame(() => {
-          requestAnimationFrame(() => {
-            refocusGuardRef.current = false;
-          });
-        });
         onChange(next);
       }}
       onClose={() => {
@@ -98,21 +91,7 @@ export function Combobox({
             id={inputId}
             aria-label={ariaLabel ?? label ?? resolvedPlaceholder}
             displayValue={() => (selected ? selected.label : '')}
-            onPointerDown={() => {
-              refocusGuardRef.current = false;
-            }}
-            onFocus={(e) => {
-              /* Block Headless UI delayed rAF focus-steal after pick */
-              if (refocusGuardRef.current && e.relatedTarget instanceof HTMLElement && e.relatedTarget !== e.currentTarget) {
-                e.preventDefault();
-                refocusGuardRef.current = false;
-                e.relatedTarget.focus({ preventScroll: true });
-
-                return;
-              }
-
-              e.currentTarget.select();
-            }}
+            onFocus={e => e.currentTarget.select()}
             onKeyDown={(e) => {
               /* Prevent Tab auto-commit and accidental Enter submit */
               if (e.key === 'Tab' && open) {

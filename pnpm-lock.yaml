@@ -7,6 +7,11 @@ settings:
 overrides:
   esbuild: '>=0.25.0'
 
+patchedDependencies:
+  '@headlessui/react@2.2.10':
+    hash: 2cca71695e2be4e5e0a63bcc96c907eff1cd40754d7f7161e2fd5f6c3b0676fd
+    path: ops/patches/headlessui-combobox.patch
+
 importers:
 
   .:
@@ -98,7 +103,7 @@ importers:
     dependencies:
       '@headlessui/react':
         specifier: ^2.2.10
-        version: 2.2.10(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 2.2.10(patch_hash=2cca71695e2be4e5e0a63bcc96c907eff1cd40754d7f7161e2fd5f6c3b0676fd)(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tanstack/react-query':
         specifier: ^5.66.0
         version: 5.108.5(@types/react@19.3.3)(react@19.3.1)
@@ -2861,7 +2866,7 @@ snapshots:
 
   '@floating-ui/utils@0.2.12': {}
 
-  '@headlessui/react@2.2.10(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@headlessui/react@2.2.10(patch_hash=2cca71695e2be4e5e0a63bcc96c907eff1cd40754d7f7161e2fd5f6c3b0676fd)(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@floating-ui/react': 0.26.28(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@react-aria/focus': 3.22.1(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)

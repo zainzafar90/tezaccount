@@ -35,6 +35,9 @@
     "vitest": "^4.1.12"
   },
   "pnpm": {
+    "patchedDependencies": {
+      "@headlessui/react@2.2.10": "ops/patches/headlessui-combobox.patch"
+    },
     "overrides": {
       "esbuild": ">=0.25.0"
     }

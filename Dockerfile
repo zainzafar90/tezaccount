@@ -4,6 +4,7 @@ RUN mkdir -p "${COREPACK_HOME}" && corepack enable && corepack prepare pnpm@10.0
 WORKDIR /app
 
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml tsconfig.base.json ./
+COPY ops/patches ./ops/patches
 COPY packages/shared/package.json ./packages/shared/
 COPY packages/accounting-core/package.json ./packages/accounting-core/
 COPY packages/db/package.json ./packages/db/
