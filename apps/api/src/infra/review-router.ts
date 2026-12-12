@@ -24,6 +24,7 @@ import { createEntityCrudRoutes } from '../modules/masters/entity-crud.routes.js
 import { createMastersRoutes } from '../modules/masters/masters.routes.js';
 import { createPdfRoutes } from '../modules/pdf/pdf.routes.js';
 import { getOrganizationProfile } from '../modules/platform/organization-profile.service.js';
+import { createSmartSettingsRoutes } from '../modules/platform/smart-settings.routes.js';
 import { getOrgSmartSettings } from '../modules/platform/smart-settings.service.js';
 import { createPosRoutes } from '../modules/pos/pos.routes.js';
 import { createProjectsBudgetsRoutes } from '../modules/projects-budgets/projects-budgets.routes.js';
@@ -53,12 +54,13 @@ const demoBooks = new Set([
   'purchases', 'reports', 'sales', 'shell', 'workforce',
 ]);
 
-function isLocalDemoRequest(method: string, path: string) {
-  if (path === '/api/settings/organization' || path === '/api/settings/smart') {
-    return method === 'GET' || method === 'HEAD';
-  }
+const localEndpoints = new Set([
+  '/api/settings/organization', '/api/settings/smart', '/api/settings/smart/favourites/toggle',
+  '/api/tax/overview', '/api/tax/rates', '/api/tax/wht-payments', '/api/tax/iris/annex-h1', '/api/tax/iris/annex-j',
+]);
 
-  return demoBooks.has(path.split('/')[2] ?? '');
+function isLocalDemoRequest(path: string) {
+  return localEndpoints.has(path) || demoBooks.has(path.split('/')[2] ?? '');
 }
 
 function createReviewRouter(db: TezAccountDb, demo: boolean) {
@@ -110,7 +112,10 @@ function createReviewRouter(db: TezAccountDb, demo: boolean) {
   app.route('/', createProjectsBudgetsRoutes(db));
   app.route('/', createWorkforceRoutes(db));
 
+  app.route('/', createTaxRoutes(db));
+
   if (demo) {
+    app.route('/', createSmartSettingsRoutes(db, db));
     app.route('/', createChequePrintRoutes(db));
     app.route('/', createDocumentDraftRoutes(db));
     app.route('/', createDocumentReviewRoutes(db));
@@ -119,7 +124,6 @@ function createReviewRouter(db: TezAccountDb, demo: boolean) {
     app.route('/', createPosRoutes(db));
     app.route('/', createShipmentDocumentRoutes(db));
   } else {
-    app.route('/', createTaxRoutes(db));
     app.route('/', createGovernanceRoutes(db));
     app.route('/', createGovernanceExtRoutes(db, db));
   }
@@ -151,7 +155,7 @@ export function routeOrganizationReview(getReviewDb?: ReviewDatabaseProvider): M
       return;
     }
 
-    if (isolatedDemo && !isLocalDemoRequest(method, path)) {
+    if (isolatedDemo && !isLocalDemoRequest(path)) {
       throw new ForbiddenError('This action is unavailable in the isolated demo');
     }
 

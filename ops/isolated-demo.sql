@@ -85,7 +85,8 @@ BEGIN
 END $$;
 CREATE TRIGGER demo_member_policy BEFORE UPDATE OR DELETE ON public.org_member_policies
   FOR EACH ROW EXECUTE FUNCTION demo_control.block_policy_changes();
-GRANT UPDATE (updated_at) ON public.organizations TO :"app_role";
+GRANT UPDATE (name, legal_name, ntn, stn, address, phone, email, logo_url, fiscal_year_end_mmdd,
+  business_unit_label, updated_at) ON public.organizations TO :"app_role";
 -- Voids cancel queued rows. CHECK (false) keeps this table empty.
 GRANT UPDATE (status) ON public.fiscal_outbox_events TO :"app_role";
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO :"app_role";

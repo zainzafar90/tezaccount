@@ -1,6 +1,7 @@
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
 import type { TezAccountDb } from '@tezaccount/db';
 import { updateOrganizationProfileSchema, updateSmartSettingsSchema } from '@tezaccount/shared';
+import { ForbiddenError } from '../../infra/errors.js';
 import { requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { getOrganizationProfile, updateOrganizationProfile } from './organization-profile.service.js';
 import {
@@ -38,8 +39,15 @@ export function createSmartSettingsRoutes(db: TezAccountDb, adminDb: TezAccountD
     }),
     async (c) => {
       const body = c.req.valid('json');
+      const demo = c.get('isolatedDemo');
+
+      if (demo && ((body.fiscalMode && body.fiscalMode !== 'off') || body.fbrPosId)) {
+        throw new ForbiddenError('Fiscal settings are locked in this demo');
+      }
+
       const data = await updateOrganizationProfile(adminDb, db, {
         ...body,
+        ...(demo && { fiscalMode: undefined, fbrPosId: undefined }),
         organizationId: c.get('organizationId'),
         actorId: c.get('actorId'),
       });

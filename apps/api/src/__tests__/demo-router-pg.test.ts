@@ -137,12 +137,19 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Isolated demo routing', () => {
 
       for (const path of [
         'tax/fiscal-outbox/enqueue', 'platform/messages', 'platform/integrations', 'platform/messaging/entries',
-        'governance/members', 'recurring/run-due', 'platform/import', 'settings/smart/favourites/toggle',
+        'governance/members', 'recurring/run-due', 'platform/import',
       ]) {
         expect((await send(path, {})).status, path).toBe(403);
       }
 
       expect((await send('settings/organization', { fiscalMode: 'sandbox' }, undefined, 'PATCH')).status).toBe(403);
+      expect((await send('settings/organization', { fbrPosId: '123' }, undefined, 'PATCH')).status).toBe(403);
+      const profile = { legalName: 'Demo shop', fiscalMode: 'off', fbrPosId: null };
+
+      expect((await send('settings/organization', profile, undefined, 'PATCH')).status).toBe(200);
+      expect(await (await send('settings/organization')).json()).toMatchObject({ legalName: profile.legalName, fiscalMode: 'off' });
+      expect((await send('settings/smart/favourites/toggle', { reportKey: 'inventory_valuation' })).status).toBe(200);
+      expect((await send('tax/overview')).status).toBe(200);
       const { businessUnit } = await post<{ businessUnit: { id: string } }>('masters/business-units', {
         code: 'GEN', name: 'General', colorHex: '#0F766E', priorityRank: 1, isDefault: true,
       });

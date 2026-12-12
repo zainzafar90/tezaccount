@@ -184,15 +184,16 @@ test('isolated demo leaves previous carts and orders untouched even on a same-ID
   expect(errors).toEqual([]);
 });
 
-test('isolated demo hides integration and invitation actions while keeping local imports', async ({ page }) => {
-  const { errors } = await workspace(page, false, true);
+test('isolated demo keeps local settings and excludes import and team administration', async ({ page }) => {
+  const { errors, requests } = await workspace(page, false, true);
 
-  await page.goto('/settings?settingsTab=import-plan');
-  await expect(page.getByRole('button', { name: /Migration Importer/ })).toBeEnabled();
-  await expect(page.getByRole('button', { name: /Connectors|Messaging|Shopify|SMS Log|FBR Live/ })).toHaveCount(0);
-  await page.goto('/settings?settingsTab=users-roles');
-  await expect(page.getByRole('table').first()).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Add Team Member' })).toHaveCount(0);
+  for (const tab of ['import-plan', 'users-roles']) {
+    await page.goto('/settings?settingsTab=' + tab);
+    await expect(page.getByRole('button', { name: 'Smart Settings', exact: true })).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByRole('button', { name: /Import Data & Plan|Users & Roles|Add Team Member/ })).toHaveCount(0);
+  }
+
+  expect(requests.filter(path => /api\/(governance|platform)\//.test(path))).toEqual([]);
   expect(errors).toEqual([]);
 });
 

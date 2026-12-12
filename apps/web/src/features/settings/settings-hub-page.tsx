@@ -1,7 +1,9 @@
+import { useContext } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ParseKeys } from 'i18next';
 import { BookOpen, Building2, Columns3, History, Landmark, LockKeyhole, Plug, Scale, ShieldCheck, Sliders } from 'lucide-react';
 import type { AppSection, NavigateFn } from '../../app/nav-items';
+import { ActiveOrganization } from '../../app/review-mode';
 import { cn } from '../../components/ui/cn';
 import { PlatformPage } from '../platform/platform-page';
 import { RegisterColumnsPanel } from '../views/register-columns-panel';
@@ -48,7 +50,11 @@ const ACCOUNTING_LINKS: Array<{ section: AppSection; labelKey: SettingsKey; icon
   { section: 'tax', labelKey: 'hub.links.tax', icon: Scale },
 ];
 
-const VALID_TABS = new Set<string>(SETTINGS_GROUPS.flatMap((g) => g.items.map((i) => i.id)));
+const DEMO_TABS = new Set<SettingsTabId>(['features', 'columns', 'business', 'bank-accounts']);
+const DEMO_GROUPS = SETTINGS_GROUPS.map(group => ({
+  ...group,
+  items: group.items.filter(item => DEMO_TABS.has(item.id)),
+})).filter(group => group.items.length > 0);
 
 export interface SettingsHubPageProps {
   initialTab?: string;
@@ -57,7 +63,8 @@ export interface SettingsHubPageProps {
 
 export function SettingsHubPage({ initialTab, onNavigate }: SettingsHubPageProps) {
   const { t } = useTranslation('settings');
-  const activeTab: SettingsTabId = initialTab && VALID_TABS.has(initialTab) ? (initialTab as SettingsTabId) : 'features';
+  const groups = useContext(ActiveOrganization)?.isolatedDemo ? DEMO_GROUPS : SETTINGS_GROUPS;
+  const activeTab = groups.flatMap(group => group.items).find(item => item.id === initialTab)?.id ?? 'features';
 
   return (
     <div className="space-y-5">
@@ -68,7 +75,7 @@ export function SettingsHubPage({ initialTab, onNavigate }: SettingsHubPageProps
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <aside className="lg:col-span-3">
           <nav className="space-y-4 rounded-xl border border-zinc-950/10 bg-white p-3 dark:border-white/10 dark:bg-zinc-900/60">
-            {SETTINGS_GROUPS.map((grp) => (
+            {groups.map((grp) => (
               <div key={grp.headingKey} className="space-y-1">
                 <p className="px-2.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
                   {t(grp.headingKey)}
