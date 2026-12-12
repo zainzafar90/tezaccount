@@ -7,6 +7,7 @@ import {
 import { tryFastCurrentOpenDocsTx } from './historical-fastpath.helper.js';
 
 export interface HistoricalOpenDoc {
+  invoiceId?: string;
   partyId: string;
   date: string;
   number: string;
@@ -147,7 +148,7 @@ export async function loadHistoricalOpenDocsTx(
       const balanceMinor = inv.totalMinor > settled ? inv.totalMinor - settled : 0n;
 
       if (balanceMinor > 0n) {
-        docs.push({ partyId: inv.customerId, date: inv.invoiceDate, number: inv.invoiceNumber, dueDate: inv.dueDate, balanceMinor });
+        docs.push({ invoiceId: inv.id, partyId: inv.customerId, date: inv.invoiceDate, number: inv.invoiceNumber, dueDate: inv.dueDate, balanceMinor });
       }
     }
 

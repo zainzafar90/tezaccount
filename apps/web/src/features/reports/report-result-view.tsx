@@ -1,4 +1,8 @@
 import { ChevronLeft, ChevronRight, Maximize2 } from 'lucide-react';
+import { queryKeys } from '../../app/query-keys';
+import { useQuery } from '@tanstack/react-query';
+import { apiErrorMessage } from '../../app/api-error-message';
+import { runReportEngineApi, type RunReportPayload } from './reports.api';
 import { useMediaQuery } from '../../app/use-media-query';
 import { Button } from '../../components/ui/button';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
@@ -18,11 +22,13 @@ const PAGE_SIZE = 50;
 
 interface ResultProps {
   result: ReportRunResult;
+  variance?: RunReportPayload;
   sort?: ReportSort;
   onSort?: (sort: ReportSort) => void;
 }
 
-export function ReportResultView({ result, sort, onSort }: ResultProps) {
+export function ReportResultView({ result, sort, onSort, variance }: ResultProps) {
+  const [customerId, setCustomerId] = useState<string>();
   const [page, setPage] = useState(0);
   const [position, setPosition] = useState<number>();
   const compact = useMediaQuery('(width < 48rem)');
@@ -33,6 +39,29 @@ export function ReportResultView({ result, sort, onSort }: ResultProps) {
   const rt = useMemo(() => createReportTranslator((key, defaultValue, params) => t(key as ReportsKey, { defaultValue, ...params })), [t]);
   const cell = rt.cellFor(result);
   const selected = position === undefined ? undefined : rows[position];
+
+  function renderCell(column: ReportRunResult['columns'][number], row: ReportRunResult['rows'][number]) {
+    const value = cell(column.key, row) ?? '—';
+    const id = row.customerId;
+
+    if (column.type === 'number') {
+      return <bdi dir="ltr">{value}</bdi>;
+    }
+
+    if (column.key === 'party' && variance && typeof id === 'string') {
+      return (
+        <button type="button" className="min-h-10 text-start font-medium text-emerald-700 underline dark:text-emerald-400"
+          onClick={() => {
+            setPosition(undefined);
+            setCustomerId(id);
+          }} aria-label={t('runner.variance.transactions', { name: value })}>
+          {value}
+        </button>
+      );
+    }
+
+    return value;
+  }
 
   function inspect(index: number) {
     setPage(Math.floor(index / PAGE_SIZE));
@@ -98,7 +127,7 @@ export function ReportResultView({ result, sort, onSort }: ResultProps) {
                   )}
                   {result.columns.map((c) => (
                     <td key={c.key} className={`whitespace-nowrap px-3 py-1.5 ${c.type === 'number' ? 'font-mono-num text-end' : ''}`}>
-                      {c.type === 'number' ? <bdi dir="ltr">{cell(c.key, row) ?? '-'}</bdi> : cell(c.key, row) ?? '-'}
+                      {renderCell(c, row)}
                     </td>
                   ))}
                 </tr>
@@ -106,6 +135,9 @@ export function ReportResultView({ result, sort, onSort }: ResultProps) {
             </tbody>
           </table>
         </div>
+      )}
+      {variance && customerId && (
+        <VarianceTransactions scope={variance} customerId={customerId} close={() => setCustomerId(undefined)} />
       )}
       {selected && position !== undefined && (
         <SheetDialog
@@ -117,7 +149,7 @@ export function ReportResultView({ result, sort, onSort }: ResultProps) {
               <div key={column.key} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3 text-base">
                 <dt className="text-zinc-600 dark:text-zinc-400">{rt.column(column)}</dt>
                 <dd className="min-w-0 font-medium wrap-anywhere text-zinc-950 dark:text-white">
-                  <bdi dir={column.type === 'number' ? 'ltr' : 'auto'}>{cell(column.key, selected) ?? '—'}</bdi>
+                  {renderCell(column, selected)}
                 </dd>
               </div>
             ))}
@@ -134,5 +166,24 @@ export function ReportResultView({ result, sort, onSort }: ResultProps) {
       )}
       <PaginationBar page={page} pageSize={PAGE_SIZE} total={rows.length} onPageChange={setPage} />
     </div>
+  );
+}
+
+function VarianceTransactions({ scope, customerId, close }: { scope: RunReportPayload; customerId: string; close: () => void }) {
+  const { t } = useTranslation('reports');
+  const [sort, setSort] = useState<ReportSort>();
+  const payload = { ...scope, partyId: undefined, customerIds: [customerId], varianceDetail: true };
+  const detail = useQuery({
+    queryKey: [...queryKeys.varianceTransactions, payload],
+    queryFn: () => runReportEngineApi(payload),
+    gcTime: 0,
+  });
+
+  return (
+    <SheetDialog isOpen size="xl" layout="page" title={t('runner.variance.varianceDetail')} onClose={close}>
+      {detail.isPending && <p role="status">{t('runner.variance.loading')}</p>}
+      {detail.isError && <p role="alert">{apiErrorMessage(detail.error)}</p>}
+      {detail.data && <ReportResultView result={detail.data.report} sort={sort} onSort={setSort} />}
+    </SheetDialog>
   );
 }

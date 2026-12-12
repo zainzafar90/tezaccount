@@ -65,6 +65,9 @@ export const runReportSchema = z.object({
   accountRole: z.enum(['customer', 'supplier']).optional(),
   activityRows: z.enum(['moving', 'nonzero']).optional(),
   excludeZero: z.boolean().optional(),
+  zeroOutstanding: z.boolean().optional(),
+  laterPayments: z.boolean().optional(),
+  varianceDetail: z.boolean().optional(),
   assetCategories: z.array(z.string().trim().min(1).max(64)).min(1).max(500).optional(),
   depreciationMethods: z.array(z.enum(['slm', 'wdv'])).min(1).max(2).optional(),
   assetCategory: z.string().trim().min(1).max(64).optional(),
@@ -116,6 +119,9 @@ export const runReportSchema = z.object({
     && (value.includePdc === undefined || f.includePdc)
     && (!value.accountRole || (f.combined && !value.partyId))
     && (!value.activityRows || f.partyActivity)
+    && (!f.variance || value.basis === 'accrual')
+    && (value.laterPayments === undefined || f.variant === 'customers_variance_recovery')
+    && (f.variance || (value.varianceDetail === undefined && value.zeroOutstanding === undefined))
     && (value.excludeZero === undefined || f.excludeZero)
     && (!(value.assetCategory || value.depreciationMethod || value.assetCategories || value.depreciationMethods) || f.assets)
     && !(value.assetCategory && value.assetCategories) && !(value.depreciationMethod && value.depreciationMethods)

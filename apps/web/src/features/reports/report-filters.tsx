@@ -95,7 +95,7 @@ export function ReportFilters({ fields, values, invalidRange, onChange }: Filter
   return (
     <>
       {fields.variant === 'organization_users' && <MemberReportFilters values={values} onChange={onChange} />}
-      {range && <ReportDateRange comparative={fields.comparative} fromDate={values.fromDate} toDate={values.toDate} onChange={onChange} />}
+      {range && <ReportDateRange comparative={fields.comparative || fields.variance} fromDate={values.fromDate} toDate={values.toDate} onChange={onChange} />}
       {range && (
         <Input type="date" label={t('common:fields.from')} value={values.fromDate ?? ''} onChange={e => onChange({ fromDate: e.target.value, includeOpening: e.target.value ? values.includeOpening : undefined })} />
       )}

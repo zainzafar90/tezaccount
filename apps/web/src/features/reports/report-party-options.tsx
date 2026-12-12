@@ -15,6 +15,12 @@ interface Props {
 
 export function ReportPartyOptions({ fields, values, onChange }: Props) {
   const { t } = useTranslation('reports');
+  const varianceOptions = {
+    excludeZero: t('runner.variance.excludeZero'),
+    zeroOutstanding: t('runner.variance.zeroOutstanding'),
+    varianceDetail: t('runner.variance.varianceDetail'),
+    laterPayments: t('runner.variance.laterPayments'),
+  };
   const { data: session } = useSessionQuery();
   const { incoming, outgoing } = statementDirections(fields.variant, values.accountRole);
   const canShow = (!incoming || hasSessionPermission(session, 'pdc_receivable', 'view')) &&
@@ -51,7 +57,26 @@ export function ReportPartyOptions({ fields, values, onChange }: Props) {
           ]}
         />
       )}
-      {fields.excludeZero && (
+      {fields.variance && (
+        <>
+          {(['excludeZero', 'zeroOutstanding', 'varianceDetail', 'laterPayments'] as const).map(key =>
+            key !== 'laterPayments' || fields.variant === 'customers_variance_recovery' ? (
+              <label key={key} className="flex min-h-11 items-center gap-2 text-sm">
+                <input type="checkbox" checked={Boolean(values[key])} className="size-4 accent-emerald-600"
+                  onChange={e => onChange({ [key]: e.target.checked })} />
+                {varianceOptions[key]}
+              </label>
+            ) : null
+          )}
+          <p className="col-span-full text-xs text-zinc-700 dark:text-zinc-300">
+            {t('runner.variance.scope')}{' '}
+            {fields.variant === 'customers_variance' && t('runner.variance.summary')}
+            {fields.variant === 'customers_variance_recovery' && t('runner.variance.recovery')}
+            {fields.variant === 'customers_variance_period' && t('runner.variance.period')}
+          </p>
+        </>
+      )}
+      {fields.excludeZero && !fields.variance && (
         <label className="flex items-center gap-2 text-sm">
           <input
             type="checkbox" checked={Boolean(values.excludeZero)} className="size-4 accent-emerald-600"

@@ -65,7 +65,7 @@ export function ReportRunnerDrawer({ engine, initialPreset }: ReportRunnerDrawer
 
   function update(patch: Partial<RunReportPayload>) {
     if ((fields.datedBalance && 'fromDate' in patch) || 'includePdc' in patch || 'accountRole' in patch
-      || 'bankGroup' in patch || 'bankDisplay' in patch || 'includePending' in patch || 'includeOpening' in patch
+      || 'varianceDetail' in patch || 'laterPayments' in patch || 'bankGroup' in patch || 'bankDisplay' in patch || 'includePending' in patch || 'includeOpening' in patch
       || 'groupBy' in patch || 'measureOne' in patch || 'measureTwo' in patch || 'year' in patch) {
       setSort(undefined);
     }
@@ -90,7 +90,7 @@ export function ReportRunnerDrawer({ engine, initialPreset }: ReportRunnerDrawer
 
     setPresetName(next);
     update({
-      memberName: undefined, salePriceMode: undefined,
+      memberName: undefined, salePriceMode: undefined, zeroOutstanding: undefined, laterPayments: undefined, varianceDetail: undefined,
       status: undefined, auditType: undefined, auditEntityType: undefined, auditUserId: undefined,
       budgetId: target.project === fields.project ? values.budgetId : undefined, budgetIds: undefined,
       rateCode: target.rateCode ? values.rateCode : undefined,
@@ -107,7 +107,7 @@ export function ReportRunnerDrawer({ engine, initialPreset }: ReportRunnerDrawer
       projectId: target.project ? values.projectId : undefined,
       movementType: target.assemblyMovement ? values.movementType : undefined,
       includeOpening: target.includeOpening ? values.includeOpening : undefined,
-      excludeZero: target.excludeZero ? values.excludeZero : undefined,
+      excludeZero: target.excludeZero && fields.variance === target.variance ? values.excludeZero : undefined,
       bankAccountIds: target.bank ? values.bankAccountIds : undefined,
       bankGroup: undefined, bankDisplay: undefined, includePending: undefined,
       supplierIds: target.bills || target.combined ? values.supplierIds : undefined,
@@ -214,7 +214,7 @@ export function ReportRunnerDrawer({ engine, initialPreset }: ReportRunnerDrawer
         </div>
       )}
 
-      {result && <ReportResultView result={result} sort={sort} onSort={setSort} />}
+      {result && <ReportResultView variance={fields.variance && !values.varianceDetail ? payload : undefined} result={result} sort={sort} onSort={setSort} />}
     </div>
   );
 }

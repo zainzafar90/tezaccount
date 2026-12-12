@@ -17,6 +17,7 @@ import { partyCheques } from './party-cheques.query.js';
 import { statementGroups } from './party-activity.query.js';
 import { partyStatementReport } from './party-statement-report.js';
 import { runPurchaseReport } from './purchase-report.js';
+import { customerVariance } from './customer-variance.js';
 import { runSettlementReport } from './settlement-report.js';
 import { reportTable, sumMinor } from './report-table.js';
 
@@ -38,6 +39,10 @@ export async function runSalesAndPurchasesEngine(
     }
 
     return runSalesReport(tx, req, variant);
+  }
+
+  if (variant.startsWith('customers_variance')) {
+    return customerVariance(tx, req, variant);
   }
 
   if (variant === 'recovery_comparative' || variant.startsWith('receipts_') || variant.startsWith('payments_')) {

@@ -25,6 +25,7 @@ export const queryKeys = {
   projectsBudgetsOverview: ['projects-budgets-overview'] as const,
   workforceOverview: ['workforce-overview'] as const,
   recurringOverview: ['recurring-overview'] as const,
+  varianceTransactions: ['variance-transactions'] as const,
   reportsCatalog: ['reports-catalog'] as const,
   dashboard: (role: string, period = 'month', months = 6, branchId = '') =>
     ['dashboard', role, period, months, branchId] as const,

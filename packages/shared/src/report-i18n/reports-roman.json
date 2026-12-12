@@ -123,7 +123,19 @@
     "compareTo": "Muqabla akhir",
     "invalidComparison": "Muqable ki dono tareekhein tarteeb se likhen ya dono hata dein.",
     "groupField": "Field ke mutabiq jama karein",
-    "comparisonHint": "Khali tareekhon par poore maheenay pichlay maheenon se miltay hain. January 1 se na-mukammal saal ka muqabla guzray saal se hota hai. Baqi arsay ke liye itne hi pichlay din chune jate hain."
+    "comparisonHint": "Khali tareekhon par poore maheenay pichlay maheenon se miltay hain. January 1 se na-mukammal saal ka muqabla guzray saal se hota hai. Baqi arsay ke liye itne hi pichlay din chune jate hain.",
+    "variance": {
+      "excludeZero": "Bila farq chhupayein",
+      "zeroOutstanding": "Aakhri baqaya sifr ho to chhupayein",
+      "varianceDetail": "Len den ki tafseel",
+      "laterPayments": "Baad mein lagai gayi wasooliyan alag dikhayein",
+      "scope": "Salesperson gahak ki mojooda assignment se hai. Aakhri baqaya mein peshgi shamil hai. Len den ke liye nateejay mein gahak chunein.",
+      "summary": "Farq aakhri aur ibtidai baqaya ka hai. Feesad ibtidai raqam ki mutlaq qeemat par hai.",
+      "recovery": "Is muddat mein wajib ul ada invoices ki Branch li jati hai. Qabil e wasooli raqam mein aakhri tareekh tak ka baqaya aur lagai gayi wasooliyan shamil hain. Baad ki wasooliyan farq mein shamil nahin.",
+      "period": "Khalis farokht, khalis wasooli aur aakhri baqaya ka pichli muddat se mawazna. Feesad pichli raqam ki mutlaq qeemat par hai.",
+      "transactions": "{{name}} ka len den",
+      "loading": "Len den aa raha hai…"
+    }
   },
   "result": {
     "openRow": "Qataar {{number}} dekhein",
@@ -544,7 +556,10 @@
     "sales_product_field": "Product field ke mutabiq farokht",
     "sales_customer_recency": "Aakhri farokht ke mutabiq customers",
     "sales_product_recency": "Aakhri farokht ke mutabiq products",
-    "organization_users": "Sarifeen ki fehrist"
+    "organization_users": "Sarifeen ki fehrist",
+    "customers_variance": "Gahakon ke Farq ka Khulasa",
+    "customers_variance_recovery": "Wasooli ke Mutabiq Gahakon ka Farq",
+    "customers_variance_period": "Muddat ke Mutabiq Gahakon ka Farq"
   },
   "titles": {
     "budget_profit_detail": "Budget Nafa aur Nuqsan ki Tafseel",
@@ -839,7 +854,10 @@
     "sales_product_field": "Product field ke mutabiq farokht",
     "sales_customer_recency": "Aakhri farokht ke mutabiq customers",
     "sales_product_recency": "Aakhri farokht ke mutabiq products",
-    "organization_users": "Sarifeen ki fehrist"
+    "organization_users": "Sarifeen ki fehrist",
+    "customers_variance": "Gahakon ke Farq ka Khulasa",
+    "customers_variance_recovery": "Wasooli ke Mutabiq Gahakon ka Farq",
+    "customers_variance_period": "Muddat ke Mutabiq Gahakon ka Farq"
   },
   "columns": {
     "budget_name": "Budget ka Naam",
@@ -1182,7 +1200,25 @@
     "fixed_discount": "Muqarrar riayat",
     "name": "Naam",
     "current_dates": "Maujooda tareekhein",
-    "comparison_dates": "Muqable ki tareekhein"
+    "comparison_dates": "Muqable ki tareekhein",
+    "opening_outstanding": "Ibtidai Baqaya",
+    "closing_outstanding": "Aakhri Baqaya",
+    "net_collections": "Khalis Wasooli",
+    "other_movements": "Deegar Tabdeeliyan",
+    "variance_pct": "Farq %",
+    "comparison_amount": "Mawaznay ki Raqam",
+    "current_amount": "Mojooda Raqam",
+    "voucher_type": "Voucher ki Qism",
+    "original_type": "Asal Qism",
+    "outstanding_movement": "Baqaya mein Tabdeeli",
+    "receipt_no": "Wasooli #",
+    "applied_date": "Laganay ki Tareekh",
+    "collectible": "Qabil e Wasooli",
+    "applied_receipts": "Lagai Gayi Wasooliyan",
+    "recovery_gap": "Wasooli ka Farq",
+    "later_applications": "Baad ki Wasooliyan",
+    "gap_pct": "Farq %",
+    "due_dates": "Adaigi ki Tareekhein"
   },
   "months": {
     "jan": "Janwari",
@@ -1275,7 +1311,16 @@
     "salesBase": "Farokht ki bunyaadi raqam",
     "purchaseBase": "Khareedari ki bunyaadi raqam",
     "tax": "Tax ki Raqam",
-    "taxable": "Qabil-e-tax raqam"
+    "taxable": "Qabil-e-tax raqam",
+    "openingOutstanding": "Ibtidai Baqaya",
+    "closingOutstanding": "Aakhri Baqaya",
+    "outstandingChange": "Baqaya mein Tabdeeli",
+    "collectionsChange": "Wasooli mein Tabdeeli",
+    "collectible": "Qabil e Wasooli",
+    "appliedReceipts": "Lagai Gayi Wasooliyan",
+    "recoveryGap": "Wasooli ka Farq",
+    "laterApplications": "Baad ki Wasooliyan",
+    "laterThrough": "Baad ki Wasooliyan Is Tareekh Tak"
   },
   "values": {
     "income": "Aamdani",

@@ -26,7 +26,7 @@ export async function tryFastCurrentOpenDocsTx(
 
   if (partyType === 'customer') {
     return tx
-      .select({ partyId: salesInvoices.customerId, date: salesInvoices.invoiceDate, number: salesInvoices.invoiceNumber, dueDate: salesInvoices.dueDate, balanceMinor: salesInvoices.balanceDueMinor })
+      .select({ invoiceId: salesInvoices.id, partyId: salesInvoices.customerId, date: salesInvoices.invoiceDate, number: salesInvoices.invoiceNumber, dueDate: salesInvoices.dueDate, balanceMinor: salesInvoices.balanceDueMinor })
       .from(salesInvoices)
       .where(and(eq(salesInvoices.organizationId, orgId), eq(salesInvoices.docType, 'SI'), inArray(salesInvoices.status, ['approved', 'partially_paid']), gt(salesInvoices.balanceDueMinor, 0n)));
   }

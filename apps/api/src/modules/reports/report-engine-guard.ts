@@ -23,7 +23,7 @@ export function requireEngineForRequest(req: ReportRunRequest) {
 }
 
 export function requirePartyReportAccess(variant: string, hasAny: (keys: string[]) => boolean) {
-  if (variant.startsWith('receipts_invoice_recovery') && !hasAny(['sales_reports']) &&
+  if ((variant.startsWith('receipts_invoice_recovery') || variant.startsWith('customers_variance')) && !hasAny(['sales_reports']) &&
     !(hasAny(['sales_invoices']) && hasAny(['tranche_receipts']))) {
     throw new ForbiddenError('Invoice recovery requires sales reports or both Invoice and Receipt access');
   }

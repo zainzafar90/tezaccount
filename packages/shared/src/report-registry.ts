@@ -156,6 +156,9 @@ export const REPORT_ENGINES: ReportEngineDefinition[] = [
       { label: 'Sale Recovery (By Creation Date)', variant: 'receipts_by_creation' },
       { label: 'Sale Recovery with Invoice Data (Receipt Date)', variant: 'receipts_invoice_recovery' },
       { label: 'Sale Recovery with Invoice Data (Invoice Date)', variant: 'receipts_invoice_recovery_by_invoice_date' },
+      { label: 'Customers Variance Summary', variant: 'customers_variance' },
+      { label: 'Customers Variance by Recovery', variant: 'customers_variance_recovery' },
+      { label: 'Customers Variance by Period', variant: 'customers_variance_period' },
       { label: 'Sales and Recovery Data with Comparative', variant: 'recovery_comparative' },
     ],
   }),
@@ -635,7 +638,8 @@ export function reportFilters(engineId: string, presetName?: string, dataset?: P
   const warehouseStock = inventory && !['products_list', 'price_list', 'multi_unit_price', 'product_rates'].includes(variant);
   const bank = engineId === 'cash_bank_reconciliation';
   const salesAnalysis = sales && (variant.endsWith('_performance') || variant.endsWith('_field') || variant.endsWith('_recency'));
-  const workforce = engineId === 'workforce_commissions' || variant === 'sales_customer_performance';
+  const variance = variant.startsWith('customers_variance');
+  const workforce = variance || engineId === 'workforce_commissions' || variant === 'sales_customer_performance';
   const sellerCustomer = ['seller_detail', 'seller_coverage', 'commission_by_seller', 'commission_seller_products', 'commission_brands'].includes(variant);
   const ledger = engineId === 'financial_statements' || engineId === 'ledger_activity';
   const scope = REPORT_ENGINES.find(e => e.id === engineId)?.partyScope;
@@ -721,12 +725,12 @@ export function reportFilters(engineId: string, presetName?: string, dataset?: P
     variant, pivot, serial, asOf, datedBalance, dates: !rateList && variant !== 'nominal_directory' && dates, workforce, assets, project, nominal, includeOpening,
     fieldSummary: salesAnalysis && variant.endsWith('_field'), assemblyMovement: variant.startsWith('assembly_quantities'), detailGroup, productGroup,
     saleType: ['seller_summary', 'seller_detail'].includes(variant), fieldSource: fieldSource(),
-    excludeZero: balanceSummary || variant === 'sales_customer_field',
+    variance, excludeZero: variance || balanceSummary || variant === 'sales_customer_field',
     combined: engineId === 'party_statements' && family === 'combined',
     partyActivity: engineId === 'party_statements' && variant.endsWith('_activity'),
     includePdc: engineId === 'party_statements' && !directory && !invoiceStatement && variant !== 'customer_outstanding',
-    comparative: ['profit_and_loss_comparative', 'recovery_comparative'].includes(variant),
-    sales: sales || ['sales', 'salesOrders', 'receipts', 'salesReceipts'].includes(source ?? '') || invoiceStatement || ['customer_outstanding', 'customer_summary', 'customer_activity', 'customer_statement', 'customer_statement_detail',
+    comparative: ['profit_and_loss_comparative', 'recovery_comparative', 'customers_variance_period'].includes(variant),
+    sales: variance || sales || ['sales', 'salesOrders', 'receipts', 'salesReceipts'].includes(source ?? '') || invoiceStatement || ['customer_outstanding', 'customer_summary', 'customer_activity', 'customer_statement', 'customer_statement_detail',
       'receipts_by_creation', 'recovery_comparative', 'commission_seller_products', 'commission_brands'].includes(variant) || variant.startsWith('receipts_invoice_recovery'),
     bills: imports || bills || ['purchases', 'purchaseOrders', 'payments', 'billsPayments', 'billNominals'].includes(source ?? '') || ['supplier_summary', 'supplier_activity', 'supplier_statement', 'supplier_statement_detail'].includes(variant),
     bank: bank || projectBank || Boolean(source?.startsWith('bank')),

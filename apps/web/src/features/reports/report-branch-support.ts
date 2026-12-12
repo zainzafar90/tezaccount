@@ -9,5 +9,9 @@ export function reportSupportsBranch(engineId: string, presetName: string): bool
     return !variant.endsWith('_rates') && !['iris_h1', 'iris_j'].includes(variant);
   }
 
+  if (variant.startsWith('customers_variance')) {
+    return true;
+  }
+
   return BRANCH_ENGINES.has(engineId) && !['balance_sheet', 'periodic_balance_sheet', 'nominal_directory', 'project_listing'].includes(variant);
 }

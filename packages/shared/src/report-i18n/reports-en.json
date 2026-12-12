@@ -123,7 +123,19 @@
     "compareTo": "Compare to",
     "invalidComparison": "Enter both comparison dates in order, or clear both.",
     "groupField": "Group by field",
-    "comparisonHint": "Blank dates compare complete months with the preceding months. A partial year starting January 1 uses the same dates last year. Other ranges use the preceding days of equal length."
+    "comparisonHint": "Blank dates compare complete months with the preceding months. A partial year starting January 1 uses the same dates last year. Other ranges use the preceding days of equal length.",
+    "variance": {
+      "excludeZero": "Hide zero variance",
+      "zeroOutstanding": "Hide zero closing outstanding",
+      "varianceDetail": "Transaction detail",
+      "laterPayments": "Show later Receipt applications separately",
+      "scope": "Salesperson follows the current Customer assignment. Closing outstanding includes advances. Select a Customer in the results for transactions.",
+      "summary": "Variance is closing less opening, as a percentage of the absolute opening balance.",
+      "recovery": "Invoices due in the selected period use the Invoice Branch. Collectible is the unpaid amount plus applied Receipts at cutoff. The gap excludes later applications.",
+      "period": "Compare net sales, net collections and closing outstanding with the previous period. Percentages use the absolute comparison amount.",
+      "transactions": "Transactions for {{name}}",
+      "loading": "Loading transactions…"
+    }
   },
   "result": {
     "openRow": "View row {{number}}",
@@ -544,7 +556,10 @@
     "sales_product_field": "Sale Summary by Product Field",
     "sales_customer_recency": "Customers by Last Sale",
     "sales_product_recency": "Products by Last Sale",
-    "organization_users": "User List"
+    "organization_users": "User List",
+    "customers_variance": "Customers Variance Summary",
+    "customers_variance_recovery": "Customers Variance by Recovery",
+    "customers_variance_period": "Customers Variance by Period"
   },
   "titles": {
     "budget_profit_detail": "Budget Profit & Loss Account Detailed",
@@ -839,7 +854,10 @@
     "sales_product_field": "Sale Summary by Product Field",
     "sales_customer_recency": "Customers by Last Sale",
     "sales_product_recency": "Products by Last Sale",
-    "organization_users": "User List"
+    "organization_users": "User List",
+    "customers_variance": "Customers Variance Summary",
+    "customers_variance_recovery": "Customers Variance by Recovery",
+    "customers_variance_period": "Customers Variance by Period"
   },
   "columns": {
     "budget_name": "Budget Name",
@@ -1182,7 +1200,25 @@
     "fixed_discount": "Fixed Discount",
     "name": "Name",
     "current_dates": "Current Dates",
-    "comparison_dates": "Comparison Dates"
+    "comparison_dates": "Comparison Dates",
+    "opening_outstanding": "Opening Outstanding",
+    "closing_outstanding": "Closing Outstanding",
+    "net_collections": "Net Collections",
+    "other_movements": "Other Movements",
+    "variance_pct": "Variance %",
+    "comparison_amount": "Comparison Amount",
+    "current_amount": "Current Amount",
+    "voucher_type": "Voucher Type",
+    "original_type": "Original Type",
+    "outstanding_movement": "Outstanding Movement",
+    "receipt_no": "Receipt #",
+    "applied_date": "Applied Date",
+    "collectible": "Collectible",
+    "applied_receipts": "Applied Receipts",
+    "recovery_gap": "Recovery Gap",
+    "later_applications": "Later Applications",
+    "gap_pct": "Gap %",
+    "due_dates": "Due Dates"
   },
   "months": {
     "jan": "JAN",
@@ -1275,7 +1311,16 @@
     "salesBase": "Sales Base",
     "purchaseBase": "Purchase Base",
     "tax": "Tax Amount",
-    "taxable": "Taxable Base"
+    "taxable": "Taxable Base",
+    "openingOutstanding": "Opening Outstanding",
+    "closingOutstanding": "Closing Outstanding",
+    "outstandingChange": "Outstanding Change",
+    "collectionsChange": "Collections Change",
+    "collectible": "Collectible",
+    "appliedReceipts": "Applied Receipts",
+    "recoveryGap": "Recovery Gap",
+    "laterApplications": "Later Applications",
+    "laterThrough": "Later Applications Through"
   },
   "values": {
     "income": "Income",
