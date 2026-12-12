@@ -39,6 +39,7 @@ const contexts = {
     { lines: [] }, order(-1, 0), { lines: [...order(10, 10).lines, { ...order(0, 0).lines[0], lineNo: 2 }] },
   ],
   quotationMachine: [{ lineCount: 1 }, { lineCount: 0 }, {}],
+  fxReviewMachine: combinations(['independent', 'current', 'reason']),
   pdcMachine: [{ clearedSettlementId: 'example' }, {}],
   lcMachine: combinations(['hasSettlementJournal']),
   fixedAssetMachine: [{ remainingDepreciableMinor: 1n }, { remainingDepreciableMinor: 0n }],

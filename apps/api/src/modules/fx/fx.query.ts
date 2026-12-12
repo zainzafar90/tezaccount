@@ -9,7 +9,7 @@ import {
   withTenantTx,
   type TezAccountDb,
 } from '@tezaccount/db';
-import { CURRENCIES_148, minorToNumber } from '@tezaccount/shared';
+import { CURRENCIES_148, CURRENCY_BY_CODE, minorToNumber } from '@tezaccount/shared';
 import { todayIsoDate } from '../../infra/tenant-context.js';
 import { queryMaskedAccountBalancesMapTx } from '../ledger/accounts.query.js';
 import { canActorViewBankDetails, isCostHiddenForActorTx, type CostActorContext } from '../pdf/pdf-access.helper.js';
@@ -41,6 +41,7 @@ export async function getFxOverview(db: TezAccountDb, organizationId: string, ac
           : Promise.resolve(false),
       ]);
 
+      const baseDigits = CURRENCY_BY_CODE.get(org?.baseCurrency ?? 'PKR')?.minorDigits ?? 2;
       const activeIds = new Set(entryRows.map((e) => e.id));
       const canViewBanks = canActorViewBankDetails(actor);
       const baseBalByAcctId = new Map<string, bigint>();
@@ -105,9 +106,9 @@ export async function getFxOverview(db: TezAccountDb, organizationId: string, ac
               name: a.name,
               currencyCode: a.currencyCode,
               foreignBalanceMinor: txnMinor.toString(),
-              foreignBalance: minorToNumber(txnMinor),
+              foreignBalance: minorToNumber(txnMinor, CURRENCY_BY_CODE.get(a.currencyCode)?.minorDigits),
               baseBalanceMinor: baseMinor.toString(),
-              baseBalance: minorToNumber(baseMinor),
+              baseBalance: minorToNumber(baseMinor, baseDigits),
             };
           }),
         revaluations: hideCost
@@ -130,9 +131,10 @@ export async function getFxOverview(db: TezAccountDb, organizationId: string, ac
                   accountCode: acct?.code ?? '',
                   accountName: acct?.name ?? 'Account',
                   currencyCode: rev.currencyCode,
-                  foreignBalance: minorToNumber(rev.foreignBalanceMinor),
+                  foreignBalance: minorToNumber(rev.foreignBalanceMinor, CURRENCY_BY_CODE.get(rev.currencyCode)?.minorDigits),
                   closingRate: Number(rev.closingRate),
-                  gainLoss: minorToNumber(rev.gainLossMinor),
+                  closingRateText: rev.closingRate,
+                  gainLoss: minorToNumber(rev.gainLossMinor, baseDigits),
                   gainLossMinor: rev.gainLossMinor.toString(),
                   notes: rev.notes,
                 };

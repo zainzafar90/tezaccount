@@ -2054,7 +2054,7 @@ DECLARE
     'post_dated_cheques', 'cheque_books', 'bank_reconciliations',
     'claims', 'tax_regions', 'tax_rates', 'approval_requests', 'audit_logs',
     'attachments', 'tasks', 'recurring_templates', 'idempotency_keys', 'document_drafts',
-    'stock_transfers', 'exchange_rates', 'fx_revaluations', 'fiscal_outbox_events',
+    'stock_transfers', 'exchange_rates', 'fx_review_requests', 'fx_revaluations', 'fiscal_outbox_events',
     'projects', 'budgets', 'fixed_assets', 'boms', 'letters_of_credit', 'landed_costs',
     'assembly_jobs', 'depreciation_runs', 'commission_payouts', 'recurring_executions',
     'fulfillment_notes', 'integration_configs', 'outbound_messages', 'import_batches',
@@ -2111,3 +2111,37 @@ $$ LANGUAGE plpgsql;
 DROP TRIGGER IF EXISTS trg_salesperson_rate ON sales_invoices;
 CREATE TRIGGER trg_salesperson_rate BEFORE UPDATE OF salesperson_rate_bps, commission_tax_basis ON sales_invoices
   FOR EACH ROW EXECUTE FUNCTION guard_salesperson_rate();
+
+ALTER TABLE organizations DROP CONSTRAINT IF EXISTS chk_fx_party_modes;
+ALTER TABLE organizations ADD CONSTRAINT chk_fx_party_modes CHECK (
+  fx_supplier_mode IN ('preview', 'post', 'approval') AND fx_customer_mode IN ('preview', 'post', 'approval')
+);
+
+ALTER TABLE fx_review_requests DROP CONSTRAINT IF EXISTS chk_fx_review_state;
+ALTER TABLE fx_review_requests ADD CONSTRAINT chk_fx_review_state CHECK (
+  (status = 'pending' AND decided_by IS NULL AND decided_at IS NULL AND reason IS NULL AND vouchers IS NULL)
+  OR (decided_by IS NOT NULL AND requested_by <> decided_by AND decided_at IS NOT NULL
+      AND ((status = 'rejected' AND length(trim(coalesce(reason, ''))) > 0 AND vouchers IS NULL)
+           OR (status = 'posted' AND reason IS NULL AND vouchers IS NOT NULL
+               AND jsonb_typeof(vouchers) = 'array' AND jsonb_array_length(vouchers) > 0)))
+);
+
+CREATE OR REPLACE FUNCTION guard_fx_review_decision()
+RETURNS TRIGGER AS $$
+BEGIN
+  IF TG_OP = 'INSERT' AND NEW.status = 'pending' THEN
+    RETURN NEW;
+  END IF;
+  IF TG_OP = 'UPDATE' AND OLD.status = 'pending' AND NEW.status IN ('posted','rejected')
+     AND (NEW.id, NEW.organization_id, NEW.requested_by, NEW.requested_at, NEW.fingerprint, NEW.selection, NEW.preview)
+         IS NOT DISTINCT FROM
+         (OLD.id, OLD.organization_id, OLD.requested_by, OLD.requested_at, OLD.fingerprint, OLD.selection, OLD.preview)
+  THEN
+    RETURN NEW;
+  END IF;
+  RAISE EXCEPTION 'FX approval evidence cannot be rewritten' USING ERRCODE = '23514';
+END;
+$$ LANGUAGE plpgsql;
+DROP TRIGGER IF EXISTS trg_fx_review_decision ON fx_review_requests;
+CREATE TRIGGER trg_fx_review_decision BEFORE INSERT OR UPDATE OR DELETE ON fx_review_requests
+FOR EACH ROW EXECUTE FUNCTION guard_fx_review_decision();

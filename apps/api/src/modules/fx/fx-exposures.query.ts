@@ -1,14 +1,16 @@
-import { and, eq, inArray, lte, ne } from 'drizzle-orm';
+import { and, eq, inArray, lte, ne, or, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import {
-  accounts, journalEntries, journalLines, suppliers, withTenantTx, type TezAccountDb, type TezAccountTx,
+  accounts as a, customers, journalEntries as e, journalLines as l, suppliers, withTenantTx, type TezAccountDb, type TezAccountTx,
 } from '@tezaccount/db';
-import { CURRENCY_BY_CODE, minorToNumber } from '@tezaccount/shared';
+import { CURRENCY_BY_CODE, minorToNumber, type FxPartyType } from '@tezaccount/shared';
 import { todayIsoDate } from '../../infra/tenant-context.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { resolveOrgBaseCurrencyTx } from './fx-context.helper.js';
+import { fxModesTx } from './fx-party-policy.js';
 
 export interface FxExposureItem {
-  kind: 'bank_account' | 'ap_control' | 'lc_liability';
+  kind: 'bank_account' | 'ap_control' | 'ar_control' | 'lc_liability';
   accountId: string;
   accountCode: string;
   accountName: string;
@@ -20,144 +22,76 @@ export interface FxExposureItem {
   historicalBaseMinor: bigint;
 }
 
+interface PartyScope {
+  partyType: FxPartyType;
+  partyIds?: string[];
+}
+
+function exposureKind(code: string): FxExposureItem['kind'] {
+  switch (code) {
+    case NOMINAL_CODES.DEBTORS:
+      return 'ar_control';
+    case NOMINAL_CODES.TRADE_CREDITORS:
+      return 'ap_control';
+    case NOMINAL_CODES.LC_LIABILITY:
+      return 'lc_liability';
+    default:
+      return 'bank_account';
+  }
+}
+
 export async function collectFxExposuresTx(
   tx: TezAccountTx,
   organizationId: string,
   asOfDate: string,
-  canViewBanks: boolean
+  canViewBanks: boolean,
+  scope?: PartyScope
 ): Promise<{ baseCurrency: string; baseDigits: number; exposures: FxExposureItem[] }> {
   const { baseCurrency, baseDigits } = await resolveOrgBaseCurrencyTx(tx, organizationId);
-  const [acctRows, supRows, entryRows, lineRows] = await Promise.all([
-    tx.select().from(accounts).where(eq(accounts.organizationId, organizationId)),
-    tx.select({ id: suppliers.id, name: suppliers.businessName }).from(suppliers).where(eq(suppliers.organizationId, organizationId)),
-    tx.select({
-      id: journalEntries.id,
-      voucherType: journalEntries.voucherType,
-      reversalOfEntryId: journalEntries.reversalOfEntryId,
-    }).from(journalEntries)
-      .where(and(eq(journalEntries.organizationId, organizationId), inArray(journalEntries.status, ['posted', 'reversed']), lte(journalEntries.entryDate, asOfDate))),
-    tx.select({ line: journalLines })
-      .from(journalLines)
-      .innerJoin(journalEntries, eq(journalLines.journalEntryId, journalEntries.id))
-      .where(
-        and(
-          eq(journalLines.organizationId, organizationId),
-          ne(journalLines.currencyCode, baseCurrency),
-          inArray(journalEntries.status, ['posted', 'reversed']),
-          lte(journalEntries.entryDate, asOfDate)
-        )
-      ),
-  ]);
-  const entryById = new Map(entryRows.map((e) => [e.id, e]));
-  const vpEntryIds = new Set(entryRows.filter((e) => e.voucherType === 'VP' || e.voucherType === 'VPW').map((e) => e.id));
-  const acctById = new Map(acctRows.map((a) => [a.id, a]));
-  const apAcct = acctRows.find((a) => a.code === NOMINAL_CODES.TRADE_CREDITORS);
-  const lcAcct = acctRows.find((a) => a.code === NOMINAL_CODES.LC_LIABILITY);
-  const supNameById = new Map(supRows.map((s) => [s.id, s.name]));
-  const bankAgg = new Map<string, { foreign: bigint; base: bigint }>();
-  const apAgg = new Map<string, { partyId: string | null; ccy: string; foreign: bigint; base: bigint }>();
-  const lcAgg = new Map<string, { partyId: string | null; ccy: string; foreign: bigint; base: bigint }>();
-
-  for (const { line } of lineRows) {
-    const entry = entryById.get(line.journalEntryId);
-
-    if (!entry) {
-      continue;
-    }
-
-    const ccy = line.currencyCode.toUpperCase();
-
-    if (ccy === baseCurrency) {
-      continue;
-    }
-
-    const acct = acctById.get(line.accountId);
-
-    if (!acct) {
-      continue;
-    }
-
-    const netForeign = line.debitTxnMinor - line.creditTxnMinor;
-    const netBase = line.debitBaseMinor - line.creditBaseMinor;
-
-    if (canViewBanks && acct.isBankOrCash && acct.currencyCode.toUpperCase() === ccy) {
-      const prev = bankAgg.get(acct.id) ?? { foreign: 0n, base: 0n };
-
-      bankAgg.set(acct.id, { foreign: prev.foreign + netForeign, base: prev.base + netBase });
-    } else if (apAcct && acct.id === apAcct.id) {
-      /* Skip unapplied VP advance & its reversal (IFRIC 22) */
-      const isAdvanceLine =
-        !line.businessUnitId &&
-        line.partyType === 'supplier' &&
-        (vpEntryIds.has(entry.id) || (entry.reversalOfEntryId !== null && vpEntryIds.has(entry.reversalOfEntryId)));
-
-      if (isAdvanceLine) {
-        continue;
-      }
-
-      const key = `${line.partyId ?? 'general'}::${ccy}`;
-      const prev = apAgg.get(key) ?? { partyId: line.partyId ?? null, ccy, foreign: 0n, base: 0n };
-
-      apAgg.set(key, { ...prev, foreign: prev.foreign + netForeign, base: prev.base + netBase });
-    } else if (lcAcct && acct.id === lcAcct.id) {
-      const key = `${line.partyId ?? 'general'}::${ccy}`;
-      const prev = lcAgg.get(key) ?? { partyId: line.partyId ?? null, ccy, foreign: 0n, base: 0n };
-
-      lcAgg.set(key, { ...prev, foreign: prev.foreign + netForeign, base: prev.base + netBase });
-    }
-  }
-
+  const source = alias(e, 'fx_source');
+  const control = scope?.partyType === 'customer' ? NOMINAL_CODES.DEBTORS : NOMINAL_CODES.TRADE_CREDITORS;
+  const other = scope ? undefined : or(
+    eq(a.code, NOMINAL_CODES.LC_LIABILITY),
+    canViewBanks ? and(eq(a.isBankOrCash, true), eq(a.currencyCode, l.currencyCode)) : undefined
+  );
+  const party = scope?.partyType === 'customer' ? customers : suppliers;
+  const partyId = sql<string | null>`case when ${a.isBankOrCash} then null else ${l.partyId} end`;
+  const name = sql<string | null>`case when ${a.isBankOrCash} then null else ${party.businessName} end`;
+  const rows = await tx.select({
+    accountId: a.id, accountCode: a.code, accountName: a.name, currencyCode: l.currencyCode,
+    partyId, partyName: name,
+    foreignBalanceMinor: sql`sum(${l.debitTxnMinor} - ${l.creditTxnMinor})`.mapWith(BigInt),
+    historicalBaseMinor: sql`sum(${l.debitBaseMinor} - ${l.creditBaseMinor})`.mapWith(BigInt),
+  }).from(l)
+    .innerJoin(a, and(eq(a.id, l.accountId), eq(a.organizationId, organizationId)))
+    .innerJoin(e, and(eq(e.id, l.journalEntryId), eq(e.organizationId, organizationId)))
+    .leftJoin(source, and(eq(source.id, e.reversalOfEntryId), eq(source.organizationId, organizationId)))
+    .leftJoin(party, and(eq(party.id, l.partyId), eq(party.organizationId, organizationId)))
+    .where(and(
+      eq(l.organizationId, organizationId), inArray(e.status, ['posted', 'reversed']),
+      lte(e.entryDate, asOfDate), ne(l.currencyCode, baseCurrency),
+      or(eq(a.code, control), other),
+      scope && eq(l.partyType, scope.partyType),
+      scope && sql`${party.id} is not null`,
+      scope?.partyIds && inArray(l.partyId, scope.partyIds),
+      /* Exclude unapplied Supplier advances and their reversals. */
+      sql`not (${a.code} = ${NOMINAL_CODES.TRADE_CREDITORS}
+        and ${l.businessUnitId} is null and ${l.partyType} is not distinct from 'supplier'
+        and (${e.voucherType} in ('VP','VPW') or coalesce(${source.voucherType}, '') in ('VP','VPW')))`
+    ))
+    .groupBy(a.id, l.currencyCode, partyId, name)
+    .orderBy(a.id, partyId, l.currencyCode);
   const exposures: FxExposureItem[] = [];
 
-  for (const [acctId, sums] of bankAgg) {
-    if (sums.foreign === 0n) {
+  for (const row of rows) {
+    const kind = exposureKind(row.accountCode);
+
+    if (row.foreignBalanceMinor === 0n || (kind === 'ar_control' && row.foreignBalanceMinor < 0n)
+      || ((kind === 'ap_control' || kind === 'lc_liability') && row.foreignBalanceMinor > 0n)) {
       continue;
     }
 
-    const acct = acctById.get(acctId);
-
-    if (!acct) {
-      continue;
-    }
-
-    const ccy = acct.currencyCode.toUpperCase();
-
-    exposures.push({
-      kind: 'bank_account', accountId: acct.id, accountCode: acct.code, accountName: acct.name,
-      partyId: null, partyName: null, currencyCode: ccy,
-      foreignDigits: CURRENCY_BY_CODE.get(ccy)?.minorDigits ?? 2,
-      foreignBalanceMinor: sums.foreign, historicalBaseMinor: sums.base,
-    });
-  }
-
-  if (apAcct) {
-    for (const item of apAgg.values()) {
-      if (item.foreign >= 0n) {
-        continue;
-      }
-
-      exposures.push({
-        kind: 'ap_control', accountId: apAcct.id, accountCode: apAcct.code, accountName: apAcct.name,
-        partyId: item.partyId, partyName: item.partyId ? (supNameById.get(item.partyId) ?? 'Supplier') : null,
-        currencyCode: item.ccy, foreignDigits: CURRENCY_BY_CODE.get(item.ccy)?.minorDigits ?? 2,
-        foreignBalanceMinor: item.foreign, historicalBaseMinor: item.base,
-      });
-    }
-  }
-
-  if (lcAcct) {
-    for (const item of lcAgg.values()) {
-      if (item.foreign >= 0n) {
-        continue;
-      }
-
-      exposures.push({
-        kind: 'lc_liability', accountId: lcAcct.id, accountCode: lcAcct.code, accountName: lcAcct.name,
-        partyId: item.partyId, partyName: item.partyId ? (supNameById.get(item.partyId) ?? 'Supplier') : null,
-        currencyCode: item.ccy, foreignDigits: CURRENCY_BY_CODE.get(item.ccy)?.minorDigits ?? 2,
-        foreignBalanceMinor: item.foreign, historicalBaseMinor: item.base,
-      });
-    }
+    exposures.push({ ...row, kind, foreignDigits: CURRENCY_BY_CODE.get(row.currencyCode)?.minorDigits ?? 2 });
   }
 
   return { baseCurrency, baseDigits, exposures };
@@ -177,6 +111,7 @@ export async function listFxExposures(
 
       return {
         asOfDate: cutoff,
+        modes: await fxModesTx(tx, params.organizationId),
         baseCurrency,
         exposures: exposures.map((e) => ({
           kind: e.kind,

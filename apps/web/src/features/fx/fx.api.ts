@@ -27,6 +27,7 @@ export interface FxOverviewDto {
     currencyCode: string;
     foreignBalance: number;
     closingRate: number;
+    closingRateText?: string;
     gainLoss: number;
     gainLossMinor: string;
     notes: string | null;
@@ -34,6 +35,7 @@ export interface FxOverviewDto {
 }
 
 export interface FxExposuresDto {
+  modes: Record<'customer' | 'supplier', 'post' | 'approval' | 'preview'>;
   asOfDate: string;
   baseCurrency: string;
   exposures: Array<{
@@ -73,10 +75,10 @@ export function postFxRevaluation(payload: Record<string, unknown>) {
   });
 }
 
-export function postMonthEndRevaluation(payload: Record<string, unknown>) {
+export function postMonthEndRevaluation({ payload, key }: { payload: Record<string, unknown>; key: string }) {
   return requestJson<{ ok: boolean; batch: { count: number } }>('/api/fx/revalue-month-end', {
     method: 'POST',
-    headers: { 'Idempotency-Key': crypto.randomUUID() },
+    headers: { 'Idempotency-Key': key },
     body: JSON.stringify(payload),
   });
 }

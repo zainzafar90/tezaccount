@@ -6,6 +6,7 @@ import { assertPermissionOrRole, requireRoles, type ApiEnv } from '../../infra/t
 import { canActorViewBankDetails, isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
 import { listFxExposures, runMonthEndFxRevaluation } from './fx-month-end.service.js';
 import { getFxOverview } from './fx.query.js';
+import { createFxPartyRoutes } from './fx-party.routes.js';
 import { postFxRevaluation, upsertExchangeRate } from './fx.service.js';
 
 export function createFxRoutes(db: TezAccountDb) {
@@ -160,6 +161,7 @@ export function createFxRoutes(db: TezAccountDb) {
       });
       const body = c.req.valid('json');
       const { batch, replayed } = await runMonthEndFxRevaluation(db, {
+        requirePreview: true,
         ...body,
         organizationId: orgId,
         actorId: c.get('actorId'),
@@ -170,6 +172,8 @@ export function createFxRoutes(db: TezAccountDb) {
       return c.json({ ok: true, batch, replayed }, 201);
     }
   );
+
+  router.route('/', createFxPartyRoutes(db));
 
   return router;
 }

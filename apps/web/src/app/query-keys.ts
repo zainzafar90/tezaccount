@@ -17,6 +17,8 @@ export const queryKeys = {
   warehousesOverview: ['warehouses-overview'] as const,
   taxOverview: ['tax-overview'] as const,
   fxOverview: ['fx-overview'] as const,
+  fxParty: ['fx-party'] as const,
+  fxExposures: ['fx-exposures'] as const,
   governanceOverview: ['governance-overview'] as const,
   manufacturingOverview: ['manufacturing-overview'] as const,
   fixedAssetsOverview: ['fixed-assets-overview'] as const,

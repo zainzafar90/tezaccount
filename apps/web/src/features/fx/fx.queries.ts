@@ -14,7 +14,7 @@ export function useFxOverview() {
 
 export function useFxExposures(asOfDate: string, enabled: boolean) {
   return useQuery({
-    queryKey: ['fx-exposures', asOfDate],
+    queryKey: [...queryKeys.fxExposures, asOfDate],
     queryFn: ({ signal }) => fetchFxExposures(asOfDate, signal),
     enabled,
   });
@@ -24,7 +24,8 @@ export function useFxMutations() {
   const qc = useQueryClient();
   const invalidate = () => {
     void qc.invalidateQueries({ queryKey: queryKeys.fxOverview });
-    void qc.invalidateQueries({ queryKey: ['fx-exposures'] });
+    void qc.invalidateQueries({ queryKey: queryKeys.fxExposures });
+    void qc.invalidateQueries({ queryKey: queryKeys.fxParty });
     void qc.invalidateQueries({ queryKey: ['accounting'] });
     void qc.invalidateQueries({ queryKey: queryKeys.banking });
   };

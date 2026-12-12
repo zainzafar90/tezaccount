@@ -75,7 +75,8 @@ export async function postFxRevaluation(
           .for('update');
         const acct = lockedAccts.find((a) => a.code === payload.accountCode);
 
-        if (!acct || acct.status !== 'active' || acct.isControlAccount) {
+        if (!acct || acct.status !== 'active' || acct.isControlAccount
+          || acct.code === NOMINAL_CODES.DEBTORS || acct.code === NOMINAL_CODES.TRADE_CREDITORS) {
           throw new NotFoundError(`Active non-control account ${payload.accountCode} not found`);
         }
 

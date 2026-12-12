@@ -8,12 +8,18 @@ import { Button } from '../../components/ui/button';
 import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { SectionHeader } from '../../components/ui/section-header';
 import { TableContainer } from '../../components/ui/table-container';
+import type { FxPartyType } from '@tezaccount/shared';
+import { useSessionQuery } from '../auth/auth.queries';
+import { hasSessionPermission } from '../auth/auth.api';
+import { FxPartyDrawer } from './fx-party-drawer';
 import { FxActionDrawer, type FxActionKind } from './fx-action-drawer';
 import { FxMonthEndDrawer } from './fx-month-end-drawer';
 import { useFxOverview } from './fx.queries';
 
 export function FxPage() {
   const [drawerKind, setDrawerKind] = useState<FxActionKind | null>(null);
+  const [party, setParty] = useState<FxPartyType>();
+  const { data: session } = useSessionQuery();
   const [monthEndOpen, setMonthEndOpen] = useState(false);
   const { t } = useTranslation(['fx', 'common']);
   const { currencyPrefix } = useLocale();
@@ -32,6 +38,8 @@ export function FxPage() {
   }
 
   const data = query.data;
+  const partyVisible = session?.canViewCost !== false && (hasSessionPermission(session, 'fx_revaluation', 'view')
+    || (!session?.permissions && session?.actorRole === 'manager'));
 
   return (
     <div className="space-y-6">
@@ -53,9 +61,15 @@ export function FxPage() {
               <RefreshCw className="size-4" />
               <span>{t('page.runReval')}</span>
             </Button>
+            {partyVisible && (
+              <>
+                <Button size="sm" variant="outline" onClick={() => setParty('supplier')}>{t('party.supplier')}</Button>
+                <Button size="sm" variant="outline" onClick={() => setParty('customer')}>{t('party.customer')}</Button>
+              </>
+            )}
             <Button size="sm" variant="primary" onClick={() => setMonthEndOpen(true)}>
               <RefreshCw className="size-4" />
-              <span>Month-End Auto Reval</span>
+              <span>{t('party.monthEnd')}</span>
             </Button>
           </div>
         }
@@ -131,7 +145,7 @@ export function FxPage() {
                       <td className="px-3 py-2.5 text-end font-mono-num">
                         {formatDisplayCurrency(rev.foreignBalance, rev.currencyCode)}
                       </td>
-                      <td className="px-3 py-2.5 text-end font-mono-num">{rev.closingRate.toFixed(4)}</td>
+                      <td className="px-3 py-2.5 text-end font-mono-num">{rev.closingRateText ?? rev.closingRate.toFixed(4)}</td>
                       <td className="px-3 py-2.5 text-end font-mono-num">
                         <Badge color={rev.gainLoss >= 0 ? 'emerald' : 'rose'}>
                           {rev.gainLoss >= 0 ? '+' : ''}
@@ -148,7 +162,8 @@ export function FxPage() {
       </div>
 
       <FxActionDrawer kind={drawerKind} data={data} onClose={() => setDrawerKind(null)} />
-      <FxMonthEndDrawer isOpen={monthEndOpen} data={data} onClose={() => setMonthEndOpen(false)} />
+      {monthEndOpen && <FxMonthEndDrawer data={data} onClose={() => setMonthEndOpen(false)} />}
+      {party && <FxPartyDrawer partyType={party} today={data.today} onClose={() => setParty(undefined)} />}
     </div>
   );
 }

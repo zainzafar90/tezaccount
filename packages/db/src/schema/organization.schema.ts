@@ -34,6 +34,8 @@ export const organizations = pgTable(
       .notNull()
       .default('cross_offset_with_clearing'),
     commissionTaxBasis: varchar('commission_tax_basis', { length: 16 }).notNull().default('ex_tax'),
+    fxSupplierMode: varchar('fx_supplier_mode', { length: 12 }).notNull().default('post'),
+    fxCustomerMode: varchar('fx_customer_mode', { length: 12 }).notNull().default('post'),
     defaultLocale: varchar('default_locale', { length: 8 }).notNull().default('en'),
     status: varchar('status', { length: 24 }).notNull().default('active'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),

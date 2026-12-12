@@ -6,6 +6,7 @@ export * from './order.machine.js';
 export * from './goods-receipt.machine.js';
 export * from './sales-order.machine.js';
 export * from './quotation.machine.js';
+export * from './fx-review.machine.js';
 export * from './pdc.machine.js';
 export * from './claim.machine.js';
 export * from './lc.machine.js';
