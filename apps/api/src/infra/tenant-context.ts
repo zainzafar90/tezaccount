@@ -54,6 +54,7 @@ export type SessionResolver = (c: Context<ApiEnv>) => Promise<AuthenticatedConte
 export interface TenantMiddlewareOptions {
   auth?: TezAccountAuth | null;
   adminDb: TezAccountDb;
+  db: TezAccountDb;
   resolveSession?: SessionResolver;
   devFallbackSession?: AuthenticatedContext;
 }
@@ -143,7 +144,7 @@ export function tenantContextMiddleware(options: TenantMiddlewareOptions): Middl
       throw new UnauthorizedError('Valid authenticated session with active organization membership is required');
     }
 
-    const day = await authorizedReviewDay(options.adminDb, resolved, authenticatedOrgId);
+    const day = await authorizedReviewDay(options.db, resolved, authenticatedOrgId);
 
     c.set('reviewAsOf', day);
     c.set('organizationId', resolved.organizationId);

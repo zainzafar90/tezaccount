@@ -117,6 +117,7 @@ export function createApp(options: CreateAppOptions) {
     '/api/*',
     tenantContextMiddleware({
       auth,
+      db: options.db,
       adminDb: options.adminDb,
       resolveSession: options.resolveSession,
       devFallbackSession: options.devFallbackSession,

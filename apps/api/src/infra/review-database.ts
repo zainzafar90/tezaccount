@@ -1,9 +1,9 @@
-import { eq, inArray, sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { z } from 'zod';
 import * as schema from '@tezaccount/db';
 import { createPgPool, organizations, withTenantTx, type TezAccountDb } from '@tezaccount/db';
-import { DomainError, ForbiddenError } from './errors.js';
+import { DomainError, ForbiddenError, NotFoundError } from './errors.js';
 import { logWarn } from './logger.js';
 import type { AuthenticatedContext } from './tenant-context.js';
 
@@ -49,29 +49,39 @@ export function createReviewDatabaseProvider(databaseUrl: string) {
   };
 }
 
-export async function authorizedReviewDay(
-  adminDb: TezAccountDb, actor: AuthenticatedContext, authenticatedOrgId?: string
-): Promise<string | undefined> {
-  const ids = [actor.organizationId];
-
-  if (authenticatedOrgId && authenticatedOrgId !== actor.organizationId) {
-    ids.push(authenticatedOrgId);
-  }
-
-  const candidates = await adminDb.select({
-    id: organizations.id,
+async function reviewMarker(db: TezAccountDb, id: string) {
+  const [org] = await withTenantTx(db, id, tx => tx.select({
     day: organizations.reviewAsOf,
     owner: organizations.reviewOwnerId,
     held: organizations.migrationHold,
     status: organizations.status,
-  }).from(organizations).where(inArray(organizations.id, ids));
-  const org = candidates.find(row => row.id === actor.organizationId);
+  }).from(organizations).where(eq(organizations.id, id)));
 
-  if (org && candidates.every(row => row.day === null && row.owner === null)) {
+  return org;
+}
+
+export async function authorizedReviewDay(
+  db: TezAccountDb, actor: AuthenticatedContext, authenticatedOrgId?: string
+): Promise<string | undefined> {
+  const org = await reviewMarker(db, actor.organizationId);
+
+  if (!org) {
+    throw new NotFoundError('Organization not found');
+  }
+
+  if (authenticatedOrgId && authenticatedOrgId !== actor.organizationId) {
+    const requested = await reviewMarker(db, authenticatedOrgId);
+
+    if (requested?.day || requested?.owner) {
+      throw new ForbiddenError('Review membership is unavailable');
+    }
+  }
+
+  if (org.day === null && org.owner === null) {
     return undefined;
   }
 
-  if (!org?.held || !org.day || org.status !== 'active' || org.owner !== actor.actorId
+  if (!org.held || !org.day || org.status !== 'active' || org.owner !== actor.actorId
     || !actor.isOrgAdmin || actor.actorRole !== 'owner' || authenticatedOrgId !== actor.organizationId) {
     throw new ForbiddenError('Organization review requires the designated active administrator');
   }
