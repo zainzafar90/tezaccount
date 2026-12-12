@@ -20,6 +20,7 @@ import { CURRENCY_BY_CODE, minorToNumber } from '@tezaccount/shared';
 import { NotFoundError } from '../../infra/errors.js';
 import { assertActorPermission } from '../../infra/tenant-context.js';
 import { loadOrgLetterheadTx } from '../pdf/pdf-letterhead.query.js';
+import { historicalBillDetail } from './history-bill-lines.query.js';
 import { supplierBillStockTx } from './supplier-bill-stock.query.js';
 
 export async function getSupplierBillDetail(
@@ -107,6 +108,7 @@ export async function getSupplierBillDetail(
               supplierWarrantyUntil: lot?.supplierWarrantyUntil ?? null,
             };
           });
+      const history = lines.length || expRows.length ? undefined : await historicalBillDetail(tx, organizationId, bill.id);
 
       return {
         org,
@@ -125,8 +127,8 @@ export async function getSupplierBillDetail(
           id: sup?.id ?? '', name: sup?.businessName ?? 'Supplier', accountNumber: sup?.accountNumber ?? '',
           phone: sup?.phone ?? '', address: sup?.billingAddress ?? '',
         },
-        lines,
-        expenseLines: expRows.map((e) => {
+        lines: history?.lines ?? lines,
+        expenseLines: history?.expenseLines ?? expRows.map((e) => {
           const acct = acctById.get(e.accountId);
 
           return {

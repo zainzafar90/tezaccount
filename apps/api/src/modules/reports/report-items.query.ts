@@ -5,6 +5,7 @@ import {
 } from '@tezaccount/db';
 import { toMinor } from '@tezaccount/shared';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
+import { historicalBillItemsTx } from '../purchases/history-bill-lines.query.js';
 import { groupRows } from './report-table.js';
 
 export interface ReportItem {
@@ -32,19 +33,32 @@ export async function reportItemsTx(tx: TezAccountTx, org: string, customer: boo
   const stock = and(match, eq(p.organizationId, org), eq(p.id, l.productId));
 
   for (let i = 0; i < ids.length; i += 10000) {
-    const chunk = ids.slice(i, i + 10000);
+    const batch = ids.slice(i, i + 10000);
 
     if (customer) {
       const sales = await tx.select({
         id: s.invoiceId, productId: p.id, code: sql<string>`coalesce(${s.soldProductCode},${p.code})`,
         product: sql<string>`coalesce(${s.soldProductName},${p.name})`, qty: s.qtyBase, amount: s.lineTotalMinor,
       }).from(s).innerJoin(p, and(match, eq(p.organizationId, org), eq(p.id, s.productId)))
-        .where(and(eq(s.organizationId, org), inArray(s.invoiceId, chunk))).orderBy(s.invoiceId, s.lineNo);
+        .where(and(eq(s.organizationId, org), inArray(s.invoiceId, batch))).orderBy(s.invoiceId, s.lineNo);
 
       for (const row of sales) {
         append(row.id, { ...row, qty: toMinor(row.qty, 4) });
       }
 
+      continue;
+    }
+
+    const history = await historicalBillItemsTx(tx, org, batch, match);
+    const chunk = history.size ? batch.filter(id => !history.has(id)) : batch;
+
+    for (const [id, items] of history) {
+      if (items.length) {
+        lines.set(id, items);
+      }
+    }
+
+    if (!chunk.length) {
       continue;
     }
 
