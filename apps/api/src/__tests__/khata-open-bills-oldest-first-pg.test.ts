@@ -31,8 +31,8 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Khata open bills and Receive Payment
       }),
     });
     const [[cust], [prod]] = await Promise.all([
-      withTenantTx(appDb, orgId, (tx) => tx.select().from(customers).limit(1)),
-      withTenantTx(appDb, orgId, (tx) => tx.select().from(products).where(eq(products.productType, 'stock')).limit(1)),
+      withTenantTx(appDb, orgId, (tx) => tx.select().from(customers).where(eq(customers.accountNumber, 'CUS-1001')).limit(1)),
+      withTenantTx(appDb, orgId, (tx) => tx.select().from(products).where(eq(products.code, 'BAT-IP13-PRO')).limit(1)),
     ]);
     const post = (invoiceDate: string, key: string) =>
       app.request('/api/sales/invoices', {
