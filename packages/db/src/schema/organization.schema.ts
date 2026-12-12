@@ -1,5 +1,6 @@
 import {
   boolean,
+  date,
   index,
   jsonb,
   pgTable,
@@ -27,6 +28,8 @@ export const organizations = pgTable(
     timezone: varchar('timezone', { length: 64 }).notNull().default('Asia/Karachi'),
     fiscalYearEndMmdd: varchar('fiscal_year_end_mmdd', { length: 5 }).notNull().default('06-30'),
     migrationHold: boolean('migration_hold').notNull().default(false),
+    reviewAsOf: date('review_as_of'),
+    reviewOwnerId: uuid('review_owner_id'),
     fiscalMode: varchar('fiscal_mode', { length: 20 }).notNull().default('off'),
     fbrPosId: varchar('fbr_pos_id', { length: 64 }),
     businessUnitLabel: varchar('business_unit_label', { length: 60 }).notNull().default('Business Unit'),

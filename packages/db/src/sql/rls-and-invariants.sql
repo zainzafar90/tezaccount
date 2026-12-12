@@ -2406,14 +2406,33 @@ CREATE TRIGGER trg_fx_review_decision BEFORE INSERT OR UPDATE OR DELETE ON fx_re
 FOR EACH ROW EXECUTE FUNCTION guard_fx_review_decision();
 
 -- BEGIN MIGRATION HOLD
-ALTER TABLE public.organizations ADD COLUMN IF NOT EXISTS migration_hold boolean NOT NULL DEFAULT false;
+ALTER TABLE public.organizations
+  ADD COLUMN IF NOT EXISTS migration_hold boolean NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS review_as_of date,
+  ADD COLUMN IF NOT EXISTS review_owner_id uuid;
+ALTER TABLE public.organizations
+  DROP CONSTRAINT IF EXISTS chk_organization_review,
+  ADD CONSTRAINT chk_organization_review CHECK (
+    (review_as_of IS NULL AND review_owner_id IS NULL) OR
+    (migration_hold AND review_as_of IS NOT NULL AND review_owner_id IS NOT NULL)
+  );
+
+CREATE OR REPLACE FUNCTION public.review_database_matches(expected_id uuid, expected_as_of date)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog SET row_security = off AS $$
+  SELECT count(*) = 1 AND count(*) FILTER (
+    WHERE id = expected_id AND migration_hold AND review_as_of = expected_as_of
+      AND id = NULLIF(current_setting('app.current_org_id', true), '')::uuid
+  ) = 1 FROM public.organizations;
+$$;
 
 CREATE OR REPLACE FUNCTION public.guard_organization_migration_hold()
 RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog AS $$
 BEGIN
-  IF TG_OP = 'UPDATE' AND NEW.migration_hold IS DISTINCT FROM OLD.migration_hold THEN
+  IF TG_OP = 'UPDATE' AND (NEW.migration_hold, NEW.review_as_of, NEW.review_owner_id)
+    IS DISTINCT FROM (OLD.migration_hold, OLD.review_as_of, OLD.review_owner_id) THEN
     IF current_user = (SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname = current_database())
-       AND to_jsonb(NEW) - 'migration_hold' = to_jsonb(OLD) - 'migration_hold' THEN
+       AND to_jsonb(NEW) - ARRAY['migration_hold','review_as_of','review_owner_id'] =
+           to_jsonb(OLD) - ARRAY['migration_hold','review_as_of','review_owner_id'] THEN
       RETURN NEW;
     END IF;
     RAISE EXCEPTION 'Only the database owner may change the migration hold alone' USING ERRCODE = 'P5501';
@@ -2439,6 +2458,14 @@ BEGIN
   SELECT migration_hold INTO held FROM public.organizations WHERE id = org_id FOR SHARE;
   IF NOT held AND TG_OP = 'UPDATE' AND OLD.organization_id <> org_id THEN
     SELECT migration_hold INTO held FROM public.organizations WHERE id = OLD.organization_id FOR SHARE;
+  END IF;
+  IF held AND TG_TABLE_NAME = 'audit_logs' AND TG_OP = 'INSERT' THEN
+    IF NEW.event_type = 'switch_organization' AND NEW.entity_type = 'organization'
+       AND NEW.entity_id = org_id AND EXISTS (
+         SELECT FROM public.organizations o WHERE o.id = org_id AND o.review_owner_id = NEW.actor_id
+       ) THEN
+      RETURN NEW;
+    END IF;
   END IF;
   IF held THEN
     RAISE EXCEPTION 'Organization is on migration hold' USING ERRCODE = 'P5501';
