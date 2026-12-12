@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { withTenantTx, type TezAccountDb } from '@tezaccount/db';
 import { allowsOrganizationWritesTx } from '../../infra/migration-hold.js';
+import { isReviewDatabase } from '../../infra/review-database.js';
 import { isValidYearMonth, lastDayOfYearMonth } from './gl-month-range.helper.js';
 
 const inFlightMonthKeys = new Set<string>();
@@ -147,7 +148,7 @@ export function scheduleSnapshotRefresh(
   organizationId: string,
   staleMonths: string[]
 ): void {
-  if (staleMonths.length === 0) {
+  if (staleMonths.length === 0 || isReviewDatabase(db)) {
     return;
   }
 

@@ -5,6 +5,7 @@ import { withTenantTx } from '@tezaccount/db';
 import { loadApiConfig } from '../config/env.js';
 import { ForbiddenError, UnauthorizedError } from './errors.js';
 import { assertOrgBranchTx, runWithRequestBranch } from './request-branch.js';
+import { authorizedReviewDay } from './review-database.js';
 import { resolveActiveMembershipTx } from '../modules/tenant/session-membership.helper.js';
 
 export {
@@ -44,6 +45,7 @@ export interface AuthenticatedContext {
 export interface ApiEnv {
   Variables: AuthenticatedContext & {
     requestId?: string;
+    reviewAsOf?: string;
   };
 }
 
@@ -79,6 +81,7 @@ export function tenantContextMiddleware(options: TenantMiddlewareOptions): Middl
 
     let resolved: AuthenticatedContext | null = null;
     let hasAuthenticatedSession = false;
+    let authenticatedOrgId: string | undefined;
 
     if (options.resolveSession) {
       resolved = await options.resolveSession(c);
@@ -89,6 +92,7 @@ export function tenantContextMiddleware(options: TenantMiddlewareOptions): Middl
 
       if (userId) {
         hasAuthenticatedSession = true;
+        authenticatedOrgId = activeOrgId;
         const resolvedMember = await resolveActiveMembershipTx(
           options.adminDb,
           userId,
@@ -139,6 +143,9 @@ export function tenantContextMiddleware(options: TenantMiddlewareOptions): Middl
       throw new UnauthorizedError('Valid authenticated session with active organization membership is required');
     }
 
+    const day = await authorizedReviewDay(options.adminDb, resolved, authenticatedOrgId);
+
+    c.set('reviewAsOf', day);
     c.set('organizationId', resolved.organizationId);
     c.set('actorId', resolved.actorId);
     c.set('actorRole', resolved.actorRole);
@@ -152,7 +159,7 @@ export function tenantContextMiddleware(options: TenantMiddlewareOptions): Middl
 
     const orgId = resolved.organizationId;
 
-    if (branchHeader) {
+    if (branchHeader && !day) {
       await withTenantTx(options.adminDb, orgId, (tx) =>
         assertOrgBranchTx(tx, orgId, branchHeader, { activeOnly: true })
       );

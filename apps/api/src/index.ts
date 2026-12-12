@@ -4,6 +4,7 @@ import { createApp } from './app.js';
 import { loadApiConfig } from './config/env.js';
 import { createJobQueue } from './infra/jobs.js';
 import { configureLogger, logError, logInfo, logWarn } from './infra/logger.js';
+import { createReviewDatabaseProvider } from './infra/review-database.js';
 import { registerRecurringWorker } from './modules/recurring/recurring.worker.js';
 import { registerReconciliationWorker } from './modules/reconciliation/reconciliation.worker.js';
 import { ensureDemoShopSeeded } from './modules/tenant/seed-demo-shop.js';
@@ -55,6 +56,7 @@ async function startServer() {
 
   const app = createApp({
     db: appDb,
+    getReviewDb: createReviewDatabaseProvider(config.databaseUrl),
     adminDb,
     nodeEnv: config.nodeEnv,
     releaseSha: config.releaseSha,

@@ -15,6 +15,8 @@ import { configureLogger } from './infra/logger.js';
 import { enforceMigrationHold } from './infra/migration-hold.js';
 import { observePosting } from './infra/posting-observability.js';
 import { requestObservabilityMiddleware } from './infra/request-observability.middleware.js';
+import type { ReviewDatabaseProvider } from './infra/review-database.js';
+import { routeOrganizationReview } from './infra/review-router.js';
 import { enforceRoutePermissions } from './infra/route-permissions.middleware.js';
 import { noStoreApi, securityHeaders } from './infra/security-headers.middleware.js';
 import { registerWebSpaFallback } from './infra/serve-web-spa.js';
@@ -71,6 +73,7 @@ export interface CreateAppOptions {
   releaseSha?: string;
   db: TezAccountDb;
   adminDb: TezAccountDb;
+  getReviewDb?: ReviewDatabaseProvider;
   nodeEnv?: 'development' | 'test' | 'production';
   corsOrigins?: string[];
   auth?: TezAccountAuth | null;
@@ -120,6 +123,7 @@ export function createApp(options: CreateAppOptions) {
     })
   );
   app.use('/api/*', enforceRoutePermissions());
+  app.use('/api/*', routeOrganizationReview(options.getReviewDb));
   app.use('/api/*', enforceMigrationHold(options.db));
 
   if (auth) {
