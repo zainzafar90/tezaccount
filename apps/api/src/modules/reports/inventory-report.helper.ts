@@ -9,7 +9,7 @@ import {
   type TezAccountTx,
 } from '@tezaccount/db';
 import { INVENTORY_MOVEMENTS, minorToNumber } from '@tezaccount/shared';
-import { reconstructHistoricalLayersTx } from './historical-stock.helper.js';
+import { carryingAmountLabel, inventoryValuationLayersTx, isCarryingAmount } from './inventory-valuation-layers.js';
 import { inventoryMovementsTx } from './inventory-movements.js';
 import { productDirectoryTx, reportProductsTx } from './product-directory-report.js';
 import { groupRows, reportTable } from './report-table.js';
@@ -75,19 +75,25 @@ export async function runInventoryVariantTx(
     eq(warehouses.organizationId, req.organizationId), req.warehouseId ? eq(warehouses.id, req.warehouseId) : undefined
   ));
   const whById = new Map(whRows.map(w => [w.id, w]));
-  const history = await reconstructHistoricalLayersTx(tx, req.organizationId, asOfDate, req);
+  const history = await inventoryValuationLayersTx(tx, req, variant, asOfDate);
   const scoped = history.filter(l => prodById.has(l.productId) && whById.has(l.warehouseId))
     .sort((a, b) => a.layerDate.localeCompare(b.layerDate) || a.id.localeCompare(b.id));
   const quarantine = (id: string) => whById.get(id)?.warehouseType === 'quarantine_claim';
-  const sellableLayers = scoped.filter(l => !quarantine(l.warehouseId));
+  const outsideQuarantine = scoped.filter(l => !quarantine(l.warehouseId));
 
   if (variant === 'advanced_stock') {
-    const rows = groupRows(scoped, layer => layer.productId).map(group => {
-      const product = prodById.get(group[0].productId);
+    const showSource = scoped.some(isCarryingAmount);
+    const rows = groupRows(scoped, layer => isCarryingAmount(layer) ? 'amount/' + layer.id : layer.productId).map(group => {
+      const first = group[0];
+      const detail = isCarryingAmount(first)
+        ? { source: carryingAmountLabel, date: first.layerDate, warehouse: whById.get(first.warehouseId)?.name ?? '-' }
+        : { source: 'Stock', date: null, warehouse: null };
+      const product = prodById.get(first.productId);
       const total = group.reduce((sum, l) => sum + Math.round(l.qtyAsOf * 10000), 0);
       const held = group.reduce((sum, l) => sum + (quarantine(l.warehouseId) ? Math.round(l.qtyAsOf * 10000) : 0), 0);
 
       return {
+        ...(showSource && detail),
         sku: product?.code ?? '-', product: product?.name ?? '-', sellable: (total - held) / 10000,
         quarantine: held / 10000, qty: total / 10000, value: minorToNumber(group.reduce((sum, l) => sum + l.valuationMinor, 0n)),
       };
@@ -95,15 +101,21 @@ export async function runInventoryVariantTx(
 
     return reportTable(req, [
       { key: 'sku', label: 'SKU' }, { key: 'product', label: 'Product' },
+      ...(showSource ? [
+        { key: 'source', label: 'Source' }, { key: 'date', label: 'Layer Date' }, { key: 'warehouse', label: 'Location' },
+      ] : []),
       { key: 'sellable', label: 'Sellable Qty', type: 'number' }, { key: 'quarantine', label: 'Quarantine Qty', type: 'number' },
       { key: 'qty', label: 'Total Qty', type: 'number' }, { key: 'value', label: 'Stock Value', type: 'number' },
-    ], rows, { products: rows.length, totalValue: minorToNumber(scoped.reduce((sum, l) => sum + l.valuationMinor, 0n)) });
+    ], rows, {
+      products: new Set(scoped.map(l => l.productId)).size,
+      totalValue: minorToNumber(scoped.reduce((sum, l) => sum + l.valuationMinor, 0n)),
+    });
   }
 
   if (variant === 'out_of_stock' || variant === 'low_stock') {
     const qtyByProd = new Map<string, number>();
 
-    for (const l of sellableLayers) {
+    for (const l of outsideQuarantine) {
       qtyByProd.set(l.productId, (qtyByProd.get(l.productId) ?? 0) + l.qtyAsOf);
     }
 
@@ -135,7 +147,7 @@ export async function runInventoryVariantTx(
     const lotRows = await tx.select().from(stockLots).where(and(eq(stockLots.organizationId, req.organizationId),
       matchesSelection(stockLots.productId, req.productId, req.productIds), req.warehouseId ? eq(stockLots.warehouseId, req.warehouseId) : undefined));
     const lotById = new Map(lotRows.map((l) => [l.id, l]));
-    const rows = sellableLayers.map((l) => {
+    const rows = outsideQuarantine.map((l) => {
       const prod = prodById.get(l.productId);
       const lot = l.lotId ? lotById.get(l.lotId) : undefined;
 
@@ -158,16 +170,16 @@ export async function runInventoryVariantTx(
         { key: 'valuation', label: 'Value', type: 'number' },
       ],
       rows,
-      totals: { batches: rows.length, totalValue: minorToNumber(sellableLayers.reduce((sum, l) => sum + l.valuationMinor, 0n)) },
+      totals: { batches: rows.length, totalValue: minorToNumber(outsideQuarantine.reduce((sum, l) => sum + l.valuationMinor, 0n)) },
     };
   }
 
-  const rows = sellableLayers.map((l) => {
+  const rows = outsideQuarantine.map((l) => {
     const prod = prodById.get(l.productId);
 
     return {
       code: prod?.code ?? '-', product: prod?.name ?? 'Item', warehouse: whById.get(l.warehouseId)?.name ?? 'Main',
-      source: l.sourceType, date: l.layerDate, qty: l.qtyAsOf,
+      source: isCarryingAmount(l) ? carryingAmountLabel : l.sourceType, date: l.layerDate, qty: l.qtyAsOf,
       unitCost: minorToNumber(l.unitTotalMinor), valuation: minorToNumber(l.valuationMinor),
     };
   });
@@ -185,6 +197,6 @@ export async function runInventoryVariantTx(
       { key: 'unitCost', label: 'Unit Cost', type: 'number' }, { key: 'valuation', label: 'Valuation', type: 'number' },
     ],
     rows,
-    totals: { layers: rows.length, totalValue: minorToNumber(sellableLayers.reduce((sum, l) => sum + l.valuationMinor, 0n)) },
+    totals: { layers: rows.length, totalValue: minorToNumber(outsideQuarantine.reduce((sum, l) => sum + l.valuationMinor, 0n)) },
   };
 }
