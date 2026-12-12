@@ -149,6 +149,7 @@ const WRITE_ROUTE_RULES: readonly RoutePermRule[] = [
   r('POST', '^/api/platform/(plan|addons)$', ['saas_billing', 'modify']),
   r('POST', '^/api/platform/integrations$', ['api_keys', 'add'], ['shopify_sync', 'modify']),
   r('POST', '^/api/platform/import$', ['data_migration', 'import']),
+  r('POST', '^/api/platform/messaging/(preferences|entries|terms)$', ['saas_billing', 'modify']),
   r('POST', '^/api/platform/messages$', ['whatsapp_reminders', 'add']),
 ];
 

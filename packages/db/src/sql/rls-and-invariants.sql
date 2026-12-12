@@ -1753,6 +1753,60 @@ CREATE TRIGGER trg_audit_logs_immutable
   BEFORE UPDATE OR DELETE ON audit_logs
   FOR EACH ROW EXECUTE FUNCTION prevent_audit_log_mutation();
 
+DROP TRIGGER IF EXISTS trg_message_tariffs_immutable ON message_tariffs;
+CREATE TRIGGER trg_message_tariffs_immutable
+  BEFORE UPDATE OR DELETE ON message_tariffs
+  FOR EACH ROW EXECUTE FUNCTION prevent_audit_log_mutation();
+
+DROP TRIGGER IF EXISTS trg_message_outcomes_immutable ON message_outcomes;
+CREATE TRIGGER trg_message_outcomes_immutable
+  BEFORE UPDATE OR DELETE ON message_outcomes
+  FOR EACH ROW EXECUTE FUNCTION prevent_audit_log_mutation();
+
+ALTER TABLE message_outcomes DROP CONSTRAINT IF EXISTS fk_message_org_hold;
+ALTER TABLE message_outcomes ADD CONSTRAINT fk_message_org_hold
+  FOREIGN KEY (organization_id, credit_id, kind)
+  REFERENCES message_credits (organization_id, id, kind);
+
+ALTER TABLE message_outcomes DROP CONSTRAINT IF EXISTS chk_message_resolution;
+ALTER TABLE message_outcomes ADD CONSTRAINT chk_message_resolution
+  CHECK (kind = 'hold' AND outcome IN ('delivered', 'failed'));
+
+DROP TRIGGER IF EXISTS trg_message_credits_immutable ON message_credits;
+CREATE TRIGGER trg_message_credits_immutable
+  BEFORE UPDATE OR DELETE ON message_credits
+  FOR EACH ROW EXECUTE FUNCTION prevent_audit_log_mutation();
+
+ALTER TABLE message_balances DROP CONSTRAINT IF EXISTS chk_message_balance;
+ALTER TABLE message_balances ADD CONSTRAINT chk_message_balance CHECK (
+  channel IN ('sms', 'whatsapp') AND units BETWEEN 0 AND 1000000000
+);
+
+ALTER TABLE message_credits DROP CONSTRAINT IF EXISTS fk_message_org_tariff;
+ALTER TABLE message_credits ADD CONSTRAINT fk_message_org_tariff
+  FOREIGN KEY (organization_id, channel, terms_version)
+  REFERENCES message_tariffs (organization_id, channel, version);
+
+ALTER TABLE message_credits DROP CONSTRAINT IF EXISTS chk_message_evidence;
+ALTER TABLE message_credits ADD CONSTRAINT chk_message_evidence CHECK (
+  channel IN ('sms', 'whatsapp') AND amount_minor >= 0 AND units > 0 AND postpaid >= 0
+  AND (terms_version IS NOT NULL OR (route IS NOT DISTINCT FROM 'personal'))
+  AND (allowance_month IS NOT NULL) = (kind = 'allowance')
+  AND (route IS NOT NULL) = (kind = 'hold')
+  AND (pack IS NOT NULL) = (kind = 'prepaid')
+  AND (expires_on IS NOT NULL) = (credits > 0)
+  AND CASE
+    WHEN kind IN ('allowance', 'prepaid', 'promotion', 'adjustment')
+      THEN credits = units AND postpaid = 0 AND expires_on > date
+    WHEN kind = 'debit' THEN credits = -units AND amount_minor = 0 AND postpaid = 0
+    WHEN kind = 'hold' AND route = 'personal'
+      THEN channel = 'sms' AND credits = 0 AND postpaid = 0 AND amount_minor = 0
+    WHEN kind = 'hold' AND ((route = 'whatsapp' AND channel = 'whatsapp') OR (route = 'managed' AND channel = 'sms'))
+      THEN units = postpaid - credits AND credits <= 0
+    ELSE FALSE
+  END
+);
+
 CREATE INDEX IF NOT EXISTS idx_customers_live_khata_token
   ON customers (live_khata_token)
   WHERE live_khata_token IS NOT NULL;
@@ -2041,6 +2095,7 @@ DECLARE
   tbl TEXT;
   tenant_tables TEXT[] := ARRAY[
     'org_subscriptions', 'org_addons',
+    'messaging_profiles', 'message_tariffs', 'message_credits', 'message_balances', 'message_outcomes',
     'branches', 'roles', 'role_permissions', 'org_member_policies', 'api_keys',
     'account_sections', 'accounts', 'document_sequences', 'journal_entries', 'journal_lines',
     'account_month_epochs', 'account_month_snapshot_manifests', 'account_monthly_snapshots',

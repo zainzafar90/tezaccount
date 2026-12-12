@@ -19,5 +19,6 @@ export * from './warehouses-pos.schema';
 export * from './manufacturing-assets.schema';
 export * from './projects-workforce-recurring.schema';
 export * from './sales-pipeline-integrations.schema';
+export * from './messaging.schema';
 export * from './price-lists-settings.schema';
 export * from './gl-snapshots.schema';

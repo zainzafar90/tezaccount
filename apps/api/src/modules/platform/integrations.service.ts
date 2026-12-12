@@ -3,7 +3,6 @@ import {
   auditLogs,
   customers,
   integrationConfigs,
-  outboundMessages,
   portalPaymentNotifications,
   salesInvoices,
   withTenantTx,
@@ -27,6 +26,12 @@ export async function configureIntegration(
     actorId?: string;
   }
 ) {
+  const disabled = ['sms', 'whatsapp', 'email_smtp'].includes(params.provider);
+
+  if (disabled && (params.enabled || params.webhookSecret || Object.keys(params.config).length)) {
+    throw new DomainError('Message delivery is disabled', 409, 'DELIVERY_DISABLED');
+  }
+
   return withTenantTx(db, params.organizationId, async (tx) => {
     const encryptedSecret = params.webhookSecret ? encryptWebhookSecret(params.webhookSecret) : null;
     const status = params.enabled ? 'connected' : 'disabled';
@@ -74,48 +79,6 @@ export async function configureIntegration(
     });
 
     return { provider: params.provider, enabled: params.enabled, status };
-  });
-}
-
-export async function queueOutboundMessage(
-  db: TezAccountDb,
-  params: {
-    organizationId: string;
-    channel: 'whatsapp' | 'email' | 'sms';
-    recipient: string;
-    subject?: string;
-    body: string;
-    entityType?: string;
-    entityId?: string;
-    actorId?: string;
-  }
-) {
-  return withTenantTx(db, params.organizationId, async (tx) => {
-    const [msg] = await tx
-      .insert(outboundMessages)
-      .values({
-        organizationId: params.organizationId,
-        channel: params.channel,
-        recipient: params.recipient,
-        subject: params.subject ?? null,
-        body: params.body,
-        entityType: params.entityType ?? null,
-        entityId: params.entityId ?? null,
-        status: 'sent',
-        sentAt: new Date(),
-      })
-      .returning();
-
-    await tx.insert(auditLogs).values({
-      organizationId: params.organizationId,
-      actorId: params.actorId,
-      eventType: 'notify',
-      entityType: 'outbound_message',
-      entityId: msg?.id,
-      diffJson: { channel: params.channel, recipient: params.recipient },
-    });
-
-    return { id: msg?.id ?? '', channel: params.channel, recipient: params.recipient, status: msg?.status ?? 'sent' };
   });
 }
 

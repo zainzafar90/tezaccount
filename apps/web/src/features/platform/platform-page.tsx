@@ -12,6 +12,7 @@ import { SectionHeader } from '../../components/ui/section-header';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
 import { hasSessionPermission } from '../auth/auth.api';
 import { useSessionQuery } from '../auth/auth.queries';
+import { MessagingDrawer } from './messaging-drawer';
 import { SmsLog } from './sms-log';
 import { ShopifyOrders } from './shopify-orders';
 import { IntegrationDrawer } from './integration-drawer';
@@ -34,10 +35,11 @@ export function PlatformPage() {
   const { t } = useTranslation('platform');
   const query = usePlatformOverview();
   const { data: session } = useSessionQuery();
+  const canConfigure = session?.actorRole === 'owner' && session.isOrgAdmin !== false;
   const canReadSms = hasSessionPermission(session, 'whatsapp_reminders', 'view');
   const canReadOrders = (session?.actorRole === 'owner' || session?.actorRole === 'manager')
     && hasSessionPermission(session, 'shopify_sync', 'view') && hasSessionPermission(session, 'sales_orders', 'view');
-  const [drawer, setDrawer] = useState<'none' | 'import' | 'integration' | 'sms' | 'shopify'>('none');
+  const [drawer, setDrawer] = useState<'none' | 'import' | 'integration' | 'messaging' | 'sms' | 'shopify'>('none');
   const muts = usePlatformMutations(
     (msg, keepOpen) => {
       toast.success(msg);
@@ -69,6 +71,11 @@ export function PlatformPage() {
             {canReadOrders && (
               <Button size="xs" variant="outline" onClick={() => setDrawer('shopify')}>
                 <ShoppingBag className="size-3.5" /> {t('website.orders')}
+              </Button>
+            )}
+            {canConfigure && (
+              <Button size="xs" variant="outline" onClick={() => setDrawer('messaging')}>
+                {t('messaging.title')}
               </Button>
             )}
             {canReadSms && (
@@ -146,6 +153,7 @@ export function PlatformPage() {
 
       <PlatformOverviewCards data={d} currencyPrefix={currencyPrefix} onOpenShopify={canReadOrders ? () => setDrawer('shopify') : undefined} />
       {canReadOrders && drawer === 'shopify' && <ShopifyOrders onClose={() => setDrawer('none')} />}
+      {canConfigure && drawer === 'messaging' && <MessagingDrawer onClose={() => setDrawer('none')} />}
       {canReadSms && drawer === 'sms' && <SmsLog onClose={() => setDrawer('none')} />}
 
       <SheetDialog isOpen={drawer === 'import'} onClose={() => setDrawer('none')} title={t('dialogs.import')}>
@@ -158,9 +166,8 @@ export function PlatformPage() {
 
       <SheetDialog isOpen={drawer === 'integration'} onClose={() => setDrawer('none')} title={t('dialogs.integration')}>
         <IntegrationDrawer
-          isSubmitting={muts.saveIntegration.isPending || muts.sendMessage.isPending}
+          isSubmitting={muts.saveIntegration.isPending}
           onSaveIntegration={(p) => muts.saveIntegration.mutate(p)}
-          onSendMessage={(p) => muts.sendMessage.mutate(p)}
         />
       </SheetDialog>
     </div>

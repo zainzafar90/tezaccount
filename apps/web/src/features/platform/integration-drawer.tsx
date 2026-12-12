@@ -9,10 +9,9 @@ import { useShopifyStockAccess } from '../inventory/use-shopify-stock-access';
 export interface IntegrationDrawerProps {
   isSubmitting: boolean;
   onSaveIntegration: (payload: Record<string, unknown>) => void;
-  onSendMessage: (payload: Record<string, unknown>) => void;
 }
 
-export function IntegrationDrawer({ isSubmitting, onSaveIntegration, onSendMessage }: IntegrationDrawerProps) {
+export function IntegrationDrawer({ isSubmitting, onSaveIntegration }: IntegrationDrawerProps) {
   const { t } = useTranslation('platform');
   const canCompare = useShopifyStockAccess();
   const [mode, setMode] = useState<'integration' | 'message'>('integration');
@@ -20,8 +19,9 @@ export function IntegrationDrawer({ isSubmitting, onSaveIntegration, onSendMessa
   const [displayName, setDisplayName] = useState('Shopify Storefront');
   const [webhookSecret, setWebhookSecret] = useState('');
   const [channel, setChannel] = useState<'whatsapp' | 'email' | 'sms'>('whatsapp');
-  const [recipient, setRecipient] = useState('+923001234567');
+  const [preview, setPreview] = useState(false);
   const [body, setBody] = useState(() => t('integration.defaultMessage'));
+  const offline = ['whatsapp', 'sms', 'email_smtp'].includes(provider);
 
   return (
     <div className="space-y-4">
@@ -48,6 +48,7 @@ export function IntegrationDrawer({ isSubmitting, onSaveIntegration, onSendMessa
               value={provider}
               onChange={(val) => {
                 setProvider(val);
+                setWebhookSecret('');
                 setDisplayName(`${val.replace('_', ' ').toUpperCase()} Connector`);
               }}
               options={[
@@ -59,6 +60,8 @@ export function IntegrationDrawer({ isSubmitting, onSaveIntegration, onSendMessa
               ]}
             />
           </div>
+          {offline && <p className="text-sm">{t('messaging.notice')}</p>}
+          <fieldset className="space-y-3" disabled={offline}>
           <div>
             <label className="text-xs font-medium text-zinc-600 dark:text-zinc-300">{t('integration.displayName')}</label>
             <Input value={displayName} onChange={(e) => setDisplayName(e.target.value)} className="mt-1" />
@@ -83,6 +86,7 @@ export function IntegrationDrawer({ isSubmitting, onSaveIntegration, onSendMessa
           >
             {t('integration.saveEnable')}
           </Button>
+          </fieldset>
         </div>
       ) : (
         <div className="space-y-3">
@@ -98,13 +102,10 @@ export function IntegrationDrawer({ isSubmitting, onSaveIntegration, onSendMessa
               ]}
             />
           </div>
-          <div>
-            <label className="text-xs font-medium text-zinc-600 dark:text-zinc-300">{t('integration.recipient')}</label>
-            <Input dir="ltr" value={recipient} onChange={(e) => setRecipient(e.target.value)} className="mt-1" />
-          </div>
+          <p className="text-sm">{t('messaging.notice')}</p>
           <div>
             <label className="text-xs font-medium text-zinc-600 dark:text-zinc-300">{t('integration.message')}</label>
-            <textarea
+            <textarea aria-label={t('integration.message')}
               rows={3}
               value={body}
               onChange={(e) => setBody(e.target.value)}
@@ -115,10 +116,12 @@ export function IntegrationDrawer({ isSubmitting, onSaveIntegration, onSendMessa
             variant="primary"
             disabled={isSubmitting}
             className="w-full"
-            onClick={() => onSendMessage({ channel, recipient, body })}
+            onClick={() => setPreview(!preview)}
+            aria-expanded={preview}
           >
             {t('integration.dispatch')}
           </Button>
+          {preview && <p dir="auto" className="whitespace-pre-wrap break-words rounded-lg bg-zinc-500/10 p-4 text-sm">{body}</p>}
         </div>
       )}
     </div>

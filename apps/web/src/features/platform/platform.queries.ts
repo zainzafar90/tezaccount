@@ -4,7 +4,6 @@ import { invalidateLedgerQueries, queryKeys } from '../../app/query-keys';
 import {
   configureIntegrationApi,
   fetchPlatformOverview,
-  queueMessageApi,
   runOctalImportApi,
   toggleAddonApi,
   updatePlanApi,
@@ -52,14 +51,6 @@ export function usePlatformMutations(
       onSuccess: () => {
         refresh();
         onDone(t('toast.integrationSaved'));
-      },
-      onError: (e: Error) => onErr(apiErrorMessage(e)),
-    }),
-    sendMessage: useMutation({
-      mutationFn: queueMessageApi,
-      onSuccess: () => {
-        refresh();
-        onDone(t('toast.messageSent'));
       },
       onError: (e: Error) => onErr(apiErrorMessage(e)),
     }),

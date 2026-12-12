@@ -42,6 +42,7 @@ const contexts = {
   fxReviewMachine: combinations(['independent', 'current', 'reason']),
   pdcMachine: [{ clearedSettlementId: 'example' }, {}],
   lcMachine: combinations(['hasSettlementJournal']),
+  messageCreditMachine: [undefined],
   fixedAssetMachine: [{ remainingDepreciableMinor: 1n }, { remainingDepreciableMinor: 0n }],
 };
 

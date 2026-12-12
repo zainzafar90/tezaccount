@@ -10,4 +10,5 @@ export * from './fx-review.machine.js';
 export * from './pdc.machine.js';
 export * from './claim.machine.js';
 export * from './lc.machine.js';
+export * from './message-credit.machine.js';
 export * from './fixed-asset.machine.js';

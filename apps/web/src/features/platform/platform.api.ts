@@ -25,10 +25,6 @@ export function configureIntegrationApi(payload: Record<string, unknown>) {
   return requestJson('/api/platform/integrations', { method: 'POST', body: JSON.stringify(payload) });
 }
 
-export function queueMessageApi(payload: Record<string, unknown>) {
-  return requestJson('/api/platform/messages', { method: 'POST', body: JSON.stringify(payload) });
-}
-
 export interface ImportBatchResult {
   totalRows: number;
   importedRows: number;

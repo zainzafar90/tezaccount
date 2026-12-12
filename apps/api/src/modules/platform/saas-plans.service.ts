@@ -99,7 +99,7 @@ export async function getPlatformOverview(db: TezAccountDb, organizationId: stri
   });
 }
 
-function verifyBillingAdminToken(provided: string | undefined, expected: string | null): boolean {
+export function verifyBillingAdminToken(provided: string | undefined, expected: string | null): boolean {
   if (!provided || !expected) {
     return false;
   }

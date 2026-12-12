@@ -8,16 +8,16 @@ import {
   toggleOrgAddonSchema,
   updateOrgPlanSchema,
 } from '@tezaccount/shared';
-import { NotFoundError } from '../../infra/errors.js';
+import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { requireOrgAdmin, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { getPublicKhataByToken } from '../khata/public-khata.query.js';
 import { serializeSafeCsv } from '../reports/ooxml-xlsx.js';
 import {
   configureIntegration,
   ingestShopifyWebhookOrder,
-  queueOutboundMessage,
   submitPublicPortalPaymentProof,
 } from './integrations.service.js';
+import { createMessageCenterRoutes } from './message-center.routes.js';
 import { createSmsLogRoutes } from './sms-log.routes.js';
 import { createShopifyOrderRoutes } from './shopify-orders.routes.js';
 import { runOctalDataImport } from './octal-importer.service.js';
@@ -96,13 +96,10 @@ export function createPlatformRoutes(db: TezAccountDb, adminDb: TezAccountDb) {
     createRoute({
       method: 'post', path: '/api/platform/messages', tags: ['Platform & SaaS'],
       request: { body: { content: { 'application/json': { schema: queueOutboundMessageSchema } } } },
-      responses: { 201: { description: 'Queued outbound WhatsApp/Email/SMS notification' } },
+      responses: { 409: { description: 'Outbound delivery is disabled' } },
     }),
-    async (c) => {
-      const body = c.req.valid('json');
-      const data = await queueOutboundMessage(db, { ...body, organizationId: c.get('organizationId'), actorId: c.get('actorId') });
-
-      return c.json({ ok: true, message: data }, 201);
+    async () => {
+      throw new DomainError('Message delivery is disabled', 409, 'DELIVERY_DISABLED');
     }
   );
 
@@ -214,6 +211,7 @@ export function createPlatformRoutes(db: TezAccountDb, adminDb: TezAccountDb) {
     }
   );
 
+  router.route('/', createMessageCenterRoutes(db));
   router.route('/', createSmsLogRoutes(db));
 
   return router.route('/', createShopifyOrderRoutes(db));
