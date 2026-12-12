@@ -114,6 +114,42 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Owner-bound Organization review', ()
     expect((await owner.select(start)).status).toBe(200);
   });
 
+  it('restricts isolated demos to owner-managed review markers and keeps primary writes locked', async () => {
+    const start = await organization();
+    const target = await organization();
+    const owner = await actor(start, target);
+    const other = await actor(start, target);
+    const match = eq(organizations.id, target);
+    const change = (fields: Partial<typeof organizations.$inferInsert>) => admin.update(organizations).set(fields).where(match);
+    const invalid = { cause: { code: '23514' } };
+    const locked = { cause: { code: 'P5501' } };
+
+    expect(await owner.current()).not.toHaveProperty('organization.isolatedDemo');
+    await expect(change({ isolatedDemo: true })).rejects.toMatchObject(invalid);
+    await hold(target);
+    await expect(change({ isolatedDemo: true })).rejects.toMatchObject(invalid);
+    await hold(target, owner.userId);
+    await expect(change({ isolatedDemo: true, name: 'Mixed change' })).rejects.toMatchObject(locked);
+    await expect(withTenantTx(db, target, tx => tx.update(organizations).set({ isolatedDemo: true }).where(match)))
+      .rejects.toMatchObject(locked);
+    await change({ isolatedDemo: true });
+
+    expect((await other.list()).organizations.map(row => row.id)).toEqual([start]);
+    expect((await other.select(target)).status).toBe(403);
+    expect((await owner.select(target)).status).toBe(200);
+
+    const demo = await owner.current();
+
+    expect(demo).toMatchObject({ organization: { id: target, isolatedDemo: true }, isOrgAdmin: true });
+    expect(demo).not.toHaveProperty('organization.reviewAsOf');
+    expect(demo).not.toHaveProperty('organization.reviewOwnerId');
+    await expect(change({ reviewOwnerId: null, reviewAsOf: null, migrationHold: false })).rejects.toMatchObject(invalid);
+    await expect(change({ name: 'Locked primary' })).rejects.toMatchObject(locked);
+    await change({ isolatedDemo: false });
+    expect(await owner.current()).toMatchObject({ organization: { reviewAsOf: today } });
+    expect(await owner.current()).not.toHaveProperty('organization.isolatedDemo');
+  });
+
   it('refuses inactive and non-admin reviewers, including fallback and stale memberships', async () => {
     const start = await organization();
     const target = await organization();

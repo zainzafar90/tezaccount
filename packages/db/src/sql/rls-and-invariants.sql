@@ -2409,11 +2409,12 @@ FOR EACH ROW EXECUTE FUNCTION guard_fx_review_decision();
 ALTER TABLE public.organizations
   ADD COLUMN IF NOT EXISTS migration_hold boolean NOT NULL DEFAULT false,
   ADD COLUMN IF NOT EXISTS review_as_of date,
-  ADD COLUMN IF NOT EXISTS review_owner_id uuid;
+  ADD COLUMN IF NOT EXISTS review_owner_id uuid,
+  ADD COLUMN IF NOT EXISTS isolated_demo boolean NOT NULL DEFAULT false;
 ALTER TABLE public.organizations
   DROP CONSTRAINT IF EXISTS chk_organization_review,
   ADD CONSTRAINT chk_organization_review CHECK (
-    (review_as_of IS NULL AND review_owner_id IS NULL) OR
+    (review_as_of IS NULL AND review_owner_id IS NULL AND NOT isolated_demo) OR
     (migration_hold AND review_as_of IS NOT NULL AND review_owner_id IS NOT NULL)
   );
 
@@ -2428,11 +2429,11 @@ $$;
 CREATE OR REPLACE FUNCTION public.guard_organization_migration_hold()
 RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog AS $$
 BEGIN
-  IF TG_OP = 'UPDATE' AND (NEW.migration_hold, NEW.review_as_of, NEW.review_owner_id)
-    IS DISTINCT FROM (OLD.migration_hold, OLD.review_as_of, OLD.review_owner_id) THEN
+  IF TG_OP = 'UPDATE' AND (NEW.migration_hold, NEW.review_as_of, NEW.review_owner_id, NEW.isolated_demo)
+    IS DISTINCT FROM (OLD.migration_hold, OLD.review_as_of, OLD.review_owner_id, OLD.isolated_demo) THEN
     IF current_user = (SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname = current_database())
-       AND to_jsonb(NEW) - ARRAY['migration_hold','review_as_of','review_owner_id'] =
-           to_jsonb(OLD) - ARRAY['migration_hold','review_as_of','review_owner_id'] THEN
+       AND to_jsonb(NEW) - ARRAY['migration_hold','review_as_of','review_owner_id','isolated_demo'] =
+           to_jsonb(OLD) - ARRAY['migration_hold','review_as_of','review_owner_id','isolated_demo'] THEN
       RETURN NEW;
     END IF;
     RAISE EXCEPTION 'Only the database owner may change the migration hold alone' USING ERRCODE = 'P5501';

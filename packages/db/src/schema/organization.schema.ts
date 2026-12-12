@@ -30,6 +30,7 @@ export const organizations = pgTable(
     migrationHold: boolean('migration_hold').notNull().default(false),
     reviewAsOf: date('review_as_of'),
     reviewOwnerId: uuid('review_owner_id'),
+    isolatedDemo: boolean('isolated_demo').notNull().default(false),
     fiscalMode: varchar('fiscal_mode', { length: 20 }).notNull().default('off'),
     fbrPosId: varchar('fbr_pos_id', { length: 64 }),
     businessUnitLabel: varchar('business_unit_label', { length: 60 }).notNull().default('Business Unit'),
