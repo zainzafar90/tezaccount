@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   bigint,
+  boolean,
   index,
   integer,
   jsonb,
@@ -71,7 +72,8 @@ export const salesInvoices = pgTable(
     priceListId: uuid('price_list_id'),
     salespersonId: uuid('salesperson_id').references(() => employees.id),
     invoiceDate: varchar('invoice_date', { length: 10 }).notNull(),
-    dueDate: varchar('due_date', { length: 10 }).notNull(),
+    dueDate: varchar('due_date', { length: 10 }),
+    importedMissingDue: boolean('imported_missing_due').notNull().default(false),
     currencyCode: varchar('currency_code', { length: 3 }).notNull().default('PKR'),
     exchangeRate: numeric('exchange_rate', { precision: 18, scale: 8 }).notNull().default('1.00000000'),
     subtotalMinor: bigint('subtotal_minor', { mode: 'bigint' }).notNull(),
@@ -139,6 +141,7 @@ export const salesInvoiceLines = pgTable(
     commissionTaxBasis: varchar('commission_tax_basis', { length: 16 }),
     commissionBasisMinor: bigint('commission_basis_minor', { mode: 'bigint' }),
     commissionMinor: bigint('commission_minor', { mode: 'bigint' }),
+    historicalRef: text('historical_ref'),
     soldProductCode: varchar('sold_product_code', { length: 64 }),
     soldProductName: varchar('sold_product_name', { length: 255 }),
     discountBps: integer('discount_bps').notNull().default(0),
@@ -170,9 +173,8 @@ export const salesReceipts = pgTable(
       .notNull()
       .references(() => customers.id),
     receiptDate: varchar('receipt_date', { length: 10 }).notNull(),
-    bankAccountId: uuid('bank_account_id')
-      .notNull()
-      .references(() => accounts.id),
+    bankAccountId: uuid('bank_account_id').references(() => accounts.id),
+    importedNoCash: boolean('imported_no_cash').notNull().default(false),
     paymentMode: varchar('payment_mode', { length: 24 }).notNull().default('cash'),
     allocationMode: varchar('allocation_mode', { length: 32 }).notNull().default('pro_rata'),
     cashAmountMinor: bigint('cash_amount_minor', { mode: 'bigint' }).notNull(),

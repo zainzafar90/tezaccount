@@ -54,7 +54,7 @@ export interface InvoiceView {
   id: string;
   invoiceNumber: string;
   invoiceDate: string;
-  dueDate: string;
+  dueDate: string | null;
   reference?: string;
   total: number;
   paid: number;

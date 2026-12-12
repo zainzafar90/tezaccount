@@ -30,7 +30,9 @@ export async function getSalesReceiptDetail(db: TezAccountDb, organizationId: st
 
       const [[cust], [bank], allocRows, jLines] = await Promise.all([
         tx.select().from(customers).where(and(eq(customers.id, rcp.customerId), eq(customers.organizationId, organizationId))).limit(1),
-        tx.select({ code: accounts.code, name: accounts.name }).from(accounts).where(and(eq(accounts.id, rcp.bankAccountId), eq(accounts.organizationId, organizationId))).limit(1),
+        rcp.bankAccountId
+          ? tx.select({ code: accounts.code, name: accounts.name }).from(accounts).where(and(eq(accounts.id, rcp.bankAccountId), eq(accounts.organizationId, organizationId))).limit(1)
+          : Promise.resolve([]),
         tx.select().from(receiptUnitAllocations).where(
           and(eq(receiptUnitAllocations.organizationId, organizationId), eq(receiptUnitAllocations.settlementType, 'SR'), eq(receiptUnitAllocations.settlementId, rcp.id)),
         ),
@@ -58,7 +60,7 @@ export async function getSalesReceiptDetail(db: TezAccountDb, organizationId: st
         receipt: {
           id: rcp.id, voucherNo: rcp.voucherNo, docType: rcp.docType, receiptDate: rcp.receiptDate,
           paymentMode: rcp.paymentMode, allocationMode: rcp.allocationMode,
-          bankCode: bank?.code ?? '', bankName: bank?.name ?? 'Cash',
+          bankCode: bank?.code ?? '', bankName: bank?.name ?? '—',
           cashAmount: minorToNumber(rcp.cashAmountMinor), whtAmount: minorToNumber(rcp.whtAmountMinor),
           totalSettled: minorToNumber(rcp.totalSettledMinor), unallocated: minorToNumber(rcp.unallocatedMinor),
           reference: rcp.reference ?? '', notes: rcp.notes ?? '',

@@ -23,6 +23,7 @@ const BUCKET_KEYS: Record<string, ParseKeys<'dashboard'>> = {
   d15_21: 'aging.buckets.d15_21',
   d22_28: 'aging.buckets.d22_28',
   older: 'aging.buckets.older',
+  undated: 'aging.buckets.undated',
 };
 
 const BUCKET_BAR_CLASSES = [
@@ -33,6 +34,7 @@ const BUCKET_BAR_CLASSES = [
   'bg-orange-500 dark:bg-orange-400',
   'bg-orange-600 dark:bg-orange-500',
   'bg-rose-600 dark:bg-rose-500',
+  'bg-slate-500 dark:bg-slate-400',
 ];
 
 export function DashboardAgingRing({

@@ -84,7 +84,7 @@ export async function listSalesReceiptsRegister(
           id: r.id, voucherNo: r.voucherNo, docType: r.docType, status: r.status, receiptDate: r.receiptDate,
           customerId: r.customerId, customerName,
           customerPhone: customerPhone ?? '', customerAccountNo,
-          bankName: bankById.get(r.bankAccountId) ?? 'Cash', paymentMode: r.paymentMode, allocationMode: r.allocationMode,
+          bankName: bankById.get(r.bankAccountId ?? '') ?? '—', paymentMode: r.paymentMode, allocationMode: r.allocationMode,
           cashAmount: minorToNumber(r.cashAmountMinor), whtAmount: minorToNumber(r.whtAmountMinor),
           totalSettled: minorToNumber(r.totalSettledMinor), unallocated: minorToNumber(r.unallocatedMinor),
           reference: r.reference ?? '', notes: r.notes ?? '', allocatedInvoices: invsByReceipt.get(r.id) ?? [],

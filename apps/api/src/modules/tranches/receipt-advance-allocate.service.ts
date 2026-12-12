@@ -70,7 +70,7 @@ export async function allocateReceiptAdvance(
           throw new DomainError('Allocation date cannot precede original receipt date', 400, 'INVALID_ALLOCATION_DATE');
         }
 
-        if (receipt.unallocatedMinor <= 0n) {
+        if (receipt.unallocatedMinor <= 0n || !receipt.bankAccountId) {
           throw new DomainError('Receipt has no remaining unallocated advance balance', 400, 'NO_UNALLOCATED_BALANCE');
         }
 

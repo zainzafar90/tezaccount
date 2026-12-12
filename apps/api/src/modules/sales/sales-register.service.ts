@@ -37,7 +37,7 @@ export interface SalesRegisterQueryOptions extends SalesInvoiceFilterOpts {
   slim?: boolean;
 }
 
-function calcDaysPastDue(todayIso: string, dueDate: string, docType: string, status: string, balanceDueMinor: bigint): number | null {
+function calcDaysPastDue(todayIso: string, dueDate: string | null, docType: string, status: string, balanceDueMinor: bigint): number | null {
   if (docType !== 'SI' || status === 'voided' || balanceDueMinor <= 0n || !dueDate) {
     return null;
   }

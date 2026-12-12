@@ -5,13 +5,13 @@ import { minorToNumber } from '@tezaccount/shared';
 import { computeDivisionCashCollectedMap } from '../tranches/division-cash.helper.js';
 
 export interface DashboardAgingResult {
-  buckets: { current: number; d1To30: number; d31To60: number; d61To90: number; d90Plus: number; total: number };
+  buckets: { undated: number; current: number; d1To30: number; d31To60: number; d61To90: number; d90Plus: number; total: number };
   chart: Array<{ key: string; label: string; count: number; amount: number }>;
   topParties: Array<{ partyId: string; name: string; openCount: number; balanceDue: number }>;
-  topDocs: Array<{ docNumber: string; partyName: string; dueDate: string; balanceDue: number }>;
+  topDocs: Array<{ docNumber: string; partyName: string; dueDate: string | null; balanceDue: number }>;
 }
 
-const ZERO_BUCKETS = { current: 0, d1To30: 0, d31To60: 0, d61To90: 0, d90Plus: 0, total: 0 };
+const ZERO_BUCKETS = { undated: 0, current: 0, d1To30: 0, d31To60: 0, d61To90: 0, d90Plus: 0, total: 0 };
 
 export async function queryDashboardStockSqlTx(tx: TezAccountTx, organizationId: string, today: string, branchId?: string) {
   const branchSql = branchId ? sql`AND w.branch_id = ${branchId}::uuid` : sql``;
@@ -107,6 +107,8 @@ export async function queryDashboardAgingAndTopSqlTx(
         COALESCE(SUM(bal) FILTER (WHERE days_past BETWEEN 61 AND 90), 0)::text AS d61_90,
         COALESCE(SUM(bal) FILTER (WHERE days_past > 90), 0)::text AS d90_plus,
         COALESCE(SUM(bal), 0)::text AS total,
+        COUNT(*) FILTER (WHERE days_past IS NULL)::int AS c_undated,
+        COALESCE(SUM(bal) FILTER (WHERE days_past IS NULL), 0)::text AS undated,
         COUNT(*) FILTER (WHERE days_past < 0)::int AS c_fut,
         COALESCE(SUM(bal) FILTER (WHERE days_past < 0), 0)::text AS a_fut,
         COUNT(*) FILTER (WHERE days_past = 0)::int AS c_cur,
@@ -160,7 +162,7 @@ export async function queryDashboardAgingAndTopSqlTx(
 
   return {
     buckets: a
-      ? { current: n('cur'), d1To30: n('d1_30'), d31To60: n('d31_60'), d61To90: n('d61_90'), d90Plus: n('d90_plus'), total: n('total') }
+      ? { undated: n('undated'), current: n('cur'), d1To30: n('d1_30'), d31To60: n('d31_60'), d61To90: n('d61_90'), d90Plus: n('d90_plus'), total: n('total') }
       : ZERO_BUCKETS,
     chart: [
       { key: 'future', label: 'Not Yet Due', count: c('c_fut'), amount: n('a_fut') },
@@ -170,11 +172,12 @@ export async function queryDashboardAgingAndTopSqlTx(
       { key: 'd15_21', label: '15–21 Days', count: c('c_15_21'), amount: n('a_15_21') },
       { key: 'd22_28', label: '22–28 Days', count: c('c_22_28'), amount: n('a_22_28') },
       { key: 'older', label: 'Older (>28d)', count: c('c_old'), amount: n('a_old') },
+      ...(c('c_undated') ? [{ key: 'undated', label: 'No Due Date', count: c('c_undated'), amount: n('undated') }] : []),
     ],
     topParties: (topPartiesRes.rows as Array<{ party_id: string; name: string; open_count: number; bal: string }>).map((r) => ({
       partyId: r.party_id, name: r.name, openCount: r.open_count, balanceDue: minorToNumber(BigInt(r.bal)),
     })),
-    topDocs: (topDocsRes.rows as Array<{ doc_number: string; party_name: string; due_date: string; bal: string }>).map((r) => ({
+    topDocs: (topDocsRes.rows as Array<{ doc_number: string; party_name: string; due_date: string | null; bal: string }>).map((r) => ({
       docNumber: r.doc_number, partyName: r.party_name, dueDate: r.due_date, balanceDue: minorToNumber(BigInt(r.bal)),
     })),
   };

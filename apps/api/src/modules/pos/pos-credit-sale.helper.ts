@@ -74,6 +74,10 @@ export interface BuildPosReceiptParams {
 export function buildPosReceiptDto(params: BuildPosReceiptParams): PosReceiptDto {
   const { invoice, insertedLines, prodById } = params;
 
+  if (!invoice.dueDate) {
+    throw new DomainError('POS Invoice requires a due date', 400, 'INVALID_DUE_DATE');
+  }
+
   return {
     invoiceId: invoice.id,
     invoiceNumber: invoice.invoiceNumber,

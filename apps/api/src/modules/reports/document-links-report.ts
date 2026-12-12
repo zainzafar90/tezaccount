@@ -13,7 +13,7 @@ interface Document {
   docType: string;
   date: string;
   reference: string | null;
-  dueDate: string;
+  dueDate: string | null;
   totalMinor: bigint;
   balanceDueMinor: bigint;
 }

@@ -34,7 +34,7 @@ export interface SalesPipelineOverview {
   quotes: SalesPipelineDoc[];
   orders: SalesPipelineDoc[];
   dispatches: Array<{ id: string; docNumber: string; docDate: string; customerName: string; status: string; notes: string | null }>;
-  invoices: Array<{ id: string; docType: string; invoiceNumber: string; customerName: string; invoiceDate: string; dueDate: string; total: number; balanceDue: number; status: string }>;
+  invoices: Array<{ id: string; docType: string; invoiceNumber: string; customerName: string; invoiceDate: string; dueDate: string | null; total: number; balanceDue: number; status: string }>;
   customers: Array<{ id: string; name: string; discountPct: number }>;
   products: Array<{ id: string; code: string; name: string; salePrice: number; businessUnitId: string | null }>;
   businessUnits: Array<{ id: string; code: string; name: string }>;

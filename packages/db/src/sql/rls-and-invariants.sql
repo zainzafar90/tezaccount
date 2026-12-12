@@ -157,6 +157,9 @@ BEGIN
 
   -- Posted headers are frozen; only posted -> reversed with a valid same-org linked reversal is permitted
   IF OLD.status = 'posted' THEN
+    IF OLD.source_entity_type = 'octal_history' THEN
+      RAISE EXCEPTION 'Posted historical Journals are immutable.' USING ERRCODE = '23514';
+    END IF;
     IF NEW.status <> 'reversed' THEN
       RAISE EXCEPTION 'Posted journal entry % is immutable; only transition to reversed is allowed.', OLD.id;
     END IF;
@@ -429,6 +432,125 @@ ALTER TABLE sales_invoices
   ADD CONSTRAINT chk_si_paid_zero_balance CHECK (
     balance_due_minor >= 0 AND (status <> 'paid' OR balance_due_minor = 0)
   );
+
+-- Missing values require explicit import evidence.
+ALTER TABLE sales_invoices
+  DROP CONSTRAINT IF EXISTS imported_due_check,
+  ADD CONSTRAINT imported_due_check CHECK (
+    (due_date IS NULL) = imported_missing_due AND
+    (NOT imported_missing_due OR (
+      doc_type IN ('SI', 'SC') AND journal_entry_id IS NOT NULL AND
+      fiscal_status = 'disabled' AND fbr_invoice_number IS NULL AND
+      fbr_qr_payload IS NULL AND fbr_submitted_at IS NULL AND fbr_error_json IS NULL
+    ))
+  );
+
+ALTER TABLE sales_receipts
+  DROP CONSTRAINT IF EXISTS imported_bank_check,
+  ADD CONSTRAINT imported_bank_check CHECK (
+    (bank_account_id IS NULL) = imported_no_cash AND
+    (NOT imported_no_cash OR (
+      doc_type = 'SR' AND status = 'posted' AND journal_entry_id IS NOT NULL AND
+      payment_mode = 'discount' AND total_settled_minor > 0 AND
+      cash_amount_minor = 0 AND wht_amount_minor = 0 AND unallocated_minor = 0
+    ))
+  );
+
+CREATE OR REPLACE FUNCTION matches_historical_sales_journal(
+  org uuid, journal uuid, entity uuid, kind text, num text, day text
+) RETURNS boolean LANGUAGE sql STABLE AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM journal_entries j
+    WHERE j.organization_id = org AND j.id = journal AND j.status = 'posted'
+      AND j.source_entity_type = 'octal_history' AND j.source_entity_id = entity
+      AND j.voucher_type = kind AND j.voucher_no = num AND j.entry_date = day
+      AND (kind <> 'SR' OR NOT EXISTS (
+        SELECT 1 FROM journal_lines l
+        JOIN accounts a ON a.organization_id = l.organization_id AND a.id = l.account_id
+        WHERE l.organization_id = org AND l.journal_entry_id = journal AND a.is_bank_or_cash
+      ))
+  );
+$$;
+
+-- Import posts the Journal after writing its document.
+CREATE OR REPLACE FUNCTION require_historical_sales_journal() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+  num text;
+  day text;
+BEGIN
+  IF TG_TABLE_NAME = 'sales_invoices' THEN
+    num := NEW.invoice_number;
+    day := NEW.invoice_date;
+  ELSE
+    num := NEW.voucher_no;
+    day := NEW.receipt_date;
+  END IF;
+  IF NOT matches_historical_sales_journal(NEW.organization_id, NEW.journal_entry_id, NEW.id, NEW.doc_type, num, day) THEN
+    RAISE EXCEPTION 'Historical sales document requires a matching posted Journal.' USING ERRCODE = '23514';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_imported_due_journal ON sales_invoices;
+CREATE CONSTRAINT TRIGGER trg_imported_due_journal
+AFTER INSERT OR UPDATE ON sales_invoices DEFERRABLE INITIALLY DEFERRED
+FOR EACH ROW WHEN (NEW.imported_missing_due) EXECUTE FUNCTION require_historical_sales_journal();
+
+DROP TRIGGER IF EXISTS trg_imported_discount_journal ON sales_receipts;
+CREATE CONSTRAINT TRIGGER trg_imported_discount_journal
+AFTER INSERT OR UPDATE ON sales_receipts DEFERRABLE INITIALLY DEFERRED
+FOR EACH ROW WHEN (NEW.imported_no_cash) EXECUTE FUNCTION require_historical_sales_journal();
+
+CREATE OR REPLACE FUNCTION reject_historical_sales_reclassification() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  RAISE EXCEPTION 'Historical sales provenance cannot change.' USING ERRCODE = '23514';
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_imported_due_marker ON sales_invoices;
+CREATE TRIGGER trg_imported_due_marker BEFORE UPDATE ON sales_invoices
+FOR EACH ROW WHEN (NEW.imported_missing_due <> OLD.imported_missing_due)
+EXECUTE FUNCTION reject_historical_sales_reclassification();
+
+DROP TRIGGER IF EXISTS trg_imported_discount_marker ON sales_receipts;
+CREATE TRIGGER trg_imported_discount_marker BEFORE UPDATE ON sales_receipts
+FOR EACH ROW WHEN (NEW.imported_no_cash <> OLD.imported_no_cash)
+EXECUTE FUNCTION reject_historical_sales_reclassification();
+
+CREATE OR REPLACE FUNCTION reject_historical_fiscal_event() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF EXISTS (
+    SELECT FROM sales_invoices WHERE organization_id = NEW.organization_id
+      AND id = NEW.invoice_id AND imported_missing_due
+  ) THEN
+    RAISE EXCEPTION 'Historical Invoice cannot enter fiscal processing.' USING ERRCODE = '23514';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_imported_due_fiscal ON fiscal_outbox_events;
+CREATE TRIGGER trg_imported_due_fiscal BEFORE INSERT OR UPDATE OF organization_id, invoice_id ON fiscal_outbox_events
+FOR EACH ROW EXECUTE FUNCTION reject_historical_fiscal_event();
+
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT FROM sales_invoices i WHERE i.imported_missing_due AND NOT matches_historical_sales_journal(
+      i.organization_id, i.journal_entry_id, i.id, i.doc_type, i.invoice_number, i.invoice_date
+    )
+  ) OR EXISTS (
+    SELECT FROM sales_receipts r WHERE r.imported_no_cash AND NOT matches_historical_sales_journal(
+      r.organization_id, r.journal_entry_id, r.id, r.doc_type, r.voucher_no, r.receipt_date
+    )
+  ) OR EXISTS (
+    SELECT FROM fiscal_outbox_events e JOIN sales_invoices i ON e.invoice_id = i.id WHERE i.imported_missing_due
+  ) THEN
+    RAISE EXCEPTION 'Existing historical sales evidence is invalid.' USING ERRCODE = '23514';
+  END IF;
+END;
+$$;
 
 -- Idempotent backfill of opening_balance origin for legacy AR/AP opening documents
 WITH documents AS (

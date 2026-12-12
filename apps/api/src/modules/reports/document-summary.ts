@@ -10,7 +10,7 @@ interface Document {
   account: string;
   party: string;
   date: string;
-  dueDate: string;
+  dueDate: string | null;
   subtotalMinor: bigint;
   taxMinor: bigint;
   totalMinor: bigint;

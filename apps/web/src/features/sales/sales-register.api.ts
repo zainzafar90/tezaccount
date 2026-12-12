@@ -13,7 +13,7 @@ export interface SalesRegisterInvoiceRow {
   customerName: string;
   customerAccountNo: string;
   invoiceDate: string;
-  dueDate: string;
+  dueDate: string | null;
   subtotal: number;
   discount: number;
   tax: number;
@@ -72,7 +72,7 @@ export interface SalesInvoiceDetailResponse {
     docType: string;
     invoiceNumber: string;
     invoiceDate: string;
-    dueDate: string;
+    dueDate: string | null;
     status: string;
     reference: string;
     notes: string;
