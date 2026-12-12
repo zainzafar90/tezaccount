@@ -62,8 +62,10 @@ export function ReportEngineRow({ engine, favouriteSet, onRunEngine, onToggleSta
               </button>
               <button
                 type="button"
+                disabled={!engine.entitled}
+                title={engine.entitled ? undefined : t('engineRow.requires', { plan: labels.planLabel(engine.planRequired) })}
                 onClick={() => onRunEngine(engine, preset)}
-                className="cursor-pointer py-0.5 pe-2 text-xs text-zinc-700 hover:text-zinc-950 dark:text-zinc-300 dark:hover:text-white"
+                className="cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 py-0.5 pe-2 text-xs text-zinc-700 hover:text-zinc-950 dark:text-zinc-300 dark:hover:text-white"
               >
                 {labels.presetLabel(engine.id, preset)}
               </button>

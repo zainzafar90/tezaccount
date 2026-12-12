@@ -4,7 +4,7 @@ import { PageSkeleton, type PageSkeletonVariant } from '../components/ui/page-sk
 import { PosPageSkeleton } from '../features/pos/pos-page-skeleton';
 import type { KhataOverviewResponse } from '../features/khata/khata.types';
 import type { AppSection, NavigateFn, NavParams } from './nav-items';
-import { ReviewNavigation, useReviewMode } from './review-mode';
+import { ReviewNavigation, useIsolatedDemo, useReviewMode } from './review-mode';
 import { LazyPages } from './section-loaders';
 
 const {
@@ -79,6 +79,7 @@ export function SectionRouter({
   onConsumeAction,
 }: SectionRouterProps) {
   const { t } = useTranslation('nav');
+  const demo = useIsolatedDemo();
   const review = useReviewMode();
   const navParams = review ? { ...params, action: undefined } : params;
   const bankingTab = BANKING_SECTION_TAB[activeSection];
@@ -89,6 +90,10 @@ export function SectionRouter({
   const skeleton = (label: string) => (activeSection === 'pos'
     ? <PosPageSkeleton label={label} />
     : <PageSkeleton variant={skeletonVariantFor(activeSection)} label={label} />);
+
+  if (demo && (activeSection === 'governance' || activeSection === 'workforce-recurring')) {
+    return <ReviewNavigation onNavigate={onNavigate} demo />;
+  }
 
   if (review && (activeSection === 'pos' || FORM_SECTIONS.has(activeSection))) {
     return <ReviewNavigation onNavigate={onNavigate} />;

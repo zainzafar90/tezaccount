@@ -49,10 +49,10 @@ export function WorkforceRecurringPage({ initialTab = 'employees' }: WorkforceRe
   const show = {
     employees: allowed('employees'),
     targets: allowed('sales_targets') || allowed('commissions'),
-    recurring: allowed('recurring_templates') || allowed('missed_recurrence'),
+    recurring: !session?.organization?.isolatedDemo && (allowed('recurring_templates') || allowed('missed_recurrence')),
   };
   const tabs = WORKFORCE_TAB_KEYS.filter(key => show[key]);
-  const tab = tabs.find(key => key === selected) ?? initialTab;
+  const tab = tabs.find(key => key === selected) ?? tabs[0] ?? initialTab;
   const wfQuery = useWorkforceOverview(show.employees || show.targets);
   const recQuery = useRecurringOverview(show.recurring);
   const { payCommission } = useWorkforceRecurringMutations();
@@ -64,6 +64,10 @@ export function WorkforceRecurringPage({ initialTab = 'employees' }: WorkforceRe
     targets: show.targets && allowed('sales_targets', 'add'),
     recurring: allowed('recurring_templates') && allowed('recurring_templates', 'add'),
   };
+
+  if (session && !tabs.length) {
+    return <p role="status" className="p-4 text-sm text-zinc-500">{t('noAccess')}</p>;
+  }
 
   if (active.isError) {
     return <QueryErrorState title={t('loadFailed')} error={active.error} onRetry={() => void active.refetch()} />;

@@ -48,15 +48,16 @@ export function ReportsFavouritesGrid({
         >
           <button
             type="button"
+            disabled={!item.engine.entitled}
             onClick={() => onRun(item.engine, item.preset)}
-            className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-start"
+            className="flex min-w-0 flex-1 cursor-pointer disabled:cursor-not-allowed items-center gap-3 text-start"
           >
             <span className="font-mono-num flex size-6 shrink-0 items-center justify-center rounded-md bg-zinc-100 text-xs font-semibold text-zinc-600 dark:bg-white/10 dark:text-zinc-300">
               {idx + 1}
             </span>
             <div className="min-w-0">
               <p className="truncate text-sm font-medium text-zinc-950 dark:text-white">{labels.presetLabel(item.engine.id, item.preset)}</p>
-              <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">{labels.engineName(item.engine)}</p>
+              <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">{item.engine.entitled ? labels.engineName(item.engine) : t('engineRow.requires', { plan: labels.planLabel(item.engine.planRequired) })}</p>
             </div>
           </button>
 
@@ -76,6 +77,7 @@ export function ReportsFavouritesGrid({
             </button>
             <button
               type="button"
+              disabled={!item.engine.entitled}
               onClick={() => onRun(item.engine, item.preset)}
               aria-label={t('favourites.run', { preset: labels.presetLabel(item.engine.id, item.preset) })}
               className="cursor-pointer rounded-md border border-zinc-950/10 p-1.5 text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 dark:border-white/10 dark:text-zinc-300 dark:hover:bg-white/10"

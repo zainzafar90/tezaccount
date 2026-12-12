@@ -8,6 +8,10 @@ import type { NavigateFn } from './nav-items';
 
 export const ActiveOrganization = createContext<SessionResponse['organization']>(null);
 
+export function useIsolatedDemo() {
+  return Boolean(useContext(ActiveOrganization)?.isolatedDemo);
+}
+
 export function useCanDeliver() {
   const org = useContext(ActiveOrganization);
 
@@ -38,13 +42,13 @@ export function ReviewBanner() {
   );
 }
 
-export function ReviewNavigation({ onNavigate }: { onNavigate: NavigateFn }) {
+export function ReviewNavigation({ onNavigate, demo = false }: { onNavigate: NavigateFn; demo?: boolean }) {
   const { t } = useTranslation('nav');
 
   return (
     <section className="mx-auto flex max-w-lg flex-col items-center gap-4 py-14 text-center">
       <ClipboardList aria-hidden className="size-9 text-zinc-500 dark:text-zinc-400" />
-      <h2 className="text-lg font-semibold text-zinc-950 dark:text-white">{t('review.unavailable')}</h2>
+      <h2 className="text-lg font-semibold text-zinc-950 dark:text-white">{demo ? t('review.demoUnavailable') : t('review.unavailable')}</h2>
       <div className="flex flex-wrap justify-center gap-2">
         <Button onClick={() => onNavigate('sales-invoices')}>{t('review.invoices')}</Button>
         <Button variant="outline" onClick={() => onNavigate('reports')}>{t('menus.reports')}</Button>

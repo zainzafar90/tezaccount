@@ -13,8 +13,9 @@
     "unpinned": "Favourites se hata diya"
   },
   "toolbar": {
+    "noMatch": "Koi report nahi mili. Talaash ya category badlein.",
     "favourites": "Favourites ({{count}})",
-    "general": "Aam Reports",
+    "general": "Tamam Reports",
     "analytical": "Tehleeli Reports",
     "searchPlaceholder": "Reports talaash karein (Customer Statement, Stock, Nafa aur Nuqsan)..."
   },

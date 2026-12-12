@@ -63,7 +63,8 @@ export interface SettingsMenuProps {
 export function SettingsMenu({ workforce, isOpen, isSettingsActive, onToggle, onClose, onNavigate }: SettingsMenuProps) {
   const { t } = useTranslation('nav');
   const { data: session } = useSessionQuery();
-  const recurring = workforce && hasAnySessionPermission(session, ['missed_recurrence', 'recurring_templates']);
+  const demo = session?.organization?.isolatedDemo;
+  const recurring = !demo && workforce && hasAnySessionPermission(session, ['missed_recurrence', 'recurring_templates']);
   const wrapRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -124,7 +125,9 @@ export function SettingsMenu({ workforce, isOpen, isSettingsActive, onToggle, on
                 <p className="px-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                   {t(col.headingKey)}
                 </p>
-                {col.items.filter(item => item.section !== 'workforce-recurring' || recurring).map((item) => (
+                {col.items.filter(item =>
+                  (item.section !== 'workforce-recurring' || recurring) && (item.section !== 'governance' || !demo)
+                ).map((item) => (
                   <button
                     key={`${col.headingKey}-${item.labelKey}`}
                     type="button"

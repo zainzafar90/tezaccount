@@ -216,3 +216,15 @@ for (const demo of [true, false]) {
     expect(errors).toEqual([]);
   });
 }
+
+test('isolated demo explains restricted deep links without requesting unavailable data', async ({ page }) => {
+  const { errors, requests } = await workspace(page, false, true);
+
+  for (const path of ['/governance', '/accounts/staff/recurring']) {
+    await page.goto(path);
+    await expect(page.getByText('This page is unavailable in the isolated demo.')).toBeVisible();
+  }
+
+  expect(requests.filter(path => /governance\/tasks|recurring\/overview/.test(path))).toEqual([]);
+  expect(errors).toEqual([]);
+});

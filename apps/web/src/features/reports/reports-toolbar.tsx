@@ -12,8 +12,8 @@ export interface ReportsToolbarProps {
 }
 
 const TABS: Array<{ id: string; labelKey: ParseKeys<'reports'> }> = [
-  { id: 'favourites', labelKey: 'toolbar.favourites' },
   { id: 'general', labelKey: 'toolbar.general' },
+  { id: 'favourites', labelKey: 'toolbar.favourites' },
   { id: 'analytical', labelKey: 'toolbar.analytical' },
 ];
 

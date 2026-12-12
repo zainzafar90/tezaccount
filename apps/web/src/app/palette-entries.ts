@@ -45,6 +45,7 @@ export function buildPaletteEntries(
     .filter(
       ([section, meta]) =>
         !CREATE_PAGE_SECTIONS.has(section) &&
+        !(session?.organization?.isolatedDemo && (section === 'governance' || section === 'workforce-recurring')) &&
         (!meta.moduleKey || modules[meta.moduleKey]) &&
         (!session || !meta.viewResources || hasAnySessionPermission(session, meta.viewResources, 'view'))
     )

@@ -199,6 +199,7 @@
     "title": "Read-only review",
     "through": "Records through",
     "limits": "Editing, POS and sharing are paused.",
+    "demoUnavailable": "This page is unavailable in the isolated demo.",
     "unavailable": "Transaction entry is paused during review",
     "invoices": "View Sales Invoices"
   },

@@ -1,4 +1,5 @@
 {
+  "noAccess": "Is account ke liye staff ka koi safha dastiyab nahin hai.",
   "loading": "Workforce load ho raha hai...",
   "loadFailed": "Workforce aur Recurring Transactions load nahi ho sakin.",
   "tabs": {

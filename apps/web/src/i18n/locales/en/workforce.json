@@ -1,4 +1,5 @@
 {
+  "noAccess": "No staff pages are available for this account.",
   "loading": "Loading workforce...",
   "loadFailed": "Failed to load Workforce & Recurring Transactions.",
   "tabs": {

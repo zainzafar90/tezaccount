@@ -1,3 +1,4 @@
+import { useIsolatedDemo } from '../../app/review-mode';
 import { useTranslation } from 'react-i18next';
 import type { AppSection } from '../../app/nav-items';
 import type { DashboardOverviewResponse } from './dashboard.api';
@@ -10,13 +11,14 @@ export interface DashboardAttentionRowProps {
 
 export function DashboardAttentionRow({ kpis, offlineCount, onOpen }: DashboardAttentionRowProps) {
   const { t } = useTranslation('dashboard');
+  const demo = useIsolatedDemo();
   const items: Array<{ key: string; count: number; text: string; section: AppSection }> = [
     { key: 'overdue', count: kpis.overdueCustomersCount, text: t('attention.overdueCustomers', { count: kpis.overdueCustomersCount }), section: 'khata' },
     { key: 'claims', count: kpis.openClaimsCount ?? 0, text: t('attention.claimsDue', { count: kpis.openClaimsCount ?? 0 }), section: 'warranty' },
     { key: 'offline', count: offlineCount, text: t('attention.offlineSales', { count: offlineCount }), section: 'pos' },
     { key: 'approvals', count: kpis.pendingApprovalsCount ?? 0, text: t('attention.approvals', { count: kpis.pendingApprovalsCount ?? 0 }), section: 'governance' },
   ];
-  const active = items.filter((item) => item.count > 0);
+  const active = items.filter((item) => item.count > 0 && !(demo && item.section === 'governance'));
 
   return (
     <div className="flex flex-wrap items-center gap-2 text-xs">

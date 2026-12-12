@@ -13,8 +13,9 @@
     "unpinned": "Removed from Favourites"
   },
   "toolbar": {
+    "noMatch": "No reports match. Try another search or category.",
     "favourites": "Favourites ({{count}})",
-    "general": "General Reports",
+    "general": "All Reports",
     "analytical": "Analytical Reports",
     "searchPlaceholder": "Search reports (Customer Statement, Stock, Profit & Loss)..."
   },

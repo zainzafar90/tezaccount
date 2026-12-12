@@ -35,7 +35,7 @@ export function ReportsPage({ initialReportId }: ReportsPageProps) {
   const smartQuery = useSmartSettings();
   const toggleStarMut = useToggleFavouriteReportMutation();
 
-  const [activeTab, setActiveTab] = useUrlParam('rtab', 'favourites');
+  const [activeTab, setActiveTab] = useUrlParam('rtab', 'general');
   const [searchQuery, setSearchQuery] = useUrlParam('rq', '');
   const [selectedCategory, setSelectedCategory] = useUrlParam('cat', 'all');
   const [activeRunner, setActiveRunner] = useState<{ engine: ReportEngineItem; preset: string } | null>(null);
@@ -52,7 +52,7 @@ export function ReportsPage({ initialReportId }: ReportsPageProps) {
     const targetEngineId = mapped?.engineId ?? initialReportId;
     const matched = engines.find((e) => e.id === targetEngineId);
 
-    if (matched) {
+    if (matched?.entitled) {
       setActiveRunner({
         engine: matched,
         preset: mapped?.preset ?? matched.samplePresets[0] ?? matched.name,
@@ -65,6 +65,8 @@ export function ReportsPage({ initialReportId }: ReportsPageProps) {
     () => (smartQuery.data?.favouriteReports ?? []).filter((k) => engineIds.has(k.split(':')[0] ?? '')),
     [smartQuery.data?.favouriteReports, engineIds]
   );
+  const linkedId = initialReportId && (REPORT_LINK_MAP[initialReportId]?.engineId ?? initialReportId);
+  const locked = engines.find(engine => engine.id === linkedId && !engine.entitled);
   const favSet = useMemo(() => new Set(favKeys), [favKeys]);
   const categories = useMemo(() => ['all', ...Array.from(new Set(engines.map((e) => e.category)))], [engines]);
 
@@ -81,7 +83,7 @@ export function ReportsPage({ initialReportId }: ReportsPageProps) {
       return true;
     }
 
-    const term = searchQuery.toLowerCase();
+    const term = searchQuery.trim().toLowerCase();
 
     return (
       engine.name.toLowerCase().includes(term) ||
@@ -131,6 +133,11 @@ export function ReportsPage({ initialReportId }: ReportsPageProps) {
         }
       />
 
+      {locked && (
+        <p role="status" className="text-sm text-amber-700 dark:text-amber-300">
+          {labels.engineName(locked)} · {t('engineRow.requires', { plan: labels.planLabel(locked.planRequired) })}
+        </p>
+      )}
       <ReportsToolbar
         activeTab={activeTab}
         favouriteCount={favKeys.length}
@@ -162,6 +169,9 @@ export function ReportsPage({ initialReportId }: ReportsPageProps) {
             ))}
           </div>
           <div className="divide-y divide-zinc-950/5 overflow-hidden rounded-xl border border-zinc-950/10 bg-white dark:divide-white/5 dark:border-white/10 dark:bg-zinc-900/60">
+            {!filteredEngines.length && (
+              <p role="status" className="p-5 text-sm text-zinc-500">{t('toolbar.noMatch')}</p>
+            )}
             {filteredEngines.map((engine) => (
               <ReportEngineRow
                 key={engine.id}
