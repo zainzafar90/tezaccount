@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import type PgBoss from 'pg-boss';
 import { organizations, type TezAccountDb } from '@tezaccount/db';
 import { JOB_QUEUES } from '../../infra/jobs.js';
@@ -10,7 +10,7 @@ const queue = JOB_QUEUES.ACCOUNTING_RECONCILIATION;
 
 export async function runDailyReconciliation(adminDb: TezAccountDb, appDb: TezAccountDb) {
   const active = await adminDb.select({ id: organizations.id }).from(organizations)
-    .where(eq(organizations.status, 'active'))
+    .where(and(eq(organizations.status, 'active'), eq(organizations.migrationHold, false)))
     .catch(() => {
       logError('reconciliation.failed', 'Could not enumerate active Organizations', undefined, { queue, errors: 1 });
       throw new Error('Organization scan failed');

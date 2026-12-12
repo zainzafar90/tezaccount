@@ -1,9 +1,10 @@
 import { and, eq, lte } from 'drizzle-orm';
 import type PgBoss from 'pg-boss';
 import { computeMissedScheduledDates, type RecurrencePattern } from '@tezaccount/accounting-core';
-import { recurringTemplates, type TezAccountDb } from '@tezaccount/db';
+import { recurringTemplates, withTenantTx, type TezAccountDb } from '@tezaccount/db';
 import { JOB_QUEUES } from '../../infra/jobs.js';
 import { logError } from '../../infra/logger.js';
+import { allowsOrganizationWritesTx, MigrationHoldError } from '../../infra/migration-hold.js';
 import { todayIsoDate } from '../../infra/tenant-context.js';
 import { executeRecurringTemplate } from './recurring-executor.service.js';
 
@@ -13,7 +14,7 @@ export interface RecurrenceJobPayload {
   scheduledDate?: string;
 }
 
-async function enqueueDueTemplates(boss: PgBoss, adminDb: TezAccountDb): Promise<void> {
+async function enqueueDueTemplates(boss: PgBoss, adminDb: TezAccountDb, appDb: TezAccountDb): Promise<void> {
   const today = todayIsoDate();
   const due = await adminDb
     .select()
@@ -21,27 +22,33 @@ async function enqueueDueTemplates(boss: PgBoss, adminDb: TezAccountDb): Promise
     .where(and(eq(recurringTemplates.status, 'active'), lte(recurringTemplates.nextRunDate, today)));
 
   for (const tpl of due) {
-    const dates = computeMissedScheduledDates({
-      nextRunDate: tpl.nextRunDate,
-      asOfDate: today,
-      rule: {
-        pattern: tpl.pattern as RecurrencePattern,
-        intervalCount: tpl.intervalCount,
-        ordinalWeek: tpl.ordinalWeek,
-        ordinalWeekday: tpl.ordinalWeekday,
-        endDate: tpl.endDate,
-        remainingOccurrences: tpl.remainingOccurrences,
-      },
-      maxCount: 12,
-    });
+    await withTenantTx(appDb, tpl.organizationId, async (tx) => {
+      if (!(await allowsOrganizationWritesTx(tx, tpl.organizationId))) {
+        return;
+      }
 
-    for (const scheduledDate of dates) {
-      await boss.send(
-        JOB_QUEUES.RECURRENCE_EXECUTE,
-        { organizationId: tpl.organizationId, templateId: tpl.id, scheduledDate },
-        { singletonKey: `${tpl.organizationId}:${tpl.id}:${scheduledDate}` }
-      );
-    }
+      const dates = computeMissedScheduledDates({
+        nextRunDate: tpl.nextRunDate,
+        asOfDate: today,
+        rule: {
+          pattern: tpl.pattern as RecurrencePattern,
+          intervalCount: tpl.intervalCount,
+          ordinalWeek: tpl.ordinalWeek,
+          ordinalWeekday: tpl.ordinalWeekday,
+          endDate: tpl.endDate,
+          remainingOccurrences: tpl.remainingOccurrences,
+        },
+        maxCount: 12,
+      });
+
+      for (const scheduledDate of dates) {
+        await boss.send(
+          JOB_QUEUES.RECURRENCE_EXECUTE,
+          { organizationId: tpl.organizationId, templateId: tpl.id, scheduledDate },
+          { singletonKey: `${tpl.organizationId}:${tpl.id}:${scheduledDate}` }
+        );
+      }
+    });
   }
 }
 
@@ -57,7 +64,7 @@ export async function registerRecurringWorker(
 
   await boss.work(JOB_QUEUES.RECURRENCE_SCAN, async () => {
     try {
-      await enqueueDueTemplates(boss, adminDb);
+      await enqueueDueTemplates(boss, adminDb, appDb);
     } catch (err) {
       logError('worker.job_failed', 'Recurring schedule scan failed', err, { queue: JOB_QUEUES.RECURRENCE_SCAN });
       throw err;
@@ -79,6 +86,10 @@ export async function registerRecurringWorker(
           scheduledDate: data.scheduledDate,
         });
       } catch (err) {
+        if (err instanceof MigrationHoldError) {
+          continue;
+        }
+
         logError('worker.job_failed', 'Recurring template execution failed', err, {
           queue: JOB_QUEUES.RECURRENCE_EXECUTE,
           jobId: job.id,
@@ -92,5 +103,5 @@ export async function registerRecurringWorker(
   });
 
   await boss.schedule(JOB_QUEUES.RECURRENCE_SCAN, '*/15 * * * *', {}, { tz: 'Asia/Karachi' });
-  await enqueueDueTemplates(boss, adminDb);
+  await enqueueDueTemplates(boss, adminDb, appDb);
 }

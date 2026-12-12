@@ -2404,3 +2404,66 @@ $$ LANGUAGE plpgsql;
 DROP TRIGGER IF EXISTS trg_fx_review_decision ON fx_review_requests;
 CREATE TRIGGER trg_fx_review_decision BEFORE INSERT OR UPDATE OR DELETE ON fx_review_requests
 FOR EACH ROW EXECUTE FUNCTION guard_fx_review_decision();
+
+-- BEGIN MIGRATION HOLD
+ALTER TABLE public.organizations ADD COLUMN IF NOT EXISTS migration_hold boolean NOT NULL DEFAULT false;
+
+CREATE OR REPLACE FUNCTION public.guard_organization_migration_hold()
+RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog AS $$
+BEGIN
+  IF TG_OP = 'UPDATE' AND NEW.migration_hold IS DISTINCT FROM OLD.migration_hold THEN
+    IF current_user = (SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname = current_database())
+       AND to_jsonb(NEW) - 'migration_hold' = to_jsonb(OLD) - 'migration_hold' THEN
+      RETURN NEW;
+    END IF;
+    RAISE EXCEPTION 'Only the database owner may change the migration hold alone' USING ERRCODE = 'P5501';
+  END IF;
+  IF (TG_OP = 'INSERT' AND NEW.migration_hold) OR (TG_OP <> 'INSERT' AND OLD.migration_hold) THEN
+    RAISE EXCEPTION 'Organization is on migration hold' USING ERRCODE = 'P5501';
+  END IF;
+  RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+END;
+$$;
+
+CREATE OR REPLACE TRIGGER guard_organization_migration_hold
+BEFORE INSERT OR UPDATE OR DELETE ON public.organizations
+FOR EACH ROW EXECUTE FUNCTION public.guard_organization_migration_hold();
+
+CREATE OR REPLACE FUNCTION public.guard_tenant_migration_hold()
+RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog AS $$
+DECLARE
+  org_id uuid;
+  held boolean;
+BEGIN
+  org_id := CASE WHEN TG_OP = 'DELETE' THEN OLD.organization_id ELSE NEW.organization_id END;
+  SELECT migration_hold INTO held FROM public.organizations WHERE id = org_id FOR SHARE;
+  IF NOT held AND TG_OP = 'UPDATE' AND OLD.organization_id <> org_id THEN
+    SELECT migration_hold INTO held FROM public.organizations WHERE id = OLD.organization_id FOR SHARE;
+  END IF;
+  IF held THEN
+    RAISE EXCEPTION 'Organization is on migration hold' USING ERRCODE = 'P5501';
+  END IF;
+  RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+END;
+$$;
+
+DO $$
+DECLARE
+  tenant_table regclass;
+BEGIN
+  FOR tenant_table IN
+    SELECT c.oid::regclass FROM pg_catalog.pg_class c
+    JOIN pg_catalog.pg_attribute a ON a.attrelid = c.oid
+    WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p')
+      AND NOT c.relispartition AND a.attname = 'organization_id' AND NOT a.attisdropped
+    ORDER BY c.oid
+  LOOP
+    EXECUTE format(
+      'CREATE OR REPLACE TRIGGER guard_tenant_migration_hold
+       BEFORE INSERT OR UPDATE OR DELETE ON %s
+       FOR EACH ROW EXECUTE FUNCTION public.guard_tenant_migration_hold()', tenant_table
+    );
+  END LOOP;
+END;
+$$;
+-- END MIGRATION HOLD

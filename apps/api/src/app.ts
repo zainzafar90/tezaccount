@@ -12,6 +12,7 @@ import { createClientEventRoutes } from './infra/client-event.routes.js';
 import { csrfOriginGuard } from './infra/csrf-origin.middleware.js';
 import { handleApiError } from './infra/errors.js';
 import { configureLogger } from './infra/logger.js';
+import { enforceMigrationHold } from './infra/migration-hold.js';
 import { observePosting } from './infra/posting-observability.js';
 import { requestObservabilityMiddleware } from './infra/request-observability.middleware.js';
 import { enforceRoutePermissions } from './infra/route-permissions.middleware.js';
@@ -119,6 +120,7 @@ export function createApp(options: CreateAppOptions) {
     })
   );
   app.use('/api/*', enforceRoutePermissions());
+  app.use('/api/*', enforceMigrationHold(options.db));
 
   if (auth) {
     app.on(['POST', 'GET'], '/api/auth/*', (c) => auth.handler(c.req.raw));

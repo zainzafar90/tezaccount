@@ -149,9 +149,9 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Daily accounting worker', () => {
     await adminDb.transaction(async tx => {
       await tx.execute(sql`
         CREATE TEMP TABLE organizations ON COMMIT DROP AS
-          SELECT id, status FROM public.organizations WHERE id IN (${orgId}, ${other.orgId})
+          SELECT id, status, migration_hold FROM public.organizations WHERE id IN (${orgId}, ${other.orgId})
       `);
-      await tx.execute(sql`INSERT INTO organizations VALUES (gen_random_uuid(), 'inactive')`);
+      await tx.execute(sql`INSERT INTO organizations VALUES (gen_random_uuid(), 'inactive', false), (gen_random_uuid(), 'active', true)`);
       setLogSinkForTest(record => records.push(record));
 
       for (const state of ['failed', 'completed'] as const) {
@@ -180,8 +180,8 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Daily accounting worker', () => {
 
     setLogSinkForTest(record => records.push(record));
     await adminDb.transaction(async tx => {
-      await tx.execute(sql`CREATE TEMP TABLE organizations ON COMMIT DROP AS SELECT id, status FROM public.organizations WHERE id = ${orgId}`);
-      await tx.execute(sql`INSERT INTO organizations VALUES (gen_random_uuid(), 'active')`);
+      await tx.execute(sql`CREATE TEMP TABLE organizations ON COMMIT DROP AS SELECT id, status, migration_hold FROM public.organizations WHERE id = ${orgId}`);
+      await tx.execute(sql`INSERT INTO organizations VALUES (gen_random_uuid(), 'active', false)`);
       await expect(runDailyReconciliation(tx, db)).rejects.toThrow('Daily accounting reconciliation failed');
       await tx.execute(sql`ALTER TABLE organizations RENAME COLUMN status TO unavailable`);
       await expect(runDailyReconciliation(tx, db)).rejects.toThrow('Organization scan failed');

@@ -73,7 +73,7 @@ export async function ingestShopifyWebhookOrder(
 ) {
   const [org] = await adminDb.select().from(organizations).where(eq(organizations.slug, params.orgSlug)).limit(1);
 
-  if (!org) {
+  if (!org || org.migrationHold) {
     throw new NotFoundError('Organization not found for webhook');
   }
 

@@ -109,6 +109,10 @@ export function handleApiError(err: Error, c: Context): Response {
     pgWhere: pg?.where,
   };
 
+  if (pgCode === 'P5501') {
+    return c.json(errorBody('MIGRATION_HOLD', 'Organization is on migration hold', ctx.requestId), 409);
+  }
+
   if (pgCode === '23505' || pgCode === '40001' || pgCode === '40P01') {
     logWarn('db.conflict', `PostgreSQL conflict (${pgCode})`, { ...ctx, ...safePgFields, status: 409 });
 

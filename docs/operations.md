@@ -132,3 +132,21 @@ and changes no service settings. Run it again after recovery. It flags three or 
 5xx responses at a rate of at least 2%, two failed postings, queue failures,
 a missed reconciliation deadline or a change in the historical count. Run
 `node --test ops/monitor-*.test.mjs` to verify the thresholds and recovery.
+
+## Organization migration hold
+
+Keep workers, integrations and network egress isolated during the offline import. Apply the schema before starting the new application build. Every Organization defaults to normal operation. The database owner can enable a hold after import, before giving reviewers access. Confirm the database and destination UUID against the approved backup first. In the owner psql session, bind `target_uuid` to that UUID and run
+
+```sql
+\set ON_ERROR_STOP on
+BEGIN;
+UPDATE public.organizations SET migration_hold = true
+WHERE id = :'target_uuid'::uuid RETURNING id, migration_hold \gset held_
+COMMIT;
+```
+
+The statement waits for in-flight tenant writes. An absent target fails the single-row check. Confirm the flag through an independent read and verify that each public tenant table has its enabled guard trigger. The hold rejects app and owner row mutations, including fiscal outbox and portal payment inserts. Authenticated reads and report run/export remain available. Global authentication and session maintenance continue. Public Khata, PDF, CSV, payment proofs and Shopify return 404. Automated snapshot rebuilds and daily reconciliation scans skip the Organization. The recurring worker skips new enqueues and acknowledges held deliveries without execution or retry.
+
+The hold does not cancel existing network requests, remove queued records, revoke tokens or stop external consumers. Drain in-flight work first. Keep other integrations and reviewer browsers offline, including manual sharing links. Inspect existing fiscal and messaging outboxes, pg-boss pending, active and retry jobs, scheduled work, portal links and recurring templates before release. Unresolved deliveries require continued isolation. A future scan may catch up on overdue templates after release. Privileged DDL, trigger disabling and table truncation are outside these row guards.
+
+After reconciliation and delivery review, the database owner releases the hold using the same transaction with `migration_hold = false`. Change only that column. If verification fails, keep the hold and restore the verified backup offline before permitting access.

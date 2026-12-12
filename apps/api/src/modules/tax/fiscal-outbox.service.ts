@@ -9,6 +9,7 @@ import {
 } from '@tezaccount/db';
 import type { EnqueueFiscalOutboxInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
+import { MigrationHoldError } from '../../infra/migration-hold.js';
 
 export async function enqueueFiscalInvoiceOutbox(
   db: TezAccountDb,
@@ -23,6 +24,10 @@ export async function enqueueFiscalInvoiceOutbox(
         .where(and(eq(salesInvoices.id, input.invoiceId), eq(salesInvoices.organizationId, input.organizationId)))
         .limit(1),
     ]);
+
+    if (org?.migrationHold) {
+      throw new MigrationHoldError();
+    }
 
     if (!org || !invoice) {
       throw new NotFoundError('Invoice not found for fiscal outbox');

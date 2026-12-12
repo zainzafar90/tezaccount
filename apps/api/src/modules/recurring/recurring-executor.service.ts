@@ -6,6 +6,7 @@ import {
 } from '@tezaccount/accounting-core';
 import { recurringExecutions, recurringTemplates, withTenantTx, type TezAccountDb } from '@tezaccount/db';
 import { DomainError, NotFoundError, StateConflictError } from '../../infra/errors.js';
+import { allowsOrganizationWritesTx, MigrationHoldError } from '../../infra/migration-hold.js';
 import { resolveTenantDefaultsTx, todayIsoDate } from '../../infra/tenant-context.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
 import { createCombinedInvoiceInTx } from '../sales/combined-invoice.service.js';
@@ -21,6 +22,10 @@ export async function executeRecurringTemplate(
   input: { organizationId: string; templateId: string; scheduledDate?: string; actorId?: string }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {
+    if (!(await allowsOrganizationWritesTx(tx, input.organizationId))) {
+      throw new MigrationHoldError();
+    }
+
     const [tpl] = await tx
       .select()
       .from(recurringTemplates)

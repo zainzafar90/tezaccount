@@ -1,7 +1,7 @@
+import { resolvePublicKhataToken } from '../khata/public-khata-token.query.js';
 import { and, eq } from 'drizzle-orm';
 import {
   auditLogs,
-  customers,
   integrationConfigs,
   portalPaymentNotifications,
   salesInvoices,
@@ -87,18 +87,9 @@ export async function submitPublicPortalPaymentProof(
   appDb: TezAccountDb,
   params: { token: string; invoiceId?: string; provider: string; referenceNo: string; amountMajor: string | number; notes?: string }
 ) {
-  const [match] = await adminDb
-    .select({
-      organizationId: customers.organizationId,
-      customerId: customers.id,
-      status: customers.status,
-      portalEnabled: customers.portalEnabled,
-    })
-    .from(customers)
-    .where(eq(customers.liveKhataToken, params.token))
-    .limit(1);
+  const match = await resolvePublicKhataToken(adminDb, params.token);
 
-  if (!match || !match.portalEnabled || match.status !== 'active') {
+  if (!match) {
     throw new NotFoundError('Invalid or inactive Khata portal link');
   }
 

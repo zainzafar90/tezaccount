@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { withTenantTx, type TezAccountDb } from '@tezaccount/db';
+import { allowsOrganizationWritesTx } from '../../infra/migration-hold.js';
 import { isValidYearMonth, lastDayOfYearMonth } from './gl-month-range.helper.js';
 
 const inFlightMonthKeys = new Set<string>();
@@ -32,6 +33,10 @@ async function buildSingleMonthSnapshot(
         db,
         organizationId,
         async (tx) => {
+          if (!(await allowsOrganizationWritesTx(tx, organizationId))) {
+            return 'skipped' as const;
+          }
+
           const gate = await tx.execute(sql`
             SELECT (${ym} < TO_CHAR((NOW() AT TIME ZONE 'UTC') - INTERVAL '1 day', 'YYYY-MM')) AS is_closed,
                    pg_try_advisory_xact_lock(hashtext(${organizationId}), hashtext(${`glsnap:${ym}`})) AS locked

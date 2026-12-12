@@ -1,6 +1,6 @@
-import { eq } from 'drizzle-orm';
+import { resolvePublicKhataToken } from '../khata/public-khata-token.query.js';
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
-import { customers, withTenantTx, type TezAccountDb } from '@tezaccount/db';
+import { withTenantTx, type TezAccountDb } from '@tezaccount/db';
 import { isoDateSchema } from '@tezaccount/shared';
 import { ForbiddenError, NotFoundError } from '../../infra/errors.js';
 import { assertActorPermission, assertActorRole, assertAnyPermission, requireAnyPermission, requirePermission, todayIsoDate, type ActorRole, type ApiEnv } from '../../infra/tenant-context.js';
@@ -62,11 +62,9 @@ export function createPdfRoutes(db: TezAccountDb, adminDb?: TezAccountDb) {
         const { token } = c.req.valid('param');
         const { fromDate, toDate, detailed, download } = c.req.valid('query');
         const isDet = isTruthyFlag(detailed);
-        const [match] = await adminDb
-          .select({ organizationId: customers.organizationId, customerId: customers.id, portalEnabled: customers.portalEnabled, status: customers.status })
-          .from(customers).where(eq(customers.liveKhataToken, token)).limit(1);
+        const match = await resolvePublicKhataToken(adminDb, token);
 
-        if (!match || !match.portalEnabled || match.status !== 'active') {
+        if (!match) {
           throw new NotFoundError('Khata statement link not found');
         }
 

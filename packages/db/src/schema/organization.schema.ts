@@ -26,6 +26,7 @@ export const organizations = pgTable(
     baseCurrency: varchar('base_currency', { length: 3 }).notNull().default('PKR'),
     timezone: varchar('timezone', { length: 64 }).notNull().default('Asia/Karachi'),
     fiscalYearEndMmdd: varchar('fiscal_year_end_mmdd', { length: 5 }).notNull().default('06-30'),
+    migrationHold: boolean('migration_hold').notNull().default(false),
     fiscalMode: varchar('fiscal_mode', { length: 20 }).notNull().default('off'),
     fbrPosId: varchar('fbr_pos_id', { length: 64 }),
     businessUnitLabel: varchar('business_unit_label', { length: 60 }).notNull().default('Business Unit'),

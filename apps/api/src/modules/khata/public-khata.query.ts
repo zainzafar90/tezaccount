@@ -1,3 +1,4 @@
+import { resolvePublicKhataToken } from './public-khata-token.query.js';
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import {
   businessUnits,
@@ -24,18 +25,9 @@ export async function getPublicKhataByToken(
   appDb: TezAccountDb,
   token: string
 ) {
-  const [match] = await adminDb
-    .select({
-      organizationId: customers.organizationId,
-      customerId: customers.id,
-      portalEnabled: customers.portalEnabled,
-      status: customers.status,
-    })
-    .from(customers)
-    .where(eq(customers.liveKhataToken, token))
-    .limit(1);
+  const match = await resolvePublicKhataToken(adminDb, token);
 
-  if (!match || !match.portalEnabled || match.status !== 'active') {
+  if (!match) {
     return null;
   }
 
@@ -43,7 +35,7 @@ export async function getPublicKhataByToken(
     const [org] = await tx.select().from(organizations).where(eq(organizations.id, match.organizationId));
     const [customer] = await tx.select().from(customers).where(eq(customers.id, match.customerId));
 
-    if (!org || !customer || !customer.portalEnabled || customer.status !== 'active') {
+    if (!org || org.migrationHold || !customer || !customer.portalEnabled || customer.status !== 'active') {
       return null;
     }
 
