@@ -42,7 +42,7 @@ export interface ReturnableLinesParams {
   limit?: number;
 }
 
-export function fetchReturnableLines(params?: ReturnableLinesParams): Promise<{ lines: ReturnableLineDto[] }> {
+export function fetchReturnableLines(params?: ReturnableLinesParams): Promise<{ lines: ReturnableLineDto[]; historical?: boolean }> {
   const qs = new URLSearchParams();
   const entries: Array<[string, string | undefined]> = [
     ['customerId', params?.customerId || undefined],

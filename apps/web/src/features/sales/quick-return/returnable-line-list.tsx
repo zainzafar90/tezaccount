@@ -10,6 +10,7 @@ export interface ReturnableLineListProps {
   selectedLineId: string;
   currencyPrefix: string;
   isLoading: boolean;
+  historical?: boolean;
   onSelect: (line: ReturnableLineDto) => void;
 }
 
@@ -18,6 +19,7 @@ export function ReturnableLineList({
   selectedLineId,
   currencyPrefix,
   isLoading,
+  historical,
   onSelect,
 }: ReturnableLineListProps) {
   const { t } = useTranslation('sales');
@@ -30,6 +32,7 @@ export function ReturnableLineList({
     return (
       <div className="rounded-xl border border-dashed border-zinc-950/15 p-5 text-center text-xs text-zinc-500 dark:border-white/15 dark:text-zinc-400">
         {t('quickReturn.noMatchingLines')}
+        {historical && <p className="mt-2">{t('credit.historyRestricted')}</p>}
       </div>
     );
   }

@@ -69,6 +69,7 @@ export interface SalesInvoiceDetailResponse {
   org: { name: string; currency: string; fiscalMode: string };
   invoice: {
     id: string;
+    historical?: boolean;
     docType: string;
     invoiceNumber: string;
     invoiceDate: string;

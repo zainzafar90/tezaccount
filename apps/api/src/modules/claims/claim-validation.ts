@@ -1,3 +1,4 @@
+import { requireNativeDocumentTx } from '../ledger/historical-document.js';
 import { and, eq } from 'drizzle-orm';
 import {
   evaluateClaimEligibility,
@@ -70,12 +71,14 @@ export async function loadAndValidateClaimTargetTx(
   const [invoice] = await tx
     .select()
     .from(salesInvoices)
-    .where(and(eq(salesInvoices.id, input.invoiceId), eq(salesInvoices.customerId, input.customerId)))
+    .where(and(eq(salesInvoices.organizationId, input.organizationId), eq(salesInvoices.id, input.invoiceId), eq(salesInvoices.customerId, input.customerId)))
     .for('update');
 
   if (!invoice || invoice.docType !== 'SI') {
     throw new NotFoundError(`Sales invoice not found: ${input.invoiceId}`);
   }
+
+  await requireNativeDocumentTx(tx, input.organizationId, 'sale', invoice.id);
 
   if (invoice.status === 'voided' || invoice.status === 'draft' || invoice.status === 'pending_approval') {
     throw new DomainError(`Cannot file warranty claim against ${invoice.status} invoice`, 400, 'INVALID_INVOICE_STATUS');

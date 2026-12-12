@@ -189,7 +189,7 @@ export function QuickReturnDrawer({ isOpen, initialCustomerId = '', initialInvoi
         ) : (
           <ReturnableLineList
             lines={lines} selectedLineId={selectedLine?.lineId ?? ''} currencyPrefix={currencyPrefix}
-            isLoading={linesQuery.isPending} onSelect={line => setSelectedLineId(line.lineId)}
+            isLoading={linesQuery.isPending} historical={linesQuery.data?.historical} onSelect={line => setSelectedLineId(line.lineId)}
           />
         )}
 

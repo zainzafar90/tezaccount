@@ -503,6 +503,7 @@
       "good_stock": "Good Sellable Stock (Main Warehouse)",
       "quarantine_claim": "Damaged / Warranty Quarantine"
     },
+    "historyRestricted": "Imported Invoices lack original stock and credit links. Returns and Claims are unavailable.",
     "allCredited": "All lines on this invoice have already been credited.",
     "lineSummary": "Billed {{billed}} · Credited {{credited}} · Rate {{rate}}",
     "returnMax": "Return (max {{max}})",

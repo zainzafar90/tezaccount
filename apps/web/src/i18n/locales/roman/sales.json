@@ -503,6 +503,7 @@
       "good_stock": "Acha Bikne wala Stock (Main Warehouse)",
       "quarantine_claim": "Kharab / Warranty Quarantine"
     },
+    "historyRestricted": "Import shuda Invoices ki asal stock aur credit ki tafseel juri nahin hai. Wapsi aur Claim dastiyab nahin.",
     "allCredited": "Is invoice ki tamam lines pehle hi credit ho chuki hain.",
     "lineSummary": "Bill {{billed}} · Credit {{credited}} · Rate {{rate}}",
     "returnMax": "Wapsi (ziyada se ziyada {{max}})",

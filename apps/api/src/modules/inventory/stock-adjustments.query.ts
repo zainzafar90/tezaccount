@@ -1,10 +1,10 @@
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
-import { journalEntries, journalLines, products, withTenantTx, type TezAccountDb } from '@tezaccount/db';
+import { sql } from 'drizzle-orm';
+import { withTenantTx, type TezAccountDb } from '@tezaccount/db';
 import { minorToNumber } from '@tezaccount/shared';
 import { escapeLikeToken } from '../../infra/pagination.helper.js';
 import type { ActorRole } from '../../infra/tenant-context.js';
-import { sumFilteredDebit } from '../ledger/journal-filter.helper.js';
 import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
+import { stockHistoryCutoffTx } from './imported-stock.js';
 
 export interface StockAdjustmentListOptions {
   limit?: number;
@@ -15,90 +15,86 @@ export interface StockAdjustmentListOptions {
 
 type Actor = { actorId?: string; actorRole: ActorRole; hideCostAndMargin?: boolean; permissions?: Record<string, string[]> };
 
-function voucherTypesFor(direction?: 'in' | 'out'): string[] {
-  if (direction === 'in') {
-    return ['ADI'];
-  }
+type AdjustmentRow = {
+  id: string | null;
+  voucher: string;
+  kind: string;
+  date: string;
+  products: string | null;
+  reference: string;
+  value: string;
+  total: string;
+  count: number;
+};
 
-  return direction === 'out' ? ['ADO'] : ['ADI', 'ADO'];
-}
-
-function adjustmentFilter(organizationId: string, opts?: StockAdjustmentListOptions) {
-  const clauses = [eq(journalEntries.organizationId, organizationId), inArray(journalEntries.voucherType, voucherTypesFor(opts?.direction))];
-  const needle = opts?.q?.trim().toLowerCase();
-
-  if (needle) {
-    const esc = `%${escapeLikeToken(needle)}%`;
-    const prodMatch = sql`EXISTS (SELECT 1 FROM journal_lines jl JOIN products p ON p.id = jl.product_id WHERE jl.journal_entry_id = ${journalEntries.id} AND (LOWER(p.name) LIKE ${esc} ESCAPE '\\' OR LOWER(p.code) LIKE ${esc} ESCAPE '\\'))`;
-
-    clauses.push(
-      sql`(LOWER(${journalEntries.voucherNo}) LIKE ${esc} ESCAPE '\\' OR LOWER(COALESCE(${journalEntries.reference}, '')) LIKE ${esc} ESCAPE '\\' OR ${prodMatch})`
-    );
-  }
-
-  return and(...clauses);
+function historicalAdjustments(org: string, cutoff: string) {
+  return sql`
+    SELECT coalesce(m.journal_id, m.source_document) AS id, m.doc_type AS kind,
+      min(m.effective_date)::text AS date, coalesce(j.voucher_no, min(m.reference)) AS voucher,
+      coalesce(j.reference, j.memo, '') AS reference, j.created_at,
+      string_agg(DISTINCT p.code || ' · ' || p.name, ', ' ORDER BY p.code || ' · ' || p.name) AS products
+    FROM imported.movements m
+    JOIN products p ON (p.organization_id, p.id) = (m.organization_id, m.product_id)
+    LEFT JOIN journal_entries j ON (j.organization_id, j.id) = (m.organization_id, m.journal_id)
+    WHERE m.organization_id = ${org} AND m.doc_type IN ('ADI','ADO') AND m.effective_date <= ${cutoff}::date
+      AND (j.source_entity_type = 'octal_history' OR (m.journal_id IS NULL AND m.value_minor = 0))
+    GROUP BY coalesce(m.journal_id, m.source_document), m.doc_type, j.id
+  `;
 }
 
 export async function listStockAdjustments(db: TezAccountDb, organizationId: string, actor?: Actor, opts?: StockAdjustmentListOptions) {
-  const where = adjustmentFilter(organizationId, opts);
   const limit = Math.min(Math.max(opts?.limit ?? 50, 1), 500);
   const offset = Math.max(opts?.offset ?? 0, 0);
+  const search = opts?.q?.trim();
+  const pattern = `%${escapeLikeToken(search ?? '')}%`;
 
   return withTenantTx(
     db,
     organizationId,
     async (tx) => {
-      const [entries, [countRow], hideCost] = await Promise.all([
-        tx
-          .select()
-          .from(journalEntries)
-          .where(where)
-          .orderBy(desc(journalEntries.entryDate), desc(journalEntries.createdAt), desc(journalEntries.id))
-          .limit(limit)
-          .offset(offset),
-        tx.select({ cnt: sql<number>`COUNT(*)::int` }).from(journalEntries).where(where),
-        actor
-          ? isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole, actor.permissions, actor.hideCostAndMargin)
-          : Promise.resolve(false),
-      ]);
-      const entryIds = entries.map((e) => e.id);
-      const [lines, totalValue] = await Promise.all([
-        entryIds.length > 0 ? tx.select().from(journalLines).where(inArray(journalLines.journalEntryId, entryIds)) : Promise.resolve([]),
-        hideCost ? Promise.resolve(null) : sumFilteredDebit(tx, where),
-      ]);
-      const productIds = [...new Set(lines.map((l) => l.productId).filter((id): id is string => Boolean(id)))];
-      const prodRows = productIds.length > 0
-        ? await tx.select({ id: products.id, code: products.code, name: products.name }).from(products).where(and(eq(products.organizationId, organizationId), inArray(products.id, productIds)))
-        : [];
-      const prodById = new Map(prodRows.map((p) => [p.id, p]));
-      const byEntry = new Map<string, { valueMinor: bigint; productId: string | null }>();
-
-      for (const line of lines) {
-        const cur = byEntry.get(line.journalEntryId) ?? { valueMinor: 0n, productId: null };
-
-        cur.valueMinor += line.debitBaseMinor;
-        cur.productId = cur.productId ?? line.productId;
-        byEntry.set(line.journalEntryId, cur);
-      }
+      const hideCost = actor
+        ? await isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole, actor.permissions)
+        : false;
+      const cutoff = await stockHistoryCutoffTx(tx, organizationId);
+      const { rows } = await tx.execute<AdjustmentRow>(sql`
+        WITH documents AS (
+          SELECT j.id, j.voucher_type::text AS kind, j.entry_date AS date, j.voucher_no AS voucher,
+            coalesce(j.reference, j.memo, '') AS reference, j.created_at,
+            string_agg(DISTINCT p.code || ' · ' || p.name, ', ' ORDER BY p.code || ' · ' || p.name) AS products
+          FROM journal_entries j
+          LEFT JOIN journal_lines l ON (l.organization_id, l.journal_entry_id) = (j.organization_id, j.id)
+          LEFT JOIN products p ON (p.organization_id, p.id) = (l.organization_id, l.product_id)
+          WHERE j.organization_id = ${organizationId} AND j.voucher_type IN ('ADI','ADO')
+            ${cutoff ? sql`AND j.source_entity_type IS DISTINCT FROM 'octal_history'` : sql.empty()}
+          GROUP BY j.id
+          ${cutoff ? sql`UNION ALL ${historicalAdjustments(organizationId, cutoff)}` : sql.empty()}
+        ), filtered AS (
+          SELECT d.*, ${hideCost ? sql`NULL::numeric` : sql`coalesce((
+            SELECT sum(l.debit_base_minor) FROM journal_lines l
+            WHERE l.organization_id = ${organizationId} AND l.journal_entry_id = d.id
+          ), 0)`} AS value
+          FROM documents d
+          WHERE true
+            ${opts?.direction ? sql`AND kind = ${opts.direction === 'in' ? 'ADI' : 'ADO'}` : sql.empty()}
+            ${search ? sql`AND (voucher ILIKE ${pattern} OR reference ILIKE ${pattern} OR products ILIKE ${pattern})` : sql.empty()}
+        ), totals AS (
+          SELECT count(*)::int AS count, coalesce(sum(value), 0)::text AS total FROM filtered
+        ), page AS (
+          SELECT * FROM filtered ORDER BY date DESC, created_at DESC NULLS LAST, id DESC LIMIT ${limit} OFFSET ${offset}
+        )
+        SELECT totals.*, page.* FROM totals LEFT JOIN page ON true
+        ORDER BY page.date DESC, page.created_at DESC NULLS LAST, page.id DESC
+      `);
 
       return {
         hideCostAndMargin: hideCost,
-        totalAdjustments: countRow?.cnt ?? entries.length,
-        filteredTotalValue: totalValue === null ? null : minorToNumber(totalValue),
-        adjustments: entries.map((e) => {
-          const agg = byEntry.get(e.id);
-          const prod = agg?.productId ? prodById.get(agg.productId) : null;
-
-          return {
-            id: e.id,
-            voucherNo: e.voucherNo,
-            direction: e.voucherType === 'ADI' ? 'in' : 'out',
-            date: e.entryDate,
-            productName: prod ? `${prod.code} · ${prod.name}` : 'Stock Adjustment',
-            reference: e.reference ?? e.memo ?? '',
-            value: hideCost ? null : minorToNumber(agg?.valueMinor ?? 0n),
-          };
-        }),
+        totalAdjustments: rows[0]?.count ?? 0,
+        filteredTotalValue: hideCost ? null : minorToNumber(BigInt(rows[0]?.total ?? 0)),
+        adjustments: rows.flatMap(row => row.id ? [{
+          id: row.id, voucherNo: row.voucher, direction: row.kind === 'ADI' ? 'in' : 'out',
+          date: row.date, productName: row.products ?? 'Stock Adjustment', reference: row.reference,
+          value: hideCost ? null : minorToNumber(BigInt(row.value)),
+        }] : []),
       };
     },
     { isolationLevel: 'repeatable read', accessMode: 'read only' }

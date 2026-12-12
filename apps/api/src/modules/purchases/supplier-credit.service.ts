@@ -1,3 +1,4 @@
+import { requireNativeDocumentTx } from '../ledger/historical-document.js';
 import { and, eq } from 'drizzle-orm';
 import {
   auditLogs,
@@ -72,6 +73,10 @@ export async function createSupplierCredit(db: TezAccountDb, input: CreateSuppli
 
         if (!unitId) {
           throw new DomainError('No business unit configured', 400, 'NO_BUSINESS_UNIT');
+        }
+
+        if (payload.billId) {
+          await requireNativeDocumentTx(tx, input.organizationId, 'purchase', payload.billId);
         }
 
         const lotLimits = payload.billId ? await returnableLotsTx(tx, payload.billId, product.id) : undefined;

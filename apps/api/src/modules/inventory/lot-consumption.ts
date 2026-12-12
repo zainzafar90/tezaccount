@@ -102,11 +102,18 @@ export async function consumeInventoryTx(tx: TezAccountTx, params: ConsumeInvent
     if (params.supplierId) {
       const lot = layer.lotId ? lotById.get(layer.lotId) : undefined;
 
-      return lot?.supplierId === params.supplierId;
+      return layer.sourceType !== 'history_pool' && lot?.supplierId === params.supplierId;
     }
 
     return true;
   });
+
+  if (params.supplierId && !params.lotLimits && !scopedLayers.length && layerRows.some(layer => layer.sourceType === 'history_pool')) {
+    throw new StateConflictError(
+      'Imported stock has no verified Supplier link. Only stock received from this Supplier can be returned.',
+      'HISTORICAL_SUPPLIER_UNKNOWN'
+    );
+  }
 
   const consumed = consumeCostLayers(
     scopedLayers.map((layer) => {

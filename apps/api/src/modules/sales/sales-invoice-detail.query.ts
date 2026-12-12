@@ -1,3 +1,4 @@
+import { historicalDocument } from '../ledger/historical-document.js';
 import { and, asc, eq, getTableColumns, inArray, ne, sql } from 'drizzle-orm';
 import {
   accounts,
@@ -43,7 +44,9 @@ export async function getSalesInvoiceDetail(
     async (tx) => {
       const [org, [inv], hideCostPolicy] = await Promise.all([
         loadOrgLetterheadTx(tx, organizationId),
-        tx.select().from(salesInvoices).where(and(eq(salesInvoices.id, invoiceId), eq(salesInvoices.organizationId, organizationId))).limit(1),
+        tx.select({
+          ...getTableColumns(salesInvoices), historical: historicalDocument(organizationId, salesInvoices.journalEntryId),
+        }).from(salesInvoices).where(and(eq(salesInvoices.id, invoiceId), eq(salesInvoices.organizationId, organizationId))).limit(1),
         actor
           ? isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole, actor.permissions)
           : Promise.resolve(false),
@@ -117,7 +120,7 @@ export async function getSalesInvoiceDetail(
         org,
         hideCostAndMargin: hideCost,
         invoice: {
-          id: inv.id, docType: inv.docType, origin: inv.origin, invoiceNumber: inv.invoiceNumber, invoiceDate: inv.invoiceDate,
+          id: inv.id, historical: inv.historical, docType: inv.docType, origin: inv.origin, invoiceNumber: inv.invoiceNumber, invoiceDate: inv.invoiceDate,
           dueDate: inv.dueDate, status: inv.status, reference: inv.reference ?? '', notes: inv.notes ?? '',
           priceListId: inv.priceListId ?? null, priceListName: priceList?.name ?? null,
           fbrInvoiceNumber: inv.fbrInvoiceNumber ?? '',

@@ -1,3 +1,4 @@
+import { requireNativeDocumentTx } from '../ledger/historical-document.js';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import { prorateReturnMinor, type JournalLineInput } from '@tezaccount/accounting-core';
 import {
@@ -48,6 +49,8 @@ export async function prepareSalesCreditLinesTx(
     reqLines: Array<{ invoiceLineId?: string; productId: string; qty: number }>;
   }
 ) {
+  await requireNativeDocumentTx(tx, params.organizationId, 'sale', params.invoiceId);
+
   const [invLines, prodRows] = await Promise.all([
     tx.select().from(salesInvoiceLines)
       .where(and(eq(salesInvoiceLines.invoiceId, params.invoiceId), eq(salesInvoiceLines.organizationId, params.organizationId)))
@@ -82,7 +85,7 @@ export async function prepareSalesCreditLinesTx(
   const targetIds = [...aggregated.keys()];
   const history = await loadReturnHistoryTx(tx, params.organizationId, params.invoiceNumber, invLines.filter(line => aggregated.has(line.id)));
   const issues = await tx.select().from(costLayerConsumptions)
-    .where(inArray(costLayerConsumptions.invoiceLineId, targetIds))
+    .where(and(eq(costLayerConsumptions.organizationId, params.organizationId), inArray(costLayerConsumptions.invoiceLineId, targetIds)))
     .orderBy(asc(costLayerConsumptions.allocationSeq), asc(costLayerConsumptions.createdAt), asc(costLayerConsumptions.id));
   const layerIds = [...new Set(issues.map((c) => c.costLayerId))];
   const layerRows = layerIds.length > 0

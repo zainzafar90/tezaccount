@@ -46,7 +46,7 @@ export function SalesCreditDrawer({ invoiceId, onClose, onPosted }: SalesCreditD
 
   const detail = detailQuery.data;
   const bankAccounts = banksQuery.data?.accounts ?? [];
-  const returnableLines = (detail?.lines ?? []).map(line => ({
+  const returnableLines = (detail?.invoice.historical ? [] : detail?.lines ?? []).map(line => ({
     ...line, qty: line.qtyBase ?? line.qty, creditedQty: line.creditedQty + (line.claimedQty ?? 0),
   })).filter(line => line.qty > line.creditedQty);
   const estSurplus = estimateCreditReturnSurplus({
@@ -139,7 +139,7 @@ export function SalesCreditDrawer({ invoiceId, onClose, onPosted }: SalesCreditD
 
           <div className="divide-y divide-zinc-950/10 rounded-xl border border-zinc-950/10 dark:divide-white/10 dark:border-white/10">
             {returnableLines.length === 0 ? (
-              <p className="p-4 text-center text-xs text-zinc-500">{t('credit.allCredited')}</p>
+              <p className="p-4 text-center text-xs text-zinc-500">{detail?.invoice.historical ? t('credit.historyRestricted') : t('credit.allCredited')}</p>
             ) : (
               returnableLines.map((line) => {
                 const maxQty = Math.max(0, line.qty - line.creditedQty);

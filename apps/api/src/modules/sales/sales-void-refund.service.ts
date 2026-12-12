@@ -1,3 +1,4 @@
+import { requireNativeDocumentTx } from '../ledger/historical-document.js';
 import { and, asc, eq, gte, inArray, lte, ne } from 'drizzle-orm';
 import { quotationMachine, transition, type QuotationDocStatus } from '@tezaccount/accounting-core';
 import {
@@ -41,6 +42,8 @@ export async function voidSalesInvoice(
         if (!inv) {
           throw new NotFoundError('Sales invoice not found');
         }
+
+        await requireNativeDocumentTx(tx, input.organizationId, 'sale', inv.id);
 
         if (inv.docType !== 'SI') {
           throw new DomainError('Only Sales Invoices (SI) can be voided via this endpoint', 400, 'INVALID_DOC_TYPE');

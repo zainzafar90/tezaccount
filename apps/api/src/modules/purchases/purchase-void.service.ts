@@ -1,3 +1,4 @@
+import { requireNativeDocumentTx } from '../ledger/historical-document.js';
 import { and, asc, eq, ne } from 'drizzle-orm';
 import {
   auditLogs, fixedAssets, inventoryCostLayers, invoiceUnitSlices, lettersOfCredit,
@@ -45,6 +46,8 @@ export async function voidSupplierBill(
         if (bill.docType !== 'VI') {
           throw new DomainError('Only Supplier Bills (VI) can be voided via this endpoint', 400, 'INVALID_DOC_TYPE');
         }
+
+        await requireNativeDocumentTx(tx, input.organizationId, 'purchase', bill.id);
 
         if (bill.status === 'voided') {
           throw new StateConflictError(`Supplier bill ${bill.billNumber} is already voided`);

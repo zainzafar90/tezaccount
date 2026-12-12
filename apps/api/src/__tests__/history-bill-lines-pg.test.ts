@@ -1,3 +1,4 @@
+import { checkHistoricalStock } from './imported-stock.fixture.js';
 import { eq, sql } from 'drizzle-orm';
 import { expect, it } from 'vitest';
 import { createDb, supplierBills, withTenantTx } from '@tezaccount/db';
@@ -16,7 +17,8 @@ async function createEvidenceTables() {
     CREATE SCHEMA imported;
     CREATE TABLE imported.movements(
       organization_id uuid, id uuid primary key, doc_type text, effective_date date, product_id uuid,
-      source_document uuid, title text, quantity numeric(22,4), rate numeric(22,8), value_minor bigint, journal_id uuid
+      source_document uuid, title text, quantity numeric(22,4), rate numeric(22,8), value_minor bigint, journal_id uuid,
+      warehouse_id uuid, reference text
     );
     CREATE TABLE imported.discount_lines(
       organization_id uuid, id uuid primary key, bill_id uuid, account_id uuid, line_number integer, memo text, amount_minor bigint
@@ -128,10 +130,26 @@ it.skipIf(!process.env.RUN_PG_TESTS)('reads linked historical Supplier Bills and
     await admin.execute(sql`UPDATE imported.links SET disposition = 'blocked' WHERE target_id = ${credit.movement}`);
     expect((await detail(credit.id)).status).toBe(409);
     expect(await (await detail(native.id)).json()).toMatchObject({ lines: [{ qty: 12 }] });
+    const result = await request('purchases/credits', {
+      supplierId: native.supplierId, billId: bill.id, productId, creditDate: today, qty: 1, reason: 'Damaged in transit',
+    });
+
+    expect(result.status).toBe(409);
+    expect(await result.text()).toContain('HISTORICAL_DOCUMENT_RESTRICTED');
   } finally {
     await admin.execute(sql`DROP TABLE imported.links, imported.movements, imported.discount_lines; DROP SCHEMA imported;`);
   }
 
   expect((await detail(bill.id)).status).toBe(409);
   expect(await (await detail(native.id)).json()).toMatchObject({ lines: [{ qty: 12 }] });
+});
+
+it.skipIf(!process.env.RUN_PG_TESTS)('combines dated movements with new activity without duplicating the cutoff pool', async () => {
+  await createEvidenceTables();
+
+  try {
+    await checkHistoricalStock(admin);
+  } finally {
+    await admin.execute(sql`DROP TABLE imported.links, imported.movements, imported.discount_lines; DROP SCHEMA imported`);
+  }
 });

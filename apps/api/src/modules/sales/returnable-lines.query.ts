@@ -1,3 +1,4 @@
+import { historicalDocument } from '../ledger/historical-document.js';
 import { and, asc, desc, eq, inArray, ne, notInArray, or, sql } from 'drizzle-orm';
 import {
   businessUnits, claims, customers, invoiceUnitSlices, products, salesInvoiceLines, salesInvoices,
@@ -72,7 +73,7 @@ export async function listReturnableInvoiceLines(
   db: TezAccountDb,
   organizationId: string,
   opts?: ListReturnableLinesOptions
-): Promise<{ lines: ReturnableLineDto[] }> {
+): Promise<{ lines: ReturnableLineDto[]; historical?: boolean }> {
   const limit = Math.min(Math.max(opts?.limit ?? 40, 1), 100);
   const q = (opts?.q ?? '').trim();
   const todayIso = todayIsoDate();
@@ -133,9 +134,10 @@ export async function listReturnableInvoiceLines(
 
       clauses.push(sql`${salesInvoiceLines.qtyBase} > ${salesInvoiceLines.creditedQtyBase} + coalesce(${claimed.qty}, 0)`);
 
-      const candidateRows = await tx
+      const imported = historicalDocument(organizationId, salesInvoices.journalEntryId);
+      const matches = await tx
         .select({
-          lineId: salesInvoiceLines.id, invoiceId: salesInvoices.id, invoiceNumber: salesInvoices.invoiceNumber,
+          historical: imported, lineId: salesInvoiceLines.id, invoiceId: salesInvoices.id, invoiceNumber: salesInvoices.invoiceNumber,
           invoiceDate: salesInvoices.invoiceDate, reference: salesInvoices.reference, invoiceStatus: salesInvoices.status,
           invoiceTotalMinor: salesInvoices.totalMinor, invoiceBalanceDueMinor: salesInvoices.balanceDueMinor,
           customerId: customers.id, customerName: customers.businessName, customerAccountNumber: customers.accountNumber,
@@ -152,11 +154,13 @@ export async function listReturnableInvoiceLines(
         .leftJoin(businessUnits, and(eq(businessUnits.organizationId, organizationId), eq(businessUnits.id, salesInvoiceLines.businessUnitId)))
         .leftJoin(claimed, eq(claimed.lineId, salesInvoiceLines.id))
         .where(and(...clauses))
-        .orderBy(sql`CASE WHEN ${salesInvoices.balanceDueMinor} > 0 THEN 0 ELSE 1 END`, desc(salesInvoices.invoiceDate), desc(salesInvoices.createdAt), asc(salesInvoiceLines.lineNo), asc(salesInvoiceLines.id))
+        .orderBy(asc(imported), sql`CASE WHEN ${salesInvoices.balanceDueMinor} > 0 THEN 0 ELSE 1 END`, desc(salesInvoices.invoiceDate), desc(salesInvoices.createdAt), asc(salesInvoiceLines.lineNo), asc(salesInvoiceLines.id))
         .limit(limit);
 
+      const candidateRows = matches.filter(row => !row.historical);
+
       if (candidateRows.length === 0) {
-        return { lines: [] };
+        return matches.length ? { lines: [], historical: true } : { lines: [] };
       }
 
       const partyIds = [...new Set(candidateRows.map(row => row.customerId))];
