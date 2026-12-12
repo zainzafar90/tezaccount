@@ -4,6 +4,7 @@ import { Building2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { ParseKeys } from 'i18next';
 import { toast } from 'sonner';
+import { useCanDeliver } from '../../app/review-mode';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
@@ -23,6 +24,7 @@ const FISCAL_BADGE: Record<FiscalMode, { labelKey: SettingsKey; color: 'zinc' | 
 function CompanyProfileForm({ profile }: { profile: OrganizationProfileDto }) {
   const { t } = useTranslation(['settings', 'common']);
   const updateMut = useUpdateOrganizationProfileMutation();
+  const canDeliver = useCanDeliver();
   const [name, setName] = useState(profile.name);
   const [legalName, setLegalName] = useState(profile.legalName);
   const [ntn, setNtn] = useState(profile.ntn);
@@ -30,7 +32,7 @@ function CompanyProfileForm({ profile }: { profile: OrganizationProfileDto }) {
   const [phone, setPhone] = useState(profile.phone);
   const [email, setEmail] = useState(profile.email);
   const [address, setAddress] = useState(profile.address);
-  const [fiscalMode, setFiscalMode] = useState<FiscalMode>(profile.fiscalMode);
+  const [fiscalMode, setFiscalMode] = useState<FiscalMode>(canDeliver ? profile.fiscalMode : 'off');
   const [fbrPosId, setFbrPosId] = useState(profile.fbrPosId);
 
   async function handleSubmit(e: FormEvent) {
@@ -49,8 +51,8 @@ function CompanyProfileForm({ profile }: { profile: OrganizationProfileDto }) {
         phone: phone.trim() || null,
         email: email.trim() || null,
         address: address.trim() || null,
-        fiscalMode,
-        fbrPosId: fbrPosId.trim() || null,
+        fiscalMode: canDeliver ? fiscalMode : 'off',
+        fbrPosId: canDeliver ? fbrPosId.trim() || null : null,
       });
       toast.success(t('company.saved'));
     } catch (err) {
@@ -86,7 +88,7 @@ function CompanyProfileForm({ profile }: { profile: OrganizationProfileDto }) {
         <div className="sm:col-span-2">
           <Input label={t('company.address')} value={address} onChange={(e) => setAddress(e.target.value)} placeholder={t('company.addressPlaceholder')} />
         </div>
-        <Select
+        {canDeliver && <Select
           label={t('company.fiscalMode')}
           value={fiscalMode}
           options={[
@@ -95,8 +97,8 @@ function CompanyProfileForm({ profile }: { profile: OrganizationProfileDto }) {
             { value: 'live', label: t('company.fiscalOptions.live') },
           ]}
           onChange={(val) => setFiscalMode(val as FiscalMode)}
-        />
-        {fiscalMode !== 'off' && (
+        />}
+        {canDeliver && fiscalMode !== 'off' && (
           <Input label={t('company.posId')} value={fbrPosId} onChange={(e) => setFbrPosId(e.target.value)} placeholder="POS-LHR-8841" />
         )}
       </div>

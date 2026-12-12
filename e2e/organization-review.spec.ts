@@ -4,7 +4,7 @@ const reviewAsOf = '2026-12-11';
 const queue = 'tezaccount_pos_offline_v3:shop:owner:sample';
 const pending = JSON.stringify({ clientOfflineId: 'sample', payload: { saleDate: reviewAsOf, lines: [] }, queuedAt: reviewAsOf + 'T00:00:00Z', summaryTotal: 123 });
 
-async function workspace(page: Page, reviewing = true) {
+async function workspace(page: Page, reviewing = true, demo = false) {
   const errors: string[] = [];
   const requests: string[] = [];
 
@@ -19,13 +19,13 @@ async function workspace(page: Page, reviewing = true) {
 
     requests.push(req.method() + ' ' + path);
 
-    if (reviewing && req.headers()['x-branch-id'] === 'previous-branch') {
+    if ((reviewing || demo) && req.headers()['x-branch-id'] === 'previous-branch') {
       errors.push(path + ' used a stale Branch');
     }
 
     const organization = {
       id: 'shop', name: 'Review Shop', slug: 'shop', baseCurrency: 'PKR', fiscalMode: 'off', businessUnitLabel: 'Unit',
-      reviewAsOf: reviewing ? reviewAsOf : undefined,
+      reviewAsOf: reviewing ? reviewAsOf : undefined, isolatedDemo: demo || undefined,
     };
     const customer = {
       id: 'buyer', accountNumber: 'B-1', name: reviewing ? 'Review buyer' : 'Ordinary buyer',
@@ -37,7 +37,14 @@ async function workspace(page: Page, reviewing = true) {
         actorRole: 'owner', isOrgAdmin: true, canViewCost: true,
       },
       '/api/session/organizations': { organizations: [{ ...organization, isActive: true, isOrgAdmin: true }] },
+      '/api/settings/organization': { ...organization, legalName: '', ntn: '', stn: '', phone: '', email: '', address: '', fbrPosId: '' },
+      '/api/platform/overview': {
+        subscription: { planCode: 'test', planName: 'Test', enabledAddons: [] },
+        plans: [], integrations: [], outboundMessages: [], portalPayments: [], importBatches: [],
+      },
+      '/api/governance/overview': { members: [], roles: [], permissionCatalog: [], today: reviewAsOf },
       '/api/shell/summary': { atRiskLots: 0, branches: [] },
+      '/api/masters': { businessUnits: [], customers: [], suppliers: [], products: [], categories: [], accounts: [], uoms: [] },
       '/api/khata/overview': { org: organization, today: reviewAsOf, customers: [], businessUnits: [] },
       '/api/settings/smart': { modules: {}, preferences: {}, favouriteReports: [] },
       '/api/sales/customers': { customers: [customer], totalCustomers: 1, totalOpenBalance: 10 },
@@ -48,7 +55,7 @@ async function workspace(page: Page, reviewing = true) {
     await route.fulfill({ json: fixtures[path] ?? {} });
   });
 
-  return { errors, requests, enable: () => { reviewing = true; } };
+  return { errors, requests, enable: () => { reviewing = true; }, isolate: () => { demo = true; } };
 }
 
 test('review leaves the offline queue untouched on a direct POS visit and reconnect', async ({ page }) => {
@@ -132,3 +139,79 @@ test('a previously writable POS tab revalidates the session before syncing an or
   expect(requests).not.toContain('POST /api/pos/checkout');
   expect(errors).toEqual([]);
 });
+
+test('isolated demo keeps local Customer edits and statement downloads without external sharing', async ({ page }) => {
+  const { errors } = await workspace(page, false, true);
+
+  await page.route('**/api/sales/customers/buyer/statement/pdf**', route => route.fulfill({
+    contentType: 'application/pdf', body: '%PDF-1.4\n%%EOF',
+  }));
+  await page.goto('/sales/customers');
+  await expect(page.getByRole('button', { name: 'New Customer' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeEnabled();
+  await expect(page.getByText('Read-only review')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Statement', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+
+  await expect(dialog.getByText('Ordinary buyer')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Vector PDF' }).click();
+  await expect(dialog.getByRole('button', { name: 'Download PDF' })).toBeEnabled();
+  await expect(dialog.getByRole('button', { name: /WhatsApp|Copy Summary/ })).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('isolated demo leaves previous carts and orders untouched even on a same-ID session change', async ({ page }) => {
+  const { isolate, requests, errors } = await workspace(page, false);
+
+  await page.addInitScript(order => {
+    localStorage.setItem('tezaccount_pos_offline_queue_v2', '[' + order + ']');
+    sessionStorage.setItem('tezaccount_pos_cart_v2:shop', JSON.stringify({ cart: [], draft: { notes: 'Old cart' } }));
+  }, pending);
+  await page.goto('/pos');
+  await expect(page.locator('[data-pos-search]')).toBeVisible();
+  await expect(page.getByText(/Saved by an older version/)).toBeVisible();
+  isolate();
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await expect(page.getByText(/Saved by an older version/)).toHaveCount(0);
+  await expect(page.locator('[data-pos-search]')).toBeVisible();
+  await expect(page.getByText('Read-only review')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Sync Queue/ })).toHaveCount(0);
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  expect(await page.evaluate(key => localStorage.getItem(key), queue)).toBe(pending);
+  expect(await page.evaluate(() => sessionStorage.getItem('tezaccount_pos_cart_v2:shop'))).toContain('Old cart');
+  expect(await page.evaluate(() => sessionStorage.getItem('tezaccount_pos_cart_v2:shop:isolated-demo'))).not.toContain('Old cart');
+  expect(requests).not.toContain('POST /api/pos/checkout');
+  expect(errors).toEqual([]);
+});
+
+test('isolated demo hides integration and invitation actions while keeping local imports', async ({ page }) => {
+  const { errors } = await workspace(page, false, true);
+
+  await page.goto('/settings?settingsTab=import-plan');
+  await expect(page.getByRole('button', { name: /Migration Importer/ })).toBeEnabled();
+  await expect(page.getByRole('button', { name: /Connectors|Messaging|Shopify|SMS Log|FBR Live/ })).toHaveCount(0);
+  await page.goto('/settings?settingsTab=users-roles');
+  await expect(page.getByRole('table').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Add Team Member' })).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+for (const demo of [true, false]) {
+  test('Company profile respects delivery and write scope in ' + (demo ? 'isolated demo' : 'ordinary books'), async ({ page }) => {
+    const { errors } = await workspace(page, false, demo);
+
+    await page.goto('/settings?settingsTab=business');
+    const save = page.getByRole('button', { name: 'Save Company Profile' });
+
+    await expect(save).toBeEnabled();
+    await expect(page.getByText('FBR Digital Invoicing Mode', { exact: true })).toHaveCount(demo ? 0 : 1);
+    const written = page.waitForRequest(req => req.method() === 'PATCH' && req.url().endsWith('/api/settings/organization'));
+
+    await save.click();
+    const req = await written;
+
+    expect(req.headers()['x-tezaccount-demo']).toBe(demo ? '1' : undefined);
+    expect(req.postDataJSON()).toMatchObject({ fiscalMode: 'off', fbrPosId: null });
+    expect(errors).toEqual([]);
+  });
+}

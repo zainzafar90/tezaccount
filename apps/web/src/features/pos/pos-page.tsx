@@ -3,6 +3,7 @@ import { useLocale } from '../../app/locale-context';
 import { useActiveBranch } from '../../app/use-active-branch';
 import { useMediaQuery, WORKSTATION_MEDIA_QUERY } from '../../app/use-media-query';
 import { useActiveBankAccounts } from '../accounting/accounts.queries';
+import { workspaceScope } from '../auth/auth.api';
 import { useSessionQuery } from '../auth/auth.queries';
 import type { KhataOverviewResponse } from '../khata/khata.types';
 import type { SearchPartyHit } from '../masters/masters-search.api';
@@ -38,8 +39,9 @@ export function PosPage({ data }: PosPageProps) {
   const smartQuery = useSmartSettings();
   const priceListsQuery = usePriceListOptions();
   const { branches, postingBranchId } = useActiveBranch();
-  const orgId = data.org.id;
-  const userId = useSessionQuery().data?.user.id ?? '';
+  const session = useSessionQuery().data;
+  const orgId = workspaceScope(session);
+  const userId = session?.user.id ?? '';
   const [restored] = useState(() => loadPosCart(orgId));
   const [draftState, setDraftState] = useState<PosCheckoutDraft>(restored.draft);
   const [overrideCreditLimit, setOverrideCreditLimit] = useState(false);
@@ -48,7 +50,7 @@ export function PosPage({ data }: PosPageProps) {
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const tenderInputRef = useRef<HTMLInputElement | null>(null);
   const catalogNavRef = useRef<PosCatalogKeyboardHandle | null>(null);
-  const offline = usePosOfflineSync(orgId, userId, setLastReceipt);
+  const offline = usePosOfflineSync(orgId, userId, setLastReceipt, !session?.organization?.isolatedDemo);
   const posCart = usePosCart(restored.cart, {
     isLocked: () => posCheckout.hasPendingRetry,
     onChange: () => setOverrideCreditLimit(false),

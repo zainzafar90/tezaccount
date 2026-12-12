@@ -3,6 +3,7 @@ import { Pencil, ShieldCheck, UserPlus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { ParseKeys } from 'i18next';
 import { Badge } from '../../components/ui/badge';
+import { useCanDeliver } from '../../app/review-mode';
 import { Button } from '../../components/ui/button';
 import { MemberLockLabel } from './member-lock-label';
 import { PageSkeleton } from '../../components/ui/page-skeleton';
@@ -43,6 +44,7 @@ export function SettingsUsersRolesPanel() {
   const query = useGovernanceOverview();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editingMember, setEditingMember] = useState<GovernanceMemberDto | null>(null);
+  const canInvite = useCanDeliver();
   const isOrgAdmin = Boolean(session?.isOrgAdmin || session?.actorRole === 'owner');
 
   if (query.isPending && !query.data) {
@@ -90,7 +92,7 @@ export function SettingsUsersRolesPanel() {
               </p>
             </div>
           </div>
-          {isOrgAdmin && (
+          {isOrgAdmin && canInvite && (
             <Button size="sm" onClick={openAdd}>
               <UserPlus className="size-4" />
               <span>{t('users.add')}</span>
@@ -153,7 +155,7 @@ export function SettingsUsersRolesPanel() {
       <RolePermissionsEditor data={data} canManage={isOrgAdmin} />
 
       <MemberAccessDrawer
-        isOpen={drawerOpen}
+        isOpen={drawerOpen && (canInvite || Boolean(editingMember))}
         editing={editingMember}
         roles={data.roles}
         today={data.today}

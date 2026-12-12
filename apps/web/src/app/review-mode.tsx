@@ -2,18 +2,25 @@ import { createContext, useContext } from 'react';
 import { ClipboardList, LockKeyhole } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../components/ui/button';
+import type { SessionResponse } from '../features/auth/auth.api';
 import { formatDisplayDate } from './format-date';
 import type { NavigateFn } from './nav-items';
 
-export const ReviewDate = createContext<string | undefined>(undefined);
+export const ActiveOrganization = createContext<SessionResponse['organization']>(null);
+
+export function useCanDeliver() {
+  const org = useContext(ActiveOrganization);
+
+  return Boolean(org && !org.reviewAsOf && !org.isolatedDemo);
+}
 
 export function useReviewMode() {
-  return Boolean(useContext(ReviewDate));
+  return Boolean(useContext(ActiveOrganization)?.reviewAsOf);
 }
 
 export function ReviewBanner() {
   const { t } = useTranslation('nav');
-  const date = useContext(ReviewDate);
+  const date = useContext(ActiveOrganization)?.reviewAsOf;
 
   if (!date) {
     return null;

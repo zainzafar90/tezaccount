@@ -5,6 +5,7 @@ import { MessageSquareText, Plug, ShoppingBag, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
+import { useCanDeliver } from '../../app/review-mode';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { PageSkeleton } from '../../components/ui/page-skeleton';
@@ -35,9 +36,10 @@ export function PlatformPage() {
   const { t } = useTranslation('platform');
   const query = usePlatformOverview();
   const { data: session } = useSessionQuery();
-  const canConfigure = session?.actorRole === 'owner' && session.isOrgAdmin !== false;
-  const canReadSms = hasSessionPermission(session, 'whatsapp_reminders', 'view');
-  const canReadOrders = (session?.actorRole === 'owner' || session?.actorRole === 'manager')
+  const canDeliver = useCanDeliver();
+  const canConfigure = canDeliver && session?.actorRole === 'owner' && session.isOrgAdmin !== false;
+  const canReadSms = canDeliver && hasSessionPermission(session, 'whatsapp_reminders', 'view');
+  const canReadOrders = canDeliver && (session?.actorRole === 'owner' || session?.actorRole === 'manager')
     && hasSessionPermission(session, 'shopify_sync', 'view') && hasSessionPermission(session, 'sales_orders', 'view');
   const [drawer, setDrawer] = useState<'none' | 'import' | 'integration' | 'messaging' | 'sms' | 'shopify'>('none');
   const muts = usePlatformMutations(
@@ -83,9 +85,11 @@ export function PlatformPage() {
                 <MessageSquareText className="size-3.5" /> {t('smsLog.title')}
               </Button>
             )}
-            <Button size="xs" variant="outline" onClick={() => setDrawer('integration')}>
-              <Plug className="size-3.5" /> {t('page.connectors')}
-            </Button>
+            {canDeliver && (
+              <Button size="xs" variant="outline" onClick={() => setDrawer('integration')}>
+                <Plug className="size-3.5" /> {t('page.connectors')}
+              </Button>
+            )}
             <Button size="xs" variant="primary" onClick={() => setDrawer('import')}>
               <Upload className="size-3.5" /> {t('page.importer')}
             </Button>
@@ -134,7 +138,7 @@ export function PlatformPage() {
         </div>
 
         <div className="mt-4 flex flex-wrap gap-2">
-          {ADDON_LIST.map((addon) => {
+          {ADDON_LIST.filter(addon => canDeliver || addon.key === 'addon_analytical').map((addon) => {
             const enabled = d.subscription.enabledAddons.includes(addon.key);
 
             return (
@@ -164,7 +168,7 @@ export function PlatformPage() {
         />
       </SheetDialog>
 
-      <SheetDialog isOpen={drawer === 'integration'} onClose={() => setDrawer('none')} title={t('dialogs.integration')}>
+      <SheetDialog isOpen={canDeliver && drawer === 'integration'} onClose={() => setDrawer('none')} title={t('dialogs.integration')}>
         <IntegrationDrawer
           isSubmitting={muts.saveIntegration.isPending}
           onSaveIntegration={(p) => muts.saveIntegration.mutate(p)}

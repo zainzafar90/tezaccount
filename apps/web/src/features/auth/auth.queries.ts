@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { bindActiveBranchOrg } from '../../app/active-branch';
+import { bindApiWorkspace } from '../../app/http-client';
 import { queryKeys } from '../../app/query-keys';
 import {
   fetchSession,
@@ -23,15 +24,19 @@ export function resetSessionScopedCache(queryClient: QueryClient, clearSession =
 
 export const sessionOptions = {
   queryKey: queryKeys.session,
-  queryFn: async ({ client }: { client: QueryClient }) => {
+  queryFn: async ({ client, signal }: { client: QueryClient; signal: AbortSignal }) => {
     const previous = client.getQueryData<SessionResponse | null>(queryKeys.session);
-    const next = await fetchSession();
+    const next = await fetchSession(signal);
+
+    signal.throwIfAborted();
+
     const scope = workspaceScope(next);
 
     if (previous && (workspaceScope(previous) !== scope || previous.user.id !== next?.user.id)) {
       client.removeQueries({ predicate: query => query.queryKey[0] !== queryKeys.session[0] });
     }
 
+    bindApiWorkspace(scope, next?.organization?.isolatedDemo === true);
     bindActiveBranchOrg(scope);
 
     return next;

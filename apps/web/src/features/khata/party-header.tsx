@@ -1,4 +1,4 @@
-import { useReviewMode } from '../../app/review-mode';
+import { useCanDeliver, useReviewMode } from '../../app/review-mode';
 import { ArrowDownLeft, ArrowLeft, ExternalLink, FileText, MessageCircle, Plus, ShieldAlert } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -28,6 +28,7 @@ export function PartyHeader({
   onOpenStatement,
 }: PartyHeaderProps) {
   const review = useReviewMode();
+  const canDeliver = useCanDeliver();
   const { t } = useTranslation('ledger');
   const { currencyPrefix } = useLocale();
   const [isReminderOpen, setIsReminderOpen] = useState(false);
@@ -79,7 +80,7 @@ export function PartyHeader({
           <Plus className="size-3.5" />
           {t('newBill')}
         </Button>
-        <Button size="sm" variant="outline" disabled={review || !canRemind(customer.openReceivable)} onClick={() => setIsReminderOpen(true)}>
+        <Button size="sm" variant="outline" disabled={!canDeliver || !canRemind(customer.openReceivable)} onClick={() => setIsReminderOpen(true)}>
           <MessageCircle className="size-3.5 text-emerald-500" />
           {t('whatsAppReminder')}
         </Button>
@@ -93,13 +94,15 @@ export function PartyHeader({
             label={t('header.more')}
             items={[
               { label: t('logClaim'), icon: <ShieldAlert className="size-3.5 text-rose-500" />, onClick: () => onOpenDrawer('claim') },
-              { label: t('liveStatementLink'), icon: <ExternalLink className="size-3.5 text-zinc-400" />, onClick: () => onOpenDrawer('share') },
+              ...canDeliver ? [{
+                label: t('liveStatementLink'), icon: <ExternalLink className="size-3.5 text-zinc-400" />, onClick: () => onOpenDrawer('share'),
+              }] : [],
             ]}
           />
         </div>}
       </div>
       <ReminderSheet
-        open={!review && isReminderOpen}
+        open={canDeliver && isReminderOpen}
         input={{ name: customer.businessName, org: orgName, netBalance: customer.openReceivable, phone: customer.phone }}
         onClose={() => setIsReminderOpen(false)}
       />

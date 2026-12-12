@@ -1,4 +1,4 @@
-import { useReviewMode } from '../../app/review-mode';
+import { useCanDeliver } from '../../app/review-mode';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { FileText, MessageCircle, Table2 } from 'lucide-react';
@@ -32,7 +32,7 @@ export interface SupplierStatementModalProps {
 
 function SupplierStatementContent({ supplierId, onClose }: { supplierId: string; onClose: () => void }) {
   const { currencyPrefix } = useLocale();
-  const review = useReviewMode();
+  const canDeliver = useCanDeliver();
   const { t } = useTranslation(['purchases', 'sales', 'common']);
   const [viewMode, setViewMode] = useState<'table' | 'pdf'>('table');
   const [initialPeriod] = useState(currentMonthPeriod);
@@ -82,7 +82,7 @@ function SupplierStatementContent({ supplierId, onClose }: { supplierId: string;
 
   const data = stmtQuery.data;
   const pdfUrl = `/api/purchases/suppliers/${encodeURIComponent(supplierId)}/statement/pdf${querySuffix}`;
-  const waUrl = !review && data?.supplier.phone
+  const waUrl = canDeliver && data?.supplier.phone
     ? buildWhatsAppShareUrl(
         data.supplier.phone,
         t('statement.share', {

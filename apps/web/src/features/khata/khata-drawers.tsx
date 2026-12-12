@@ -3,6 +3,7 @@ import { SheetDialog } from '../../components/ui/sheet-dialog';
 import { CombinedSaleDrawer } from './combined-sale-drawer';
 import type { useKhataMutations } from './khata.queries';
 import type { BusinessUnitSummary, CustomerKhataView } from './khata.types';
+import { useCanDeliver } from '../../app/review-mode';
 import { LiveKhataSharePanel } from './live-khata-share-panel';
 import type { KhataDrawerKind } from './party-header';
 import { ReceivePaymentDrawer } from './receive-payment-drawer';
@@ -27,6 +28,7 @@ export function KhataDrawers({
   mutations,
   onClose,
 }: KhataDrawersProps) {
+  const canDeliver = useCanDeliver();
   const { t } = useTranslation('ledger');
   const { saleMutation, claimMutation } = mutations;
   const name = customer.businessName;
@@ -76,7 +78,7 @@ export function KhataDrawers({
       </SheetDialog>
 
       <SheetDialog
-        isOpen={drawer === 'share'}
+        isOpen={canDeliver && drawer === 'share'}
         title={t('liveStatementLink')}
         subtitle={name}
         size="md"

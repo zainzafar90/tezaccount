@@ -17,7 +17,7 @@ import { useLocale } from './locale-context';
 import { MobileBottomNav } from './mobile-bottom-nav';
 import type { AppSection, NavParams } from './nav-items';
 import { prefetchCoreSections } from './section-loaders';
-import { ReviewBanner, ReviewDate } from './review-mode';
+import { ActiveOrganization, ReviewBanner } from './review-mode';
 import { SectionErrorBoundary } from './section-error-boundary';
 import { SectionRouter } from './section-router';
 import { useShellSummary } from './shell-summary.queries';
@@ -116,7 +116,7 @@ export function AppShell() {
   const isPos = activeSection === 'pos' && !reviewAsOf;
 
   return (
-    <ReviewDate.Provider value={reviewAsOf}>
+    <ActiveOrganization.Provider key={orgId} value={sessionQuery.data?.organization ?? null}>
       <SidebarLayout
         fillViewport={isPos}
         isMobileSidebarOpen={isMobileSidebarOpen}
@@ -214,6 +214,6 @@ export function AppShell() {
         onNavigate={handleNavigate}
       />
       <Toaster richColors position={isPos ? 'top-center' : 'bottom-right'} mobileOffset={{ bottom: 80, right: 12, left: 12 }} theme={isDark ? 'dark' : 'light'} />
-    </ReviewDate.Provider>
+    </ActiveOrganization.Provider>
   );
 }

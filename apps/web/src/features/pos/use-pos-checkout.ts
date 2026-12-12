@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import type { PosQuote } from '@tezaccount/shared';
-import { ApiHttpError } from '../../app/http-client';
+import { ApiHttpError, isActiveWorkspace } from '../../app/http-client';
 import { apiErrorMessage } from '../../app/api-error-message';
 import { invalidateLedgerQueries } from '../../app/query-keys';
 import { beginWorkflow } from '../../app/workflow-events';
@@ -72,6 +72,10 @@ export function usePosCheckout(params: UsePosCheckoutParams) {
     function blocked(message: string) {
       finish('blocked');
       toast.error(message);
+    }
+
+    if (!isActiveWorkspace(params.orgId)) {
+      return blocked(t('page.toast.queueUnavailable'));
     }
 
     if (params.cart.length === 0 && !submittedRef.current) {

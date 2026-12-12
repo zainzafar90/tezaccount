@@ -3,9 +3,10 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '../../app/api-error-message';
-import { ApiHttpError } from '../../app/http-client';
+import { ApiHttpError, isActiveWorkspace } from '../../app/http-client';
 import { invalidateLedgerQueries } from '../../app/query-keys';
 import { beginWorkflow, reportQueue } from '../../app/workflow-events';
+import { workspaceScope } from '../auth/auth.api';
 import { sessionOptions } from '../auth/auth.queries';
 import { postPosCheckout, type PosReceiptDto } from './pos.api';
 import { adoptLegacyPosOrder, discardLegacyPosOrder, listLegacyPosOrders } from './pos-offline-legacy';
@@ -18,12 +19,12 @@ interface PosSyncResult {
   lastReceipt: PosReceiptDto | null;
 }
 
-export function usePosOfflineSync(orgId: string, userId: string, onReceipt: (receipt: PosReceiptDto) => void) {
+export function usePosOfflineSync(orgId: string, userId: string, onReceipt: (receipt: PosReceiptDto) => void, allowLegacy: boolean) {
   const { t } = useTranslation('pos');
   const qc = useQueryClient();
   const queue = useMemo(() => createPosOfflineQueue(orgId, userId), [orgId, userId]);
   const [items, setItems] = useState<QueuedPosOrder[]>(() => queue.list());
-  const [legacyItems, setLegacyItems] = useState<QueuedPosOrder[]>(() => listLegacyPosOrders());
+  const [legacyItems, setLegacyItems] = useState<QueuedPosOrder[]>(() => allowLegacy ? listLegacyPosOrders() : []);
   const [isSyncing, setIsSyncing] = useState(false);
   const [isOnline, setIsOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine));
   const running = useRef(false);
@@ -46,8 +47,8 @@ export function usePosOfflineSync(orgId: string, userId: string, onReceipt: (rec
 
   const refresh = useCallback(() => {
     setItems(queue.list());
-    setLegacyItems(listLegacyPosOrders());
-  }, [queue]);
+    setLegacyItems(allowLegacy ? listLegacyPosOrders() : []);
+  }, [allowLegacy, queue]);
 
   const enqueue = useCallback(
     (order: QueuedPosOrder) => {
@@ -82,9 +83,12 @@ export function usePosOfflineSync(orgId: string, userId: string, onReceipt: (rec
     const pending = queue.list();
 
     if (pending.length) {
+      /* Never reuse an earlier session check. */
+      await qc.cancelQueries({ queryKey: sessionOptions.queryKey, exact: true });
+
       const session = await qc.fetchQuery({ ...sessionOptions, staleTime: 0, networkMode: 'always' }).catch(() => null);
 
-      if (!session?.organization || session.organization.reviewAsOf || session.organization.id !== orgId || session.user.id !== userId) {
+      if (!session?.organization || session.organization.reviewAsOf || workspaceScope(session) !== orgId || session.user.id !== userId) {
         running.current = false;
         setIsSyncing(false);
 
@@ -95,6 +99,10 @@ export function usePosOfflineSync(orgId: string, userId: string, onReceipt: (rec
     reportQueue(pending.length, pending[0]?.queuedAt);
 
     for (const item of pending) {
+      if (!isActiveWorkspace(orgId)) {
+        break;
+      }
+
       if (item.reviewPrices) {
         continue;
       }
@@ -171,18 +179,22 @@ export function usePosOfflineSync(orgId: string, userId: string, onReceipt: (rec
 
   const adoptLegacy = useCallback(
     (id: string) => {
-      adoptLegacyPosOrder(queue, id);
-      refresh();
+      if (allowLegacy) {
+        adoptLegacyPosOrder(queue, id);
+        refresh();
+      }
     },
-    [queue, refresh]
+    [allowLegacy, queue, refresh]
   );
 
   const discardLegacy = useCallback(
     (id: string) => {
-      discardLegacyPosOrder(id);
-      refresh();
+      if (allowLegacy) {
+        discardLegacyPosOrder(id);
+        refresh();
+      }
     },
-    [refresh]
+    [allowLegacy, refresh]
   );
 
   return { items, legacyItems, isSyncing, isOnline, enqueue, sync, review, remove, adoptLegacy, discardLegacy };

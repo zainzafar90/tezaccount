@@ -34,24 +34,58 @@ export interface BranchRequestInit extends RequestInit {
   branchId?: string | null;
 }
 
-function withBranchHeader(init?: BranchRequestInit): RequestInit | undefined {
+let activeWorkspace = '';
+let isolatedDemo = false;
+
+export function bindApiWorkspace(scope: string, demo: boolean) {
+  activeWorkspace = scope;
+  isolatedDemo = demo;
+}
+
+export function isActiveWorkspace(scope: string) {
+  return scope !== '' && activeWorkspace === scope;
+}
+
+function isTenantMutation(input: RequestInfo | URL, method?: string) {
+  const request = input instanceof Request ? input : undefined;
+  const verb = (method ?? request?.method ?? 'GET').toUpperCase();
+
+  if (['GET', 'HEAD', 'OPTIONS'].includes(verb)) {
+    return false;
+  }
+
+  const url = new URL(request?.url ?? String(input), window.location.origin);
+
+  return url.origin === window.location.origin && url.pathname.startsWith('/api/')
+    && !/^\/api\/(auth|session|onboarding|public)(?:\/|$)/.test(url.pathname);
+}
+
+function withWorkspaceHeaders(input: RequestInfo | URL, init?: BranchRequestInit): RequestInit | undefined {
   const { branchId, ...rest } = init ?? {};
   const resolved = branchId === undefined ? getActiveBranchId() : branchId;
 
-  if (!resolved) {
+  const markDemo = isolatedDemo && isTenantMutation(input, rest.method);
+
+  if (!resolved && !markDemo) {
     return init ? rest : undefined;
   }
 
-  const headers = new Headers(rest.headers);
+  const headers = new Headers(rest.headers ?? (input instanceof Request ? input.headers : undefined));
 
-  headers.set('X-Branch-Id', resolved);
+  if (resolved) {
+    headers.set('X-Branch-Id', resolved);
+  }
+
+  if (markDemo) {
+    headers.set('X-TezAccount-Demo', '1');
+  }
 
   return { ...rest, headers };
 }
 
 export async function fetchWithNetworkError(input: RequestInfo | URL, init?: BranchRequestInit): Promise<Response> {
   try {
-    return await fetch(input, withBranchHeader(init));
+    return await fetch(input, withWorkspaceHeaders(input, init));
   } catch (err) {
     if (err instanceof Error && err.name === 'AbortError') {
       throw err;

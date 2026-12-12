@@ -10,6 +10,7 @@ export interface SessionResponse {
     name: string;
     slug: string;
     reviewAsOf?: string;
+    isolatedDemo?: true;
     legalName?: string;
     ntn?: string;
     stn?: string;
@@ -34,7 +35,11 @@ export function workspaceScope(session?: SessionResponse | null) {
     return '';
   }
 
-  return org.reviewAsOf ? org.id + ':review:' + org.reviewAsOf : org.id;
+  if (org.reviewAsOf) {
+    return org.id + ':review:' + org.reviewAsOf;
+  }
+
+  return org.isolatedDemo ? org.id + ':isolated-demo' : org.id;
 }
 
 export function hasSessionPermission(
@@ -75,9 +80,9 @@ export function hasAnySessionPermission(
   return resourceKeys.some((key) => hasSessionPermission(session, key, action));
 }
 
-export async function fetchSession(): Promise<SessionResponse | null> {
+export async function fetchSession(signal?: AbortSignal): Promise<SessionResponse | null> {
   try {
-    return await requestJson<SessionResponse>('/api/session', { branchId: null });
+    return await requestJson<SessionResponse>('/api/session', { branchId: null, signal });
   } catch (error) {
     if (error instanceof ApiHttpError && error.status === 401) {
       return null;
