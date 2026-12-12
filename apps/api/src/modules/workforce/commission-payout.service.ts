@@ -1,5 +1,5 @@
 import { and, eq } from 'drizzle-orm';
-import { accounts, commissionPayouts, journalEntries, withTenantTx, type TezAccountDb, type TezAccountTx } from '@tezaccount/db';
+import { accounts, commissionPayouts, journalEntries, journalLines, withTenantTx, type TezAccountDb, type TezAccountTx } from '@tezaccount/db';
 import { minorToNumber, type PayCommissionInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError, StateConflictError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
@@ -37,13 +37,22 @@ async function settleCommission(tx: TezAccountTx, input: Payment) {
     throw new StateConflictError('Commission payout is already paid', 'COMMISSION_ALREADY_PAID');
   }
 
-  const [accrual] = payout.accrualJournalEntryId ? await tx.select({ date: journalEntries.entryDate }).from(journalEntries)
-    .where(and(eq(journalEntries.organizationId, input.organizationId), eq(journalEntries.id, payout.accrualJournalEntryId))) : [];
+  const [accrual] = payout.accrualJournalEntryId ? await tx.select({
+    date: journalEntries.entryDate, businessUnitId: journalLines.businessUnitId,
+  }).from(journalEntries)
+    .innerJoin(journalLines, and(eq(journalLines.organizationId, input.organizationId), eq(journalLines.journalEntryId, journalEntries.id)))
+    .innerJoin(accounts, and(eq(accounts.organizationId, input.organizationId), eq(accounts.id, journalLines.accountId)))
+    .where(and(
+      eq(journalEntries.organizationId, input.organizationId), eq(journalEntries.id, payout.accrualJournalEntryId),
+      eq(accounts.code, NOMINAL_CODES.COMMISSIONS_PAYABLE), eq(journalLines.creditBaseMinor, payout.commissionMinor),
+      eq(journalLines.partyType, 'employee'), eq(journalLines.partyId, payout.employeeId)
+    )) : [];
 
   if (!accrual || input.paidDate < accrual.date || input.paidDate < payout.periodEnd) {
     throw new DomainError('Commission payment requires a prior or same-day accrual', 400, 'INVALID_PAYMENT_DATE');
   }
 
+  const businessUnitId = accrual.businessUnitId ?? undefined;
   const bankCode = input.bankAccountCode ?? NOMINAL_CODES.CURRENT_BANK;
   const [defaults, [bank]] = await Promise.all([
     resolveTenantDefaultsTx(tx, input.organizationId),
@@ -68,8 +77,8 @@ async function settleCommission(tx: TezAccountTx, input: Payment) {
     sourceEntityType: 'commission_payout',
     sourceEntityId: payout.id,
     lines: [
-      { accountCode: NOMINAL_CODES.COMMISSIONS_PAYABLE, description: `${voucherNo} settle commission`, debitBaseMinor: payout.commissionMinor, creditBaseMinor: 0n, partyType: 'employee', partyId: payout.employeeId, cashSettledAt: settledIso },
-      { accountCode: bank.code, description: `${voucherNo} bank/cash payout`, debitBaseMinor: 0n, creditBaseMinor: payout.commissionMinor, partyType: 'employee', partyId: payout.employeeId, cashSettledAt: settledIso },
+      { accountCode: NOMINAL_CODES.COMMISSIONS_PAYABLE, description: `${voucherNo} settle commission`, debitBaseMinor: payout.commissionMinor, creditBaseMinor: 0n, businessUnitId, partyType: 'employee', partyId: payout.employeeId, cashSettledAt: settledIso },
+      { accountCode: bank.code, description: `${voucherNo} bank/cash payout`, debitBaseMinor: 0n, creditBaseMinor: payout.commissionMinor, businessUnitId, partyType: 'employee', partyId: payout.employeeId, cashSettledAt: settledIso },
     ],
   });
 

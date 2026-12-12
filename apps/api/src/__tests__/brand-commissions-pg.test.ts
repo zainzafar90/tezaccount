@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { and, eq } from 'drizzle-orm';
-import { employees, products, salesInvoiceLines, withTenantTx } from '@tezaccount/db';
+import { businessUnits, employees, journalEntries, journalLines, products, salesInvoiceLines, withTenantTx } from '@tezaccount/db';
 import { assignProductBrand, listProductBrands, saveProductBrand } from '../modules/masters/product-brands.service.js';
 import type { ReportExecutionResult } from '../modules/reports/report-types.js';
 import { settlementShop } from './settlement-history.fixture.js';
@@ -105,12 +105,13 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Brand assignment and commission', ()
   });
 
   it('rejects payment before the accrual and replays the same settlement once', async () => {
-    const { staff, invoice, post, request, line, accrual, middle } = await setup();
+    const { orgId, staff, invoice, post, request, line, accrual, middle } = await setup();
     const employeeId = await staff(2);
 
     await invoice(employeeId, [line]);
 
-    const { payout } = await post<{ payout: { id: string } }>('workforce/commissions/accrue', accrual(employeeId));
+    const [unit] = await withTenantTx(db, orgId, tx => tx.select().from(businessUnits));
+    const { payout } = await post<{ payout: { id: string } }>('workforce/commissions/accrue', { ...accrual(employeeId), businessUnitId: unit?.id });
     const path = 'workforce/commissions/' + payout.id + '/pay';
 
     expect((await request(path, { paidDate: middle })).status).toBe(400);
@@ -118,8 +119,30 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Brand assignment and commission', ()
     const key = crypto.randomUUID();
     const replies = await Promise.all([request(path, { paidDate: today }, key), request(path, { paidDate: today }, key)]);
 
+    const legs = await withTenantTx(db, orgId, tx => tx.select({ unit: journalLines.businessUnitId }).from(journalLines)
+      .innerJoin(journalEntries, eq(journalLines.journalEntryId, journalEntries.id)).where(eq(journalEntries.sourceEntityId, payout.id)));
+
     expect(replies.map(r => r.status)).toEqual([200, 200]);
+    expect(legs).toEqual([{ unit: unit?.id }, { unit: unit?.id }]);
     expect((await request(path, { paidDate: today, notes: 'Changed request' }, key)).status).toBe(409);
+  });
+
+  it('credits a partial pack in base units at the original base rate', async () => {
+    const { orgId, customerId, post, line } = await setup();
+    const { uom } = await post<{ uom: { id: string } }>('inventory/uoms', { code: 'BOX', name: 'Pack of 12' });
+
+    await post('inventory/products/' + line.productId + '/uoms', { uomId: uom.id, conversionFactor: 12, salePriceMajor: '1200' });
+
+    const { receipt } = await post<{ receipt: { invoiceId: string } }>('pos/checkout', {
+      customerId, saleDate: today, paymentMode: 'cash', tenderedMajor: '1200', lines: [{ ...line, uomId: uom.id, unitPriceMajor: '1200' }],
+    });
+    const { credit } = await post<{ credit: { id: string } }>('sales/credits', {
+      invoiceId: receipt.invoiceId, creditDate: today, restockType: 'good_stock', lines: [{ productId: line.productId, qty: 3 }],
+    });
+    const [returned] = await withTenantTx(db, orgId, tx => tx.select().from(salesInvoiceLines).where(eq(salesInvoiceLines.invoiceId, credit.id)));
+
+    expect(returned?.uomId).not.toBe(uom.id);
+    expect(returned).toMatchObject({ qtyBase: '3.0000', unitPriceMinor: 10000n, lineTotalMinor: 30000n });
   });
 
   it('ignores an archived Brand without losing its original link', async () => {

@@ -8,6 +8,7 @@ import {
   stockLots,
   type TezAccountTx,
 } from '@tezaccount/db';
+import { perBaseUnitMinor } from './invoice-last-rate.js';
 import { DomainError } from '../../infra/errors.js';
 import { returnCostsTx } from '../inventory/return-cost.js';
 import { orderLineConsumptions } from '../inventory/consumption-order.helper.js';
@@ -169,8 +170,9 @@ export async function prepareSalesCreditLinesTx(
       serialNumber: orig.serialNumber, priorQtyScaled: prior,
       origLineId: orig.id, productId: orig.productId, productCode,
       soldProductCode: orig.soldProductCode, soldProductName: orig.soldProductName,
-      businessUnitId: orig.businessUnitId, warehouseId: orig.warehouseId, uomId: orig.uomId,
-      unitPriceMinor: orig.unitPriceMinor, discountBps: orig.discountBps, taxBps: orig.taxBps,
+      businessUnitId: orig.businessUnitId, warehouseId: orig.warehouseId,
+      uomId: orig.qtyBase === orig.qtyUom ? orig.uomId : prod?.baseUomId ?? null,
+      unitPriceMinor: perBaseUnitMinor(orig.unitPriceMinor, orig.qtyUom, orig.qtyBase), discountBps: orig.discountBps, taxBps: orig.taxBps,
       reqQtyScaled, nextCreditedQtyBase: (Number(cumQty) / 10_000).toFixed(4),
       lineCreditMinor, lineTaxMinor, restockBuckets,
     });
