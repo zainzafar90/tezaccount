@@ -2,6 +2,7 @@ import { and, eq, ne, sql } from 'drizzle-orm';
 import { addDaysIso } from '@tezaccount/accounting-core';
 import { receiptUnitAllocations, salesReceipts, type TezAccountTx } from '@tezaccount/db';
 import { minorToNumber } from '@tezaccount/shared';
+import { carryingAmountAt } from '../inventory/historical-carrying-amount.js';
 import { computeDivisionCashCollectedMap } from '../tranches/division-cash.helper.js';
 
 export interface DashboardAgingResult {
@@ -18,28 +19,31 @@ export async function queryDashboardStockSqlTx(tx: TezAccountTx, organizationId:
   const cutoff30 = addDaysIso(today, 30);
   const [valAndHealthRes, riskRes] = await Promise.all([
     tx.execute(sql`
-      WITH sellable AS (
-        SELECT l.product_id,
-               SUM(l.qty_remaining_base) AS qty,
-               SUM(COALESCE(l.remaining_cost_minor, ROUND(l.qty_remaining_base * (l.unit_cost_minor + l.landed_cost_per_unit_minor))::bigint)) AS val_minor
-        FROM inventory_cost_layers l
-        INNER JOIN warehouses w ON w.id = l.warehouse_id
-        WHERE l.organization_id = ${organizationId}
+      WITH valued_stock AS (
+        SELECT inventory_cost_layers.product_id,
+               SUM(inventory_cost_layers.qty_remaining_base) AS qty,
+               SUM(COALESCE(
+                 remaining_cost_minor,
+                 ROUND(qty_remaining_base * (unit_cost_minor + landed_cost_per_unit_minor))::bigint
+               )) AS val_minor
+        FROM inventory_cost_layers
+        INNER JOIN warehouses w ON w.id = inventory_cost_layers.warehouse_id
+        WHERE inventory_cost_layers.organization_id = ${organizationId}
           AND w.organization_id = ${organizationId}
-          AND l.qty_remaining_base > 0
+          AND (inventory_cost_layers.qty_remaining_base > 0 OR ${carryingAmountAt(today)})
           AND w.warehouse_type <> 'quarantine_claim'
           ${branchSql}
-        GROUP BY l.product_id
+        GROUP BY inventory_cost_layers.product_id
       )
       SELECT
-        COALESCE((SELECT SUM(val_minor) FROM sellable), 0)::text AS stock_val_minor,
+        COALESCE((SELECT SUM(val_minor) FROM valued_stock), 0)::text AS stock_val_minor,
         COUNT(*) FILTER (WHERE COALESCE(s.qty, 0) > p.low_stock_threshold)::int AS in_stock,
         COUNT(*) FILTER (WHERE COALESCE(s.qty, 0) > 0 AND COALESCE(s.qty, 0) <= p.low_stock_threshold)::int AS low_stock,
         COUNT(*) FILTER (WHERE COALESCE(s.qty, 0) = 0)::int AS out_of_stock,
         COUNT(*) FILTER (WHERE COALESCE(s.qty, 0) < 0)::int AS oversold,
         COUNT(*)::int AS total_skus
       FROM products p
-      LEFT JOIN sellable s ON s.product_id = p.id
+      LEFT JOIN valued_stock s ON s.product_id = p.id
       WHERE p.organization_id = ${organizationId}
         AND p.product_type = 'stock'
     `),

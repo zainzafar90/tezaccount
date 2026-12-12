@@ -1,15 +1,14 @@
-import { and, eq, isNull, lte, ne } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { inventoryCostLayers as layers, type TezAccountTx } from '@tezaccount/db';
+import { carryingAmountAt, historicalResidual } from '../inventory/historical-carrying-amount.js';
 import { reconstructHistoricalLayersTx, type HistoricalLayer } from './historical-stock.helper.js';
 import { matchesSelection } from './report-selection.js';
 import type { ReportRunRequest } from './report-types.js';
 
-const residual = 'history_residual';
-
 export const carryingAmountLabel = 'Historical carrying amount (no units)';
 
 export function isCarryingAmount(layer: HistoricalLayer) {
-  return layer.sourceType === residual;
+  return layer.sourceType === historicalResidual;
 }
 
 export async function inventoryValuationLayersTx(tx: TezAccountTx, req: ReportRunRequest, variant: string, asOfDate: string) {
@@ -24,17 +23,15 @@ export async function inventoryValuationLayersTx(tx: TezAccountTx, req: ReportRu
     id: layers.id, productId: layers.productId, warehouseId: layers.warehouseId, layerDate: layers.layerDate,
     valuationMinor: layers.remainingCostMinor,
   }).from(layers).where(and(
-    eq(layers.organizationId, req.organizationId), eq(layers.sourceType, residual), lte(layers.layerDate, asOfDate),
+    eq(layers.organizationId, req.organizationId), carryingAmountAt(asOfDate),
     matchesSelection(layers.productId, req.productId, req.productIds),
-    req.warehouseId ? eq(layers.warehouseId, req.warehouseId) : undefined,
-    eq(layers.qtyInBase, '0'), eq(layers.qtyRemainingBase, '0'), isNull(layers.lotId),
-    eq(layers.unitCostMinor, 0n), eq(layers.landedCostPerUnitMinor, 0n), ne(layers.remainingCostMinor, 0n)
+    req.warehouseId ? eq(layers.warehouseId, req.warehouseId) : undefined
   ));
 
   for (const amount of amounts) {
     if (amount.valuationMinor !== null) {
       result.push({
-        ...amount, sourceType: residual, valuationMinor: amount.valuationMinor, qtyAsOf: 0, unitTotalMinor: 0n, lotId: null,
+        ...amount, sourceType: historicalResidual, valuationMinor: amount.valuationMinor, qtyAsOf: 0, unitTotalMinor: 0n, lotId: null,
       });
     }
   }

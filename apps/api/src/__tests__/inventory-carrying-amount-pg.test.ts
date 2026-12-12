@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { inventoryCostLayers, withTenantTx } from '@tezaccount/db';
+import { queryDashboardStockSqlTx } from '../modules/dashboard/dashboard-metrics-sql.helper.js';
 import type { ReportExecutionResult } from '../modules/reports/report-types.js';
 import { db, shop, today } from './workflow-shop.fixture.js';
 
@@ -21,6 +22,8 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Stock carrying amounts', () => {
 
       return ((await response.json()) as { report: ReportExecutionResult }).report;
     };
+    const dashboard = (at: string) => withTenantTx(db, orgId, tx => queryDashboardStockSqlTx(tx, orgId, at));
+    const baseline = await dashboard(today);
     const batch = 'Product Stock (By Location / Batch)';
     const beforeBatch = await report(batch);
     const original = await report(valuation);
@@ -54,6 +57,10 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Stock carrying amounts', () => {
       expect((await report(preset, { productIds: [crypto.randomUUID()] })).rows).toEqual([]);
       expect((await report(preset, { categoryId: crypto.randomUUID() })).rows).toEqual([]);
     }
+
+    expect(await dashboard(past)).toEqual(baseline);
+    expect(await dashboard(middle)).toEqual({ ...baseline, stockValuationMinor: 241234n });
+    expect(await dashboard(today)).toEqual({ ...baseline, stockValuationMinor: 239733n });
 
     const current = await report(valuation, { productId });
     const stock = await report(advanced);
