@@ -10,7 +10,7 @@ export interface HistoricalOpenDoc {
   partyId: string;
   date: string;
   number: string;
-  dueDate: string;
+  dueDate: string | null;
   balanceMinor: bigint;
 }
 

@@ -1,7 +1,7 @@
 import { AccountingValidationError } from './errors.js';
 
 export interface AgingItem {
-  dueDate: string;
+  dueDate: string | null;
   balanceMinor: bigint;
 }
 
@@ -11,6 +11,7 @@ export interface AgingBuckets {
   d31To60Minor: bigint;
   d61To90Minor: bigint;
   d90PlusMinor: bigint;
+  undatedMinor: bigint;
   totalMinor: bigint;
 }
 
@@ -62,9 +63,15 @@ export function computeAgingBuckets(items: AgingItem[], asOfDate: string): Aging
   let d31To60Minor = 0n;
   let d61To90Minor = 0n;
   let d90PlusMinor = 0n;
+  let undatedMinor = 0n;
 
   for (const item of items) {
     if (item.balanceMinor <= 0n) {
+      continue;
+    }
+
+    if (item.dueDate === null) {
+      undatedMinor += item.balanceMinor;
       continue;
     }
 
@@ -89,7 +96,8 @@ export function computeAgingBuckets(items: AgingItem[], asOfDate: string): Aging
     d31To60Minor,
     d61To90Minor,
     d90PlusMinor,
-    totalMinor: currentMinor + d1To30Minor + d31To60Minor + d61To90Minor + d90PlusMinor,
+    undatedMinor,
+    totalMinor: undatedMinor + currentMinor + d1To30Minor + d31To60Minor + d61To90Minor + d90PlusMinor,
   };
 }
 

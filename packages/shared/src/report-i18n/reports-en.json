@@ -1042,6 +1042,7 @@
     "settled_change": "Settled Change",
     "net_sales": "Net Sales",
     "total": "Total",
+    "due_date_unknown": "Due Date Unknown",
     "total_open": "Total Open",
     "total_cost": "Total Cost",
     "total_credit": "Total Credit",

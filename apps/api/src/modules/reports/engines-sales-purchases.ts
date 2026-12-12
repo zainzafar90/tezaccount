@@ -1,7 +1,7 @@
 import { groupDetailRows } from './report-groups.js';
 import { masterFieldFilter } from './master-field-filter.js';
 import { and, eq } from 'drizzle-orm';
-import { computeAgingBuckets } from '@tezaccount/accounting-core';
+import { computeAgingBuckets, type AgingItem } from '@tezaccount/accounting-core';
 import { customers, suppliers, type TezAccountTx } from '@tezaccount/db';
 import { minorToNumber, resolveReportVariant } from '@tezaccount/shared';
 import { ForbiddenError } from '../../infra/errors.js';
@@ -74,7 +74,7 @@ export async function runSalesAndPurchasesEngine(
       const rows = docs.sort((a, b) => a.date.localeCompare(b.date) || a.number.localeCompare(b.number) || a.partyId.localeCompare(b.partyId))
         .map(d => ({
           date: d.date, number: d.number, party: names.get(d.partyId) ?? '', dueDate: d.dueDate,
-          days: Math.max(0, (Date.parse(asOfDate) - Date.parse(d.dueDate)) / 86400000), balance: minorToNumber(d.balanceMinor, baseDigits),
+          days: d.dueDate === null ? null : Math.max(0, (Date.parse(asOfDate) - Date.parse(d.dueDate)) / 86400000), balance: minorToNumber(d.balanceMinor, baseDigits),
         }));
 
       return groupDetailRows(req, reportTable(req, [
@@ -85,7 +85,7 @@ export async function runSalesAndPurchasesEngine(
       d => ({ key: d.partyId, label: codes.get(d.partyId) ?? '', amount: d.balanceMinor, scale: baseDigits }), 'balance');
     }
 
-    const docsByParty = new Map<string, Array<{ dueDate: string; balanceMinor: bigint }>>();
+    const docsByParty = new Map<string, AgingItem[]>();
 
     for (const d of docs) {
       const arr = docsByParty.get(d.partyId) ?? [];
@@ -102,6 +102,7 @@ export async function runSalesAndPurchasesEngine(
           account: party.accountNumber, party: party.businessName,
           current: minorToNumber(b.currentMinor, baseDigits), d1To30: minorToNumber(b.d1To30Minor, baseDigits),
           d31To60: minorToNumber(b.d31To60Minor, baseDigits), d61To90: minorToNumber(b.d61To90Minor, baseDigits),
+          undated: minorToNumber(b.undatedMinor, baseDigits),
           d90Plus: minorToNumber(b.d90PlusMinor, baseDigits), total: minorToNumber(b.totalMinor, baseDigits),
         };
       })
@@ -117,7 +118,9 @@ export async function runSalesAndPurchasesEngine(
         { key: 'account', label: 'Account #', type: 'string' }, { key: 'party', label: isAr ? 'Customer' : 'Supplier', type: 'string' },
         { key: 'current', label: 'Current', type: 'number' }, { key: 'd1To30', label: '1-30 Days', type: 'number' },
         { key: 'd31To60', label: '31-60 Days', type: 'number' }, { key: 'd61To90', label: '61-90 Days', type: 'number' },
-        { key: 'd90Plus', label: '90+ Days', type: 'number' }, { key: 'total', label: 'Total Open', type: 'number' },
+        { key: 'd90Plus', label: '90+ Days', type: 'number' },
+        ...docs.some(d => d.dueDate === null) ? [{ key: 'undated', label: 'Due Date Unknown', type: 'number' as const }] : [],
+        { key: 'total', label: 'Total Open', type: 'number' },
       ],
       rows,
       totals: { parties: rows.length, grandTotal },
