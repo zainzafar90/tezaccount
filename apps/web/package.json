@@ -15,6 +15,7 @@
     "@tezaccount/accounting-core": "workspace:*",
     "@tezaccount/shared": "workspace:*",
     "@tanstack/react-query": "^5.66.0",
+    "fflate": "0.8.3",
     "i18next": "^27.2.11",
     "lucide-react": "^0.475.0",
     "react": "^19.0.0",

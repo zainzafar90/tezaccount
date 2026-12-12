@@ -1,6 +1,8 @@
 import { and, asc, eq, gte, inArray, isNotNull, lte, ne, sql } from 'drizzle-orm';
 import { claims, salesInvoices as i, type TezAccountTx } from '@tezaccount/db';
-import type { AccrueCommissionInput } from '@tezaccount/shared';
+import { computeSalesCommission } from '@tezaccount/accounting-core';
+import type { CommissionTaxBasis } from '@tezaccount/shared';
+import { netLineCommissions } from './line-commissions.query.js';
 import { creditedInvoiceId, postedSaleStatuses } from './sales-credit-attribution.js';
 
 interface BasisPeriod {
@@ -12,6 +14,7 @@ interface BasisPeriod {
 
 export async function netCommissionSales(tx: TezAccountTx, org: string, req: BasisPeriod, lock = false) {
   const query = tx.select({
+    originalRate: i.salespersonRateBps, originalTax: i.commissionTaxBasis,
     id: i.id, date: i.invoiceDate, employee: i.salespersonId, total: i.totalMinor, tax: i.taxMinor,
   }).from(i).where(and(
     eq(i.organizationId, org), eq(i.origin, 'transaction'), eq(i.docType, 'SI'),
@@ -65,18 +68,43 @@ export async function netCommissionSales(tx: TezAccountTx, org: string, req: Bas
     }
   }
 
-  return sales;
+  const snapshots = await netLineCommissions(tx, org, req.accrualDate, sales);
+
+  return sales.map(sale => ({ ...sale, saved: snapshots.get(sale.id) }));
 }
 
-export async function commissionBasisTx(tx: TezAccountTx, org: string, req: AccrueCommissionInput) {
-  const sales = await netCommissionSales(tx, org, req, true);
+export function periodCommission(
+  sales: Awaited<ReturnType<typeof netCommissionSales>>,
+  commissionRateBps: number,
+  taxBasis: CommissionTaxBasis
+) {
+  let subtotalMinor = 0n;
+  let taxMinor = 0n;
+  let lineBasis = 0n;
+  let lineAmount = 0n;
+  let usesLineRates = false;
 
-  return commissionBasis(sales);
-}
+  for (const sale of sales) {
+    if (sale.saved) {
+      usesLineRates = true;
+      lineBasis += sale.saved.basisMinor;
+      lineAmount += sale.saved.commissionMinor;
+    } else if (sale.originalRate !== null && (sale.originalTax === 'inc_tax' || sale.originalTax === 'ex_tax')) {
+      const fixed = computeSalesCommission({
+        subtotalMinor: sale.total - sale.tax, discountMinor: 0n, taxMinor: sale.tax,
+        commissionRateBps: sale.originalRate, taxBasis: sale.originalTax,
+      });
 
-export function commissionBasis(sales: { total: bigint; tax: bigint }[]) {
-  const total = sales.reduce((sum, row) => sum + row.total, 0n);
-  const taxMinor = sales.reduce((sum, row) => sum + row.tax, 0n);
+      usesLineRates ||= sale.originalRate !== commissionRateBps || sale.originalTax !== taxBasis;
+      lineBasis += fixed.basisMinor;
+      lineAmount += fixed.commissionMinor;
+    } else {
+      subtotalMinor += sale.total - sale.tax;
+      taxMinor += sale.tax;
+    }
+  }
 
-  return { subtotalMinor: total - taxMinor, discountMinor: 0n, taxMinor };
+  const legacy = computeSalesCommission({ subtotalMinor, discountMinor: 0n, taxMinor, commissionRateBps, taxBasis });
+
+  return { usesLineRates, basisMinor: legacy.basisMinor + lineBasis, commissionMinor: legacy.commissionMinor + lineAmount };
 }

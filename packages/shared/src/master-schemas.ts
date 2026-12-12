@@ -87,6 +87,7 @@ const productFieldsShape = {
   name: z.string().trim().min(2).max(255),
   productType: z.enum(['stock', 'service', 'assembly']),
   categoryId: z.string().uuid().nullable().optional(),
+  brandId: z.string().uuid().nullable().optional(),
   defaultBusinessUnitId: z.string().uuid().optional(),
   baseUomId: z.string().uuid().optional(),
   salePriceMajor: decimalMoneySchema.optional(),
@@ -149,3 +150,25 @@ export type CreateProductInput = z.infer<typeof createProductSchema>;
 export type UpdateProductInput = z.infer<typeof updateProductSchema>;
 export type CreateBusinessUnitInput = z.infer<typeof createBusinessUnitSchema>;
 export type UpdateBusinessUnitInput = z.infer<typeof updateBusinessUnitSchema>;
+
+const brandValue = {
+  name: z.string().trim().min(1).max(120),
+  commissionRateBps: z.number().int().min(0).max(10_000).nullable(),
+};
+
+export const saveProductBrandSchema = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('create'), ...brandValue }).strict(),
+  z.object({
+    action: z.literal('update'), ...brandValue, id: z.string().uuid(), active: z.boolean(),
+    version: z.number().int().positive(),
+  }).strict(),
+]);
+
+export const assignProductBrandSchema = z.object({
+  brandId: z.string().uuid().nullable(),
+  codes: z.array(z.string().trim().min(1).max(64)).min(1).max(5000)
+    .refine((codes) => new Set(codes).size === codes.length, 'Duplicate Product code'),
+}).strict();
+
+export type SaveProductBrandInput = z.infer<typeof saveProductBrandSchema>;
+export type AssignProductBrandInput = z.infer<typeof assignProductBrandSchema>;

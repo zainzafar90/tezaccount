@@ -107,6 +107,8 @@ export function MasterCreateDrawer({ isOpen, entity, data, editRecord, onClose }
           barcode: form.barcode.trim() || undefined,
           hsCode: form.hsCode.trim() || undefined,
           categoryId: form.categoryId || null,
+          brandId: editRecord && ('brandId' in editRecord ? editRecord.brandId : null) === (form.brandId || null)
+            ? undefined : form.brandId || null,
           preferredSupplierId: form.preferredSupplierId || null,
           defaultBusinessUnitId: form.unitId || undefined,
           salePriceMajor: form.creditOrSale || '0',

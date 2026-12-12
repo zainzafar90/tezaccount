@@ -10,6 +10,7 @@ import { createBusinessUnit, updateBusinessUnit } from './business-unit-masters.
 import { createCustomer, updateCustomer } from './customer-masters.service.js';
 import { createMasterCardRoutes } from './master-card.routes.js';
 import { getMastersOverview } from './masters.query.js';
+import { createBrandRoutes } from './product-brands.routes.js';
 import { createProduct, updateProduct } from './product-masters.service.js';
 import { createSupplier, updateSupplier } from './supplier-masters.service.js';
 
@@ -21,6 +22,7 @@ export function createMastersRoutes(db: TezAccountDb) {
   router.route('/', createMasterCardRoutes(db));
   router.post('/api/masters/*', requireRoles('owner', 'manager'));
   router.patch('/api/masters/*', requireRoles('owner', 'manager'));
+  router.route('/', createBrandRoutes(db));
 
   router.openapi(
     createRoute({ method: 'get', path: '/api/masters', tags: ['Masters'], responses: { 200: { description: 'Customers, suppliers, products, business units, banks, and UOMs' } } }),

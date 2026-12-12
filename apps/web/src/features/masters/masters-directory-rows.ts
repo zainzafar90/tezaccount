@@ -135,7 +135,7 @@ export function buildDirectoryRows(params: {
 
       return {
         id: p.id, entity: 'products', code: p.code, name: p.name,
-        categoryLabel: catLabel ?? unitLabel,
+        categoryLabel: [p.brandName, catLabel ?? unitLabel].filter(Boolean).join(' · '),
         salePrice: p.salePrice,
         qtyOnHand: p.stockOnHand ?? 0,
         details: detailText,

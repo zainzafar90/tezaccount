@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   bigint,
+  boolean,
   index,
   integer,
   jsonb,
@@ -113,6 +114,7 @@ export const commissionPayouts = pgTable(
     periodStart: varchar('period_start', { length: 10 }).notNull(),
     periodEnd: varchar('period_end', { length: 10 }).notNull(),
     salesBasisMinor: bigint('sales_basis_minor', { mode: 'bigint' }).notNull(),
+    usesLineRates: boolean('uses_line_rates').notNull().default(false),
     commissionRateBps: integer('commission_rate_bps').notNull(),
     commissionMinor: bigint('commission_minor', { mode: 'bigint' }).notNull(),
     taxBasis: varchar('tax_basis', { length: 16 }).notNull().default('ex_tax'),

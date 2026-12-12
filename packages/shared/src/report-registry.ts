@@ -445,6 +445,7 @@ export const REPORT_ENGINES: ReportEngineDefinition[] = [
       { label: 'Pipeline by Salesperson', variant: 'seller_pipeline' },
       { label: 'Top Performers', variant: 'seller_ranking' },
       { label: 'Commission by Salesperson', variant: 'commission_by_seller' },
+      { label: 'Brand Commission Estimates by Product', variant: 'commission_brands' },
       { label: 'Commission Changes After Accrual', variant: 'commission_changes' },
       { label: 'Posted Commission Statement', variant: 'commission_accruals' },
       { label: 'Invoice Commission Estimates by Salesperson and Product Attribution', variant: 'commission_seller_products' },
@@ -635,7 +636,7 @@ export function reportFilters(engineId: string, presetName?: string, dataset?: P
   const bank = engineId === 'cash_bank_reconciliation';
   const salesAnalysis = sales && (variant.endsWith('_performance') || variant.endsWith('_field') || variant.endsWith('_recency'));
   const workforce = engineId === 'workforce_commissions' || variant === 'sales_customer_performance';
-  const sellerCustomer = ['seller_detail', 'seller_coverage', 'commission_by_seller', 'commission_seller_products'].includes(variant);
+  const sellerCustomer = ['seller_detail', 'seller_coverage', 'commission_by_seller', 'commission_seller_products', 'commission_brands'].includes(variant);
   const ledger = engineId === 'financial_statements' || engineId === 'ledger_activity';
   const scope = REPORT_ENGINES.find(e => e.id === engineId)?.partyScope;
   const balanceSummary = engineId === 'party_statements' && variant.endsWith('_summary');
@@ -726,7 +727,7 @@ export function reportFilters(engineId: string, presetName?: string, dataset?: P
     includePdc: engineId === 'party_statements' && !directory && !invoiceStatement && variant !== 'customer_outstanding',
     comparative: ['profit_and_loss_comparative', 'recovery_comparative'].includes(variant),
     sales: sales || ['sales', 'salesOrders', 'receipts', 'salesReceipts'].includes(source ?? '') || invoiceStatement || ['customer_outstanding', 'customer_summary', 'customer_activity', 'customer_statement', 'customer_statement_detail',
-      'receipts_by_creation', 'recovery_comparative', 'commission_seller_products'].includes(variant) || variant.startsWith('receipts_invoice_recovery'),
+      'receipts_by_creation', 'recovery_comparative', 'commission_seller_products', 'commission_brands'].includes(variant) || variant.startsWith('receipts_invoice_recovery'),
     bills: imports || bills || ['purchases', 'purchaseOrders', 'payments', 'billsPayments', 'billNominals'].includes(source ?? '') || ['supplier_summary', 'supplier_activity', 'supplier_statement', 'supplier_statement_detail'].includes(variant),
     bank: bank || projectBank || Boolean(source?.startsWith('bank')),
     rateCode: rateList || variant === 'wht_deductions_rate' || variant.startsWith('wht_bills_deductions_'),

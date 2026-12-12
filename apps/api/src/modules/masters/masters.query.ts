@@ -37,6 +37,7 @@ export interface MastersOverviewOptions {
   minAmount?: string;
   maxAmount?: string;
   categoryId?: string;
+  brandId?: string;
   businessUnitId?: string;
   customerId?: string;
   supplierId?: string;

@@ -39,3 +39,47 @@ export function computeTargetAttainmentPct(actualMinor: MinorUnits, targetMinor:
 
   return Number(((Number(actualMinor) / Number(targetMinor)) * 100).toFixed(2));
 }
+
+interface BrandCommissionInput {
+  eligible: boolean;
+  employeeRateBps: number;
+  brandRateBps?: number | null;
+  lineTotalMinor: bigint;
+  taxMinor: bigint;
+  taxBasis: CommissionTaxBasis;
+}
+
+export function quoteLineCommission(input: BrandCommissionInput) {
+  const source = input.brandRateBps == null ? 'salesperson' : 'brand';
+  const commissionRateBps = input.eligible ? input.brandRateBps ?? input.employeeRateBps : 0;
+  const calc = computeSalesCommission({
+    subtotalMinor: input.lineTotalMinor - input.taxMinor, discountMinor: 0n,
+    taxMinor: input.taxMinor, taxBasis: input.taxBasis, commissionRateBps,
+  });
+
+  return {
+    commissionSource: input.eligible ? source : 'ineligible', commissionRateBps,
+    commissionTaxBasis: input.taxBasis, commissionBasisMinor: calc.basisMinor, commissionMinor: calc.commissionMinor,
+  };
+}
+
+export function netLineCommission(
+  line: { total: bigint; tax: bigint; basis: bigint; amount: bigint; rate: number; taxBasis: CommissionTaxBasis },
+  adjustments: { credit: bigint; creditTax: bigint; allowance: bigint }
+) {
+  const { credit, creditTax, allowance } = adjustments;
+
+  if (!credit && !allowance) {
+    return { total: line.total, basisMinor: line.basis, commissionMinor: line.amount };
+  }
+
+  const afterCredit = line.total - credit;
+  const total = afterCredit > allowance ? afterCredit - allowance : 0n;
+  const tax = afterCredit > 0n ? (line.tax - creditTax) * total / afterCredit : 0n;
+  const calc = computeSalesCommission({
+    subtotalMinor: total - tax, discountMinor: 0n, taxMinor: tax,
+    taxBasis: line.taxBasis, commissionRateBps: line.rate,
+  });
+
+  return { total, ...calc };
+}

@@ -1,6 +1,6 @@
 import { and, desc, eq, gt, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import {
-  customers, employees, receiptUnitAllocations as a, salesInvoices as i, salesReceipts as r, type TezAccountTx,
+  customers, employees, receiptUnitAllocations as a, salesInvoiceLines as l, salesInvoices as i, salesReceipts as r, type TezAccountTx,
 } from '@tezaccount/db';
 import { minorToNumber } from '@tezaccount/shared';
 import { listNumberRange } from '../../infra/list-range.helper.js';
@@ -15,7 +15,7 @@ const attribution = [
   { key: 'unattributed', label: 'Unattributed Amount', type: 'number' },
 ] as const;
 
-/* Neither source stores explicit Product allocations. */
+/* Receipts have no Product allocation. */
 function withoutProductLink(amount: number) {
   return { assignedToProducts: 0, unattributed: amount };
 }
@@ -88,11 +88,45 @@ export async function invoiceRecoveryReport(tx: TezAccountTx, req: ReportRunRequ
   ], rows, { count: receipts.length, settled: total, ...withoutProductLink(total) });
 }
 
+export async function brandCommissionReport(tx: TezAccountTx, req: ReportRunRequest) {
+  const org = req.organizationId;
+  const { baseDigits } = await resolveOrgBaseCurrencyTx(tx, org);
+  const lines = await tx.select({
+    date: i.invoiceDate, number: i.invoiceNumber, customer: customers.businessName, salesperson: employees.name,
+    product: l.soldProductName, code: l.soldProductCode, brand: l.soldBrandName, rate: l.commissionRateBps,
+    basis: l.commissionBasisMinor, commission: l.commissionMinor,
+  }).from(i)
+    .innerJoin(customers, and(eq(customers.id, i.customerId), customerScope(req)))
+    .innerJoin(employees, and(eq(employees.id, i.salespersonId), eq(employees.organizationId, org)))
+    .innerJoin(l, and(eq(l.invoiceId, i.id), eq(l.organizationId, org)))
+    .where(and(
+      activeInvoice(org), eq(i.origin, 'transaction'), reportPeriod(i.invoiceDate, req), isNotNull(l.commissionSource),
+      req.salespersonId ? eq(employees.id, req.salespersonId) : undefined,
+      req.branchId ? eq(i.branchId, req.branchId) : undefined
+    )).orderBy(l.soldBrandName, employees.code, i.invoiceDate, i.invoiceNumber, i.id, l.lineNo);
+  const rows = lines.map(({ rate, basis, commission, ...item }) => ({
+    ...item, ratePct: (rate ?? 0) / 100, basis: minorToNumber(basis ?? 0n, baseDigits),
+    commission: minorToNumber(commission ?? 0n, baseDigits),
+  }));
+
+  const total = sumMinor(lines, line => line.commission ?? 0n, baseDigits);
+
+  return reportTable(req, [
+    { key: 'brand', label: 'Brand' }, { key: 'salesperson', label: 'Salesperson' },
+    { key: 'date', label: 'Date' }, { key: 'number', label: 'Invoice #' }, { key: 'customer', label: 'Customer' },
+    { key: 'code', label: 'Code' }, { key: 'product', label: 'Product' },
+    { key: 'basis', label: 'Sales Basis', type: 'number' }, { key: 'ratePct', label: 'Rate %', type: 'number' },
+    { key: 'commission', label: 'Invoice Estimate', type: 'number' },
+  ], rows, { total });
+}
+
 export async function commissionAttributionReport(tx: TezAccountTx, req: ReportRunRequest, bySeller: boolean) {
   const org = req.organizationId;
   const { baseDigits } = await resolveOrgBaseCurrencyTx(tx, org);
   const data = await tx.select({
     employeeId: employees.id, code: employees.code, salesperson: employees.name,
+    assigned: sql`sum(coalesce((select sum(${l.commissionMinor}) from ${l}
+      where ${l.invoiceId} = ${i.id} and ${l.organizationId} = ${org}), 0))`.mapWith(BigInt),
     count: sql`count(*)`.mapWith(Number), commission: sql`sum(${i.commissionMinor})`.mapWith(BigInt),
   }).from(i)
     .innerJoin(customers, and(eq(customers.id, i.customerId), customerScope(req)))
@@ -104,16 +138,22 @@ export async function commissionAttributionReport(tx: TezAccountTx, req: ReportR
     )).groupBy(employees.id).orderBy(employees.code, employees.id);
   const groups = groupRows(data, row => bySeller ? row.employeeId ?? '' : '');
   const total = sumMinor(data, row => row.commission, baseDigits);
-  const { assignedToProducts, unattributed } = withoutProductLink(total);
+  const summary = (items: typeof data) => ({
+    assignedToProducts: sumMinor(items, row => row.assigned, baseDigits),
+    unattributed: sumMinor(items, row => row.commission - row.assigned, baseDigits),
+  });
+
   const rows = groups.map(group => {
     const { code, salesperson } = group[0];
     const commission = sumMinor(group, row => row.commission, baseDigits);
 
     return {
       ...bySeller ? { code, salesperson } : {}, count: group.reduce((sum, row) => sum + row.count, 0),
-      commission, ...withoutProductLink(commission),
+      commission, ...summary(group),
     };
   });
+
+  const { assignedToProducts, unattributed } = summary(data);
 
   return reportTable(req, [
     ...bySeller ? [{ key: 'code', label: 'Code' }, { key: 'salesperson', label: 'Salesperson' }] : [],

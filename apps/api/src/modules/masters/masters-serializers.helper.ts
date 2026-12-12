@@ -72,6 +72,7 @@ export function serializeProduct(row: typeof products.$inferSelect, stockOnHand 
     name: row.name,
     productType: row.productType,
     categoryId: row.categoryId,
+    brandId: row.brandId,
     defaultBusinessUnitId: row.defaultBusinessUnitId,
     baseUomId: row.baseUomId,
     salePriceMinor: row.salePriceMinor.toString(),

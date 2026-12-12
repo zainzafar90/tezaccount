@@ -4,6 +4,7 @@ import { AsyncEntityCombobox } from '../../components/ui/async-entity-combobox';
 import type { ComboboxOption } from '../../components/ui/combobox';
 import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
+import { ProductBrandSelect } from './product-brand-select';
 import { categoryOptionLabel, orderedCategoriesOf } from './category-options';
 import type { MasterEntityTab } from './master-create-drawer';
 import type { MasterFormState } from './master-form-state';
@@ -67,7 +68,7 @@ export function MasterFormFields({ entity, data, form, onChange }: MasterFormFie
       <Input id="master-name" label={t(`masters:form.name.${entity}`)} value={form.name} onChange={(e) => onChange('name', e.target.value)} required />
 
       {(entity === 'products' || entity === 'units') && (
-        <div className={entity === 'products' ? 'grid grid-cols-1 gap-3 sm:grid-cols-3' : 'grid grid-cols-2 gap-3'}>
+        <div className={entity === 'products' ? 'grid grid-cols-1 gap-3 sm:grid-cols-2' : 'grid grid-cols-2 gap-3'}>
           <Input
             id="master-code"
             label={entity === 'units' ? t('masters:form.shortCode') : t('masters:form.itemCode')}
@@ -83,6 +84,7 @@ export function MasterFormFields({ entity, data, form, onChange }: MasterFormFie
                 options={PRODUCT_TYPES.map((type) => ({ value: type, label: t(`masters:form.types.${type}`) }))}
                 onChange={(v) => onChange('productType', v as MasterFormState['productType'])}
               />
+              <ProductBrandSelect value={form.brandId} onChange={v => onChange('brandId', v)} />
               <Select searchable label={t('masters:form.category')} placeholder={t('masters:form.categoryPlaceholder')} value={form.categoryId} options={categoryOptions} onChange={(v) => onChange('categoryId', v)} />
             </>
           )}

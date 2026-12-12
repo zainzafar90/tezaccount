@@ -16,6 +16,7 @@ import {
   buildDirectoryRows, findDirectoryRecord, MASTER_TABS, STOCK_FILTER_OPTIONS, normalizeMasterTab,
   type DirectoryRow,
 } from './masters-directory-rows';
+import { ProductBrandsButton } from './product-brands-button';
 import { MastersDirectoryTable } from './masters-directory-table';
 import { MastersDrawers } from './masters-drawers';
 import { MastersFilterBar } from './masters-filter-bar';
@@ -47,6 +48,7 @@ export function MastersPage({
   const { list, status: statusFilter, sort } = filters;
   const [rawStock, setStockFilter] = useUrlParam('stockFilter', 'all');
   const stockFilter = STOCK_FILTER_OPTIONS.find((opt) => opt.id === rawStock)?.id ?? initialStockFilter ?? 'all';
+  const [brandId, setBrandId] = useUrlParam('brandId', '');
   const [categoryId, setCategoryId] = useUrlParam('categoryId', '');
   const [businessUnitId, setBusinessUnitId] = useUrlParam('businessUnitId', '');
   const [showCategories, setShowCategories] = useState(false);
@@ -61,6 +63,7 @@ export function MastersPage({
   const mastersQuery = useMastersOverview({
     ...filters.params,
     stockFilter: isProducts ? stockFilter : undefined,
+    brandId: isProducts && brandId ? brandId : undefined,
     categoryId: isProducts && categoryId ? categoryId : undefined,
     businessUnitId: isProducts && businessUnitId && showDivisions ? businessUnitId : undefined,
     entity: activeTab !== 'units' ? activeTab : undefined,
@@ -125,6 +128,7 @@ export function MastersPage({
     filters.clearSort();
     filters.ranges.clear();
     setBusinessUnitId('');
+    setBrandId('');
     setCategoryId('');
     setStockFilter('all');
   }
@@ -146,7 +150,8 @@ export function MastersPage({
           <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">{t('masters:page.recordCount', { count: tabTotal })}</p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {isProducts && <ProductBrandsButton filter={brandId} onFilter={updateFilter(setBrandId)} />}
           {isProducts && onBarcodeLabels && (
             <Button size="sm" variant="outline" onClick={onBarcodeLabels}>
               <Barcode className="size-3.5" /> {t('masters:page.barcodeLabels')}

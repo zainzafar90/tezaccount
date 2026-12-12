@@ -66,6 +66,22 @@ export const uoms = pgTable(
   (t) => [uniqueIndex('uq_uoms_org_code').on(t.organizationId, t.code)]
 );
 
+export const productBrands = pgTable(
+  'product_brands',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: uuid('organization_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+    name: varchar('name', { length: 120 }).notNull(),
+    commissionRateBps: integer('commission_rate_bps'),
+    active: boolean('active').notNull().default(true),
+    version: integer('version').notNull().default(1),
+  },
+  (t) => [
+    uniqueIndex('uq_product_brands_org_name').on(t.organizationId, sql`lower(${t.name})`),
+    uniqueIndex('uq_product_brands_org_id').on(t.organizationId, t.id),
+  ]
+);
+
 export const products = pgTable(
   'products',
   {
@@ -83,6 +99,7 @@ export const products = pgTable(
       sql`LOWER(COALESCE(code, '') || ' ' || COALESCE(name, '') || ' ' || COALESCE(sku, '') || ' ' || COALESCE(barcode, ''))`
     ),
     productType: varchar('product_type', { length: 24 }).notNull().default('stock'),
+    brandId: uuid('brand_id'),
     categoryId: uuid('category_id').references(() => categories.id),
     defaultBusinessUnitId: uuid('default_business_unit_id').references(() => businessUnits.id),
     baseUomId: uuid('base_uom_id').references(() => uoms.id),
@@ -114,6 +131,7 @@ export const products = pgTable(
   },
   (t) => [
     index('idx_products_org_unit').on(t.organizationId, t.defaultBusinessUnitId),
+    index('idx_products_org_brand').on(t.organizationId, t.brandId),
     index('idx_products_org_category').on(t.organizationId, t.categoryId),
     uniqueIndex('uq_products_org_code').on(t.organizationId, t.code),
   ]

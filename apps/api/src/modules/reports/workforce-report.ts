@@ -3,7 +3,7 @@ import { computeTargetAttainmentPct } from '@tezaccount/accounting-core';
 import { commissionPayouts, employees, journalEntries, salesOrders, salesTargets, type TezAccountTx } from '@tezaccount/db';
 import { minorToNumber } from '@tezaccount/shared';
 import { commissionChanges } from './commission-changes.js';
-import { commissionAttributionReport } from './product-attribution-report.js';
+import { brandCommissionReport, commissionAttributionReport } from './product-attribution-report.js';
 import { groupRows, reportPeriod, reportTable, sumMinor } from './report-table.js';
 import type { ReportRunRequest } from './report-types.js';
 import { salespersonDocuments, signedTotal, type SellerDocument } from './salesperson.query.js';
@@ -74,6 +74,10 @@ export async function workforceReport(tx: TezAccountTx, req: ReportRunRequest, v
   const staff = and(eq(employees.organizationId, org), req.salespersonId ? eq(employees.id, req.salespersonId) : undefined);
   const identity = { code: employees.code, salesperson: employees.name };
 
+  if (variant === 'commission_brands') {
+    return brandCommissionReport(tx, req);
+  }
+
   if (variant === 'commission_changes') {
     return commissionChanges(tx, req);
   }
@@ -115,7 +119,7 @@ export async function workforceReport(tx: TezAccountTx, req: ReportRunRequest, v
     const p = commissionPayouts;
     const payouts = await tx.select({
       ...identity, number: p.voucherNo, start: p.periodStart, end: p.periodEnd, paid: p.paidDate,
-      rate: p.commissionRateBps, basis: p.salesBasisMinor, commission: p.commissionMinor, date: journalEntries.entryDate,
+      lineRates: p.usesLineRates, rate: p.commissionRateBps, basis: p.salesBasisMinor, commission: p.commissionMinor, date: journalEntries.entryDate,
     }).from(p).innerJoin(employees, and(staff, eq(p.employeeId, employees.id)))
       .innerJoin(journalEntries, and(eq(journalEntries.organizationId, org), eq(journalEntries.id, p.accrualJournalEntryId)))
       .where(and(eq(p.organizationId, org), req.toDate ? lte(journalEntries.entryDate, req.toDate) : undefined, inArray(p.status, ['paid', 'accrued'])))
@@ -126,8 +130,8 @@ export async function workforceReport(tx: TezAccountTx, req: ReportRunRequest, v
       ...seller, { key: 'date', label: 'Date' }, { key: 'number', label: 'Voucher #' }, ...period,
       { key: 'basis', label: 'Sales Basis', type: 'number' }, { key: 'ratePct', label: 'Rate %', type: 'number' },
       { key: 'commission', label: 'Commission', type: 'number' }, { key: 'paid', label: 'Paid Date' },
-    ], open.map(({ paid, rate, ...row }) => ({
-      ...row, ratePct: rate / 100, basis: minorToNumber(row.basis), commission: minorToNumber(row.commission),
+    ], open.map(({ lineRates, paid, rate, ...row }) => ({
+      ...row, ratePct: lineRates ? null : rate / 100, basis: minorToNumber(row.basis), commission: minorToNumber(row.commission),
       paid: req.toDate && paid && paid > req.toDate ? null : paid,
     })), {
       total: sumMinor(open, e => e.commission),

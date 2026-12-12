@@ -1,5 +1,4 @@
 import { and, eq, gte, lte } from 'drizzle-orm';
-import { computeSalesCommission } from '@tezaccount/accounting-core';
 import {
   auditLogs,
   commissionPayouts,
@@ -20,7 +19,7 @@ import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 
-import { commissionBasisTx } from './commission-basis.query.js';
+import { netCommissionSales, periodCommission } from './commission-basis.query.js';
 
 export { paySalesCommission } from './commission-payout.service.js';
 
@@ -80,17 +79,14 @@ export async function accrueSalesCommission(
         const [org] = await tx.select({ commissionTaxBasis: organizations.commissionTaxBasis })
           .from(organizations).where(eq(organizations.id, organizationId)).limit(1);
         const taxBasis = (org?.commissionTaxBasis ?? 'ex_tax') as CommissionTaxBasis;
-        const calc = computeSalesCommission({
-          ...await commissionBasisTx(tx, organizationId, payload),
-          taxBasis,
-          commissionRateBps: emp.commissionRateBps,
-        });
+        const sales = await netCommissionSales(tx, organizationId, payload, true);
+        const calc = periodCommission(sales, emp.commissionRateBps, taxBasis);
 
         if (calc.commissionMinor <= 0n) {
           throw new DomainError('No commissionable sales found in this period', 400, 'ZERO_COMMISSION');
         }
 
-        const voucherNo = await nextDocumentNumberTx(tx, organizationId, defaults.branchId, 'JN');
+        const voucherNo = await nextDocumentNumberTx(tx, organizationId, defaults.branchId, 'JN', payload.accrualDate);
         const journal = await postJournalInTx(tx, {
           organizationId,
           branchId: defaults.branchId,
@@ -116,6 +112,7 @@ export async function accrueSalesCommission(
             periodStart: payload.periodStart,
             periodEnd: payload.periodEnd,
             salesBasisMinor: calc.basisMinor,
+            usesLineRates: calc.usesLineRates,
             commissionRateBps: emp.commissionRateBps,
             commissionMinor: calc.commissionMinor,
             taxBasis,

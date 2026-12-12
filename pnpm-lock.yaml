@@ -108,6 +108,9 @@ importers:
       '@tezaccount/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      fflate:
+        specifier: 0.8.3
+        version: 0.8.3
       i18next:
         specifier: ^27.2.11
         version: 27.2.11(typescript@5.9.3)

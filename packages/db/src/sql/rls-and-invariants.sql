@@ -1372,6 +1372,49 @@ BEGIN
       FOREIGN KEY (organization_id, source_order_id) REFERENCES sales_orders(organization_id, id);
   END IF;
 
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_products_org_brand') THEN
+    ALTER TABLE products ADD CONSTRAINT fk_products_org_brand
+      FOREIGN KEY (organization_id, brand_id) REFERENCES product_brands (organization_id, id);
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_sil_org_brand') THEN
+    ALTER TABLE sales_invoice_lines ADD CONSTRAINT fk_sil_org_brand
+      FOREIGN KEY (organization_id, sold_brand_id) REFERENCES product_brands (organization_id, id);
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_sil_org_credit_source') THEN
+    ALTER TABLE sales_invoice_lines ADD CONSTRAINT fk_sil_org_credit_source
+      FOREIGN KEY (organization_id, credit_source_line_id) REFERENCES sales_invoice_lines (organization_id, id);
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_product_brand_rate') THEN
+    ALTER TABLE product_brands ADD CONSTRAINT chk_product_brand_rate
+      CHECK (commission_rate_bps BETWEEN 0 AND 10000 AND length(trim(name)) > 0 AND version > 0);
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_si_commission_header') THEN
+    ALTER TABLE sales_invoices ADD CONSTRAINT chk_si_commission_header CHECK (
+      (salesperson_rate_bps IS NULL) = (commission_tax_basis IS NULL)
+      AND salesperson_rate_bps BETWEEN 0 AND 10000 AND commission_tax_basis IN ('inc_tax','ex_tax')
+      AND (salesperson_rate_bps IS NULL OR salesperson_id IS NOT NULL)
+    );
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_sil_brand_commission') THEN
+    ALTER TABLE sales_invoice_lines ADD CONSTRAINT chk_sil_brand_commission CHECK (
+      (sold_brand_id IS NULL) = (sold_brand_name IS NULL)
+      AND (commission_source IS NULL OR commission_source IN ('brand','salesperson','ineligible'))
+      AND (commission_source IS DISTINCT FROM 'brand' OR sold_brand_id IS NOT NULL)
+      AND (commission_source IS NULL) = (commission_rate_bps IS NULL)
+      AND (commission_source IS NULL) = (commission_tax_basis IS NULL)
+      AND (commission_source IS NULL) = (commission_minor IS NULL)
+      AND (commission_source IS NULL) = (commission_basis_minor IS NULL)
+      AND (commission_source IS NULL OR (credit_source_line_id IS NULL AND commission_tax_basis IN ('inc_tax','ex_tax')
+        AND commission_rate_bps BETWEEN 0 AND 10000 AND commission_minor BETWEEN 0 AND commission_basis_minor
+        AND (commission_source <> 'ineligible' OR commission_rate_bps = 0)))
+    );
+  END IF;
+
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_sil_credited_qty') THEN
     ALTER TABLE sales_invoice_lines
       ADD CONSTRAINT chk_sil_credited_qty
@@ -2016,7 +2059,7 @@ DECLARE
     'assembly_jobs', 'depreciation_runs', 'commission_payouts', 'recurring_executions',
     'fulfillment_notes', 'integration_configs', 'outbound_messages', 'import_batches',
     'portal_payment_notifications',
-    'price_lists', 'price_list_items', 'price_list_customers',
+    'product_brands', 'price_lists', 'price_list_items', 'price_list_customers',
     'org_smart_settings', 'supplier_bill_expense_lines'
   ];
 BEGIN
@@ -2037,3 +2080,34 @@ ALTER TABLE stock_lots ADD CONSTRAINT chk_serial_unit CHECK (
   serial_number IS NULL OR
   (length(btrim(serial_number)) > 0 AND qty_received_base = 1 AND qty_remaining_base IN (0, 1))
 );
+
+CREATE OR REPLACE FUNCTION guard_commission_snapshot() RETURNS trigger AS $$
+BEGIN
+  IF (OLD.sold_brand_id, OLD.sold_brand_name, OLD.credit_source_line_id, OLD.commission_source,
+      OLD.commission_rate_bps, OLD.commission_tax_basis, OLD.commission_basis_minor, OLD.commission_minor)
+    IS DISTINCT FROM
+     (NEW.sold_brand_id, NEW.sold_brand_name, NEW.credit_source_line_id, NEW.commission_source,
+      NEW.commission_rate_bps, NEW.commission_tax_basis, NEW.commission_basis_minor, NEW.commission_minor)
+  THEN
+    RAISE EXCEPTION 'Sales line commission evidence cannot change' USING ERRCODE = '23514';
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+DROP TRIGGER IF EXISTS trg_commission_snapshot ON sales_invoice_lines;
+CREATE TRIGGER trg_commission_snapshot BEFORE UPDATE ON sales_invoice_lines
+  FOR EACH ROW EXECUTE FUNCTION guard_commission_snapshot();
+
+CREATE OR REPLACE FUNCTION guard_salesperson_rate() RETURNS trigger AS $$
+BEGIN
+  IF (OLD.salesperson_rate_bps, OLD.commission_tax_basis)
+    IS DISTINCT FROM (NEW.salesperson_rate_bps, NEW.commission_tax_basis)
+  THEN
+    RAISE EXCEPTION 'Posted salesperson rate cannot change' USING ERRCODE = '23514';
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+DROP TRIGGER IF EXISTS trg_salesperson_rate ON sales_invoices;
+CREATE TRIGGER trg_salesperson_rate BEFORE UPDATE OF salesperson_rate_bps, commission_tax_basis ON sales_invoices
+  FOR EACH ROW EXECUTE FUNCTION guard_salesperson_rate();

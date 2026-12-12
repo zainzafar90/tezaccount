@@ -4,6 +4,7 @@ import type { CreateProductInput, UpdateProductInput } from '@tezaccount/shared'
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { nextMasterCodeTx } from '../ledger/document-sequence.js';
+import { assertActiveBrand } from './product-brands.service.js';
 import { serializeProduct } from './masters.query.js';
 import {
   assertCategoryTx,
@@ -30,6 +31,7 @@ export async function createProduct(
 
         await assertSupplierTx(tx, organizationId, payload.preferredSupplierId);
         await assertCategoryTx(tx, organizationId, payload.categoryId);
+        await assertActiveBrand(tx, organizationId, payload.brandId);
 
         const code = payload.code ?? (await nextMasterCodeTx(tx, organizationId, 'SKU'));
         const [created] = await tx
@@ -44,6 +46,7 @@ export async function createProduct(
             name: payload.name,
             productType: payload.productType,
             categoryId: payload.categoryId ?? null,
+            brandId: payload.brandId,
             defaultBusinessUnitId: unitId,
             baseUomId: uomId,
             salePriceMinor: resolveProductMinor(payload.salePriceMinor, payload.salePriceMajor, 0n),
@@ -95,6 +98,10 @@ export async function updateProduct(
     await assertSupplierTx(tx, input.organizationId, input.preferredSupplierId);
     await assertCategoryTx(tx, input.organizationId, input.categoryId);
 
+    if (input.brandId !== existing.brandId) {
+      await assertActiveBrand(tx, input.organizationId, input.brandId);
+    }
+
     const [updated] = await tx
       .update(products)
       .set({
@@ -105,6 +112,7 @@ export async function updateProduct(
         customFields: input.customFields,
         name: input.name ?? existing.name,
         productType: input.productType ?? existing.productType,
+        brandId: input.brandId,
         categoryId: input.categoryId !== undefined ? input.categoryId : existing.categoryId,
         defaultBusinessUnitId: unitId,
         baseUomId: uomId,

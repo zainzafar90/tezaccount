@@ -33,7 +33,7 @@ export interface WorkforceOverviewDto {
     periodStart: string;
     periodEnd: string;
     salesBasis: number;
-    commissionRatePct: number;
+    commissionRatePct: number | null;
     commission: number;
     taxBasis: string;
     status: string;

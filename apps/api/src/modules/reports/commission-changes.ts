@@ -1,9 +1,8 @@
 import { and, eq, lte } from 'drizzle-orm';
-import { computeSalesCommission } from '@tezaccount/accounting-core';
 import { commissionPayouts as p, employees, journalEntries as j, type TezAccountTx } from '@tezaccount/db';
 import { minorToNumber } from '@tezaccount/shared';
 import { todayIsoDate } from '../../infra/tenant-context.js';
-import { commissionBasis, netCommissionSales } from '../workforce/commission-basis.query.js';
+import { netCommissionSales, periodCommission } from '../workforce/commission-basis.query.js';
 import { groupRows, reportTable } from './report-table.js';
 import type { ReportRunRequest } from './report-types.js';
 
@@ -26,9 +25,7 @@ export async function commissionChanges(tx: TezAccountTx, req: ReportRunRequest)
   const byEmployee = new Map(groupRows(sales, row => row.employee ?? '').map(group => [group[0].employee, group]));
   const rows = posted.flatMap(payout => {
     const matched = (byEmployee.get(payout.employee) ?? []).filter(sale => sale.date >= payout.start && sale.date <= payout.end);
-    const { commissionMinor } = computeSalesCommission({
-      ...commissionBasis(matched), commissionRateBps: payout.rate, taxBasis: payout.basis === 'inc_tax' ? 'inc_tax' : 'ex_tax',
-    });
+    const { commissionMinor } = periodCommission(matched, payout.rate, payout.basis === 'inc_tax' ? 'inc_tax' : 'ex_tax');
 
     if (payout.posted === commissionMinor && payout.end <= payout.date) {
       return [];

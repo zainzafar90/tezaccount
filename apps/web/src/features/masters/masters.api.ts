@@ -21,6 +21,7 @@ export interface MastersOverviewParams {
   stockFilter?: string;
   status?: 'active' | 'inactive' | 'all';
   categoryId?: string;
+  brandId?: string;
   businessUnitId?: string;
   minAmount?: string;
   maxAmount?: string;
@@ -53,6 +54,10 @@ export function fetchMastersOverview(params?: MastersOverviewParams, signal?: Ab
 
   if (params?.status) {
     qs.set('status', params.status);
+  }
+
+  if (params?.brandId) {
+    qs.set('brandId', params.brandId);
   }
 
   if (params?.categoryId) {

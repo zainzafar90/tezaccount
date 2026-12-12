@@ -89,6 +89,8 @@ const WRITE_ROUTE_RULES: readonly RoutePermRule[] = [
   r('PATCH', '^/api/masters/customers/[^/]+$', ['customers', 'modify']),
   r('POST', '^/api/masters/suppliers$', ['suppliers', 'add']),
   r('PATCH', '^/api/masters/suppliers/[^/]+$', ['suppliers', 'modify']),
+  r('POST', '^/api/masters/brands$', ['commissions', 'modify']),
+  r('POST', '^/api/masters/brands/assign$', ['products', 'modify']),
   r('POST', '^/api/masters/products$', ['products', 'add']),
   r('PATCH', '^/api/masters/products/[^/]+$', ['products', 'modify']),
   r('POST', '^/api/masters/business-units$', ['divisions', 'add']),

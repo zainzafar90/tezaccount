@@ -74,7 +74,7 @@ export async function getWorkforceOverview(db: TezAccountDb, organizationId: str
           periodStart: p.periodStart,
           periodEnd: p.periodEnd,
           salesBasis: minorToNumber(p.salesBasisMinor),
-          commissionRatePct: p.commissionRateBps / 100,
+          commissionRatePct: p.usesLineRates ? null : p.commissionRateBps / 100,
           commission: minorToNumber(p.commissionMinor),
           taxBasis: p.taxBasis,
           status: p.status,

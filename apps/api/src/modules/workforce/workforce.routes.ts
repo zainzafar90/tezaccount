@@ -98,6 +98,7 @@ export function createWorkforceRoutes(db: TezAccountDb) {
       const res = await paySalesCommission(db, {
         ...c.req.valid('json'),
         payoutId: c.req.valid('param').id,
+        idempotencyKey: c.req.header('Idempotency-Key'),
         organizationId: c.get('organizationId'),
         actorId: c.get('actorId'),
       });

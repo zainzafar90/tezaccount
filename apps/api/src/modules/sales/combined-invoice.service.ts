@@ -93,18 +93,18 @@ export async function createCombinedInvoiceInTx(tx: TezAccountTx, input: CreateI
 
   const commission = await resolveInvoiceCommissionTx(tx, {
     organizationId: input.organizationId, salespersonId: input.salespersonId,
-    subtotalMinor: prepared.subtotalMinor, discountMinor: prepared.discountMinor, taxMinor: prepared.taxMinor,
+    prepared,
   });
   const computedDueDate = input.dueDate ?? addDaysIso(input.invoiceDate, customer.termDays);
   const [invoice] = await tx
     .insert(salesInvoices)
     .values({
       organizationId: input.organizationId, branchId, docType: 'SI', invoiceNumber, customerId: customer.id,
-      priceListId: prepared.resolvedPriceListId, salespersonId: commission.salespersonId,
+      priceListId: prepared.resolvedPriceListId, ...commission.header,
       invoiceDate: input.invoiceDate, dueDate: computedDueDate,
       subtotalMinor: prepared.subtotalMinor, discountMinor: prepared.discountMinor, taxMinor: prepared.taxMinor,
       totalMinor: prepared.totalMinor, paidMinor: 0n, creditedMinor: 0n, balanceDueMinor: prepared.totalMinor,
-      commissionMinor: commission.commissionMinor, status: 'approved', journalEntryId: journal.id,
+      status: 'approved', journalEntryId: journal.id,
       fiscalStatus: 'disabled', reference: input.reference, notes: input.notes,
     })
     .returning();
@@ -117,6 +117,7 @@ export async function createCombinedInvoiceInTx(tx: TezAccountTx, input: CreateI
     .insert(salesInvoiceLines)
     .values(
       prepared.preparedLines.map((line) => ({
+        ...commission.lines.get(line.lineNo),
         organizationId: input.organizationId, invoiceId: invoice.id, lineNo: line.lineNo,
         productId: line.productId, businessUnitId: line.businessUnitId, warehouseId,
         soldProductCode: line.soldProductCode, soldProductName: line.soldProductName,

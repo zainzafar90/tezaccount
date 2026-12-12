@@ -25,6 +25,7 @@ export interface MasterFormState {
   purchaseCost: string;
   lowStockThreshold: string;
   categoryId: string;
+  brandId: string;
   productType: 'stock' | 'service' | 'assembly';
   barcode: string;
   hsCode: string;
@@ -50,7 +51,7 @@ export function buildInitialMasterState(
       rec && 'customFields' in rec ? rec.customFields?.[index] ?? '' : ''),
     name: '', code: '', phone: '', email: '', billingAddress: '', ntn: '', stn: '',
     defaultDiscountPct: '0', priceListId: '', termDays: '0', creditOrSale: '0', purchaseCost: '0',
-    lowStockThreshold: '0', categoryId: '', productType: 'stock', barcode: '', hsCode: '',
+    lowStockThreshold: '0', categoryId: '', brandId: '', productType: 'stock', barcode: '', hsCode: '',
     preferredSupplierId: '', trackShelfExpiry: false, trackSerials: false, supplierWarrantyDays: '90', customerWarrantyDays: '30',
     unitId: data.businessUnits[0]?.id ?? '', cashAccountId: '', priorityRank: '100',
     colorHex: '#0F766E', capPolicy: 'capped_by_supplier',
@@ -89,7 +90,7 @@ export function buildInitialMasterState(
       productType: (p.productType === 'service' || p.productType === 'assembly') ? p.productType : 'stock',
       preferredSupplierId: p.preferredSupplierId ?? '', trackShelfExpiry: Boolean(p.trackShelfExpiry), trackSerials: Boolean(p.trackSerials),
       creditOrSale: String(p.salePrice), purchaseCost: String(p.purchaseCost),
-      lowStockThreshold: String(p.lowStockThreshold), categoryId: p.categoryId ?? '',
+      lowStockThreshold: String(p.lowStockThreshold), categoryId: p.categoryId ?? '', brandId: p.brandId ?? '',
       unitId: p.defaultBusinessUnitId ?? base.unitId, capPolicy: p.warrantyCapPolicy,
       supplierWarrantyDays: String(p.defaultSupplierWarrantyDays ?? 0), customerWarrantyDays: String(p.defaultCustomerWarrantyDays ?? 0),
     };
