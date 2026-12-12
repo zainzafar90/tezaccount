@@ -1,3 +1,4 @@
+import { authorizeQuotationTx } from './quotation-billing-application.js';
 import { and, asc, eq } from 'drizzle-orm';
 import { quotationMachine, transition, type QuotationDocStatus } from '@tezaccount/accounting-core';
 import {
@@ -13,21 +14,24 @@ import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { assertDateNotLockedTx } from '../ledger/lock-date.helper.js';
-import { assertBaseCurrencySalesDocTx } from './invoice-guard.helper.js';
+import { assertBaseCurrencySalesDocTx, type InvoicePriceActor } from './invoice-guard.helper.js';
 
 export { convertSalesOrderToInvoice } from './sales-order-invoice.service.js';
 export { dispatchSalesOrderGdn } from './sales-order-dispatch.service.js';
 
 export async function convertQuoteToSalesOrder(
   db: TezAccountDb,
-  params: { organizationId: string; quoteId: string; actorId?: string; idempotencyKey?: string }
+  params: InvoicePriceActor & { organizationId: string; quoteId: string; billingRequestId?: string; idempotencyKey?: string }
 ) {
   return withTenantTx(db, params.organizationId, async (tx) => {
     const { result, replayed } = await runIdempotentTx(tx, {
       organizationId: params.organizationId,
       scope: 'POST:/api/sales/quotes/convert',
       idempotencyKey: params.idempotencyKey,
-      requestPayload: { quoteId: params.quoteId },
+      requestPayload: {
+        quoteId: params.quoteId,
+        ...params.billingRequestId ? { billingRequestId: params.billingRequestId, actorId: params.actorId } : {},
+      },
       statusCode: 201,
       execute: async () => {
         const [quote] = await tx.select().from(salesOrders)
@@ -53,6 +57,8 @@ export async function convertQuoteToSalesOrder(
 
         await assertDateNotLockedTx(tx, params.organizationId, params.actorId, quote.docDate);
 
+        const approval = await authorizeQuotationTx(tx, quote, qLines, params);
+        const lines = approval?.lines ?? qLines;
         const defaults = await resolveTenantDefaultsTx(tx, params.organizationId);
         const branchId = quote.branchId ?? defaults.branchId;
         const soNumber = await nextDocumentNumberTx(tx, params.organizationId, branchId, 'SO', quote.docDate);
@@ -60,7 +66,7 @@ export async function convertQuoteToSalesOrder(
           organizationId: params.organizationId, branchId, docType: 'SO', docNumber: soNumber,
           sourceQuoteId: quote.id, customerId: quote.customerId, salespersonId: quote.salespersonId,
           docDate: quote.docDate, dueDate: quote.dueDate, reference: quote.reference, currencyCode: quote.currencyCode,
-          exchangeRate: quote.exchangeRate, totalMinor: quote.totalMinor, status: 'approved', notes: quote.notes,
+          exchangeRate: quote.exchangeRate, totalMinor: lines.reduce((total, line) => total + line.lineTotalMinor, 0n), status: 'approved', notes: quote.notes,
         }).returning();
 
         if (!so) {
@@ -68,12 +74,13 @@ export async function convertQuoteToSalesOrder(
         }
 
         await tx.insert(salesOrderLines).values(
-          qLines.map((l) => ({
+          lines.map((l) => ({
             organizationId: params.organizationId, orderId: so.id, lineNo: l.lineNo,
             productId: l.productId, businessUnitId: l.businessUnitId, qtyOrdered: l.qtyOrdered,
             unitPriceMinor: l.unitPriceMinor, discountBps: l.discountBps, taxBps: l.taxBps, lineTotalMinor: l.lineTotalMinor,
           }))
         );
+        await approval?.apply(so.id);
         await tx.update(salesOrders).set({ status: nextQuoteStatus, version: quote.version + 1, updatedAt: new Date() }).where(eq(salesOrders.id, quote.id));
         await tx.insert(auditLogs).values({
           organizationId: params.organizationId, actorId: params.actorId, eventType: 'convert',

@@ -61,6 +61,7 @@ export const COLUMN_VALUE_KEYS: Record<string, ValueKeyTable> = {
   filerStatus: { Filer: 'filer.filer', 'Non-Filer': 'filer.non_filer' },
   status: enumTable('status', REPORT_STATUSES),
   resolution: enumTable('resolution', CLAIM_RESOLUTIONS),
+  outcome: enumTable('billing', ['within', 'warning', 'approval']),
   risk: enumTable('risk', SHELF_RISKS),
   reason: enumTable('reason', CLEARING_REASONS),
   method: enumTable('method', ['slm', 'wdv']),

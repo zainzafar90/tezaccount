@@ -1,3 +1,4 @@
+import { authorizeQuotationTx, linkQuotationTx } from './quotation-billing-application.js';
 import { and, asc, eq } from 'drizzle-orm';
 import { quotationMachine, transition, type QuotationDocStatus } from '@tezaccount/accounting-core';
 import {
@@ -13,7 +14,7 @@ import { createCombinedInvoiceInTx } from './combined-invoice.service.js';
 
 export async function approveQuotationToInvoice(
   db: TezAccountDb,
-  params: ApproveQuotationInput & InvoicePriceActor & { organizationId: string; quoteId: string; idempotencyKey?: string }
+  params: ApproveQuotationInput & InvoicePriceActor & { organizationId: string; quoteId: string; billingRequestId?: string; idempotencyKey?: string }
 ) {
   return withTenantTx(db, params.organizationId, async (tx) => {
     const invoiceDate = params.invoiceDate ?? todayIsoDate();
@@ -23,6 +24,7 @@ export async function approveQuotationToInvoice(
       idempotencyKey: params.idempotencyKey,
       requestPayload: {
         quoteId: params.quoteId,
+        ...params.billingRequestId ? { billingRequestId: params.billingRequestId, actorId: params.actorId } : {},
         expectedVersion: params.expectedVersion ?? null,
         invoiceDate,
         dueDate: params.dueDate ?? null,
@@ -87,7 +89,9 @@ export async function approveQuotationToInvoice(
 
         const nextStatus = transition(quotationMachine, quote.status as QuotationDocStatus, 'APPROVE', { lineCount: qLines.length }).to;
 
-        const { invoice } = await createCombinedInvoiceInTx(tx, {
+        const approval = await authorizeQuotationTx(tx, quote, qLines, params);
+        const terms = approval?.lines ?? qLines;
+        const { invoice, insertedLines } = await createCombinedInvoiceInTx(tx, {
           customerId: quote.customerId,
           invoiceDate,
           dueDate: params.dueDate ?? (quote.dueDate && quote.dueDate >= invoiceDate ? quote.dueDate : undefined),
@@ -98,7 +102,7 @@ export async function approveQuotationToInvoice(
           inlineReceipt: params.inlineReceipt,
           organizationId: params.organizationId,
           actorId: params.actorId, isOrgAdmin: params.isOrgAdmin, permissions: params.permissions,
-          lines: qLines.map((l) => ({
+          lines: terms.map((l) => ({
             productId: l.productId,
             businessUnitId: l.businessUnitId,
             qty: Number(l.qtyOrdered),
@@ -107,6 +111,9 @@ export async function approveQuotationToInvoice(
             taxRatePct: l.taxBps / 100,
           })),
         }, quote.branchId ?? undefined);
+
+        await linkQuotationTx(tx, quote, terms, insertedLines, approval?.request);
+        await approval?.apply();
 
         const [updatedInvoice] = await tx
           .update(salesInvoices)
@@ -121,10 +128,10 @@ export async function approveQuotationToInvoice(
           .set({ status: nextStatus, version: nextVersion, updatedAt: new Date() })
           .where(and(eq(salesOrders.organizationId, params.organizationId), eq(salesOrders.id, quote.id)));
 
-        for (const line of qLines) {
+        for (const line of terms) {
           await tx
             .update(salesOrderLines)
-            .set({ qtyInvoiced: line.qtyOrdered })
+            .set({ qtyInvoiced: line.qtyOrdered, directBillingRequestId: approval?.request.id })
             .where(and(eq(salesOrderLines.organizationId, params.organizationId), eq(salesOrderLines.id, line.id)));
         }
 

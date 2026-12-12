@@ -22,3 +22,4 @@ export * from './sales-pipeline-integrations.schema';
 export * from './messaging.schema';
 export * from './price-lists-settings.schema';
 export * from './gl-snapshots.schema';
+export * from './quotation-billing.schema';

@@ -103,7 +103,7 @@ export async function voidSalesInvoice(
             const event = reviewed ? 'ACCEPTED_INVOICE_VOIDED' : 'INVOICE_VOIDED';
             const nextStatus = transition(quotationMachine, source.status as QuotationDocStatus, event, {}).to;
 
-            await tx.update(salesOrderLines).set({ qtyInvoiced: '0', qtyDispatched: '0' }).where(matching);
+            await tx.update(salesOrderLines).set({ qtyInvoiced: '0', qtyDispatched: '0', directBillingRequestId: null }).where(matching);
             await tx.update(salesOrders).set({ status: nextStatus, version: source.version + 1, updatedAt: new Date() })
               .where(and(eq(salesOrders.organizationId, input.organizationId), eq(salesOrders.id, source.id)));
           } else {

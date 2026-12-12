@@ -37,6 +37,7 @@ export const salesOrderLines = pgTable(
       .references(() => businessUnits.id),
     qtyOrdered: numeric('qty_ordered', { precision: 18, scale: 4 }).notNull(),
     qtyDispatched: numeric('qty_dispatched', { precision: 18, scale: 4 }).notNull().default('0'),
+    directBillingRequestId: uuid('direct_billing_request_id'),
     qtyInvoiced: numeric('qty_invoiced', { precision: 18, scale: 4 }).notNull().default('0'),
     unitPriceMinor: bigint('unit_price_minor', { mode: 'bigint' }).notNull(),
     discountBps: integer('discount_bps').notNull().default(0),

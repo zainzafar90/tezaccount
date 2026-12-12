@@ -1,3 +1,4 @@
+import { QuotationBillingButton } from './quotation-billing-dialog';
 import { useEffect, useState } from 'react';
 import { FilePlus2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -98,9 +99,12 @@ export function QuotationsPage({ onNavigate, initialAction, onConsumeAction }: Q
         title={t('pipeline.quotations')}
         subtitle={t('pipeline.quotationCount', { count: total })}
         actions={(
-          <Button size="sm" variant="primary" onClick={() => onNavigate('sales-quotation-workbench', { quoteDocType: 'SQ' })}>
-            <FilePlus2 className="size-3.5" /> {t('pipeline.newQuotation')}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <QuotationBillingButton />
+            <Button size="sm"  variant="primary" onClick={() => onNavigate('sales-quotation-workbench', { quoteDocType: 'SQ' })}>
+              <FilePlus2 className="size-3.5" /> {t('pipeline.newQuotation')}
+            </Button>
+          </div>
         )}
       />
 

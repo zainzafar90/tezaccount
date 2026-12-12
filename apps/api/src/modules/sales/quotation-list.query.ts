@@ -1,6 +1,6 @@
 import { and, desc, eq, gte, inArray, lte, or, sql } from 'drizzle-orm';
 import {
-  customers, salesInvoices, salesOrderLines, salesOrders,
+  customers, quotationBillingRequests, quotationPolicies, salesInvoices, salesOrderLines, salesOrders,
   withTenantTx, type TezAccountDb,
 } from '@tezaccount/db';
 import { minorToNumber, type ListRanges } from '@tezaccount/shared';
@@ -101,7 +101,17 @@ export async function listSalesQuotations(db: TezAccountDb, organizationId: stri
       const [[countRow], quoteRows] = await Promise.all([
         tx.select({ cnt: sql<number>`COUNT(*)::int` }).from(salesOrders).innerJoin(customers, customerJoin).where(whereClause),
         tx
-          .select({ row: salesOrders, customerName: customers.businessName, customerAccountNo: customers.accountNumber })
+          .select({
+            row: salesOrders, customerName: customers.businessName, customerAccountNo: customers.accountNumber,
+            billingState: sql<'pending' | 'authorized' | null>`(
+              SELECT br.state FROM ${quotationBillingRequests} br
+              JOIN ${quotationPolicies} bp ON bp.organization_id = br.organization_id
+              WHERE br.organization_id = ${salesOrders.organizationId} AND br.quote_id = ${salesOrders.id}
+                AND br.quote_version = ${salesOrders.version} AND br.state IN ('pending', 'authorized')
+                AND br.policy = bp.policy
+              LIMIT 1
+            )`,
+          })
           .from(salesOrders)
           .innerJoin(customers, customerJoin)
           .where(whereClause)
@@ -146,7 +156,7 @@ export async function listSalesQuotations(db: TezAccountDb, organizationId: stri
 
       return {
         totalQuotations: countRow?.cnt ?? quoteRows.length,
-        quotations: quoteRows.map(({ row, customerName, customerAccountNo }) => {
+        quotations: quoteRows.map(({ row, customerName, customerAccountNo, billingState }) => {
           const agg = aggByQuote.get(row.id);
           const inv = invByQuote.get(row.id);
 
@@ -162,7 +172,7 @@ export async function listSalesQuotations(db: TezAccountDb, organizationId: stri
             total: minorToNumber(row.totalMinor),
             totalQty: agg?.totalQty ?? 0,
             lineCount: agg?.lineCount ?? 0,
-            status: row.status,
+            status: row.status, billingState,
             version: row.version,
             notes: row.notes ?? '',
             convertedInvoiceId: inv?.id ?? null,

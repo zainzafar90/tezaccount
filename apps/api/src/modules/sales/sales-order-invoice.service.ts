@@ -1,3 +1,4 @@
+import { linkQuotationTx } from './quotation-billing-application.js';
 import { toMinor } from '@tezaccount/shared';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import {
@@ -145,6 +146,7 @@ export async function convertSalesOrderToInvoice(
           }
         }
 
+        await linkQuotationTx(tx, order, lines, insertedLines);
         await save(tx);
 
         if (openGdns.length > 0) {

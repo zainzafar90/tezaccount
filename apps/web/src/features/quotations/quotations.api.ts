@@ -16,6 +16,7 @@ export interface QuotationListRow {
   totalQty: number;
   lineCount: number;
   status: QuotationStatus;
+  billingState?: 'pending' | 'authorized' | null;
   version: number;
   notes: string;
   convertedInvoiceId: string | null;
@@ -65,6 +66,7 @@ export interface QuotationDetailResponse {
     businessUnitId: string;
     unitName: string;
     qty: number;
+    billedQty?: string;
     unitPrice: number;
     discountPct: number;
     taxRatePct: number;

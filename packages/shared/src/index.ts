@@ -36,6 +36,7 @@ export * from './workforce-recurring-schemas.js';
 export * from './sales-pipeline-integrations-schemas.js';
 export * from './messaging.js';
 export * from './quotation-schemas.js';
+export * from './quotation-billing.js';
 export * from './document-review.js';
 export * from './price-lists-settings-schemas.js';
 export * from './accounts-profile-schemas.js';

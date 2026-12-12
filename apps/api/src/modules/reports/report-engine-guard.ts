@@ -103,6 +103,10 @@ export function requireOperationsAccess(engine: string, variant: string, hasAny:
     throw new ForbiddenError('Financial statements require trial_balance:view or general_reports:view permission');
   }
 
+  if (variant === 'sq_overbilled' && !['sales_quotations', 'sales_orders', 'sales_invoices'].every(key => hasAny([key]))) {
+    throw new ForbiddenError('Quotation billing requires access to Sales Quotations, Sales Orders and Sales Invoices');
+  }
+
   if (engine === 'order_pipeline' && variant.includes('_rejected')) {
     const scope = variant.startsWith('po_') ? 'purchase_orders' : 'sales_orders';
 

@@ -1,11 +1,12 @@
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import {
-  businessUnits, customers, products, salesInvoices, salesOrderLines,
+  businessUnits, customers, products, quotationBillings, salesInvoiceLines, salesInvoices, salesOrderLines,
   salesOrders, withTenantTx, type TezAccountDb,
 } from '@tezaccount/db';
 import { minorToNumber } from '@tezaccount/shared';
 import { NotFoundError } from '../../infra/errors.js';
-import { canActorViewPublicKhata, type ActorRole } from '../../infra/tenant-context.js';
+import { canActorViewPublicKhata, hasActorPermission, type ActorRole } from '../../infra/tenant-context.js';
+import { postedSaleStatuses } from '../workforce/sales-credit-attribution.js';
 import { queryPartyBalancesAsOfTx } from '../ledger/party-ledger.query.js';
 import { loadOrgLetterheadTx } from '../pdf/pdf-letterhead.query.js';
 
@@ -49,6 +50,16 @@ export async function getSalesQuotationDetail(
         queryPartyBalancesAsOfTx(tx, organizationId, 'customer'),
       ]);
 
+      const evidence = hasActorPermission(actor, 'sales_invoices', 'view') ? await tx.select({
+        id: quotationBillings.quoteLineId, billed: sql<string>`sum(${salesInvoiceLines.qtyBase})::text`,
+      }).from(quotationBillings)
+        .innerJoin(salesInvoiceLines, and(eq(salesInvoiceLines.organizationId, organizationId), eq(salesInvoiceLines.id, quotationBillings.invoiceLineId)))
+        .innerJoin(salesInvoices, and(eq(salesInvoices.organizationId, organizationId), eq(salesInvoices.id, salesInvoiceLines.invoiceId)))
+        .where(and(
+          eq(quotationBillings.organizationId, organizationId), eq(quotationBillings.quoteId, quote.id),
+          isNotNull(quotationBillings.requestId), inArray(salesInvoices.status, postedSaleStatuses)
+        )).groupBy(quotationBillings.quoteLineId) : [];
+      const billed = new Map(evidence.map(line => [line.id, line.billed]));
       const prodById = new Map(prodRows.map((p) => [p.id, p]));
       const unitById = new Map(unitRows.map((u) => [u.id, u.name]));
       const mappedLines = lineRows.map((l) => {
@@ -62,7 +73,7 @@ export async function getSalesQuotationDetail(
           productName: prod?.name ?? 'Item',
           businessUnitId: l.businessUnitId,
           unitName: unitById.get(l.businessUnitId) ?? 'General',
-          qty: Number(l.qtyOrdered),
+          qty: Number(l.qtyOrdered), billedQty: billed.get(l.id),
           unitPrice: minorToNumber(l.unitPriceMinor),
           discountPct: l.discountBps / 100,
           taxRatePct: l.taxBps / 100,

@@ -1615,10 +1615,14 @@ BEGIN
       ADD CONSTRAINT chk_icl_non_neg_rem CHECK (qty_remaining_base >= 0);
   END IF;
 
+  IF EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_sol_fulfillment_bounds'
+    AND pg_get_constraintdef(oid) NOT LIKE '%direct_billing_request_id%') THEN
+    ALTER TABLE sales_order_lines DROP CONSTRAINT chk_sol_fulfillment_bounds;
+  END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_sol_fulfillment_bounds') THEN
     ALTER TABLE sales_order_lines
       ADD CONSTRAINT chk_sol_fulfillment_bounds
-      CHECK (qty_dispatched <= qty_ordered AND qty_invoiced <= qty_ordered);
+      CHECK (qty_dispatched <= qty_ordered AND (qty_invoiced <= qty_ordered OR direct_billing_request_id IS NOT NULL));
   END IF;
 
   -- Feature #7: Remaining composite tenant FKs & stock upper-bound invariants
@@ -2103,6 +2107,7 @@ DECLARE
     'employees', 'sales_targets', 'customers', 'suppliers',
     'warehouses', 'categories', 'uoms', 'products', 'product_uoms',
     'stock_lots', 'inventory_cost_layers', 'cost_layer_consumptions',
+    'quotation_policies', 'quotation_billing_requests', 'quotation_billings',
     'sales_orders', 'sales_order_lines', 'sales_invoices', 'sales_invoice_lines', 'sales_receipts',
     'purchase_orders', 'purchase_order_lines', 'supplier_bills', 'supplier_payments',
     'goods_receipt_lines', 'purchase_bill_allocations',
@@ -2129,6 +2134,83 @@ BEGIN
     );
   END LOOP;
 END $$;
+
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_sol_direct_org_billing') THEN
+    ALTER TABLE sales_order_lines ADD CONSTRAINT fk_sol_direct_org_billing
+      FOREIGN KEY (organization_id, direct_billing_request_id) REFERENCES quotation_billing_requests(organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_qbr_org_quote') THEN
+    ALTER TABLE quotation_billing_requests
+      ADD CONSTRAINT fk_qbr_org_quote FOREIGN KEY (organization_id, quote_id) REFERENCES sales_orders(organization_id, id),
+      ADD CONSTRAINT fk_qbr_org_order FOREIGN KEY (organization_id, order_id) REFERENCES sales_orders(organization_id, id);
+    ALTER TABLE quotation_billings
+      ADD CONSTRAINT fk_qb_org_quote FOREIGN KEY (organization_id, quote_id) REFERENCES sales_orders(organization_id, id),
+      ADD CONSTRAINT fk_qb_org_invoice_line FOREIGN KEY (organization_id, invoice_line_id) REFERENCES sales_invoice_lines(organization_id, id),
+      ADD CONSTRAINT fk_qb_org_request FOREIGN KEY (organization_id, request_id) REFERENCES quotation_billing_requests(organization_id, id);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_qbr_state') THEN
+    ALTER TABLE quotation_billing_requests ADD CONSTRAINT chk_qbr_state CHECK (
+      state IN ('pending','authorized','applied','rejected') AND outcome IN ('warning','approval','within')
+      AND length(trim(reason)) > 0 AND (state = 'applied') = (applied_by IS NOT NULL)
+      AND (state = 'applied' OR order_id IS NULL)
+      AND (outcome <> 'approval' OR state NOT IN ('applied','authorized')
+           OR (reviewer IS NOT NULL AND reviewer <> requester))
+    );
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_qb_original') THEN
+    ALTER TABLE quotation_billings ADD CONSTRAINT chk_qb_original CHECK (quoted_qty > 0 AND quoted_unit_price_minor >= 0);
+  END IF;
+END $$;
+
+CREATE OR REPLACE FUNCTION check_direct_quotation_billing() RETURNS trigger AS $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM quotation_billing_requests r
+    JOIN sales_orders sq ON sq.id = r.quote_id AND sq.organization_id = r.organization_id
+    JOIN quotation_billings b ON b.request_id = r.id AND b.organization_id = r.organization_id AND b.quote_id = sq.id
+    JOIN sales_invoice_lines il ON il.id = b.invoice_line_id AND il.organization_id = b.organization_id
+    JOIN sales_invoices si ON si.id = il.invoice_id AND si.organization_id = il.organization_id
+    CROSS JOIN LATERAL jsonb_array_elements(r.terms) AS term
+    WHERE r.id = NEW.direct_billing_request_id AND r.organization_id = NEW.organization_id
+      AND r.state = 'applied' AND r.order_id IS NULL AND sq.doc_type = 'SQ' AND sq.status = 'invoiced'
+      AND sq.id = NEW.order_id AND b.quote_line_id = NEW.id AND b.order_line_id IS NULL
+      AND si.source_order_id = sq.id AND si.doc_type = 'SI' AND si.status <> 'voided'
+      AND il.product_id = NEW.product_id AND il.qty_base = NEW.qty_invoiced
+      AND b.quoted_qty = NEW.qty_ordered AND b.quoted_unit_price_minor = NEW.unit_price_minor
+      AND term->>'lineId' = NEW.id::text AND (term->>'qty')::numeric = NEW.qty_invoiced
+      AND (term->>'unitPrice')::numeric * 100 = il.unit_price_minor
+  ) THEN
+    RAISE EXCEPTION 'Direct billing requires an authorized Quotation line' USING ERRCODE = '23514';
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+DROP TRIGGER IF EXISTS trg_direct_quotation_billing ON sales_order_lines;
+CREATE TRIGGER trg_direct_quotation_billing BEFORE INSERT OR UPDATE ON sales_order_lines
+  FOR EACH ROW WHEN (NEW.direct_billing_request_id IS NOT NULL) EXECUTE FUNCTION check_direct_quotation_billing();
+
+CREATE OR REPLACE FUNCTION guard_quotation_billing() RETURNS trigger AS $$
+BEGIN
+  IF TG_OP = 'UPDATE' AND TG_TABLE_NAME = 'quotation_billing_requests' THEN
+    IF OLD.state IN ('authorized','pending') AND NEW.state <> OLD.state AND
+      (to_jsonb(NEW) - ARRAY['state','reviewer','applied_by','order_id']) =
+      (to_jsonb(OLD) - ARRAY['state','reviewer','applied_by','order_id']) AND
+      ((OLD.state = 'pending' AND NEW.state IN ('authorized','rejected')) OR
+       (OLD.state = 'authorized' AND NEW.state IN ('applied','rejected') AND OLD.reviewer IS NOT DISTINCT FROM NEW.reviewer))
+    THEN
+      RETURN NEW;
+    END IF;
+  END IF;
+  RAISE EXCEPTION 'Quotation billing history is immutable' USING ERRCODE = '23514';
+END;
+$$ LANGUAGE plpgsql;
+DROP TRIGGER IF EXISTS trg_qb_immutable ON quotation_billings;
+CREATE TRIGGER trg_qb_immutable BEFORE UPDATE OR DELETE ON quotation_billings
+  FOR EACH ROW EXECUTE FUNCTION guard_quotation_billing();
+DROP TRIGGER IF EXISTS trg_qbr_immutable ON quotation_billing_requests;
+CREATE TRIGGER trg_qbr_immutable BEFORE UPDATE OR DELETE ON quotation_billing_requests
+  FOR EACH ROW EXECUTE FUNCTION guard_quotation_billing();
 
 ALTER TABLE stock_lots DROP CONSTRAINT IF EXISTS chk_serial_unit;
 ALTER TABLE stock_lots ADD CONSTRAINT chk_serial_unit CHECK (

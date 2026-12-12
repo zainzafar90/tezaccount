@@ -170,8 +170,8 @@ export function ReportFilters({ fields, values, invalidRange, onChange }: Filter
       )}
       {fields.numbers && (
         <>
-          <Input label={sales ? t('runner.invoiceFrom') : t('runner.numberFrom')} isMono maxLength={80} value={values.numberFrom ?? ''} onChange={e => onChange({ numberFrom: e.target.value })} />
-          <Input label={sales ? t('runner.invoiceTo') : t('runner.numberTo')} isMono maxLength={80} value={values.numberTo ?? ''} onChange={e => onChange({ numberTo: e.target.value })} aria-invalid={invalidRange} />
+          <Input label={sales && fields.variant !== 'sq_overbilled' ? t('runner.invoiceFrom') : t('runner.numberFrom')} isMono maxLength={80} value={values.numberFrom ?? ''} onChange={e => onChange({ numberFrom: e.target.value })} />
+          <Input label={sales && fields.variant !== 'sq_overbilled' ? t('runner.invoiceTo') : t('runner.numberTo')} isMono maxLength={80} value={values.numberTo ?? ''} onChange={e => onChange({ numberTo: e.target.value })} aria-invalid={invalidRange} />
         </>
       )}
       {fields.inventory && (

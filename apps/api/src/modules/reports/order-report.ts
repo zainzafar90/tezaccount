@@ -1,3 +1,4 @@
+import { quotationOverbilling } from './quotation-overbilling.js';
 import { quotationResponse } from '../governance/document-review.js';
 import { reportProductFilterTx } from './report-product-filter.js';
 import { groupDetailRows } from './report-groups.js';
@@ -63,6 +64,10 @@ async function loadOrderLines(tx: TezAccountTx, req: ReportRunRequest, type: str
 }
 
 export async function runOrderReport(tx: TezAccountTx, req: ReportRunRequest, variant: string) {
+  if (variant === 'sq_overbilled') {
+    return quotationOverbilling(tx, req);
+  }
+
   const type = variant.slice(0, 2).toUpperCase();
   const quote = type === 'SQ';
   const rejection = variant.includes('_rejected');

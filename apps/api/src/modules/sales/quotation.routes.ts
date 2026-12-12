@@ -1,3 +1,4 @@
+import { quotationBillingRoutes } from './quotation-billing.routes.js';
 import { invoiceActor } from './invoice-guard.helper.js';
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
 import type { TezAccountDb } from '@tezaccount/db';
@@ -198,6 +199,8 @@ export function createQuotationRoutes(db: TezAccountDb) {
       return c.json({ ok: true, ...data });
     }
   );
+
+  router.route('/', quotationBillingRoutes(db));
 
   return router;
 }

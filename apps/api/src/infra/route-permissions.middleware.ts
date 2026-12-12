@@ -34,6 +34,8 @@ const WRITE_ROUTE_RULES: readonly RoutePermRule[] = [
   r('POST', '^/api/sales/orders$', ['sales_orders', 'add']),
   r('POST', '^/api/sales/pipeline$', ['sales_orders', 'add'], ['sales_quotations', 'add']),
   r('PATCH', '^/api/sales/quotes/[^/]+$', ['sales_quotations', 'edit'], ['sales_quotations', 'modify']),
+  r('POST', '^/api/sales/quotation-policy$', ['org_profile', 'modify']),
+  r('POST', '^/api/sales/quotes/[^/]+/billing$', ['sales_quotations', 'modify'], ['sales_quotations', 'approve']),
   r('POST', '^/api/sales/quotes/[^/]+/approve$', ['sales_quotations', 'approve']),
   r('POST', '^/api/sales/quotes/[^/]+/(reject|reopen)$', ['sales_quotations', 'edit'], ['sales_quotations', 'modify']),
   r('POST', '^/api/sales/quotes/[^/]+/convert$', ['sales_orders', 'add']),

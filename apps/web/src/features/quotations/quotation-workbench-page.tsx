@@ -83,6 +83,15 @@ export function QuotationWorkbenchPage({ onNavigate, quoteId, initialDocType = '
         onChangeReference={wb.setReference} onChangeSalesperson={wb.setSalespersonId} onChangeNotes={wb.setNotes}
       />
 
+      {d?.lines.some(line => line.billedQty) && (
+        <div className="space-y-1 rounded-lg border border-zinc-300 px-4 py-3 text-sm dark:border-zinc-700">
+          <strong>{t('billing.postedQty')}</strong>
+          {d.lines.filter(line => line.billedQty).map(line => (
+            <p key={line.id}>{line.lineNo}. {line.productName} · {t('billing.original', { qty: line.qty, price: line.unitPrice })} · {line.billedQty}</p>
+          ))}
+        </div>
+      )}
+
       <SalesLinesEditor
         kind="quotation" lines={wb.lines} selectedProducts={wb.selectedProducts}
         fallbackProductOptions={wb.fallbackProducts} businessUnits={wb.regQuery.data?.businessUnits}

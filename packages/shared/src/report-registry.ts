@@ -201,6 +201,7 @@ export const REPORT_ENGINES: ReportEngineDefinition[] = [
       { label: 'Sale Quotations By Date', variant: 'sq_by_date' },
       { label: 'Sale Quotations By Status', variant: 'sq_by_status' },
       { label: 'Sale Quotations Detail By Date', variant: 'sq_detail' },
+      { label: 'Sale Quotations Detail OverBilled', variant: 'sq_overbilled' },
       { label: 'Sale Quotations Summary By Products', variant: 'sq_products' },
       { label: 'Sale Quotations Detail Closed', variant: 'sq_closed' },
       { label: 'Sale Quotations Detail Pending', variant: 'sq_pending' },
@@ -573,7 +574,7 @@ const STATUS_OPTIONS: Record<string, readonly string[]> = {
 
 const REPORT_STATUSES: Record<string, readonly string[]> = {
   sq_aged_pending: ['in_progress', 'accepted', 'awaiting_acceptance'], so_aged_pending: ['approved', 'partially_dispatched', 'dispatched', 'partially_invoiced'],
-  sq_pending: ['in_progress', 'accepted', 'awaiting_acceptance'], sq_closed: ['ordered', 'invoiced'],
+  sq_overbilled: ['ordered', 'invoiced'], sq_pending: ['in_progress', 'accepted', 'awaiting_acceptance'], sq_closed: ['ordered', 'invoiced'],
   sq_rejected: ['rejected', 'review_rejected', 'customer_declined'], sq_rejected_detail: ['rejected', 'review_rejected', 'customer_declined'],
   so_rejected: ['rejected'], so_rejected_detail: ['rejected'],
   po_rejected: ['rejected'], po_rejected_detail: ['rejected'],
@@ -730,7 +731,7 @@ export function reportFilters(engineId: string, presetName?: string, dataset?: P
     partyActivity: engineId === 'party_statements' && variant.endsWith('_activity'),
     includePdc: engineId === 'party_statements' && !directory && !invoiceStatement && variant !== 'customer_outstanding',
     comparative: ['profit_and_loss_comparative', 'recovery_comparative', 'customers_variance_period'].includes(variant),
-    sales: variance || sales || ['sales', 'salesOrders', 'receipts', 'salesReceipts'].includes(source ?? '') || invoiceStatement || ['customer_outstanding', 'customer_summary', 'customer_activity', 'customer_statement', 'customer_statement_detail',
+    sales: variance || sales || variant === 'sq_overbilled' || ['sales', 'salesOrders', 'receipts', 'salesReceipts'].includes(source ?? '') || invoiceStatement || ['customer_outstanding', 'customer_summary', 'customer_activity', 'customer_statement', 'customer_statement_detail',
       'receipts_by_creation', 'recovery_comparative', 'commission_seller_products', 'commission_brands'].includes(variant) || variant.startsWith('receipts_invoice_recovery'),
     bills: imports || bills || ['purchases', 'purchaseOrders', 'payments', 'billsPayments', 'billNominals'].includes(source ?? '') || ['supplier_summary', 'supplier_activity', 'supplier_statement', 'supplier_statement_detail'].includes(variant),
     bank: bank || projectBank || Boolean(source?.startsWith('bank')),

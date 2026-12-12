@@ -1,3 +1,4 @@
+import { QuotationBillingButton } from './quotation-billing-dialog';
 import { Pencil, Printer } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { NavigateFn } from '../../app/nav-items';
@@ -90,6 +91,12 @@ export function QuotationsTable({
                 </td>
                 <td className="px-4 py-3 text-end">
                   <div className="inline-flex items-center gap-1.5">
+                    {row.billingState && (
+                      <span className="text-xs text-amber-800 dark:text-amber-200">
+                        {row.billingState === 'pending' ? t('billing.pending') : t('billing.authorized')}
+                      </span>
+                    )}
+                    {(row.status === 'in_progress' || row.status === 'accepted') && <QuotationBillingButton quote={row} />}
                     <DocumentReviewButton id={row.id} status={row.status} type="SQ" />
                     <Button size="xs" variant="outline" onClick={() => onNavigate('sales-quotation-workbench', { quoteId: row.id })}>
                       <Pencil className="size-3" /> {row.status === 'in_progress' ? t('common:actions.edit') : t('quotations.actions.view')}

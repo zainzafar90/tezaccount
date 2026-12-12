@@ -9,7 +9,8 @@ import { SheetDialog } from '../../components/ui/sheet-dialog';
 import { useMemo, useState } from 'react';
 import type { ParseKeys } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import { createReportTranslator, sortReportRows, type ReportSort } from '@tezaccount/shared';
+import { QuotationDocumentLink } from './quotation-document-link';
+import { createReportTranslator, resolveReportVariant, sortReportRows, type ReportSort } from '@tezaccount/shared';
 import { Badge } from '../../components/ui/badge';
 import { nextSortState, SortableHeader } from '../../components/ui/sortable-header';
 import { PaginationBar } from '../../components/ui/pagination-bar';
@@ -38,6 +39,7 @@ export function ReportResultView({ result, sort, onSort, variance }: ResultProps
   const labels = useReportLabels();
   const rt = useMemo(() => createReportTranslator((key, defaultValue, params) => t(key as ReportsKey, { defaultValue, ...params })), [t]);
   const cell = rt.cellFor(result);
+  const hasLinks = resolveReportVariant(result.engineId, result.presetName) === 'sq_overbilled';
   const selected = position === undefined ? undefined : rows[position];
 
   function renderCell(column: ReportRunResult['columns'][number], row: ReportRunResult['rows'][number]) {
@@ -60,7 +62,7 @@ export function ReportResultView({ result, sort, onSort, variance }: ResultProps
       );
     }
 
-    return value;
+    return hasLinks ? <QuotationDocumentLink field={column.key} row={row} text={value} /> : value;
   }
 
   function inspect(index: number) {

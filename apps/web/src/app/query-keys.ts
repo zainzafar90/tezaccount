@@ -42,6 +42,7 @@ export const queryKeys = {
   salesInvoiceDetail: (id: string) => ['sales-invoice-detail', id] as const,
   priceLists: ['price-lists'] as const,
   salesPipeline: ['sales-pipeline'] as const,
+  quotationBilling: ['quotation-billing'] as const,
   platformOverview: ['platform-overview'] as const,
   publicKhata: (token: string) => ['public-khata', token] as const,
 };
