@@ -1,18 +1,16 @@
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
 import { and, asc, eq } from 'drizzle-orm';
 import {
-  auditLogs,
-  authSessions,
   orgMemberPolicies,
   organizations,
   roles,
-  withTenantTx,
   type TezAccountDb,
 } from '@tezaccount/db';
 import { switchActiveOrganizationSchema } from '@tezaccount/shared';
 import type { TezAccountAuth } from '../../infra/auth.js';
-import { ForbiddenError, UnauthorizedError } from '../../infra/errors.js';
+import { UnauthorizedError } from '../../infra/errors.js';
 import type { ApiEnv, AuthenticatedContext } from '../../infra/tenant-context.js';
+import { outsideReview, selectableOrganization, sessionMembership, switchSessionOrganization } from './session-organization-access.js';
 import { resolveActiveMembershipTx } from './session-membership.helper.js';
 
 export interface SessionOrgRoutesOptions {
@@ -59,7 +57,7 @@ export function createSessionOrganizationRoutes(options: SessionOrgRoutesOptions
           .from(orgMemberPolicies)
           .innerJoin(organizations, eq(organizations.id, orgMemberPolicies.organizationId))
           .leftJoin(roles, eq(roles.id, orgMemberPolicies.roleId))
-          .where(and(eq(orgMemberPolicies.userId, userId), eq(orgMemberPolicies.status, 'active')))
+          .where(and(sessionMembership(userId), selectableOrganization))
           .orderBy(asc(orgMemberPolicies.createdAt), asc(organizations.name));
 
         return c.json({
@@ -79,7 +77,7 @@ export function createSessionOrganizationRoutes(options: SessionOrgRoutesOptions
         const [orgRow] = await options.adminDb
           .select()
           .from(organizations)
-          .where(eq(organizations.id, options.devFallbackSession.organizationId))
+          .where(and(eq(organizations.id, options.devFallbackSession.organizationId), outsideReview))
           .limit(1);
 
         return c.json({
@@ -125,37 +123,8 @@ export function createSessionOrganizationRoutes(options: SessionOrgRoutesOptions
       }
 
       const body = c.req.valid('json');
-      const [membership] = await options.adminDb
-        .select({ id: orgMemberPolicies.id })
-        .from(orgMemberPolicies)
-        .where(
-          and(
-            eq(orgMemberPolicies.userId, userId),
-            eq(orgMemberPolicies.organizationId, body.organizationId),
-            eq(orgMemberPolicies.status, 'active')
-          )
-        )
-        .limit(1);
 
-      if (!membership) {
-        throw new ForbiddenError('You do not have an active membership in this organization');
-      }
-
-      await options.adminDb
-        .update(authSessions)
-        .set({ activeOrganizationId: body.organizationId, updatedAt: new Date() })
-        .where(and(eq(authSessions.id, sessionId), eq(authSessions.userId, userId)));
-
-      await withTenantTx(options.db, body.organizationId, async (tx) => {
-        await tx.insert(auditLogs).values({
-          organizationId: body.organizationId,
-          actorId: userId,
-          eventType: 'switch_organization',
-          entityType: 'organization',
-          entityId: body.organizationId,
-          diffJson: { sessionId },
-        });
-      });
+      await switchSessionOrganization(options.adminDb, userId, sessionId, body.organizationId);
 
       return c.json({ ok: true, organizationId: body.organizationId });
     }

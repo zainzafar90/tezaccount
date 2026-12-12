@@ -1,6 +1,6 @@
 import { and, asc, eq } from 'drizzle-orm';
 import {
-  authSessions,
+  organizations,
   orgMemberPolicies,
   rolePermissions,
   roles,
@@ -8,8 +8,10 @@ import {
 } from '@tezaccount/db';
 import { getDefaultRolePermissions } from '@tezaccount/shared';
 import { mapRoleCapabilities, type ActorRole } from '../../infra/tenant-context.js';
+import { selectableOrganization, sessionMembership, switchSessionOrganization } from './session-organization-access.js';
 
 export interface ResolvedTenantMembership {
+  organization: typeof organizations.$inferSelect;
   membership: typeof orgMemberPolicies.$inferSelect;
   roleName: string;
   actorRole: ActorRole;
@@ -18,48 +20,55 @@ export interface ResolvedTenantMembership {
   permissions: Record<string, string[]>;
 }
 
+async function activeOrganization(
+  adminDb: TezAccountDb,
+  userId: string,
+  requestedOrgId?: string | null,
+  sessionId?: string | null
+) {
+  const fields = { membership: orgMemberPolicies, organization: organizations };
+  const member = and(eq(orgMemberPolicies.organizationId, organizations.id), sessionMembership(userId));
+
+  if (requestedOrgId) {
+    const [target] = await adminDb.select(fields)
+      .from(organizations).leftJoin(orgMemberPolicies, member)
+      .where(eq(organizations.id, requestedOrgId));
+
+    if (target?.membership) {
+      return { organization: target.organization, membership: target.membership };
+    }
+
+    if (target?.organization.migrationHold) {
+      return null;
+    }
+  }
+
+  const [fallback] = await adminDb.select(fields)
+    .from(organizations).innerJoin(orgMemberPolicies, member)
+    .where(selectableOrganization)
+    .orderBy(asc(organizations.migrationHold), asc(orgMemberPolicies.createdAt), asc(orgMemberPolicies.id))
+    .limit(1);
+
+  if (fallback && sessionId) {
+    await switchSessionOrganization(adminDb, userId, sessionId, fallback.organization.id);
+  }
+
+  return fallback;
+}
+
 export async function resolveActiveMembershipTx(
   adminDb: TezAccountDb,
   userId: string,
   requestedOrgId?: string | null,
   sessionId?: string | null
 ): Promise<ResolvedTenantMembership | null> {
-  let membership: typeof orgMemberPolicies.$inferSelect | undefined;
+  const resolved = await activeOrganization(adminDb, userId, requestedOrgId, sessionId);
 
-  if (requestedOrgId) {
-    [membership] = await adminDb
-      .select()
-      .from(orgMemberPolicies)
-      .where(
-        and(
-          eq(orgMemberPolicies.userId, userId),
-          eq(orgMemberPolicies.organizationId, requestedOrgId),
-          eq(orgMemberPolicies.status, 'active')
-        )
-      )
-      .limit(1);
-  }
-
-  if (!membership) {
-    [membership] = await adminDb
-      .select()
-      .from(orgMemberPolicies)
-      .where(and(eq(orgMemberPolicies.userId, userId), eq(orgMemberPolicies.status, 'active')))
-      .orderBy(asc(orgMemberPolicies.createdAt), asc(orgMemberPolicies.id))
-      .limit(1);
-
-    if (membership && sessionId && membership.organizationId !== requestedOrgId) {
-      await adminDb
-        .update(authSessions)
-        .set({ activeOrganizationId: membership.organizationId, updatedAt: new Date() })
-        .where(and(eq(authSessions.id, sessionId), eq(authSessions.userId, userId)));
-    }
-  }
-
-  if (!membership) {
+  if (!resolved) {
     return null;
   }
 
+  const { membership, organization } = resolved;
   const [[roleRow], permRows] = await Promise.all([
     adminDb
       .select({ name: roles.name, isSystemTemplate: roles.isSystemTemplate })
@@ -96,6 +105,7 @@ export async function resolveActiveMembershipTx(
 
   return {
     membership,
+    organization,
     roleName: roleRow?.name ?? caps.actorRole,
     actorRole: caps.actorRole,
     canOverrideWarranty: caps.canOverrideWarranty,

@@ -1,11 +1,12 @@
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { organizations, users, type TezAccountDb } from '@tezaccount/db';
 import { onboardOrganizationSchema } from '@tezaccount/shared';
 import type { TezAccountAuth } from '../../infra/auth.js';
 import { UnauthorizedError } from '../../infra/errors.js';
 import type { ApiEnv, AuthenticatedContext } from '../../infra/tenant-context.js';
 import { onboardUserOrganization } from './onboarding.service.js';
+import { outsideReview } from './session-organization-access.js';
 import { resolveActiveMembershipTx } from './session-membership.helper.js';
 
 export interface SessionRoutesOptions {
@@ -60,33 +61,28 @@ export function createSessionRoutes(options: SessionRoutesOptions) {
           });
         }
 
-        const [orgRow] = await options.adminDb
-          .select()
-          .from(organizations)
-          .where(eq(organizations.id, resolvedMember.membership.organizationId))
-          .limit(1);
+        const orgRow = resolvedMember.organization;
 
         return c.json({
           authenticated: true,
-          hasOrganization: Boolean(orgRow),
+          hasOrganization: true,
           devMode: false,
           user: userRow ?? { id: realUserId, email: authSession.user?.email ?? '', name: '' },
-          organization: orgRow
-            ? {
-                id: orgRow.id,
-                name: orgRow.name,
-                slug: orgRow.slug,
-                legalName: orgRow.legalName ?? '',
-                ntn: orgRow.ntn ?? '',
-                stn: orgRow.stn ?? '',
-                address: orgRow.address ?? '',
-                phone: orgRow.phone ?? '',
-                baseCurrency: orgRow.baseCurrency,
-                fiscalMode: orgRow.fiscalMode,
-                fbrPosId: orgRow.fbrPosId ?? '',
-                businessUnitLabel: orgRow.businessUnitLabel,
-              }
-            : null,
+          organization: {
+            id: orgRow.id,
+            name: orgRow.name,
+            slug: orgRow.slug,
+            legalName: orgRow.legalName ?? '',
+            ntn: orgRow.ntn ?? '',
+            stn: orgRow.stn ?? '',
+            address: orgRow.address ?? '',
+            phone: orgRow.phone ?? '',
+            baseCurrency: orgRow.baseCurrency,
+            fiscalMode: orgRow.fiscalMode,
+            fbrPosId: orgRow.fbrPosId ?? '',
+            businessUnitLabel: orgRow.businessUnitLabel,
+            ...(orgRow.reviewAsOf ? { reviewAsOf: orgRow.reviewAsOf } : {}),
+          },
           actorRole: resolvedMember.actorRole,
           isOrgAdmin: resolvedMember.membership.isOrgAdmin,
           canOverrideWarranty: resolvedMember.canOverrideWarranty,
@@ -100,7 +96,7 @@ export function createSessionRoutes(options: SessionRoutesOptions) {
           options.adminDb
             .select()
             .from(organizations)
-            .where(eq(organizations.id, options.devFallbackSession.organizationId))
+            .where(and(eq(organizations.id, options.devFallbackSession.organizationId), outsideReview))
             .limit(1),
           options.adminDb
             .select({ id: users.id, email: users.email, name: users.name })
