@@ -1,3 +1,4 @@
+import { useReviewMode } from '../../app/review-mode';
 import { useEffect, useState } from 'react';
 import { Barcode, Plus, Tag } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -57,6 +58,7 @@ export function MastersPage({
   const [editRecord, setEditRecord] = useState<EditableMasterRecord | undefined>(undefined);
 
   const { currencyPrefix } = useLocale();
+  const review = useReviewMode();
   const { t } = useTranslation(['masters', 'common']);
   const smartQuery = useSmartSettings();
   const showDivisions = smartQuery.data?.modules.divisions ?? true;
@@ -162,7 +164,7 @@ export function MastersPage({
               <Tag className="size-3.5" /> {t('masters:page.categoriesButton', { count: activeCategoryCount })}
             </Button>
           )}
-          <Button size="sm" variant="primary" onClick={handleOpenNew}>
+          <Button size="sm" variant="primary" disabled={review} onClick={handleOpenNew}>
             <Plus className="size-4" />
             <span>{t(`masters:addButton.${activeTab}`)}</span>
           </Button>

@@ -1,3 +1,4 @@
+import { useReviewMode } from '../../app/review-mode';
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowDownLeft, Plus } from 'lucide-react';
 import { toast } from 'sonner';
@@ -32,6 +33,7 @@ const PAGE_SIZE = 50;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function KhataPage({ data, initialAction, actionSeq, onConsumeAction }: KhataPageProps) {
+  const review = useReviewMode();
   const { t } = useTranslation('ledger');
   const [searchQuery, setSearchQuery] = useUrlParam('q', '');
   const [selectedId, setSelectedId] = useUrlParam('party', '');
@@ -150,8 +152,7 @@ export function KhataPage({ data, initialAction, actionSeq, onConsumeAction }: K
             </div>
             <ReceiptsClaimsFeed receipts={activeCustomer.receipts} claims={activeCustomer.claims} />
 
-            {/* Pinned mobile thumb bar above bottom tabs */}
-            <div className="fixed inset-x-0 bottom-14 z-20 border-t border-zinc-950/10 bg-white/95 px-4 py-2.5 backdrop-blur lg:hidden dark:border-white/10 dark:bg-zinc-900/95">
+            {!review && <div className="fixed inset-x-0 bottom-14 z-20 border-t border-zinc-950/10 bg-white/95 px-4 py-2.5 backdrop-blur lg:hidden dark:border-white/10 dark:bg-zinc-900/95">
               <div className="grid grid-cols-2 gap-2.5">
                 <Button variant="primary" onClick={() => setDrawer('tranche')} className="w-full">
                   <ArrowDownLeft className="size-4" />
@@ -162,12 +163,12 @@ export function KhataPage({ data, initialAction, actionSeq, onConsumeAction }: K
                   <span className="truncate">{t('newBill')}</span>
                 </Button>
               </div>
-            </div>
+            </div>}
           </section>
         )}
       </div>
 
-      {activeCustomer && (
+      {!review && activeCustomer && (
         <KhataDrawers
           drawer={drawer}
           customer={activeCustomer}

@@ -6,6 +6,7 @@ import { apiErrorMessage } from '../../app/api-error-message';
 import { ApiHttpError } from '../../app/http-client';
 import { invalidateLedgerQueries } from '../../app/query-keys';
 import { beginWorkflow, reportQueue } from '../../app/workflow-events';
+import { sessionOptions } from '../auth/auth.queries';
 import { postPosCheckout, type PosReceiptDto } from './pos.api';
 import { adoptLegacyPosOrder, discardLegacyPosOrder, listLegacyPosOrders } from './pos-offline-legacy';
 import { createPosOfflineQueue, type QueuedPosOrder } from './pos-offline-queue';
@@ -80,6 +81,17 @@ export function usePosOfflineSync(orgId: string, userId: string, onReceipt: (rec
     const result: PosSyncResult = { synced: 0, failed: 0, lastReceipt: null };
     const pending = queue.list();
 
+    if (pending.length) {
+      const session = await qc.fetchQuery({ ...sessionOptions, staleTime: 0, networkMode: 'always' }).catch(() => null);
+
+      if (!session?.organization || session.organization.reviewAsOf || session.organization.id !== orgId || session.user.id !== userId) {
+        running.current = false;
+        setIsSyncing(false);
+
+        return;
+      }
+    }
+
     reportQueue(pending.length, pending[0]?.queuedAt);
 
     for (const item of pending) {
@@ -108,7 +120,7 @@ export function usePosOfflineSync(orgId: string, userId: string, onReceipt: (rec
     setIsSyncing(false);
     refresh();
     notifyRef.current(result);
-  }, [queue, refresh]);
+  }, [orgId, qc, queue, refresh, userId]);
 
   useEffect(() => {
     const onOnline = () => {

@@ -9,6 +9,7 @@ export interface SessionResponse {
     id: string;
     name: string;
     slug: string;
+    reviewAsOf?: string;
     legalName?: string;
     ntn?: string;
     stn?: string;
@@ -26,12 +27,26 @@ export interface SessionResponse {
   permissions?: Record<string, string[]>;
 }
 
+export function workspaceScope(session?: SessionResponse | null) {
+  const org = session?.organization;
+
+  if (!org) {
+    return '';
+  }
+
+  return org.reviewAsOf ? org.id + ':review:' + org.reviewAsOf : org.id;
+}
+
 export function hasSessionPermission(
   session: SessionResponse | null | undefined,
   resourceKey: string,
   action: string
 ): boolean {
   if (!session || !session.authenticated) {
+    return false;
+  }
+
+  if (session.organization?.reviewAsOf && !['view', 'print', 'export'].includes(action)) {
     return false;
   }
 
@@ -62,7 +77,7 @@ export function hasAnySessionPermission(
 
 export async function fetchSession(): Promise<SessionResponse | null> {
   try {
-    return await requestJson<SessionResponse>('/api/session');
+    return await requestJson<SessionResponse>('/api/session', { branchId: null });
   } catch (error) {
     if (error instanceof ApiHttpError && error.status === 401) {
       return null;

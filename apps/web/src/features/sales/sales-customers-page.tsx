@@ -1,3 +1,4 @@
+import { useReviewMode } from '../../app/review-mode';
 import { useEffect, useState } from 'react';
 import { FileText, Pencil, Plus, Receipt } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -34,6 +35,7 @@ export function SalesCustomersPage({
   onConsumeAction,
 }: SalesCustomersPageProps) {
   const { currencyPrefix } = useLocale();
+  const review = useReviewMode();
   const { t } = useTranslation(['sales', 'common']);
   const filters = useDirectoryFilters('party');
   const cards = useMasterCardPrint();
@@ -79,7 +81,7 @@ export function SalesCustomersPage({
       <SectionHeader
         title={t('customers.title')}
         subtitle={t('customers.subtitle', { count: totalCustomers, total: totalCustomers.toLocaleString(), balance: isolateLtr(formatDisplayCurrency(totalOpen, currencyPrefix)) })}
-        actions={
+        actions={!review &&
           <Button
             size="xs"
             variant="primary"
@@ -133,13 +135,13 @@ export function SalesCustomersPage({
                 <td className="px-4 py-3"><StatusBadge status={c.status} /></td>
                 <td className="px-4 py-3 text-end">
                   <div className="inline-flex items-center gap-1.5">
-                    <Button size="xs" variant="outline" onClick={() => setEditor({ mode: 'edit', id: c.id })}>
+                    <Button size="xs" variant="outline" disabled={review} onClick={() => setEditor({ mode: 'edit', id: c.id })}>
                       <Pencil className="size-3" /> {t('common:actions.edit')}
                     </Button>
                     <Button size="xs" variant="outline" onClick={() => setStatementId(c.id)}>
                       <FileText className="size-3" /> {t('customers.statement')}
                     </Button>
-                    <Button size="xs" variant="outline" onClick={() => onNavigate('record-receipt', { customerId: c.id })}>
+                    <Button size="xs" variant="outline" disabled={review} onClick={() => onNavigate('record-receipt', { customerId: c.id })}>
                       <Receipt className="size-3" /> {t('customers.receipt')}
                     </Button>
                   </div>
@@ -154,7 +156,7 @@ export function SalesCustomersPage({
 
       <CustomerStatementModal customerId={statementId} onClose={() => setStatementId(null)} />
       {cards.preview}
-      {editor && <PartyMasterDrawer entity="customers" target={editor} onClose={() => setEditor(null)} />}
+      {!review && editor && <PartyMasterDrawer entity="customers" target={editor} onClose={() => setEditor(null)} />}
     </div>
   );
 }

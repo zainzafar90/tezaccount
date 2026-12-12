@@ -1,3 +1,4 @@
+import { useReviewMode } from '../../app/review-mode';
 import { useEffect, useState } from 'react';
 import { Banknote, FileText, Pencil, Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -36,6 +37,7 @@ export function PurchaseSuppliersPage({
   onConsumeAction,
 }: PurchaseSuppliersPageProps) {
   const { currencyPrefix } = useLocale();
+  const review = useReviewMode();
   const { t } = useTranslation(['purchases', 'common']);
   const filters = useDirectoryFilters('party');
   const cards = useMasterCardPrint();
@@ -83,7 +85,7 @@ export function PurchaseSuppliersPage({
         subtitle={showBalance
           ? t('suppliers.subtitle', { count: totalSuppliers, amount: formatDisplayCurrency(totalPayables, currencyPrefix) })
           : totalSuppliers.toLocaleString()}
-        actions={
+        actions={!review &&
           <div className="flex items-center gap-2">
             <Button size="xs" variant="outline" onClick={() => onNavigate('new-supplier-bill')}>
               {t('actions.newBillVi')}
@@ -138,13 +140,13 @@ export function PurchaseSuppliersPage({
                 <td className="px-4 py-3"><StatusBadge status={s.status} /></td>
                 <td className="px-4 py-3 text-end">
                   <div className="inline-flex items-center gap-1.5">
-                    <Button size="xs" variant="outline" onClick={() => setEditor({ mode: 'edit', id: s.id })}>
+                    <Button size="xs" variant="outline" disabled={review} onClick={() => setEditor({ mode: 'edit', id: s.id })}>
                       <Pencil className="size-3" /> {t('common:actions.edit')}
                     </Button>
                     <Button size="xs" variant="outline" onClick={() => setStatementId(s.id)}>
                       <FileText className="size-3" /> {t('actions.statement')}
                     </Button>
-                    <Button size="xs" variant="outline" onClick={() => setPaySupplierId(s.id)}>
+                    <Button size="xs" variant="outline" disabled={review} onClick={() => setPaySupplierId(s.id)}>
                       <Banknote className="size-3" /> {t('actions.pay')}
                     </Button>
                   </div>
@@ -163,7 +165,7 @@ export function PurchaseSuppliersPage({
       {paySupplierId && !purchQuery.isPlaceholderData && purchQuery.data && (
         <SupplierPaymentDrawer key={`pay-${paySupplierId}`} isOpen data={purchQuery.data} initialSupplierId={paySupplierId} onClose={() => setPaySupplierId(null)} />
       )}
-      {editor && <PartyMasterDrawer entity="suppliers" target={editor} onClose={() => setEditor(null)} />}
+      {!review && editor && <PartyMasterDrawer entity="suppliers" target={editor} onClose={() => setEditor(null)} />}
     </div>
   );
 }

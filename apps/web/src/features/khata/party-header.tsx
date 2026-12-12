@@ -1,3 +1,4 @@
+import { useReviewMode } from '../../app/review-mode';
 import { ArrowDownLeft, ArrowLeft, ExternalLink, FileText, MessageCircle, Plus, ShieldAlert } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -26,6 +27,7 @@ export function PartyHeader({
   onOpenDrawer,
   onOpenStatement,
 }: PartyHeaderProps) {
+  const review = useReviewMode();
   const { t } = useTranslation('ledger');
   const { currencyPrefix } = useLocale();
   const [isReminderOpen, setIsReminderOpen] = useState(false);
@@ -69,15 +71,15 @@ export function PartyHeader({
       </div>
 
       <div className="mt-3.5 flex flex-wrap items-center gap-2 border-t border-zinc-950/5 pt-3.5 dark:border-white/5">
-        <Button size="sm" variant="primary" onClick={() => onOpenDrawer('tranche')} className="hidden lg:inline-flex">
+        <Button size="sm" variant="primary" disabled={review} onClick={() => onOpenDrawer('tranche')} className="hidden lg:inline-flex">
           <ArrowDownLeft className="size-3.5" />
           {t('gotPayment')}
         </Button>
-        <Button size="sm" variant="dark" onClick={() => onOpenDrawer('sale')} className="hidden lg:inline-flex">
+        <Button size="sm" variant="dark" disabled={review} onClick={() => onOpenDrawer('sale')} className="hidden lg:inline-flex">
           <Plus className="size-3.5" />
           {t('newBill')}
         </Button>
-        <Button size="sm" variant="outline" disabled={!canRemind(customer.openReceivable)} onClick={() => setIsReminderOpen(true)}>
+        <Button size="sm" variant="outline" disabled={review || !canRemind(customer.openReceivable)} onClick={() => setIsReminderOpen(true)}>
           <MessageCircle className="size-3.5 text-emerald-500" />
           {t('whatsAppReminder')}
         </Button>
@@ -86,7 +88,7 @@ export function PartyHeader({
           {t('monthlyLedger')}
         </Button>
 
-        <div className="ms-auto">
+        {!review && <div className="ms-auto">
           <ActionMenu
             label={t('header.more')}
             items={[
@@ -94,10 +96,10 @@ export function PartyHeader({
               { label: t('liveStatementLink'), icon: <ExternalLink className="size-3.5 text-zinc-400" />, onClick: () => onOpenDrawer('share') },
             ]}
           />
-        </div>
+        </div>}
       </div>
       <ReminderSheet
-        open={isReminderOpen}
+        open={!review && isReminderOpen}
         input={{ name: customer.businessName, org: orgName, netBalance: customer.openReceivable, phone: customer.phone }}
         onClose={() => setIsReminderOpen(false)}
       />

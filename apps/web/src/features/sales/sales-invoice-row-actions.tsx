@@ -1,3 +1,4 @@
+import { useReviewMode } from '../../app/review-mode';
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/react';
 import { ChevronDown, Printer } from 'lucide-react';
 import type { ParseKeys } from 'i18next';
@@ -49,11 +50,12 @@ export function SalesInvoiceRowActions({
   onOffsetCredit,
   onVoid,
 }: SalesInvoiceRowActionsProps) {
+  const review = useReviewMode();
   const { t } = useTranslation(['sales', 'common']);
-  const canVoid = invoice.docType === 'SI' && invoice.status === 'approved' && invoice.paid === 0 && invoice.credited === 0;
-  const canRecordReceipt = invoice.docType === 'SI' && invoice.status !== 'voided' && invoice.balanceDue > 0;
-  const canIssueCredit = invoice.docType === 'SI' && invoice.status !== 'voided' && invoice.status !== 'draft';
-  const canOffsetCredit = invoice.docType === 'SC' && invoice.status !== 'voided' && invoice.total - invoice.credited > 0.005;
+  const canVoid = !review && invoice.docType === 'SI' && invoice.status === 'approved' && invoice.paid === 0 && invoice.credited === 0;
+  const canRecordReceipt = !review && invoice.docType === 'SI' && invoice.status !== 'voided' && invoice.balanceDue > 0;
+  const canIssueCredit = !review && invoice.docType === 'SI' && invoice.status !== 'voided' && invoice.status !== 'draft';
+  const canOffsetCredit = !review && invoice.docType === 'SC' && invoice.status !== 'voided' && invoice.total - invoice.credited > 0.005;
 
   return (
     <td className="px-4 py-3 text-end">
@@ -85,7 +87,7 @@ export function SalesInvoiceRowActions({
               </MenuItem>
             ))}
 
-            {invoice.docType === 'SI' && (
+            {!review && invoice.docType === 'SI' && (
               <MenuItem>
                 <button
                   type="button"

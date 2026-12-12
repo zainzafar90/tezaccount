@@ -57,6 +57,10 @@ const QUICK_CREATE_COLUMNS: QuickCreateColumn[] = [
 ];
 
 export function getQuickCreateColumns(modules: SmartModulesDto, session?: SessionResponse | null): QuickCreateColumn[] {
+  if (session?.organization?.reviewAsOf) {
+    return [];
+  }
+
   const canViewCost = !session || session.isOrgAdmin || session.actorRole === 'owner' || session.canViewCost !== false;
 
   return QUICK_CREATE_COLUMNS.map((col) => ({

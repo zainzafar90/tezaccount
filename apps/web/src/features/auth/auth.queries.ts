@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { bindActiveBranchOrg } from '../../app/active-branch';
 import { queryKeys } from '../../app/query-keys';
 import {
   fetchSession,
@@ -6,6 +7,8 @@ import {
   signInWithEmail,
   signOutSession,
   signUpWithEmail,
+  workspaceScope,
+  type SessionResponse,
 } from './auth.api';
 
 export function resetSessionScopedCache(queryClient: QueryClient, clearSession = false) {
@@ -18,12 +21,28 @@ export function resetSessionScopedCache(queryClient: QueryClient, clearSession =
   void queryClient.invalidateQueries({ queryKey: queryKeys.session, refetchType: 'active' });
 }
 
+export const sessionOptions = {
+  queryKey: queryKeys.session,
+  queryFn: async ({ client }: { client: QueryClient }) => {
+    const previous = client.getQueryData<SessionResponse | null>(queryKeys.session);
+    const next = await fetchSession();
+    const scope = workspaceScope(next);
+
+    if (previous && (workspaceScope(previous) !== scope || previous.user.id !== next?.user.id)) {
+      client.removeQueries({ predicate: query => query.queryKey[0] !== queryKeys.session[0] });
+    }
+
+    bindActiveBranchOrg(scope);
+
+    return next;
+  },
+  retry: false,
+  refetchOnReconnect: 'always',
+  refetchOnWindowFocus: 'always',
+} as const;
+
 export function useSessionQuery() {
-  return useQuery({
-    queryKey: queryKeys.session,
-    queryFn: fetchSession,
-    retry: false,
-  });
+  return useQuery(sessionOptions);
 }
 
 export function useSignInMutation() {

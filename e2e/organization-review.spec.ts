@@ -1,0 +1,134 @@
+import { expect, test, type Page } from '@playwright/test';
+
+const reviewAsOf = '2026-12-11';
+const queue = 'tezaccount_pos_offline_v3:shop:owner:sample';
+const pending = JSON.stringify({ clientOfflineId: 'sample', payload: { saleDate: reviewAsOf, lines: [] }, queuedAt: reviewAsOf + 'T00:00:00Z', summaryTotal: 123 });
+
+async function workspace(page: Page, reviewing = true) {
+  const errors: string[] = [];
+  const requests: string[] = [];
+
+  page.on('pageerror', error => errors.push(error.message));
+  await page.addInitScript(({ key, order }) => {
+    localStorage.setItem('tezaccount_branch:shop', 'previous-branch');
+    localStorage.setItem(key, order);
+  }, { key: queue, order: pending });
+  await page.route('**/api/**', async route => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+
+    requests.push(req.method() + ' ' + path);
+
+    if (reviewing && req.headers()['x-branch-id'] === 'previous-branch') {
+      errors.push(path + ' used a stale Branch');
+    }
+
+    const organization = {
+      id: 'shop', name: 'Review Shop', slug: 'shop', baseCurrency: 'PKR', fiscalMode: 'off', businessUnitLabel: 'Unit',
+      reviewAsOf: reviewing ? reviewAsOf : undefined,
+    };
+    const customer = {
+      id: 'buyer', accountNumber: 'B-1', name: reviewing ? 'Review buyer' : 'Ordinary buyer',
+      status: 'active', termDays: 15, openBalance: 10,
+    };
+    const fixtures: Record<string, object> = {
+      '/api/session': {
+        authenticated: true, hasOrganization: true, devMode: false, organization, user: { id: 'owner', name: 'Test', email: 'test@example.test' },
+        actorRole: 'owner', isOrgAdmin: true, canViewCost: true,
+      },
+      '/api/session/organizations': { organizations: [{ ...organization, isActive: true, isOrgAdmin: true }] },
+      '/api/shell/summary': { atRiskLots: 0, branches: [] },
+      '/api/khata/overview': { org: organization, today: reviewAsOf, customers: [], businessUnits: [] },
+      '/api/settings/smart': { modules: {}, preferences: {}, favouriteReports: [] },
+      '/api/sales/customers': { customers: [customer], totalCustomers: 1, totalOpenBalance: 10 },
+      '/api/sales/customers/buyer/statement': { customer, rows: [], openByUnit: [], openingBalance: 10, closingBalance: 10 },
+      '/api/sales/invoices': { invoices: [], customers: [], products: [], receipts: [], totalInvoices: 0 },
+    };
+
+    await route.fulfill({ json: fixtures[path] ?? {} });
+  });
+
+  return { errors, requests, enable: () => { reviewing = true; } };
+}
+
+test('review leaves the offline queue untouched on a direct POS visit and reconnect', async ({ page }) => {
+  const { requests, errors } = await workspace(page);
+
+  await page.goto('/pos');
+  await expect(page.getByText('Read-only review', { exact: true })).toBeVisible();
+  await expect(page.locator('time[datetime="' + reviewAsOf + '"]')).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await page.getByRole('button', { name: 'View Sales Invoices' }).click();
+  await expect(page).toHaveURL(/\/sales\/invoices/);
+  expect(await page.evaluate(key => localStorage.getItem(key), queue)).toBe(pending);
+  expect(requests.filter(r => r.startsWith('POST ') || r.includes('/api/pos/'))).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('review keeps the Customer statement and blocks edits, receipts and deep-linked creation on mobile', async ({ page }) => {
+  const { errors } = await workspace(page);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto('/sales/customers?action=new');
+  await expect(page.getByText('Review buyer')).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'New Customer' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Statement', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Receipt', exact: true })).toBeDisabled();
+  await page.goto('/sales/invoices/new');
+  await expect(page.getByRole('button', { name: 'Reports', exact: true }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'View Sales Invoices' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
+  expect(errors).toEqual([]);
+});
+
+test('revalidates the session and drops stale Customer data when the same Organization enters review', async ({ page }) => {
+  const { enable } = await workspace(page, false);
+
+  await page.goto('/sales/customers');
+  await expect(page.getByText('Ordinary buyer')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'New Customer' })).toBeEnabled();
+  await expect(page.getByText('Read-only review')).toHaveCount(0);
+  enable();
+  await page.context().setOffline(true);
+  await page.context().setOffline(false);
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await expect(page.getByText('Read-only review')).toBeVisible();
+  await expect(page.getByText('Review buyer')).toBeVisible();
+  await expect(page.getByText('Ordinary buyer')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'New Customer' })).toHaveCount(0);
+});
+
+test('review keeps statement PDF controls and removes WhatsApp and clipboard sharing', async ({ page }) => {
+  const { errors } = await workspace(page);
+
+  await page.route('**/api/sales/customers/buyer/statement/pdf**', route => route.fulfill({
+    contentType: 'application/pdf', body: '%PDF-1.4\n%%EOF',
+  }));
+  await page.goto('/sales/customers');
+  await page.getByRole('button', { name: 'Statement', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+
+  await expect(dialog.getByText('Review buyer')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Vector PDF' }).click();
+  await expect(dialog.getByRole('button', { name: 'Download PDF' })).toBeEnabled();
+  await expect(dialog.getByRole('button', { name: /WhatsApp|Copy Summary/ })).toHaveCount(0);
+  await expect(page.locator('a[href*="wa.me"]')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('a previously writable POS tab revalidates the session before syncing an order', async ({ page }) => {
+  const { enable, requests, errors } = await workspace(page, false);
+
+  await page.goto('/pos');
+  await expect(page.locator('[data-pos-search]')).toBeVisible();
+  enable();
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await expect(page.getByText('Read-only review')).toBeVisible();
+  await expect(page.locator('[data-pos-search]')).toHaveCount(0);
+  expect(await page.evaluate(key => localStorage.getItem(key), queue)).toBe(pending);
+  expect(requests).not.toContain('POST /api/pos/checkout');
+  expect(errors).toEqual([]);
+});

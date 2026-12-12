@@ -1,3 +1,4 @@
+import { useReviewMode } from '../../app/review-mode';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency, isolateLtr } from '../../app/format-currency';
@@ -38,6 +39,7 @@ export function SalesInvoicesPage({
   onConsumeAction,
 }: SalesInvoicesPageProps) {
   const { currencyPrefix } = useLocale();
+  const review = useReviewMode();
   const { t } = useTranslation(['sales', 'common']);
   const filters = useSalesRegisterFilters(returnsMode ? 'returns' : 'invoices');
   const { sortBy, sortDir, handleSort, page, pageSize, setPage } = filters;
@@ -89,7 +91,7 @@ export function SalesInvoicesPage({
         subtitle={returnsMode
           ? t('returnsPage.subtitle', { count: totalInvoices, total: totalInvoices.toLocaleString() })
           : t('invoices.subtitle', { count: totalInvoices, total: totalInvoices.toLocaleString(), unpaid: isolateLtr(formatDisplayCurrency(totalOpen, currencyPrefix)) })}
-        actions={<SalesInvoicesHeaderActions returnsMode={returnsMode} onNavigate={onNavigate} onOpenBatch={() => setBatchOpen(true)} onOpenQuickReturn={() => setQuickReturnTarget({})} />}
+        actions={!review && <SalesInvoicesHeaderActions returnsMode={returnsMode} onNavigate={onNavigate} onOpenBatch={() => setBatchOpen(true)} onOpenQuickReturn={() => setQuickReturnTarget({})} />}
       />
 
       <SalesRegisterFilters filters={filters} />

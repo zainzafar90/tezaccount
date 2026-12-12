@@ -195,6 +195,13 @@
       "taskCenter": "Task Center"
     }
   },
+  "review": {
+    "title": "Sirf dekhne ke liye",
+    "through": "Is tareekh tak ka record",
+    "limits": "Tabdeeli, POS aur sharing band hain.",
+    "unavailable": "Review ke dauran nayi entry band hai",
+    "invoices": "Sales Invoices dekhein"
+  },
   "shell": {
     "verifyingSession": "Session ki tasdeeq ho rahi hai...",
     "loadingWorkspace": "Aapka workspace load ho raha hai...",

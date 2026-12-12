@@ -5,6 +5,7 @@ import { Toaster } from 'sonner';
 import { QueryErrorState } from '../components/ui/query-error-state';
 import { SidebarLayout } from '../components/ui/sidebar-layout';
 import { AuthGatePage } from '../features/auth/auth-gate-page';
+import { workspaceScope } from '../features/auth/auth.api';
 import { useSessionQuery, useSignOutMutation } from '../features/auth/auth.queries';
 import { useKhataOverview } from '../features/khata/khata.queries';
 import { OrganizationSwitcher } from '../features/organizations/organization-switcher';
@@ -16,6 +17,7 @@ import { useLocale } from './locale-context';
 import { MobileBottomNav } from './mobile-bottom-nav';
 import type { AppSection, NavParams } from './nav-items';
 import { prefetchCoreSections } from './section-loaders';
+import { ReviewBanner, ReviewDate } from './review-mode';
 import { SectionErrorBoundary } from './section-error-boundary';
 import { SectionRouter } from './section-router';
 import { useShellSummary } from './shell-summary.queries';
@@ -35,9 +37,10 @@ export function AppShell() {
   const { isDark, toggleTheme } = useTheme();
   const sessionQuery = useSessionQuery();
   const signOutMutation = useSignOutMutation();
-  const orgId = sessionQuery.data?.organization?.id ?? null;
+  const reviewAsOf = sessionQuery.data?.organization?.reviewAsOf;
+  const orgId = workspaceScope(sessionQuery.data);
   const hasWorkspace = Boolean(sessionQuery.data?.authenticated && sessionQuery.data.hasOrganization);
-  const needsKhataData = KHATA_DEPENDENT_SECTIONS.has(activeSection);
+  const needsKhataData = KHATA_DEPENDENT_SECTIONS.has(activeSection) && !(reviewAsOf && activeSection === 'pos');
   const khataQuery = useKhataOverview(hasWorkspace && needsKhataData, { limit: 1, slim: true });
   const shellSummary = useShellSummary(hasWorkspace);
   const smartQuery = useSmartSettings(hasWorkspace, orgId);
@@ -110,10 +113,10 @@ export function AppShell() {
     );
   }
 
-  const isPos = activeSection === 'pos';
+  const isPos = activeSection === 'pos' && !reviewAsOf;
 
   return (
-    <>
+    <ReviewDate.Provider value={reviewAsOf}>
       <SidebarLayout
         fillViewport={isPos}
         isMobileSidebarOpen={isMobileSidebarOpen}
@@ -172,14 +175,11 @@ export function AppShell() {
         }
       >
         {!isPos && (
-          <TopBar
-            activeSection={displaySection}
-            modules={modules}
-            onNavigate={handleNavigate}
-            onOpenCommandPalette={() => setIsPaletteOpen(true)}
-          />
+          <TopBar activeSection={displaySection} modules={modules} onNavigate={handleNavigate}
+            onOpenCommandPalette={() => setIsPaletteOpen(true)} />
         )}
 
+        <ReviewBanner />
         {isNavigating && (
           <div className="pointer-events-none fixed inset-x-0 top-0 z-50 h-0.5 animate-pulse bg-emerald-500" />
         )}
@@ -214,6 +214,6 @@ export function AppShell() {
         onNavigate={handleNavigate}
       />
       <Toaster richColors position={isPos ? 'top-center' : 'bottom-right'} mobileOffset={{ bottom: 80, right: 12, left: 12 }} theme={isDark ? 'dark' : 'light'} />
-    </>
+    </ReviewDate.Provider>
   );
 }

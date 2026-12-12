@@ -1,3 +1,4 @@
+import { useReviewMode } from '../../app/review-mode';
 import { MessageCircle, Plus, Printer } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../../components/ui/button';
@@ -14,7 +15,12 @@ export interface PostSaveSheetProps {
 }
 
 export function PostSaveSheet({ open, title, documentNumber, whatsappUrl, onPrint, onNew, onClose }: PostSaveSheetProps) {
+  const review = useReviewMode();
   const { t } = useTranslation('sales');
+
+  if (review) {
+    return null;
+  }
 
   return (
     <SheetDialog isOpen={open} size="md" title={title} subtitle={documentNumber} onClose={onClose}>

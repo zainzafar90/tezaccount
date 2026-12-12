@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { workspaceScope } from '../features/auth/auth.api';
 import { useSessionQuery } from '../features/auth/auth.queries';
 import {
   bindActiveBranchOrg,
@@ -25,7 +26,7 @@ const NO_BRANCHES: BranchOption[] = [];
 export function useActiveBranch(): ActiveBranchState {
   const qc = useQueryClient();
   const session = useSessionQuery();
-  const orgId = session.data?.organization?.id ?? '';
+  const orgId = workspaceScope(session.data);
   const summary = useShellSummary(Boolean(orgId));
 
   bindActiveBranchOrg(orgId);

@@ -1,3 +1,4 @@
+import { useReviewMode } from '../../app/review-mode';
 import { useState, type FormEvent } from 'react';
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/react';
 import { Check, ChevronsUpDown, Plus } from 'lucide-react';
@@ -20,6 +21,7 @@ export interface OrganizationSwitcherProps {
 }
 
 export function OrganizationSwitcher({ orgName, subtitle, compact = false, iconOnly = false, onSwitched }: OrganizationSwitcherProps) {
+  const review = useReviewMode();
   const { t } = useTranslation(['nav', 'common']);
   const [createOpen, setCreateOpen] = useState(false);
   const [newName, setNewName] = useState('');
@@ -103,7 +105,7 @@ export function OrganizationSwitcher({ orgName, subtitle, compact = false, iconO
           <MenuItem>
             <button
               type="button"
-              onClick={() => setCreateOpen(true)}
+              disabled={review} onClick={() => setCreateOpen(true)}
               className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-start text-xs font-medium text-emerald-700 data-focus:bg-emerald-500/10 dark:text-emerald-400"
             >
               <Plus className="size-3.5" />
@@ -113,7 +115,7 @@ export function OrganizationSwitcher({ orgName, subtitle, compact = false, iconO
         </MenuItems>
       </Menu>
 
-      <SheetDialog isOpen={createOpen} onClose={() => setCreateOpen(false)} title={t('orgs.modalTitle')} size="md">
+      <SheetDialog isOpen={!review && createOpen} onClose={() => setCreateOpen(false)} title={t('orgs.modalTitle')} size="md">
         <form onSubmit={(e) => void handleCreateOrg(e)} className="space-y-4">
           <Input
             label={t('orgs.nameLabel')}

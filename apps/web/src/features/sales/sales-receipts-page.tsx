@@ -1,3 +1,4 @@
+import { useReviewMode } from '../../app/review-mode';
 import { useState } from 'react';
 import { Ban, CheckCircle2, FileText, Plus, RotateCcw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -30,6 +31,7 @@ export interface SalesReceiptsPageProps {
 
 export function SalesReceiptsPage({ onNavigate }: SalesReceiptsPageProps) {
   const { currencyPrefix } = useLocale();
+  const review = useReviewMode();
   const { t } = useTranslation(['sales', 'common']);
   const filters = useSalesRegisterFilters('receipts');
   const { sortBy, sortDir, handleSort, page, pageSize, setPage } = filters;
@@ -56,7 +58,7 @@ export function SalesReceiptsPage({ onNavigate }: SalesReceiptsPageProps) {
       <SectionHeader
         title={t('receipts.title')}
         subtitle={t('receipts.subtitle', { count: totalReceipts, total: totalReceipts.toLocaleString(), collected: isolateLtr(formatDisplayCurrency(query.data?.totalCollected ?? 0, currencyPrefix)) })}
-        actions={
+        actions={!review &&
           <div className="flex flex-wrap gap-2">
             <ReceiptRowsButton />
             <Button size="xs" variant="primary" onClick={() => onNavigate('record-receipt')}>
@@ -129,17 +131,17 @@ export function SalesReceiptsPage({ onNavigate }: SalesReceiptsPageProps) {
                         <Button size="xs" variant="outline" onClick={() => setPdfReceipt({ id: r.id, voucherNo: r.voucherNo, customerName: r.customerName, customerPhone: r.customerPhone, totalSettled: r.totalSettled })}>
                           <FileText className="size-3.5" /> {t('receipts.pdf')}
                         </Button>
-                        {!isVoided && r.unallocated > 0 && (
+                        {!review && !isVoided && r.unallocated > 0 && (
                           <Button size="xs" variant="outline" onClick={() => setAllocateTarget({ receiptId: r.id, voucherNo: r.voucherNo, customerName: r.customerName, unallocated: r.unallocated, defaultDate: r.receiptDate })}>
                             <CheckCircle2 className="size-3" /> {t('receipts.apply')}
                           </Button>
                         )}
-                        {!isVoided && r.unallocated > 0 && (
+                        {!review && !isVoided && r.unallocated > 0 && (
                           <Button size="xs" variant="outline" onClick={() => setRefundTarget({ receiptId: r.id, voucherNo: r.voucherNo, customerName: r.customerName, defaultDate: r.receiptDate, suggestedAmount: r.unallocated })}>
                             <RotateCcw className="size-3" /> {t('receipts.refund')}
                           </Button>
                         )}
-                        {!isVoided && (
+                        {!review && !isVoided && (
                           <Button size="xs" variant="dangerOutline" onClick={() => setVoidTarget({ title: t('receipts.voidTitle', { voucherNo: r.voucherNo }), endpoint: `/api/sales/receipts/${encodeURIComponent(r.id)}/void`, voucherNo: r.voucherNo, defaultDate: r.receiptDate })}>
                             <Ban className="size-3" /> {t('common:actions.void')}
                           </Button>

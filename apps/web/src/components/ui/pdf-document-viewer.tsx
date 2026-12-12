@@ -1,3 +1,4 @@
+import { useReviewMode } from '../../app/review-mode';
 import { useEffect, useState } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
@@ -52,6 +53,7 @@ export function PdfDocumentViewer({
   shareSummary,
   heightClass = 'h-[65vh]',
 }: PdfDocumentViewerProps) {
+  const review = useReviewMode();
   const { t } = useTranslation(['ui', 'common']);
   const [reloadNonce, setReloadNonce] = useState(0);
   const [state, setState] = useState<PdfState>({ status: 'loading', blob: null, blobUrl: null, error: null });
@@ -154,7 +156,7 @@ export function PdfDocumentViewer({
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-end gap-2">
-        {shareSummary && (
+        {!review && shareSummary && (
           <>
             <Button type="button" size="xs" variant="outline" onClick={() => void handleCopySummary()}>
               <Copy className="size-3.5" />

@@ -1,3 +1,4 @@
+import { useReviewMode } from '../../app/review-mode';
 import { ArrowRightLeft, Pencil } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
@@ -34,6 +35,7 @@ export function MastersDirectoryTable({
   onTransfer,
   onToggleStatus,
 }: MastersDirectoryTableProps) {
+  const review = useReviewMode();
   const { t } = useTranslation(['masters', 'common']);
   const cards = useMasterCardPrint();
 
@@ -114,15 +116,15 @@ export function MastersDirectoryTable({
                 <td className="px-4 py-3"><StatusBadge status={row.status} /></td>
                 <td className="px-4 py-3 text-end">
                   <div className="inline-flex items-center gap-1.5">
-                    <Button size="xs" variant="outline" onClick={() => onEdit(row)}>
+                    <Button size="xs" variant="outline" disabled={review} onClick={() => onEdit(row)}>
                       <Pencil className="size-3" /> {t('common:actions.edit')}
                     </Button>
                     {isProducts && onTransfer && row.entity === 'products' && (
-                      <Button size="xs" variant="outline" onClick={() => onTransfer(row)}>
+                      <Button size="xs" variant="outline" disabled={review} onClick={() => onTransfer(row)}>
                         <ArrowRightLeft className="size-3" /> {t('masters:table.transfer')}
                       </Button>
                     )}
-                    <Button size="xs" variant="ghost" onClick={() => onToggleStatus(row)}>
+                    <Button size="xs" variant="ghost" disabled={review} onClick={() => onToggleStatus(row)}>
                       {row.status === 'active' ? t('masters:table.archive') : t('masters:table.unarchive')}
                     </Button>
                   </div>

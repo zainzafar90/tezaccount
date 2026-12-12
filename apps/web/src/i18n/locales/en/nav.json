@@ -195,6 +195,13 @@
       "taskCenter": "Task Center"
     }
   },
+  "review": {
+    "title": "Read-only review",
+    "through": "Records through",
+    "limits": "Editing, POS and sharing are paused.",
+    "unavailable": "Transaction entry is paused during review",
+    "invoices": "View Sales Invoices"
+  },
   "shell": {
     "verifyingSession": "Verifying session...",
     "loadingWorkspace": "Loading your workspace...",
