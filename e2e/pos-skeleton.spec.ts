@@ -27,6 +27,7 @@ test.describe('POS loading skeleton', () => {
     const release = await holdPosCode(page);
 
     await page.goto('/pos');
+    await expect(page.getByRole('status').filter({ hasText: 'Loading view...' })).toBeAttached();
     const skeletonCart = page.locator('[data-pos-skeleton-cart="true"]');
 
     await expect(page.locator('[data-pos-skeleton-layout="workstation"]')).toBeVisible();
@@ -39,9 +40,13 @@ test.describe('POS loading skeleton', () => {
     await expect(cart).toBeVisible();
     const cartBox = await cart.boundingBox();
 
-    expect(Math.abs((skeletonBox?.x ?? 0) - (cartBox?.x ?? -99))).toBeLessThanOrEqual(2);
-    expect(Math.abs((skeletonBox?.width ?? 0) - (cartBox?.width ?? -99))).toBeLessThanOrEqual(2);
-    expect(Math.abs((skeletonBox?.height ?? 0) - (cartBox?.height ?? -99))).toBeLessThanOrEqual(4);
+    if (!skeletonBox || !cartBox) {
+      throw new Error('Both the loading view and the cart must have a visible layout');
+    }
+
+    expect(Math.abs(skeletonBox.x - cartBox.x)).toBeLessThanOrEqual(2);
+    expect(Math.abs(skeletonBox.width - cartBox.width)).toBeLessThanOrEqual(2);
+    expect(Math.abs(skeletonBox.height - cartBox.height)).toBeLessThanOrEqual(4);
     guard.assertClean();
   });
 
@@ -52,6 +57,7 @@ test.describe('POS loading skeleton', () => {
     const release = await holdPosCode(page);
 
     await page.goto('/pos');
+    await expect(page.getByRole('status').filter({ hasText: 'Loading view...' })).toBeAttached();
     await expect(page.locator('[data-pos-skeleton-layout="handheld"]')).toBeVisible();
     await expect(page.locator('[data-pos-skeleton-layout="workstation"]')).toBeHidden();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
