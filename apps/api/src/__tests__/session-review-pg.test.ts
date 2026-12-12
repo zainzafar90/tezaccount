@@ -83,7 +83,11 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Owner-bound Organization review', ()
 
     expect(session).toMatchObject({ hasOrganization: true, isOrgAdmin: true, organization: { id: target, reviewAsOf: today } });
     expect(JSON.stringify(session)).not.toContain('reviewOwnerId');
-    expect((await owner.app.request('/api/sales/invoices')).status).toBe(200);
+
+    const withoutReviewDatabase = await owner.app.request('/api/sales/invoices');
+
+    expect(withoutReviewDatabase.status).toBe(503);
+    expect(await withoutReviewDatabase.json()).toMatchObject({ code: 'REVIEW_UNAVAILABLE' });
 
     const audit = {
       organizationId: target, actorId: owner.userId, entityId: target, eventType: 'switch_organization', entityType: 'organization',
