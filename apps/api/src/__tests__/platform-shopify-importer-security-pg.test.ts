@@ -4,9 +4,11 @@ import { describe, expect, it } from 'vitest';
 import {
   createDb,
   customers,
+  integrationConfigs,
   inventoryCostLayers,
   journalEntries,
   orgSubscriptions,
+  outboundMessages,
   organizations,
   products,
   withTenantTx,
@@ -38,16 +40,22 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Platform RBAC, Shopify, Importer & E
       }),
     });
 
-    /* Configure integration containing sensitive config keys */
-    const cfgRes = await app.request('/api/platform/integrations', {
+    const provider = 'email_smtp';
+    const displayName = 'SMTP';
+    const configure = (enabled: boolean) => app.request('/api/platform/integrations', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        provider: 'email_smtp', displayName: 'SMTP', enabled: true,
-        config: { host: 'smtp.example.pk', smtpPassword: 'super-secret-value', apiToken: 'tok_123' },
-      }),
+      body: JSON.stringify({ provider, displayName, enabled }),
     });
 
-    expect(cfgRes.status).toBe(200);
+    await withTenantTx(appDb, orgId, tx => tx.insert(integrationConfigs).values({
+      organizationId: orgId, provider, displayName, enabled: false, status: 'disabled',
+      configJson: { host: 'smtp.example.pk', smtpPassword: 'fixture', apiToken: 'fixture' },
+    }));
+
+    const cfgRes = await configure(true);
+
+    expect(cfgRes.status).toBe(409);
+    expect(await cfgRes.json()).toMatchObject({ code: 'DELIVERY_DISABLED' });
 
     /* Owner overview redacts secret config values */
     const ovJson = (await (await app.request('/api/platform/overview')).json()) as {
@@ -58,6 +66,10 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Platform RBAC, Shopify, Importer & E
     expect(smtp?.config.host).toBe('smtp.example.pk');
     expect(smtp?.config.smtpPassword).toBe('***');
     expect(smtp?.config.apiToken).toBe('***');
+
+    expect((await configure(false)).status).toBe(200);
+    expect(await withTenantTx(appDb, orgId, tx => tx.select({ id: outboundMessages.id }).from(outboundMessages)
+      .where(eq(outboundMessages.organizationId, orgId)))).toEqual([]);
 
     /* Viewer blocked on /api/platform/overview & governance_audit report */
     role = 'viewer';
