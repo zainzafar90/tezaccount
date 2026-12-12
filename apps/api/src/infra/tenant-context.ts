@@ -46,6 +46,7 @@ export interface ApiEnv {
   Variables: AuthenticatedContext & {
     requestId?: string;
     reviewAsOf?: string;
+    isolatedDemo?: boolean;
   };
 }
 
@@ -144,9 +145,10 @@ export function tenantContextMiddleware(options: TenantMiddlewareOptions): Middl
       throw new UnauthorizedError('Valid authenticated session with active organization membership is required');
     }
 
-    const day = await authorizedReviewDay(options.db, resolved, authenticatedOrgId);
+    const review = await authorizedReviewDay(options.db, resolved, authenticatedOrgId);
 
-    c.set('reviewAsOf', day);
+    c.set('reviewAsOf', review?.day);
+    c.set('isolatedDemo', review?.isolatedDemo);
     c.set('organizationId', resolved.organizationId);
     c.set('actorId', resolved.actorId);
     c.set('actorRole', resolved.actorRole);
@@ -160,7 +162,7 @@ export function tenantContextMiddleware(options: TenantMiddlewareOptions): Middl
 
     const orgId = resolved.organizationId;
 
-    if (branchHeader && !day) {
+    if (branchHeader && !review) {
       await withTenantTx(options.adminDb, orgId, (tx) =>
         assertOrgBranchTx(tx, orgId, branchHeader, { activeOnly: true })
       );

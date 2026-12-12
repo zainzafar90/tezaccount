@@ -1,4 +1,3 @@
-import { AsyncLocalStorage } from 'node:async_hooks';
 import { and, eq, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import * as schema from '@tezaccount/db';
@@ -8,11 +7,12 @@ import {
 } from '@tezaccount/db';
 import { createApp } from '../app.js';
 import { loadApiConfig } from '../config/env.js';
-import { createReviewDatabaseProvider, reviewDatabaseUrl, type ReviewDatabaseProvider } from '../infra/review-database.js';
+import { createReviewDatabaseProvider, reviewDatabaseUrl } from '../infra/review-database.js';
 import { flushPendingSnapshotRefreshes, getLastSnapshotRefreshError } from '../modules/ledger/ledger-month-snapshot-builder.helper.js';
 import { bootstrapTenantOrg, ensureOrgOwnerUser } from '../modules/tenant/bootstrap-tenant.js';
 import { seedDemoShopSubscription } from '../modules/tenant/seed-demo-subscription.helper.js';
 import { admin } from './report-cutoff.fixture.js';
+import { createReviewOwner } from './review-owner.fixture.js';
 import { db, today } from './workflow-shop.fixture.js';
 
 const template = process.env.REVIEW_TEST_TEMPLATE;
@@ -20,41 +20,6 @@ const template = process.env.REVIEW_TEST_TEMPLATE;
 function hold(owner: TezAccountDb, id: string, reviewOwnerId: string) {
   return owner.update(organizations).set({ reviewAsOf: today, migrationHold: true, reviewOwnerId })
     .where(eq(organizations.id, id));
-}
-
-async function primary() {
-  const slug = 'review-' + crypto.randomUUID();
-  const email = slug + '@example.test';
-  const { org, branch } = await bootstrapTenantOrg(admin, { name: 'Source', slug });
-  const actorId = await ensureOrgOwnerUser(admin, org.id, email);
-  const sessionId = crypto.randomUUID();
-  const currentSession = new AsyncLocalStorage<string>();
-  const token = crypto.randomUUID();
-
-  await admin.insert(authSessions).values({
-    id: sessionId, userId: actorId, token: crypto.randomUUID(), activeOrganizationId: org.id,
-    expiresAt: new Date(Date.now() + 60000),
-  });
-  await admin.insert(customers).values({
-    organizationId: org.id, accountNumber: 'C', businessName: 'Primary only', portalEnabled: true, liveKhataToken: token,
-  });
-
-  function app(getReviewDb?: ReviewDatabaseProvider, actor = actorId) {
-    return createApp({
-      db, adminDb: admin, getReviewDb,
-      auth: {
-        handler: async () => new Response(null),
-        getSession: async () => {
-          const key = currentSession.getStore() ?? sessionId;
-          const [session] = await admin.select().from(authSessions).where(eq(authSessions.id, key));
-
-          return { user: { id: actor }, session: { id: key, activeOrganizationId: session?.activeOrganizationId } };
-        },
-      },
-    });
-  }
-
-  return { app, actorId, currentSession, email, id: org.id, branchId: branch.id, token };
 }
 
 function post(body: object) {
@@ -73,7 +38,7 @@ it('derives only a review database with read-only defaults while retaining conne
 
 describe.skipIf(!process.env.RUN_PG_TESTS)('Owner review isolation', () => {
   it('denies fallback, other administrators, disabled membership and failed target verification', async () => {
-    const { app, actorId, email, id, token } = await primary();
+    const { app, actorId, email, id, token } = await createReviewOwner();
     const other = await ensureOrgOwnerUser(admin, id, crypto.randomUUID() + '@example.test');
     const lookup = vi.fn(() => db);
     const fallback = { organizationId: id, actorId, actorRole: 'owner' as const, isOrgAdmin: true, canOverrideWarranty: true };
@@ -106,7 +71,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Owner review isolation', () => {
   });
 
   it.skipIf(!template)('serves only the isolated read-only books and switches back to ordinary books', async () => {
-    const { app, actorId, id, branchId, currentSession, email } = await primary();
+    const { app, actorId, id, branchId, currentSession, email } = await createReviewOwner();
     const other = await bootstrapTenantOrg(admin, { name: 'Other', slug: 'other-' + crypto.randomUUID() });
     const config = loadApiConfig();
     const getReviewDb = createReviewDatabaseProvider(config.databaseUrl);
