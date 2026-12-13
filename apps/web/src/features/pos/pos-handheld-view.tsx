@@ -92,12 +92,17 @@ export function PosHandheldView(props: PosHandheldViewProps) {
     const epoch = saleEpoch;
     const qty = parsed.qty;
     const scanSeq = onReserveSeq?.();
-    const submitGen = ++inputGenRef.current;
-
-    activeSubmittedGenRef.current = submitGen;
     const submittedRaw = searchRef.current;
     const ready = isOffline || isCurrent;
     const needsAsync = !ready;
+
+    if (needsAsync) {
+      setSearch('');
+    }
+
+    const submitGen = ++inputGenRef.current;
+
+    activeSubmittedGenRef.current = submitGen;
     const pending = pendingSearch?.begin();
 
     activeSubmittedTokenRef.current = pending?.token ?? null;
@@ -121,11 +126,15 @@ export function PosHandheldView(props: PosHandheldViewProps) {
       }
 
       const hit = pickHandheldHit(sourceItems, term, usedOfflineFallback);
-      const isSameInput = inputGenRef.current === submitGen && searchRef.current === submittedRaw;
+      const isUnchanged = inputGenRef.current === submitGen && (needsAsync ? searchRef.current === '' : searchRef.current === submittedRaw);
 
       if (hit) {
-        pick(hit, qty, epoch, isSameInput, scanSeq);
-      } else if (isSameInput) {
+        pick(hit, qty, epoch, !needsAsync && isUnchanged, scanSeq);
+      } else if (isUnchanged) {
+        if (needsAsync) {
+          setSearch(submittedRaw);
+        }
+
         searchInputRef.current?.blur();
       }
     } finally {
@@ -173,21 +182,14 @@ export function PosHandheldView(props: PosHandheldViewProps) {
         <div className="relative">
           <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-zinc-400" />
           <input
-            ref={searchInputRef}
-            type="search"
-            enterKeyHint="search"
-            data-pos-search="true"
-            aria-label={t('page.searchPlaceholder')}
-            placeholder={t('page.handheldSearchPlaceholder')}
-            value={search}
-            onKeyDown={handleKeyDown}
-            onChange={(e) => setSearch(e.target.value)}
+            ref={searchInputRef} type="search" enterKeyHint="search" data-pos-search="true"
+            aria-label={t('page.searchPlaceholder')} placeholder={t('page.handheldSearchPlaceholder')}
+            value={search} onKeyDown={handleKeyDown} onChange={(e) => setSearch(e.target.value)}
             className="h-11 w-full rounded-xl border border-zinc-950/15 bg-white ps-9 pe-10 text-base text-zinc-950 outline-none placeholder:text-zinc-400 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/25 dark:border-white/15 dark:bg-zinc-900 dark:text-white [&::-webkit-search-cancel-button]:hidden"
           />
           {search && (
             <button
-              type="button"
-              aria-label={t('page.clearSearch')}
+              type="button" aria-label={t('page.clearSearch')}
               onClick={() => {
                 cancelActiveSubmission();
                 setSearch('');
@@ -210,9 +212,7 @@ export function PosHandheldView(props: PosHandheldViewProps) {
             pick(prod);
           }}
         />
-      ) : (
-        cart
-      )}
+      ) : cart}
     </div>
   );
 }

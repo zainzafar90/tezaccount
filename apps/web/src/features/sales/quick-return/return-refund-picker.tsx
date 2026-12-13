@@ -1,5 +1,5 @@
 import { prorateReturnMinor } from '@tezaccount/accounting-core';
-import { minorToNumber, toMinor, type SalesCreditRefundMode } from '@tezaccount/shared';
+import { formatMinor, minorToNumber, toMinor, type SalesCreditRefundMode } from '@tezaccount/shared';
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency, isolateLtr } from '../../../app/format-currency';
 import { Select } from '../../../components/ui/select';
@@ -24,20 +24,23 @@ export function estimateSingleLineReturnSurplus(params: {
   qty: number;
   unitNetRate: number;
   unitRemaining: number;
+  unitRemainingMinor?: string;
   lineTotalMinor?: string;
   qtySold?: number;
   qtyCredited?: number;
   qtyClaimed?: number;
-}): { estCredit: number; surplus: number } {
+  baseDigits?: number;
+}): { estCredit: number; surplus: number; estMinor: bigint; surplusMinor: bigint } {
+  const digits = params.baseDigits ?? 2;
   const safeQty = Number.isFinite(params.qty) && params.qty > 0 ? params.qty : 0;
   const qtyScaled = toScaledQty(safeQty);
   const estMinor = params.lineTotalMinor && params.qtySold
     ? prorateReturnMinor(BigInt(params.lineTotalMinor), toScaledQty(params.qtySold), qtyScaled, toScaledQty(params.qtyCredited ?? 0) + toScaledQty(params.qtyClaimed ?? 0))
-    : prorateReturnMinor(toMinor(params.unitNetRate), 10000n, qtyScaled);
-  const remMinor = toMinor(Math.max(0, params.unitRemaining));
+    : prorateReturnMinor(toMinor(params.unitNetRate, digits), 10000n, qtyScaled);
+  const remMinor = params.unitRemainingMinor !== undefined ? BigInt(params.unitRemainingMinor) : toMinor(Math.max(0, params.unitRemaining), digits);
   const surplusMinor = estMinor > remMinor ? estMinor - remMinor : 0n;
 
-  return { estCredit: minorToNumber(estMinor), surplus: minorToNumber(surplusMinor) };
+  return { estCredit: minorToNumber(estMinor), surplus: minorToNumber(surplusMinor), estMinor, surplusMinor };
 }
 
 export function estimateCreditReturnSurplus(params: {
@@ -80,6 +83,8 @@ export function estimateCreditReturnSurplus(params: {
 
 export interface ReturnRefundPickerProps {
   surplusAmount: number;
+  surplusMinor?: bigint;
+  baseDigits?: number;
   isWalkIn: boolean;
   refundMode: SalesCreditRefundMode;
   refundBankCode: string;
@@ -91,6 +96,8 @@ export interface ReturnRefundPickerProps {
 
 export function ReturnRefundPicker({
   surplusAmount,
+  surplusMinor,
+  baseDigits = 2,
   isWalkIn,
   refundMode,
   refundBankCode,
@@ -100,13 +107,16 @@ export function ReturnRefundPicker({
   onChangeBankCode,
 }: ReturnRefundPickerProps) {
   const { t } = useTranslation('sales');
+  const effectiveMinor = surplusMinor ?? toMinor(surplusAmount, baseDigits);
 
-  if (toMinor(surplusAmount) <= 0n) {
+  if (effectiveMinor <= 0n) {
     return null;
   }
 
   const effectiveMode: SalesCreditRefundMode = isWalkIn ? 'cash_refund' : refundMode;
-  const formattedSurplus = isolateLtr(formatDisplayCurrency(surplusAmount, currencyPrefix));
+  const formattedSurplus = isolateLtr(
+    surplusMinor !== undefined ? formatMinor(surplusMinor, currencyPrefix, baseDigits) : formatDisplayCurrency(surplusAmount, currencyPrefix)
+  );
 
   return (
     <div className="space-y-2.5 rounded-lg border border-sky-500/25 bg-sky-500/[6%] p-3">

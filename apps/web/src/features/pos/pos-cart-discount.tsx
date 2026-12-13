@@ -2,6 +2,7 @@ import type { KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { Input } from '../../components/ui/input';
+import { parsePosDiscountInput } from './pos-cart-totals';
 
 export interface PosCartDiscountProps {
   currencyPrefix: string;
@@ -16,16 +17,8 @@ export interface PosCartDiscountProps {
   onNotesChange: (val: string) => void;
 }
 
-const FLAT_INPUT_RE = /^\d*(\.\d{0,2})?$/;
-
 const ACTIVE_PILL_CLS = 'inline-flex h-6 min-w-7 cursor-pointer items-center justify-center rounded-md bg-zinc-950 px-2 text-[11px] font-semibold text-white transition-colors hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200';
 const IDLE_PILL_CLS = 'inline-flex h-6 min-w-7 cursor-pointer items-center justify-center rounded-md px-2 text-[11px] font-semibold text-zinc-600 transition-colors hover:bg-zinc-200/70 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/10 dark:hover:text-white';
-
-function acceptDiscountInput(type: 'amount' | 'pct', value: string, apply: (val: string) => void): void {
-  if (type === 'pct' || FLAT_INPUT_RE.test(value)) {
-    apply(value);
-  }
-}
 
 export function handleDiscountOrNotesKeyDown(
   e: Pick<KeyboardEvent<HTMLInputElement>, 'key' | 'keyCode' | 'preventDefault'> & {
@@ -56,6 +49,7 @@ export function PosCartDiscount({
   onNotesChange,
 }: PosCartDiscountProps) {
   const { t } = useTranslation('pos');
+  const isInvalidDiscount = !parsePosDiscountInput(discountType, discountValue).valid;
 
   return (
     <div className="space-y-1.5 border-t border-[var(--ui-border-base)] pt-2.5 first:border-t-0 first:pt-0">
@@ -83,6 +77,7 @@ export function PosCartDiscount({
           <div className="w-24 shrink-0">
             <Input
               aria-label={t('cart.discount')}
+              aria-invalid={isInvalidDiscount}
               type="number"
               min="0"
               max={discountType === 'pct' ? '100' : undefined}
@@ -91,8 +86,8 @@ export function PosCartDiscount({
               placeholder="0"
               value={discountValue}
               onKeyDown={(e) => handleDiscountOrNotesKeyDown(e, onSubmitShortcut)}
-              onChange={(e) => acceptDiscountInput(discountType, e.target.value, onValueChange)}
-              className="h-7 text-end text-xs"
+              onChange={(e) => onValueChange(e.target.value)}
+              className={isInvalidDiscount ? 'h-7 border-rose-500 text-end text-xs' : 'h-7 text-end text-xs'}
             />
           </div>
         </div>

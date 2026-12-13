@@ -72,24 +72,29 @@ export function freezePipelineCreatePayload(
   return { signature, payload: { ...candidate, idempotencyKey: newKey() }, ambiguous: false };
 }
 
-function isDefinitiveConflictCode(apiCode?: string): boolean {
-  return Boolean(apiCode && !apiCode.startsWith('IDEMPOTENCY_') && apiCode !== 'STATE_CONFLICT' && apiCode !== 'UNIQUE_CONFLICT');
-}
+const POST_IDEMPOTENCY_PIPELINE_CODES = new Set([
+  'PIPELINE_PRICE_CHANGED', 'INVALID_ORDER_INVOICE_DATE', 'STALE_VERSION', 'INVALID_TRANSITION',
+  'EMPTY_QUOTE', 'INSUFFICIENT_STOCK', 'CREDIT_LIMIT_EXCEEDED', 'CREDIT_LIMIT_NOT_SET',
+  'DISCOUNT_OVERRIDE_FORBIDDEN', 'PRICE_OVERRIDE_FORBIDDEN', 'PRICE_AND_DISCOUNT_OVERRIDE_FORBIDDEN',
+  'FOREIGN_SALES_UNSUPPORTED',
+]);
 
 export function isDefinitivePipelineError(error: unknown, ambiguous = false): boolean {
   if (!(error instanceof ApiHttpError)) {
     return false;
   }
 
-  const definitiveConflict = error.status === 409 && isDefinitiveConflictCode(error.apiCode);
+  const provenPostIdempotency = error.status === 412 || (Boolean(error.apiCode) && POST_IDEMPOTENCY_PIPELINE_CODES.has(error.apiCode ?? ''));
 
   if (ambiguous) {
-    const domainBad = error.status === 400 && Boolean(error.apiCode) && error.apiCode !== 'VALIDATION_ERROR' && error.apiCode !== 'BAD_REQUEST';
-
-    return error.status === 412 || error.status === 422 || definitiveConflict || domainBad;
+    return provenPostIdempotency;
   }
 
-  return error.status === 409 ? definitiveConflict : (error.status >= 400 && error.status < 500 && error.status !== 408 && error.status !== 429);
+  if (error.status === 409) {
+    return provenPostIdempotency;
+  }
+
+  return error.status >= 400 && error.status < 500 && error.status !== 408 && error.status !== 429;
 }
 
 export async function runFrozenPipelineCreate<T>(

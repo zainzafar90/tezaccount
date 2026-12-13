@@ -11,7 +11,10 @@ export interface ReturnableLineDto {
   invoiceStatus: string;
   invoiceTotal: number;
   invoiceBalanceDue: number;
+  invoiceBalanceDueMinor?: string;
   lineTotalMinor?: string;
+  unitSliceRemainingMinor?: string;
+  baseDigits?: number;
   customerBalanceMinor?: string;
   customerId: string;
   customerName: string;
@@ -93,6 +96,7 @@ export function postQuickWarrantyClaim(
     resolution: ClaimResolutionKind;
     replacementLotId?: string;
     approvedAmountMajor?: string;
+    approvedAmountMinor?: string;
     surplusMode: ClaimSurplusMode;
     managerOverrideExpired: boolean;
     reason: string;

@@ -1,6 +1,6 @@
 import type { PosCheckoutPayload } from './pos.api';
 
-export { getOrCreatePosTabId, posOrderLockName, withCrossTabReviewLock } from './pos-cross-tab-lock';
+export { getDocumentPosOwnerId, posOrderLockName, withCrossTabReviewLock } from './pos-cross-tab-lock';
 
 export interface PendingPosCashAdjustment {
   kind: 'collect' | 'refund';
@@ -41,6 +41,7 @@ export type PosQueueStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'
 
 export interface PosOfflineQueue {
   enqueue(order: QueuedPosOrder): void;
+  enqueueIfAbsent(order: QueuedPosOrder): boolean;
   list(): QueuedPosOrder[];
   remove(clientOfflineId: string): void;
   removeIfMatch(clientOfflineId: string, expectedFingerprint: string): boolean;
@@ -116,6 +117,15 @@ export function createPosOfflineQueue(
   return {
     list,
     enqueue: (order) => storage.setItem(keyOf(order.clientOfflineId), JSON.stringify(order)),
+    enqueueIfAbsent: (order) => {
+      if (storage.getItem(keyOf(order.clientOfflineId)) !== null) {
+        return false;
+      }
+
+      storage.setItem(keyOf(order.clientOfflineId), JSON.stringify(order));
+
+      return true;
+    },
     remove: (id) => storage.removeItem(keyOf(id)),
     removeIfMatch: (id, expectedFingerprint) => {
       const current = parseQueuedOrder(storage.getItem(keyOf(id)));

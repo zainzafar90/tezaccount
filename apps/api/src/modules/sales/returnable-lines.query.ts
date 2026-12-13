@@ -7,6 +7,7 @@ import {
 import { minorToNumber, toMinor } from '@tezaccount/shared';
 import { escapeLikeToken } from '../../infra/pagination.helper.js';
 import { todayIsoDate } from '../../infra/tenant-context.js';
+import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
 import { queryPartyBalancesAsOfTx } from '../ledger/party-ledger.query.js';
 import { soldProductFields } from './sold-product-fields.js';
 
@@ -47,7 +48,10 @@ export interface ReturnableLineDto {
   invoiceStatus: string;
   invoiceTotal: number;
   invoiceBalanceDue: number;
+  invoiceBalanceDueMinor?: string;
   lineTotalMinor: string;
+  unitSliceRemainingMinor?: string;
+  baseDigits?: number;
   customerBalanceMinor: string;
   customerId: string;
   customerName: string;
@@ -163,6 +167,7 @@ export async function listReturnableInvoiceLines(
         return matches.length ? { lines: [], historical: true } : { lines: [] };
       }
 
+      const { baseDigits } = await resolveOrgBaseCurrencyTx(tx, organizationId);
       const partyIds = [...new Set(candidateRows.map(row => row.customerId))];
       const balances = await queryPartyBalancesAsOfTx(tx, organizationId, 'customer', undefined, partyIds);
       const invIds = [...new Set(candidateRows.map((r) => r.invoiceId))];
@@ -189,15 +194,18 @@ export async function listReturnableInvoiceLines(
         const qtySold = fromScaledQty(soldScaled);
         const unitNetRate = minorToNumber((row.lineTotalMinor * QTY_SCALE + soldScaled / 2n) / soldScaled);
         const warranty = computeWarrantyInfo(todayIso, row.claimExpiresAt ?? null);
+        const sliceRemMinor = sliceRemainingByKey.get(`${row.invoiceId}::${row.businessUnitId}`) ?? row.invoiceBalanceDueMinor;
 
         lines.push({
           lineId: row.lineId, invoiceId: row.invoiceId, invoiceNumber: row.invoiceNumber, invoiceDate: row.invoiceDate,
           reference: row.reference ?? '', invoiceStatus: row.invoiceStatus, invoiceTotal: minorToNumber(row.invoiceTotalMinor),
-          invoiceBalanceDue: minorToNumber(row.invoiceBalanceDueMinor), customerId: row.customerId, customerName: row.customerName,
-          lineTotalMinor: row.lineTotalMinor.toString(), customerBalanceMinor: (balances.get(row.customerId) ?? 0n).toString(),
+          invoiceBalanceDue: minorToNumber(row.invoiceBalanceDueMinor), invoiceBalanceDueMinor: row.invoiceBalanceDueMinor.toString(),
+          customerId: row.customerId, customerName: row.customerName,
+          lineTotalMinor: row.lineTotalMinor.toString(), unitSliceRemainingMinor: sliceRemMinor.toString(), baseDigits,
+          customerBalanceMinor: (balances.get(row.customerId) ?? 0n).toString(),
           customerAccountNumber: row.customerAccountNumber, productId: row.productId, productCode: row.productCode,
           productName: row.productName, serialNumber: row.serialNumber, businessUnitId: row.businessUnitId, divisionName: row.divisionName ?? 'General',
-          unitSliceRemaining: minorToNumber(sliceRemainingByKey.get(`${row.invoiceId}::${row.businessUnitId}`) ?? row.invoiceBalanceDueMinor),
+          unitSliceRemaining: minorToNumber(sliceRemMinor),
           qtySold, qtyCredited: fromScaledQty(creditedScaled), qtyClaimed: fromScaledQty(claimedScaled),
           returnableQty: fromScaledQty(returnableScaled), unitNetRate, claimExpiresAt: row.claimExpiresAt ?? null,
           warrantyDaysLeft: warranty.warrantyDaysLeft, warrantyStatus: warranty.warrantyStatus,

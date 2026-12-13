@@ -53,6 +53,11 @@ export async function runLockedOrderReview(params: {
     };
 
     return confirmAndRepriceQueuedOrder(item, params.t, isStillPending, persistOrder);
+  }, undefined, undefined, {
+    kind: 'review',
+    confirmStaleTakeover: () => window.confirm(params.t('attention.confirmTakeoverStaleLock', {
+      defaultValue: 'Another tab started reviewing this order over a minute ago. Confirm that tab is closed before taking over.',
+    })),
   });
 
   return value ?? null;

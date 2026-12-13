@@ -115,10 +115,11 @@ describe('newSaleDraft', () => {
     });
   });
 
-  it('allows 412 repricing after an ambiguous transport drop while keeping 403/idempotency conflicts frozen', () => {
+  it('allows 412 repricing after an ambiguous transport drop while keeping 403/migration-hold/idempotency conflicts frozen', () => {
     expect(isDefinitivePosClientError(new ApiHttpError('changed', 412, undefined, undefined, 'POS_QUOTE_CHANGED'), true)).toBe(true);
     expect(isDefinitivePosClientError(new ApiHttpError('forbidden', 403, undefined, undefined, 'FORBIDDEN'), true)).toBe(false);
+    expect(isDefinitivePosClientError(new ApiHttpError('hold', 409, undefined, undefined, 'MIGRATION_HOLD'), true)).toBe(false);
     expect(isDefinitivePosClientError(new ApiHttpError('in progress', 409, undefined, undefined, 'IDEMPOTENCY_IN_PROGRESS'), true)).toBe(false);
-    expect(isDefinitivePosClientError(new ApiHttpError('stale', 409, undefined, undefined, 'STALE_VERSION'), true)).toBe(true);
+    expect(isDefinitivePosClientError(new ApiHttpError('credit', 400, undefined, undefined, 'CREDIT_LIMIT_EXCEEDED'), true)).toBe(true);
   });
 });

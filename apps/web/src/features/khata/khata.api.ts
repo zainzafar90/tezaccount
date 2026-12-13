@@ -46,6 +46,7 @@ export interface LogClaimPayload {
   qty: number;
   resolution: ClaimResolutionKind;
   approvedAmountMajor?: string | number;
+  approvedAmountMinor?: string;
   surplusMode: ClaimSurplusMode;
   managerOverrideExpired: boolean;
   reason: string;

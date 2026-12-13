@@ -1,7 +1,9 @@
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { organizations, salesInvoiceLines, withTenantTx } from '@tezaccount/db';
-import { db, shop, today } from './workflow-shop.fixture.js';
+import { orgMemberPolicies, organizations, products, salesInvoiceLines, withTenantTx } from '@tezaccount/db';
+import { createApp } from '../app.js';
+import { ensureOrgOwnerUser } from '../modules/tenant/bootstrap-tenant.js';
+import { adminDb, db, shop, today } from './workflow-shop.fixture.js';
 
 describe.skipIf(!process.env.RUN_PG_TESTS)('3-decimal base currency Claims posting and listing', () => {
   it('scales partial allowance approvedAmountMajor with org baseDigits and exposes baseCurrency in GET /api/claims', async () => {
@@ -57,5 +59,32 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('3-decimal base currency Claims posti
       approvedAmountMinor: '10000',
       approvedAmountMajor: '10.000',
     });
+
+    const fixedClerkId = await ensureOrgOwnerUser(adminDb, kwdOrg.orgId, `zero-disc-${crypto.randomUUID().slice(0, 8)}@example.test`);
+
+    await withTenantTx(db, kwdOrg.orgId, async (tx) => {
+      await tx.update(orgMemberPolicies).set({ isOrgAdmin: false, fixedDiscount: true }).where(eq(orgMemberPolicies.userId, fixedClerkId));
+      await tx.update(products).set({ itemDiscountBps: 1000 }).where(eq(products.id, kwdOrg.line.productId));
+    });
+
+    const clerkApp = createApp({
+      db, adminDb,
+      resolveSession: async () => ({
+        organizationId: kwdOrg.orgId, actorId: fixedClerkId, actorRole: 'clerk',
+        isOrgAdmin: false, canOverrideWarranty: false,
+        permissions: { sales_invoices: ['view', 'add'] },
+      }),
+    });
+    const zeroDiscRes = await clerkApp.request('/api/sales/invoices', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },
+      body: JSON.stringify({
+        customerId: kwdOrg.customerId, invoiceDate: today,
+        lines: [{ ...kwdOrg.line, qty: 1, discountPct: 0 }],
+      }),
+    });
+
+    expect(zeroDiscRes.status, await zeroDiscRes.clone().text()).toBe(403);
+    expect(await zeroDiscRes.json()).toMatchObject({ code: 'DISCOUNT_OVERRIDE_FORBIDDEN' });
   });
 });

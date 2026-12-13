@@ -108,6 +108,7 @@ export function mapCustomersForKhata(tables: CustomerMapperTables) {
       const lines = (linesByInv.get(inv.id) ?? []).map(line => {
         const sold = toScaledQty(line.qtyBase);
         const prior = toScaledQty(line.creditedQtyBase) + (claimed.get(line.id) ?? 0n);
+        const claimUnitCreditMinor = prorateReturnMinor(line.lineTotalMinor, sold, 10000n, prior);
 
         return {
           id: line.id,
@@ -119,8 +120,10 @@ export function mapCustomersForKhata(tables: CustomerMapperTables) {
           lotCode: line.lotId ? (lotById.get(line.lotId)?.lotCode ?? null) : null,
           qty: Number(line.qtyBase),
           claimableQty: Number(sold - prior) / 10000,
-          claimUnitCredit: minorToNumber(prorateReturnMinor(line.lineTotalMinor, sold, 10000n, prior)),
+          claimUnitCredit: minorToNumber(claimUnitCreditMinor),
+          claimUnitCreditMinor: claimUnitCreditMinor.toString(),
           unitPrice: minorToNumber(line.unitPriceMinor),
+          unitPriceMinor: line.unitPriceMinor.toString(),
           lineTotal: minorToNumber(line.lineTotalMinor),
           claimExpiresAt: line.claimExpiresAt,
           lotSupplierWarrantyUntil: line.lotSupplierWarrantyUntil,

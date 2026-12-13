@@ -57,7 +57,7 @@ export function PosPage({ data }: { data: KhataOverviewResponse }) {
     onChange: () => setOverrideCreditLimit(false),
     onQtyLimitExceeded: (max) => toast.error(t('page.toast.maxQtyExceeded', { max: max.toLocaleString() })),
   }, restored.lineDrafts);
-  const { hasPendingSearch, handle: pendingSearch } = usePosPendingSearch(posCart.saleEpoch);
+  const { hasPendingSearch, handle: pendingSearch } = usePosPendingSearch(posCart.saleEpoch, postingBranchId);
   const { cart, cartQtyById } = posCart;
   const isWorkstation = useMediaQuery(WORKSTATION_MEDIA_QUERY);
   const isOffline = !offline.isOnline;
@@ -71,7 +71,7 @@ export function PosPage({ data }: { data: KhataOverviewResponse }) {
   const activeBankCode = draft.bankAccountCode || bankAccounts[0]?.code || '';
   const { pricedCart, priceListName, priceListId, pricingState } = usePosCustomerPrices(orgId, draft.customerId, draft.priceListId, cart, isOffline, defaultPriceListId);
   const hasPendingLineEdit = hasInvalidPosLineDrafts(pricedCart, posCart.lineDrafts, canOverridePrice);
-  const { subtotal: cartSubtotal, discount: cartDiscount, total: cartTotal, quote, discountExceedsSubtotal } = computePosCartTotals(pricedCart, draft.discountType, draft.discountValue, draft.taxRatePct, priceListId);
+  const { subtotal: cartSubtotal, discount: cartDiscount, total: cartTotal, quote, discountExceedsSubtotal, discountInvalid } = computePosCartTotals(pricedCart, draft.discountType, draft.discountValue, draft.taxRatePct, priceListId);
   const hasQueueAttention = offline.items.length > 0 || offline.legacyItems.length > 0;
 
   /* Phones would pop the on-screen keyboard */
@@ -164,7 +164,7 @@ export function PosPage({ data }: { data: KhataOverviewResponse }) {
       allowPosCreditSales={allowPosCreditSales} isNamedCustomer={isNamedCustomer} isOffline={isOffline} openBalance={openBalance} openBalanceMinor={openBalanceMinor}
       creditLimit={creditLimit} creditLimitMinor={creditLimitMinor} blockZeroCreditLimit={blockZeroCreditLimit} overrideCreditLimit={overrideCreditLimit}
       hasPendingRetry={posCheckout.hasPendingRetry} pendingRetryIsCredit={posCheckout.pendingRetryIsCredit}
-      hasPendingLineEdit={hasPendingLineEdit || hasPendingSearch || discountExceedsSubtotal} isBusy={posCheckout.isBusy}
+      hasPendingLineEdit={hasPendingLineEdit || hasPendingSearch || discountExceedsSubtotal || discountInvalid} isBusy={posCheckout.isBusy}
       tenderInputRef={tenderInputRef} onCustomerChange={(val, hit) => patchDraft(buildCustomerDraftPatch(val, hit, draftState))}
       onPatchDraft={patchDraft} onOverrideCreditLimitChange={setOverrideCreditLimit} onChangeQty={posCart.changeQty} onRemoveItem={posCart.remove}
       onCartEmptied={focusSearch} onCheckout={() => void posCheckout.checkout()}

@@ -25,7 +25,7 @@ export interface UsePosCheckoutParams {
   hasPendingLineEdit?: boolean; canOverridePrice?: boolean; discountExceedsSubtotal?: boolean;
   draft: PosCheckoutDraft; activeBankCode: string; postingBranchId: string | null;
   overrideCreditLimit: boolean; isNamedCustomer: boolean; isOffline: boolean;
-  onEnqueueOffline: (order: QueuedPosOrder) => void;
+  onEnqueueOffline: (order: QueuedPosOrder) => Promise<void> | void;
   onReceipt: (receipt: PosReceiptDto) => void;
   onResetCart: () => void;
 }
@@ -121,7 +121,7 @@ export function usePosCheckout(params: UsePosCheckoutParams) {
       persistCart(clientOfflineId, sale);
 
       try {
-        params.onEnqueueOffline({ clientOfflineId, queuedAt: new Date().toISOString(), payload: sale.payload, summaryTotal: sale.summaryTotal, branchId: sale.branchId });
+        await params.onEnqueueOffline({ clientOfflineId, queuedAt: new Date().toISOString(), payload: sale.payload, summaryTotal: sale.summaryTotal, branchId: sale.branchId });
       } catch {
         clientOfflineIdRef.current = clientOfflineId;
         submittedRef.current = previousSubmitted;

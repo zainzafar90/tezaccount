@@ -34,7 +34,13 @@ export function QuotationWorkbenchPage({ onNavigate, quoteId, initialDocType = '
   const smartQuery = useSmartSettings();
   const wb = useQuotationWorkbench(onNavigate, quoteId, initialDocType);
   const { formProps, postButtonProps } = usePostingForm(() => {
-    if ((wb.isEditable || wb.hasPendingCreate) && !wb.isBusy) {
+    if (wb.isBusy) {
+      return;
+    }
+
+    if (wb.hasPendingApproveFlow) {
+      void wb.handleApproveAndPost();
+    } else if (wb.isEditable || wb.hasPendingSaveFlow) {
       void wb.handleSaveAndClose();
     }
   });
@@ -118,7 +124,7 @@ export function QuotationWorkbenchPage({ onNavigate, quoteId, initialDocType = '
       />
 
       {wb.isNew && <ReviewOption checked={wb.requestApproval} disabled={wb.isSubmissionLocked} onChange={wb.setRequestApproval} />}
-      {wb.docType === 'SQ' && !wb.requestApproval && (wb.isEditable || wb.hasPendingApproval) && (
+      {wb.docType === 'SQ' && !wb.requestApproval && (wb.isEditable || wb.hasPendingApproveFlow) && (
         <InlineReceiptPanel
           isOpen={wb.rcp.open} disabled={wb.isSubmissionLocked} onToggle={() => wb.setRcp((r) => ({ ...r, open: !r.open }))}
           bankAccounts={wb.regQuery.data?.bankAccounts ?? []} activeBank={wb.activeBank}
@@ -132,7 +138,7 @@ export function QuotationWorkbenchPage({ onNavigate, quoteId, initialDocType = '
       <QuotationWorkbenchActions
         postButtonProps={postButtonProps}
         requestApproval={wb.requestApproval} docType={wb.docType} isEditable={wb.isEditable}
-        hasPendingCreate={wb.hasPendingCreate} hasPendingApproval={wb.hasPendingApproval}
+        hasPendingCreate={wb.hasPendingSaveFlow} hasPendingApproval={wb.hasPendingApproveFlow}
         isBusy={wb.isBusy} quoteId={wb.activeQuoteId}
         convertedInvoiceId={d?.quotation.convertedInvoiceId} status={d?.quotation.status}
         onCancel={() => onNavigate(backSection)}

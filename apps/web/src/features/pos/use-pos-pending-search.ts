@@ -49,12 +49,21 @@ export async function runPendingPosScan(params: {
   }
 }
 
-export function usePosPendingSearch(saleEpoch: number) {
+export function usePosPendingSearch(saleEpoch: number, scopeKey?: string | null) {
   const [hasPendingSearch, setHasPendingSearch] = useState(false);
   const tokensRef = useRef<Set<number>>(new Set());
   const cancelledTokensRef = useRef<Set<number>>(new Set());
   const nextTokenRef = useRef(0);
   const cancelEpochRef = useRef(0);
+  const scopeRef = useRef({ saleEpoch, scopeKey });
+
+  if (scopeRef.current.saleEpoch !== saleEpoch || scopeRef.current.scopeKey !== scopeKey) {
+    scopeRef.current = { saleEpoch, scopeKey };
+    cancelEpochRef.current += 1;
+    tokensRef.current.clear();
+    cancelledTokensRef.current.clear();
+  }
+
   const cancelAll = useCallback(() => {
     cancelEpochRef.current += 1;
     tokensRef.current.clear();
@@ -71,7 +80,7 @@ export function usePosPendingSearch(saleEpoch: number) {
 
   useEffect(() => {
     cancelAll();
-  }, [saleEpoch, cancelAll]);
+  }, [saleEpoch, scopeKey, cancelAll]);
 
   const begin = useCallback(() => {
     const token = ++nextTokenRef.current;

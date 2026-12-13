@@ -1,39 +1,31 @@
+export type PosLockKind = 'sync' | 'review' | 'discard' | 'enqueue';
+
 interface StoredLockRecord {
-  ownerTabId: string;
+  ownerId: string;
   token: string;
+  kind: PosLockKind;
   acquiredAt: number;
   heartbeatAt: number;
 }
 
-const TAB_ID_STORAGE_KEY = 'tezaccount_pos_tab_id';
-const HEARTBEAT_MS = 15_000;
-const FALLBACK_TAB_ID = crypto.randomUUID();
+const HEARTBEAT_MS = 5_000;
+const ASYNC_STALE_MS = 30_000;
+const REVIEW_STALE_MS = 60_000;
+/* Per-document in-memory ID so duplicated tabs never share ownership */
+const DOCUMENT_INSTANCE_ID = crypto.randomUUID();
 const activeInTabLocks = new Set<string>();
+
+export interface CrossTabLockOptions {
+  kind?: PosLockKind;
+  confirmStaleTakeover?: () => boolean;
+}
 
 export function posOrderLockName(orgId: string, userId: string, clientOfflineId: string): string {
   return `pos-order:${orgId}:${userId}:${clientOfflineId}`;
 }
 
-export function getOrCreatePosTabId(): string {
-  try {
-    if (typeof window === 'undefined' || !window.sessionStorage) {
-      return FALLBACK_TAB_ID;
-    }
-
-    const existing = window.sessionStorage.getItem(TAB_ID_STORAGE_KEY);
-
-    if (existing) {
-      return existing;
-    }
-
-    const created = crypto.randomUUID();
-
-    window.sessionStorage.setItem(TAB_ID_STORAGE_KEY, created);
-
-    return created;
-  } catch {
-    return FALLBACK_TAB_ID;
-  }
+export function getDocumentPosOwnerId(): string {
+  return DOCUMENT_INSTANCE_ID;
 }
 
 function parseLockRecord(raw: string | null): StoredLockRecord | null {
@@ -44,10 +36,15 @@ function parseLockRecord(raw: string | null): StoredLockRecord | null {
   try {
     const parsed = JSON.parse(raw) as Partial<StoredLockRecord> | null;
 
-    if (parsed && typeof parsed.ownerTabId === 'string' && typeof parsed.token === 'string') {
+    if (parsed && typeof parsed.ownerId === 'string' && typeof parsed.token === 'string') {
+      const kind: PosLockKind = parsed.kind === 'review' || parsed.kind === 'discard' || parsed.kind === 'enqueue'
+        ? parsed.kind
+        : 'sync';
+
       return {
-        ownerTabId: parsed.ownerTabId,
+        ownerId: parsed.ownerId,
         token: parsed.token,
+        kind,
         acquiredAt: typeof parsed.acquiredAt === 'number' ? parsed.acquiredAt : 0,
         heartbeatAt: typeof parsed.heartbeatAt === 'number' ? parsed.heartbeatAt : 0,
       };
@@ -63,7 +60,8 @@ export async function withCrossTabReviewLock<T>(
   lockName: string,
   fn: () => Promise<T>,
   storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | null = typeof window !== 'undefined' ? window.localStorage : null,
-  ownerTabId?: string
+  ownerId?: string,
+  options?: CrossTabLockOptions
 ): Promise<{ acquired: boolean; value?: T }> {
   const locksApi = typeof navigator !== 'undefined' ? (navigator as Navigator & { locks?: LockManager }).locks : undefined;
 
@@ -87,7 +85,8 @@ export async function withCrossTabReviewLock<T>(
     return { acquired: true, value: await fn() };
   }
 
-  const owner = ownerTabId ?? getOrCreatePosTabId();
+  const kind: PosLockKind = options?.kind ?? 'review';
+  const owner = ownerId ?? DOCUMENT_INSTANCE_ID;
   const inTabKey = `${lockName}::${owner}`;
 
   if (activeInTabLocks.has(inTabKey)) {
@@ -95,17 +94,24 @@ export async function withCrossTabReviewLock<T>(
   }
 
   const key = `tezaccount_lock:${lockName}`;
+  const now = Date.now();
   const existing = parseLockRecord(storage.getItem(key));
 
-  /* Never steal another tab's active fallback lock */
-  if (existing && existing.ownerTabId !== owner) {
-    return { acquired: false };
+  if (existing && existing.ownerId !== owner) {
+    const ageMs = now - existing.heartbeatAt;
+
+    if (existing.kind !== 'review') {
+      if (ageMs <= ASYNC_STALE_MS) {
+        return { acquired: false };
+      }
+    } else if (ageMs <= REVIEW_STALE_MS || !options?.confirmStaleTakeover?.()) {
+      return { acquired: false };
+    }
   }
 
   const token = crypto.randomUUID();
-  const acquiredAt = Date.now();
-  const serialize = (heartbeatAt: number) => JSON.stringify({ ownerTabId: owner, token, acquiredAt, heartbeatAt });
-  const initial = serialize(acquiredAt);
+  const serialize = (heartbeatAt: number) => JSON.stringify({ ownerId: owner, token, kind, acquiredAt: now, heartbeatAt });
+  const initial = serialize(now);
 
   storage.setItem(key, initial);
 
@@ -116,23 +122,27 @@ export async function withCrossTabReviewLock<T>(
   activeInTabLocks.add(inTabKey);
 
   const release = () => {
-    const live = parseLockRecord(storage.getItem(key));
+    try {
+      const live = parseLockRecord(storage.getItem(key));
 
-    if (live?.token === token) {
-      storage.removeItem(key);
+      if (live?.token === token) {
+        storage.removeItem(key);
+      }
+    } catch {
+      /* Storage unavailable during unload */
     }
   };
 
   const timer = typeof globalThis.setInterval === 'function'
     ? globalThis.setInterval(() => {
-      const live = parseLockRecord(storage.getItem(key));
+      try {
+        const live = parseLockRecord(storage.getItem(key));
 
-      if (live?.token === token) {
-        try {
+        if (live?.token === token) {
           storage.setItem(key, serialize(Date.now()));
-        } catch {
-          /* Best-effort heartbeat renewal */
         }
+      } catch {
+        /* Best-effort heartbeat renewal */
       }
     }, HEARTBEAT_MS)
     : null;

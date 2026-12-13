@@ -158,11 +158,7 @@ export function SalesLineRow({
         <input
           ref={qtyRef} type="number" step="any" min="0.0001" max={MAX_SALES_LINE_QTY} inputMode="decimal" value={line.qty} disabled={readOnly}
           aria-invalid={qtyTooLarge} onFocus={(e) => e.currentTarget.select()} onKeyDown={(e) => handleCellKeyDown('qty', e)}
-          onChange={(e) => {
-            if (/^\d*(\.\d{0,4})?$/.test(e.target.value)) {
-              onUpdateLine(index, { qty: e.target.value });
-            }
-          }}
+          onChange={(e) => onUpdateLine(index, { qty: e.target.value })}
           className={qtyTooLarge ? `${cellInputCls} border-rose-500 focus:border-rose-500` : cellInputCls}
         />
       </td>

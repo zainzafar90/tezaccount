@@ -185,7 +185,7 @@ export async function syncLockedQueuedOrder(params: {
       );
       outcome.failed = 1;
     }
-  });
+  }, undefined, undefined, { kind: 'sync' });
 
   return outcome;
 }

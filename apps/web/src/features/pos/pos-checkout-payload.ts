@@ -4,10 +4,16 @@ import { toPriceListOverride } from '../sales/sales-preview.api';
 import type { PosCheckoutPayload } from './pos.api';
 import type { PosCartLine } from './pos-cart-panel';
 import type { PosCheckoutDraft, SubmittedPosSale } from './pos-cart-storage';
-import { parseFlatDiscountMinor } from './pos-cart-totals';
+import { parsePosDiscountInput } from './pos-cart-totals';
 
 const VALID_TENDER_RE = /^\d+(\.\d{1,4})?$/;
 const ZERO_TENDER_RE = /^0+(\.0+)?$/;
+const POST_IDEMPOTENCY_POS_CODES = new Set([
+  'POS_QUOTE_CHANGED', 'INSUFFICIENT_STOCK', 'CREDIT_LIMIT_EXCEEDED', 'CREDIT_LIMIT_NOT_SET',
+  'DISCOUNT_OVERRIDE_FORBIDDEN', 'PRICE_OVERRIDE_FORBIDDEN', 'PRICE_AND_DISCOUNT_OVERRIDE_FORBIDDEN',
+  'DISCOUNT_EXCEEDS_SUBTOTAL', 'ZERO_TOTAL_PAID', 'TENDER_SHORTFALL',
+  'CREDIT_CUSTOMER_REQUIRED', 'CREDIT_FULL_TENDER', 'FOREIGN_SALES_UNSUPPORTED',
+]);
 
 export function isInvalidPosTender(value: string): boolean {
   const trimmed = value.trim();
@@ -27,24 +33,22 @@ export function parsePosTendered(value: string): number {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
 }
 
-function isDefinitivePosConflictCode(apiCode?: string): boolean {
-  return Boolean(apiCode && !apiCode.startsWith('IDEMPOTENCY_') && apiCode !== 'STATE_CONFLICT' && apiCode !== 'UNIQUE_CONFLICT');
-}
-
 export function isDefinitivePosClientError(error: unknown, ambiguous = false): boolean {
   if (!(error instanceof ApiHttpError)) {
     return false;
   }
 
-  const definitiveConflict = error.status === 409 && isDefinitivePosConflictCode(error.apiCode);
+  const provenPostIdempotency = error.status === 412 || (Boolean(error.apiCode) && POST_IDEMPOTENCY_POS_CODES.has(error.apiCode ?? ''));
 
   if (ambiguous) {
-    const domainBad = error.status === 400 && Boolean(error.apiCode) && error.apiCode !== 'VALIDATION_ERROR' && error.apiCode !== 'BAD_REQUEST';
-
-    return error.status === 412 || error.status === 422 || definitiveConflict || domainBad;
+    return provenPostIdempotency;
   }
 
-  return error.status === 409 ? definitiveConflict : (error.status >= 400 && error.status < 500 && error.status !== 408 && error.status !== 429);
+  if (error.status === 409) {
+    return provenPostIdempotency;
+  }
+
+  return error.status >= 400 && error.status < 500 && error.status !== 408 && error.status !== 429;
 }
 
 export function buildPosCheckoutPayload(
@@ -56,8 +60,8 @@ export function buildPosCheckoutPayload(
   acceptedQuote?: PosQuote,
   capturedOffline = false
 ): PosCheckoutPayload {
-  const parsed = Math.max(0, Number(draft.discountValue) || 0);
-  const discount = draft.discountType === 'pct' ? Math.min(parsed, 100) : minorToNumber(parseFlatDiscountMinor(draft.discountValue));
+  const parsedDisc = parsePosDiscountInput(draft.discountType, draft.discountValue);
+  const discount = draft.discountType === 'pct' ? parsedDisc.pctValue : minorToNumber(parsedDisc.flatMinor);
   const isCredit = draft.saleType === 'credit';
   const trimmedTender = draft.tendered.trim();
   const isExplicitZero = trimmedTender.length === 0 || ZERO_TENDER_RE.test(trimmedTender);

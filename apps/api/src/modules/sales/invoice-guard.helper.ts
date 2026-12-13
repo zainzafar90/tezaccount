@@ -75,7 +75,7 @@ export async function assertActorInvoiceGuardrailsTx(
   const priceDenied = !params.skipPriceDiscountGuard && hasPriceOverride && !canOverrideInvoicePrice(params, policy);
   const hasDiscountOverride = Boolean(policy && !policy.isOrgAdmin && policy.fixedDiscount) && params.lines.some((l) => {
     const hasExplicitMinor = l.discountMinor !== undefined;
-    const hasExplicitPct = l.discountPct !== undefined && l.discountPct > 0;
+    const hasExplicitPct = l.discountPct !== undefined;
 
     if (!hasExplicitMinor && !hasExplicitPct) {
       return false;

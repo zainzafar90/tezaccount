@@ -55,10 +55,17 @@ export function usePosOfflineSync(orgId: string, userId: string, onReceipt: (rec
     setLegacyItems(allowLegacy ? listLegacyPosOrders() : []);
   }, [allowLegacy, queue]);
 
-  const enqueue = useCallback((order: QueuedPosOrder) => {
-    queue.enqueue(order);
+  const enqueue = useCallback(async (order: QueuedPosOrder) => {
+    const { acquired } = await withCrossTabReviewLock(posOrderLockName(orgId, userId, order.clientOfflineId), async () => {
+      queue.enqueueIfAbsent(order);
+    }, undefined, undefined, { kind: 'enqueue' });
+
+    if (!acquired && !queue.list().some((o) => o.clientOfflineId === order.clientOfflineId)) {
+      throw new Error(t('attention.storageError'));
+    }
+
     refresh();
-  }, [queue, refresh]);
+  }, [orgId, queue, refresh, t, userId]);
 
   useEffect(() => {
     if (!isOnline || items.length === 0) {
@@ -80,49 +87,55 @@ export function usePosOfflineSync(orgId: string, userId: string, onReceipt: (rec
 
     running.current = true;
     setIsSyncing(true);
-
     const result: PosSyncResult = { synced: 0, failed: 0, lastReceipt: null };
-    const pending = queue.list();
+    let shouldNotify = false;
 
-    if (pending.length) {
-      /* Never reuse an earlier session check. */
-      await qc.cancelQueries({ queryKey: sessionOptions.queryKey, exact: true });
+    try {
+      const pending = queue.list();
 
-      const session = await qc.fetchQuery({ ...sessionOptions, staleTime: 0, networkMode: 'always' }).catch(() => null);
+      if (pending.length) {
+        /* Never reuse an earlier session check. */
+        await qc.cancelQueries({ queryKey: sessionOptions.queryKey, exact: true });
 
-      if (!session?.organization || session.organization.reviewAsOf || workspaceScope(session) !== orgId || session.user.id !== userId) {
-        running.current = false;
-        setIsSyncing(false);
+        const session = await qc.fetchQuery({ ...sessionOptions, staleTime: 0, networkMode: 'always' }).catch(() => null);
 
-        return;
+        if (!session?.organization || session.organization.reviewAsOf || workspaceScope(session) !== orgId || session.user.id !== userId) {
+          return;
+        }
+      }
+
+      reportQueue(pending.length, pending[0]?.queuedAt);
+      shouldNotify = true;
+
+      for (const item of pending) {
+        if (!isActiveWorkspace(orgId)) {
+          break;
+        }
+
+        if (item.reviewPrices || item.pendingAdjustment) {
+          continue;
+        }
+
+        const step = await syncLockedQueuedOrder({ orgId, userId, clientOfflineId: item.clientOfflineId, reviewedId, queue });
+
+        result.synced += step.synced;
+        result.failed += step.failed;
+
+        if (step.receipt) {
+          result.lastReceipt = step.receipt;
+        }
+      }
+    } catch (error) {
+      toast.error(apiErrorMessage(error));
+    } finally {
+      running.current = false;
+      setIsSyncing(false);
+      refresh();
+
+      if (shouldNotify) {
+        notifyRef.current(result);
       }
     }
-
-    reportQueue(pending.length, pending[0]?.queuedAt);
-
-    for (const item of pending) {
-      if (!isActiveWorkspace(orgId)) {
-        break;
-      }
-
-      if (item.reviewPrices || item.pendingAdjustment) {
-        continue;
-      }
-
-      const step = await syncLockedQueuedOrder({ orgId, userId, clientOfflineId: item.clientOfflineId, reviewedId, queue });
-
-      result.synced += step.synced;
-      result.failed += step.failed;
-
-      if (step.receipt) {
-        result.lastReceipt = step.receipt;
-      }
-    }
-
-    running.current = false;
-    setIsSyncing(false);
-    refresh();
-    notifyRef.current(result);
   }, [orgId, qc, queue, refresh, userId]);
 
   useEffect(() => {
@@ -165,7 +178,7 @@ export function usePosOfflineSync(orgId: string, userId: string, onReceipt: (rec
     }
   }
 
-  const remove = useCallback((id: string) => {
+  const remove = useCallback((id: string, expectedFingerprint?: string) => {
     void withCrossTabReviewLock(posOrderLockName(orgId, userId, id), async () => {
       const live = queue.list().find((o) => o.clientOfflineId === id);
 
@@ -181,9 +194,11 @@ export function usePosOfflineSync(orgId: string, userId: string, onReceipt: (rec
         return;
       }
 
-      queue.removeIfMatch(id, orderRevisionFingerprint(live));
+      const targetFp = expectedFingerprint ?? orderRevisionFingerprint(live);
+
+      queue.removeIfMatch(id, targetFp);
       refresh();
-    });
+    }, undefined, undefined, { kind: 'discard' }).catch((error) => toast.error(apiErrorMessage(error)));
   }, [orgId, queue, refresh, t, userId]);
 
   const adoptLegacy = useCallback((id: string) => {

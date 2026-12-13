@@ -2,13 +2,13 @@ import { useTranslation } from 'react-i18next';
 import { formatDisplayDate } from '../../app/format-date';
 import { Button } from '../../components/ui/button';
 import { useDateFormat } from '../../components/ui/date-text';
-import type { QueuedPosOrder } from './pos-offline-queue';
+import { orderRevisionFingerprint, type QueuedPosOrder } from './pos-offline-queue';
 
 export interface PosQueueAttentionProps {
   items: QueuedPosOrder[];
   legacyItems: QueuedPosOrder[];
   onReview: (clientOfflineId: string) => void;
-  onDiscard: (clientOfflineId: string) => void;
+  onDiscard: (clientOfflineId: string, expectedFingerprint: string) => void;
   onAdoptLegacy: (clientOfflineId: string) => void;
   onDiscardLegacy: (clientOfflineId: string) => void;
 }
@@ -43,7 +43,15 @@ export function PosQueueAttention({ items, legacyItems, onReview, onDiscard, onA
                 {t('attention.reviewPrices')}
               </Button>
             )}
-            <Button size="sm" variant="outline" onClick={() => confirmThen(t('attention.confirmDiscard'), () => onDiscard(item.clientOfflineId))}>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                const expectedFp = orderRevisionFingerprint(item);
+
+                confirmThen(t('attention.confirmDiscard'), () => onDiscard(item.clientOfflineId, expectedFp));
+              }}
+            >
               {t('attention.discard')}
             </Button>
           </li>

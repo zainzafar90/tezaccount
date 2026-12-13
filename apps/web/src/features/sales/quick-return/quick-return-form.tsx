@@ -1,7 +1,7 @@
 import { previewQuickReturn } from './preview-quick-return';
-import { minorToNumber, type SalesCreditRefundMode } from '@tezaccount/shared';
+import { CURRENCY_BY_CODE, formatMinor, type SalesCreditRefundMode } from '@tezaccount/shared';
 import { useTranslation } from 'react-i18next';
-import { formatDisplayCurrency, isolateLtr } from '../../../app/format-currency';
+import { isolateLtr } from '../../../app/format-currency';
 import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
 import { Select } from '../../../components/ui/select';
@@ -47,11 +47,13 @@ export function QuickReturnForm({
   onChangeQty, onChangeDate, onChangeApprovedAmount, onChangeNotes, onToggleOverrideExpired,
 }: QuickReturnFormProps) {
   const { t } = useTranslation('sales');
+  const digits = line.baseDigits ?? CURRENCY_BY_CODE.get(currencyPrefix)?.minorDigits ?? 2;
+  const stepStr = digits === 0 ? '1' : (10 ** -digits).toFixed(digits);
   const qtyNum = Math.min(Math.max(Number(qtyStr) || 0, 0), line.returnableQty);
-  const { projected, amountMinor, maxAllowance, surplusCredit, isWalkIn, isDirectSwap, isPartialAllowance } = previewQuickReturn({
-    line, qtyNum, mode, resolution, approvedAmount, surplusMode, refundMode,
+  const { projected, amountMinor, maxAllowanceMajor, surplusCredit, surplusMinor, isWalkIn, isDirectSwap, isPartialAllowance } = previewQuickReturn({
+    line, qtyNum, mode, resolution, approvedAmount, surplusMode, refundMode, baseDigits: digits,
   });
-  const money = (minor: bigint) => isolateLtr(formatDisplayCurrency(minorToNumber(minor), currencyPrefix));
+  const money = (minor: bigint) => isolateLtr(formatMinor(minor, currencyPrefix, digits));
 
   return (
     <div className="space-y-4 rounded-xl border border-zinc-950/10 bg-zinc-50/70 p-4 dark:border-white/10 dark:bg-white/[3%]">
@@ -142,8 +144,8 @@ export function QuickReturnForm({
         {isPartialAllowance && (
           <Input
             type="number"
-            min={0.01} max={maxAllowance}
-            step="0.01"
+            min={stepStr} max={maxAllowanceMajor}
+            step={stepStr}
             label={t('quickReturn.allowanceAmount')}
             value={approvedAmount}
             onChange={(e) => onChangeApprovedAmount(e.target.value)}
@@ -160,9 +162,9 @@ export function QuickReturnForm({
         />
       </div>
 
-      {mode === 'return_good' && surplusCredit > 0 && (
+      {mode === 'return_good' && surplusMinor > 0n && (
         <ReturnRefundPicker
-          surplusAmount={surplusCredit}
+          surplusAmount={surplusCredit} surplusMinor={surplusMinor} baseDigits={digits}
           isWalkIn={isWalkIn}
           refundMode={refundMode}
           refundBankCode={refundBankCode}
@@ -173,7 +175,7 @@ export function QuickReturnForm({
         />
       )}
 
-      {mode === 'warranty_claim' && surplusCredit > 0 && (
+      {mode === 'warranty_claim' && surplusMinor > 0n && (
         <Select
           label={t('quickReturn.surplusLabel')}
           value={surplusMode}

@@ -1,6 +1,7 @@
 import { minorStringToBigInt, toMinor, type PosQuote } from '@tezaccount/shared';
 import type { PosCartLine } from './pos-cart-panel';
 import type { PosCheckoutDraft } from './pos-cart-storage';
+import { parsePosDiscountInput } from './pos-cart-totals';
 import { isInvalidPosTender, isPosQuoteOutOfRange } from './pos-checkout-payload';
 
 export interface PosCheckoutDraftValidationInput {
@@ -34,7 +35,7 @@ export function validateNewPosCheckoutDraft(input: PosCheckoutDraftValidationInp
     return 'cart.pricesUnavailable';
   }
 
-  if (input.discountExceedsSubtotal) {
+  if (input.discountExceedsSubtotal || !parsePosDiscountInput(input.draft.discountType, input.draft.discountValue).valid) {
     return 'cart.invalidAmountHint';
   }
 

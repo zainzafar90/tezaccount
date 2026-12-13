@@ -152,6 +152,11 @@ describe('quotation-create-guard', () => {
     expect(pendingApproveRef.current?.ambiguous).toBe(true);
 
     await expect(runFrozenApproveQuote(pendingApproveRef, resolveTarget, async () => {
+      throw new ApiHttpError('hold', 409, undefined, undefined, 'MIGRATION_HOLD');
+    })).rejects.toThrow('hold');
+    expect(pendingApproveRef.current?.ambiguous).toBe(true);
+
+    await expect(runFrozenApproveQuote(pendingApproveRef, resolveTarget, async () => {
       throw new ApiHttpError('invoice precedes quotation', 409, undefined, undefined, 'INVALID_ORDER_INVOICE_DATE');
     })).rejects.toThrow('invoice precedes quotation');
     expect(pendingApproveRef.current).toBeNull();

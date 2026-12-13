@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CURRENCY_BY_CODE, isWalkInCustomerName, type SalesCreditRefundMode } from '@tezaccount/shared';
+import { CURRENCY_BY_CODE, isWalkInCustomerName, minorToDecimalString, toMinor, type SalesCreditRefundMode } from '@tezaccount/shared';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '../../../app/api-error-message';
@@ -80,17 +80,18 @@ export function QuickReturnDrawer({ isOpen, initialCustomerId = '', initialInvoi
     lines.find((l) => l.lineId === selectedLineId) ?? (invoiceFilterId && lines.length === 1 ? lines[0] : undefined);
   const selectedLineKey = selectedLine?.lineId ?? '';
   const selectedLineMax = selectedLine?.returnableQty ?? 1;
-  const selectedLineRate = selectedLine
-    ? estimateSingleLineReturnSurplus({ ...selectedLine, qty: Math.min(1, selectedLineMax), unitRemaining: 0 }).estCredit : 0;
+  const effectiveDigits = selectedLine?.baseDigits ?? currencyDigits;
+  const selectedLineEstMinor = selectedLine
+    ? estimateSingleLineReturnSurplus({ ...selectedLine, qty: Math.min(1, selectedLineMax), unitRemaining: 0, baseDigits: effectiveDigits }).estMinor : 0n;
 
   useEffect(() => {
     if (selectedLineKey) {
       setReplacementLotId('');
       setQtyStr(String(Math.min(1, selectedLineMax)));
-      setApprovedAmount(selectedLineRate.toFixed(currencyDigits));
+      setApprovedAmount(minorToDecimalString(selectedLineEstMinor, effectiveDigits));
       idemRef.current = crypto.randomUUID();
     }
-  }, [currencyDigits, selectedLineKey, selectedLineMax, selectedLineRate]);
+  }, [effectiveDigits, selectedLineEstMinor, selectedLineKey, selectedLineMax]);
 
   async function handlePost() {
     if (submitting || !selectedLine || !canPost || linesQuery.isFetching) {
@@ -128,11 +129,16 @@ export function QuickReturnDrawer({ isOpen, initialCustomerId = '', initialInvoi
         onClose();
         onPostedCredit?.(res.credit.id);
       } else {
+        const trimmedAmt = approvedAmount.trim();
+        const allowanceMinor = resolution === 'partial_allowance' && /^\d+(\.\d{1,4})?$/.test(trimmedAmt)
+          ? toMinor(trimmedAmt, effectiveDigits).toString()
+          : undefined;
         const res = await postQuickWarrantyClaim({
           customerId: selectedLine.customerId, invoiceId: selectedLine.invoiceId, invoiceLineId: selectedLine.lineId,
           claimDate: docDate, qty, resolution,
           replacementLotId: resolution === 'direct_swap' ? replacementLotId || undefined : undefined,
-          approvedAmountMajor: resolution === 'partial_allowance' ? approvedAmount.trim() : undefined,
+          approvedAmountMinor: allowanceMinor,
+          approvedAmountMajor: resolution === 'partial_allowance' && !allowanceMinor ? trimmedAmt : undefined,
           surplusMode, managerOverrideExpired: overrideExpired, reason: t('quickReturn.defaultClaimReason'), notes: notes.trim() || undefined,
         }, idemRef.current);
 
@@ -166,32 +172,26 @@ export function QuickReturnDrawer({ isOpen, initialCustomerId = '', initialInvoi
                 entityType="customers" value={customerId} fallbackOption={customerFallback} placeholder={t('header.customerPlaceholder')}
                 mapOption={(c) => ({ value: c.id, label: c.businessName, description: c.accountNumber })}
                 onSelect={(id) => {
-                  setCustomerId(id);
-                  setInvoiceFilterId('');
-                  setSelectedLineId('');
+                  setCustomerId(id); setInvoiceFilterId(''); setSelectedLineId('');
                 }}
               />
             </div>
             <Input
               label={t('quickReturn.searchLabel')} value={search} placeholder={t('quickReturn.searchPlaceholder')}
               onChange={(e) => {
-                setSearch(e.target.value);
-                setSelectedLineId('');
+                setSearch(e.target.value); setSelectedLineId('');
               }}
             />
           </div>
         )}
 
         {!enabled ? (
-          <p className="rounded-lg border border-dashed border-[var(--ui-border-strong)] py-6 text-center text-xs text-[var(--ui-fg-muted)]">
-            {t('quickReturn.pickCustomerHint')}
-          </p>
+          <p className="rounded-lg border border-dashed border-[var(--ui-border-strong)] py-6 text-center text-xs text-[var(--ui-fg-muted)]">{t('quickReturn.pickCustomerHint')}</p>
         ) : (
           <ReturnableLineList
             lines={lines} selectedLineId={selectedLine?.lineId ?? ''} currencyPrefix={displayCurrency}
             isLoading={linesQuery.isPending} error={linesQuery.isError ? apiErrorMessage(linesQuery.error) : null}
-            historical={linesQuery.data?.historical} onRetry={() => void linesQuery.refetch()}
-            onSelect={(line) => setSelectedLineId(line.lineId)}
+            historical={linesQuery.data?.historical} onRetry={() => void linesQuery.refetch()} onSelect={(line) => setSelectedLineId(line.lineId)}
           />
         )}
 
