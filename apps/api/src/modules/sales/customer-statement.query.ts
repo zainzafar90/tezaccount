@@ -70,12 +70,14 @@ export async function getCustomerStatement(
         detailed: Boolean(dateRange?.detailed),
         customer: {
           id: cust.id, accountNumber: cust.accountNumber, name: cust.businessName,
-          phone: cust.phone ?? '', creditLimit: minorToNumber(cust.creditLimitMinor), termDays: cust.termDays,
+          phone: cust.phone ?? '', creditLimit: minorToNumber(cust.creditLimitMinor),
+          creditLimitMinor: cust.creditLimitMinor.toString(), termDays: cust.termDays,
         },
         broughtForward: ledger.broughtForward,
         totalDebit: ledger.totalDebit,
         totalCredit: ledger.totalCredit,
         closingBalance: ledger.closingBalance,
+        closingBalanceMinor: ledger.closingBalanceMinor,
         rows: ledger.rows.map((r) => ({
           ...r,
           items: itemsByJournal ? itemsByJournal.get(r.journalId) ?? [] : undefined,

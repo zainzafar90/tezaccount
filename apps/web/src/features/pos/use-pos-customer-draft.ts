@@ -22,6 +22,8 @@ export function usePosCustomerDraft(draftState: PosCheckoutDraft, today: string,
     draft,
     isNamedCustomer,
     openBalance: activeStatement?.closingBalance,
+    openBalanceMinor: activeStatement?.closingBalanceMinor,
     creditLimit: activeStatement?.customer.creditLimit ?? draft.customerCreditLimit,
+    creditLimitMinor: activeStatement?.customer.creditLimitMinor ?? draft.customerCreditLimitMinor,
   };
 }

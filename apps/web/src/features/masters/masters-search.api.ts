@@ -1,4 +1,6 @@
+import { useSyncExternalStore } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { getActiveBranchId, subscribeActiveBranch } from '../../app/active-branch';
 import { requestJson } from '../../app/http-client';
 
 export interface SearchProductHit {
@@ -27,6 +29,7 @@ export interface SearchPartyHit {
   phone: string;
   termDays: number;
   creditLimit?: number;
+  creditLimitMinor?: string;
   defaultDiscountPct?: number;
   status: string;
 }
@@ -85,9 +88,10 @@ export function useMastersSearch<T = SearchProductHit>(
   offset = 0
 ) {
   const idsKey = opts?.ids?.join(',') ?? '';
+  const branchKey = useSyncExternalStore(subscribeActiveBranch, getActiveBranchId, getActiveBranchId) ?? '';
 
   return useQuery({
-    queryKey: ['masters-search', type, q.trim(), limit, offset, opts?.inStock ? 1 : 0, opts?.posSellable ? 1 : 0, idsKey, opts?.categoryIds?.join(',') ?? ''],
+    queryKey: ['masters-search', type, branchKey, q.trim(), limit, offset, opts?.inStock ? 1 : 0, opts?.posSellable ? 1 : 0, idsKey, opts?.categoryIds?.join(',') ?? ''],
     queryFn: ({ signal }) => fetchMastersSearch<T>(type, q.trim(), limit, offset, opts, signal),
     enabled,
     staleTime: 20_000,

@@ -5,6 +5,7 @@ export interface QueuedPosOrder {
   queuedAt: string;
   payload: PosCheckoutPayload;
   summaryTotal: number;
+  originalCollectedMinor?: string;
   branchId?: string | null;
   failedMessage?: string;
   reviewPrices?: boolean;

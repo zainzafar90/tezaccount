@@ -7,6 +7,7 @@ export interface PosCheckoutDraft {
   customerId: string;
   customerName: string;
   customerCreditLimit: number;
+  customerCreditLimitMinor?: string;
   priceListId: string;
   bankAccountCode: string;
   saleType: 'paid' | 'credit';
@@ -62,6 +63,7 @@ export function buildCustomerDraftPatch(
     customerId,
     customerName,
     customerCreditLimit: hit?.creditLimit ?? 0,
+    customerCreditLimitMinor: hit?.creditLimitMinor,
     saleType: isNamed ? prev.saleType : 'paid',
     tendered: isNamed && prev.saleType === 'credit' ? prev.tendered : '',
   };

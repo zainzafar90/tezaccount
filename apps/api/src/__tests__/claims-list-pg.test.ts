@@ -1,8 +1,9 @@
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { claims, salesInvoiceLines, withTenantTx } from '@tezaccount/db';
+import { createApp } from '../app.js';
 import { NOMINAL_CODES } from '../modules/ledger/nominal-codes.js';
-import { db, shop, today } from './workflow-shop.fixture.js';
+import { adminDb, db, shop, today } from './workflow-shop.fixture.js';
 
 describe.skipIf(!process.env.RUN_PG_TESTS)('GET /api/claims tenant-scoped claims register', () => {
   it('returns exact minor amounts, filters customer claims cleanly, enforces terminal immutability, and sells service items in POS', async () => {
@@ -126,5 +127,38 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('GET /api/claims tenant-scoped claims
     });
 
     expect(posCheckout.status, await posCheckout.clone().text()).toBe(201);
+
+    const claimsClerkApp = createApp({
+      db, adminDb,
+      resolveSession: async () => ({
+        organizationId: orgA.orgId, actorId: crypto.randomUUID(), actorRole: 'clerk',
+        isOrgAdmin: false, canOverrideWarranty: false,
+        permissions: { customer_claims: ['view', 'add'] },
+      }),
+    });
+    const forbiddenClerkApp = createApp({
+      db, adminDb,
+      resolveSession: async () => ({
+        organizationId: orgA.orgId, actorId: crypto.randomUUID(), actorRole: 'clerk',
+        isOrgAdmin: false, canOverrideWarranty: false,
+        permissions: { products: ['view'] },
+      }),
+    });
+    const claimableRes = await claimsClerkApp.request(`/api/sales/returnable-lines?invoiceId=${encodeURIComponent(invoiceId)}`);
+    const deniedRes = await forbiddenClerkApp.request(`/api/sales/returnable-lines?invoiceId=${encodeURIComponent(invoiceId)}`);
+
+    expect(claimableRes.status).toBe(200);
+    expect(deniedRes.status).toBe(403);
+
+    const bigLimitRes = await orgA.request('masters/customers', {
+      accountNumber: 'BIG1', businessName: 'Mega Limit Corp', termDays: 30, creditLimitMajor: '90000000000001.00',
+    });
+
+    expect(bigLimitRes.status, await bigLimitRes.clone().text()).toBe(201);
+    const searchBig = (await (await orgA.request('masters/search?type=customers&q=BIG1', undefined, undefined, 'GET')).json()) as {
+      items: Array<{ accountNumber: string; creditLimitMinor?: string }>;
+    };
+
+    expect(searchBig.items.find((c) => c.accountNumber === 'BIG1')?.creditLimitMinor).toBe('9000000000000100');
   });
 });

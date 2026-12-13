@@ -76,30 +76,34 @@ export async function assertActorInvoiceGuardrailsTx(
     return true;
   });
 
-  if (!params.skipPriceDiscountGuard && hasPriceOverride && !canOverrideInvoicePrice(params, policy)) {
-    throw new ForbiddenError('Your account policy does not allow changing item sale prices', 'PRICE_OVERRIDE_FORBIDDEN');
-  }
-
-  if (!policy || policy.isOrgAdmin) {
-    return { allowCreditOverride: Boolean(params.overrideCreditLimit) };
-  }
-
-  const hasDiscountOverride = params.lines.some((l) => {
+  const priceDenied = !params.skipPriceDiscountGuard && hasPriceOverride && !canOverrideInvoicePrice(params, policy);
+  const hasDiscountOverride = Boolean(policy && !policy.isOrgAdmin && policy.fixedDiscount) && params.lines.some((l) => {
     const hasFlatDiscount = l.discountMinor !== undefined && BigInt(l.discountMinor) > 0n;
 
     if (!hasFlatDiscount && (l.discountPct === undefined || l.discountPct <= 0)) {
       return false;
     }
 
-    if (l.appliedDiscountBps !== undefined && l.permittedDiscountBps !== undefined) {
-      return l.appliedDiscountBps !== l.permittedDiscountBps;
-    }
-
-    return true;
+    return l.appliedDiscountBps !== undefined && l.permittedDiscountBps !== undefined
+      ? l.appliedDiscountBps !== l.permittedDiscountBps
+      : true;
   });
+  const discountDenied = !params.skipPriceDiscountGuard && hasDiscountOverride;
 
-  if (!params.skipPriceDiscountGuard && policy.fixedDiscount && hasDiscountOverride) {
+  if (priceDenied && discountDenied) {
+    throw new ForbiddenError('Your account policy does not allow changing item sale prices or entering manual invoice discounts', 'PRICE_AND_DISCOUNT_OVERRIDE_FORBIDDEN');
+  }
+
+  if (priceDenied) {
+    throw new ForbiddenError('Your account policy does not allow changing item sale prices', 'PRICE_OVERRIDE_FORBIDDEN');
+  }
+
+  if (discountDenied) {
     throw new ForbiddenError('Your account policy does not allow entering manual invoice discounts', 'DISCOUNT_OVERRIDE_FORBIDDEN');
+  }
+
+  if (!policy || policy.isOrgAdmin) {
+    return { allowCreditOverride: Boolean(params.overrideCreditLimit) };
   }
 
   if (policy.restrictAboveCreditLimit && params.overrideCreditLimit) {

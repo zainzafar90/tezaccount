@@ -86,6 +86,7 @@ export function PosRapidEntryPanel(props: PosRapidEntryPanelProps) {
                     ref={searchInputRef} type="text" role="combobox" aria-expanded={rs.dropdownOpen} aria-autocomplete="list"
                     aria-controls="pos-rapid-search-listbox" aria-activedescendant={rs.activeOptionId} autoComplete="off"
                     data-pos-search="true" disabled={locked} placeholder={t('rapid.searchPlaceholder')} value={rs.search}
+                    onClick={() => rs.setDropdownOpen(true)}
                     onFocus={() => {
                       rs.setLastFocusedId(null);
                       rs.setDropdownOpen(true);

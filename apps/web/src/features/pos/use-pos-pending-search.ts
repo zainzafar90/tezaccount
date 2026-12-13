@@ -83,3 +83,33 @@ export function usePosPendingSearch(saleEpoch: number) {
     handle: { begin, end, isCurrent, cancelAll, hasActive } satisfies PendingSearchHandle,
   };
 }
+
+export function useEpochSearchDraft(saleEpoch: number) {
+  const [typed, setTyped] = useState({ epoch: saleEpoch, text: '' });
+  const epochRef = useRef(saleEpoch);
+  const searchRef = useRef('');
+  const userMovedSelectionRef = useRef(false);
+  const inputGenRef = useRef(0);
+
+  if (epochRef.current !== saleEpoch) {
+    epochRef.current = saleEpoch;
+    searchRef.current = '';
+    userMovedSelectionRef.current = false;
+    inputGenRef.current += 1;
+  }
+
+  const search = typed.epoch === saleEpoch ? typed.text : '';
+
+  function setSearchValue(next: string, bumpGen = false) {
+    if (bumpGen) {
+      inputGenRef.current += 1;
+    }
+
+    userMovedSelectionRef.current = false;
+    epochRef.current = saleEpoch;
+    searchRef.current = next;
+    setTyped({ epoch: saleEpoch, text: next });
+  }
+
+  return { search, searchRef, userMovedSelectionRef, inputGenRef, setSearchValue };
+}

@@ -1,5 +1,5 @@
 import { computeDocumentLinePricing } from '@tezaccount/accounting-core';
-import { minorStringToBigInt, minorToNumber, pctToBps, toMinor } from '@tezaccount/shared';
+import { minorStringToBigInt, minorToDecimalString, minorToNumber, pctToBps, toMinor } from '@tezaccount/shared';
 import type { SearchProductHit } from '../../masters/masters-search.api';
 
 const EXACT_DECIMAL_RE = /^(?:\d+(?:\.\d{0,4})?|\.\d{1,4})$/;
@@ -67,13 +67,24 @@ export function createEmptySalesLine(seed?: string): SalesDraftLine {
   };
 }
 
+export interface ExpectedSalesLinePricing {
+  productId: string;
+  businessUnitId: string;
+  qtyOrdered: string;
+  unitPriceMinor: string;
+  discountBps: number;
+  taxBps: number;
+  lineTotalMinor: string;
+}
+
 export function computeSalesDraftTotals(
   lines: readonly SalesDraftLine[],
-  selectedProducts: ReadonlyMap<string, Pick<SearchProductHit, 'salePrice'> & { salePriceMinor?: string }>,
+  selectedProducts: ReadonlyMap<string, Pick<SearchProductHit, 'salePrice'> & { salePriceMinor?: string; defaultBusinessUnitId?: string | null }>,
   defaultCustomerDiscountPct = 0
-): { lineTotals: number[]; totalQty: number; estimatedTotal: number; estimatedTotalMinor: bigint } {
+): { lineTotals: number[]; pricedLines: ExpectedSalesLinePricing[]; totalQty: number; estimatedTotal: number; estimatedTotalMinor: bigint } {
   let totalQty = 0;
   let totalMinor = 0n;
+  const pricedLines: ExpectedSalesLinePricing[] = [];
   const customerDiscountBps = pctToBps(Math.min(100, Math.max(0, defaultCustomerDiscountPct)));
   const lineTotals = lines.map((line) => {
     if (!line.productId || !isValidSalesLineQty(line.qty)) {
@@ -81,6 +92,7 @@ export function computeSalesDraftTotals(
     }
 
     const qty = Number(line.qty);
+    const qtyOrdered = minorToDecimalString(toMinor(qty, 4), 4);
     const rawPrice = line.unitPrice.trim();
     const product = selectedProducts.get(line.productId);
     let unitPriceMinor: bigint;
@@ -101,19 +113,29 @@ export function computeSalesDraftTotals(
 
     const enteredDisc = line.discountPct.trim() ? Math.min(100, Math.max(0, Number(line.discountPct) || 0)) : 0;
     const taxPct = Math.min(100, Math.max(0, Number(line.taxRatePct) || 0));
+    const taxBps = pctToBps(taxPct);
     const priced = computeDocumentLinePricing({
-      qty,
+      qty: Number(qtyOrdered),
       unitPriceMinor,
       itemDiscountBps: pctToBps(enteredDisc),
       customerDiscountBps,
-      taxBps: pctToBps(taxPct),
+      taxBps,
     });
 
     totalQty += qty;
     totalMinor += priced.lineTotalMinor;
+    pricedLines.push({
+      productId: line.productId,
+      businessUnitId: line.businessUnitId || product?.defaultBusinessUnitId || '',
+      qtyOrdered,
+      unitPriceMinor: unitPriceMinor.toString(),
+      discountBps: priced.appliedDiscountBps,
+      taxBps,
+      lineTotalMinor: priced.lineTotalMinor.toString(),
+    });
 
     return minorToNumber(priced.lineTotalMinor);
   });
 
-  return { lineTotals, totalQty, estimatedTotal: minorToNumber(totalMinor), estimatedTotalMinor: totalMinor };
+  return { lineTotals, pricedLines, totalQty, estimatedTotal: minorToNumber(totalMinor), estimatedTotalMinor: totalMinor };
 }

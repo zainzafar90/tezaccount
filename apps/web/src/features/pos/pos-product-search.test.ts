@@ -1,8 +1,9 @@
+import { QueryClient } from '@tanstack/react-query';
 import { describe, expect, it, vi } from 'vitest';
 import * as mastersSearchApi from '../masters/masters-search.api';
 import type { SearchProductHit } from '../masters/masters-search.api';
 import { offlineEnqueueErrorKey } from './pos-checkout-payload';
-import { expandCategorySubtree, paginateCachedCatalogPage } from './pos-offline-catalog';
+import { cachedPosProductLists, expandCategorySubtree, paginateCachedCatalogPage } from './pos-offline-catalog';
 import { pickHandheldHit, resolvePosSearchHit, searchCachedProducts } from './pos-product-search';
 
 function makeProduct(
@@ -178,5 +179,19 @@ describe('resolvePosSearchHit & offline guards', () => {
     expect(page1.items).toHaveLength(24);
     expect(page1.items[0]?.id).toBe('p-24');
     expect(clamped.activePage).toBe(1);
+
+    const qc = new QueryClient();
+    const branchAProd = makeProduct('p-a', 'BR-A', 'Branch A Exclusive', { stockOnHand: 5 });
+    const branchBProd = makeProduct('p-b', 'BR-B', 'Branch B Exclusive', { stockOnHand: 3 });
+
+    qc.setQueryData(['masters-search', 'products', 'branch-a', '', 24, 0, 0, 1, '', ''], {
+      type: 'products', query: '', total: 1, limit: 24, offset: 0, items: [branchAProd],
+    });
+    qc.setQueryData(['masters-search', 'products', 'branch-b', '', 24, 0, 0, 1, '', ''], {
+      type: 'products', query: '', total: 1, limit: 24, offset: 0, items: [branchBProd],
+    });
+
+    expect(cachedPosProductLists(qc, 'branch-b').flat().map((p) => p.id)).toEqual(['p-b']);
+    expect(cachedPosProductLists(qc, 'branch-a').flat().map((p) => p.id)).toEqual(['p-a']);
   });
 });

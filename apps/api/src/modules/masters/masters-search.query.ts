@@ -72,6 +72,7 @@ export async function searchMastersEntity(
             id: c.id, accountNumber: c.accountNumber, businessName: c.businessName,
             phone: c.phone ?? '', termDays: c.termDays,
             creditLimit: minorToNumber(c.creditLimitMinor),
+            creditLimitMinor: c.creditLimitMinor.toString(),
             defaultDiscountPct: c.defaultDiscountBps / 100,
             liveKhataToken: !hideTokens && c.portalEnabled && c.status === 'active' ? c.liveKhataToken : null, status: c.status,
           })),

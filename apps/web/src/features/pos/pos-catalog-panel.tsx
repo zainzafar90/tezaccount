@@ -11,7 +11,7 @@ import { categoryOptionLabel, orderedCategoriesOf } from '../masters/category-op
 import { useCategoryOptions } from '../masters/masters.queries';
 import { PosCatalogGrid } from './pos-catalog-grid';
 import { cachedPosProductLists, expandCategorySubtree, paginateCachedCatalogPage } from './pos-offline-catalog';
-import { runPendingPosScan, type PendingSearchHandle } from './use-pos-pending-search';
+import { runPendingPosScan, useEpochSearchDraft, type PendingSearchHandle } from './use-pos-pending-search';
 import { measureGridColumns, parsePosSearchQuery, stepGridIndex, type GridNavDirection, type PosCatalogKeyboardHandle } from './pos-keyboard-utils';
 
 export interface PosCatalogPanelProps {
@@ -30,9 +30,7 @@ export function PosCatalogPanel({
   const { t } = useTranslation('pos');
   const qc = useQueryClient();
   const gridRef = useRef<HTMLDivElement | null>(null);
-  const [search, setSearch] = useState('');
-  const searchRef = useRef('');
-  const userMovedSelectionRef = useRef(false);
+  const { search, searchRef, userMovedSelectionRef, setSearchValue } = useEpochSearchDraft(saleEpoch);
   const [categoryIds, setCategoryIds] = useState<string[]>([]);
   const [page, setPage] = useState(0);
   const [searchFocused, setSearchFocused] = useState(false);
@@ -58,14 +56,8 @@ export function PosCatalogPanel({
     setPage(0);
     setHighlightedIndex(0);
     userMovedSelectionRef.current = false;
-  }, [debouncedTerm, categoryIds]);
+  }, [debouncedTerm, categoryIds, saleEpoch, userMovedSelectionRef]);
   useEffect(() => searchInputRef?.current?.focus(), [saleEpoch, searchInputRef]);
-
-  function setSearchValue(next: string) {
-    userMovedSelectionRef.current = false;
-    searchRef.current = next;
-    setSearch(next);
-  }
 
   function commitAdd(prod: SearchProductHit, qty: number, clearInput: boolean, epoch = saleEpoch, scanSeq?: number) {
     if (onAdd(prod, qty, epoch, scanSeq) === false) {

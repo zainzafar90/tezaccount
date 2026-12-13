@@ -1,7 +1,7 @@
 import type { RefObject } from 'react';
 import { ScanBarcode, ShoppingCart } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { minorStringToBigInt, minorToNumber, toMinor } from '@tezaccount/shared';
+import { minorToNumber, toMinor } from '@tezaccount/shared';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import type { SearchPartyHit } from '../masters/masters-search.api';
@@ -9,6 +9,7 @@ import type { PriceListOptionDto } from '../masters/masters.types';
 import { SettlementToggle } from '../sales/settlement-toggle';
 import { PosCartCustomer } from './pos-cart-customer';
 import { PosCartDiscount } from './pos-cart-discount';
+import { resolveExactMinor } from './pos-cart-lines';
 import type { PosCheckoutDraft } from './pos-cart-storage';
 import { PosCartLines, PosCheckoutFooter } from './pos-checkout-footer';
 import { isInvalidPosTender } from './pos-checkout-payload';
@@ -39,12 +40,10 @@ export interface PosCartPanelProps {
   priceLists?: PriceListOptionDto[];
   activePriceListName?: string | null;
   allowPosCreditSales?: boolean;
-  isNamedCustomer: boolean;
-  isOffline: boolean;
-  openBalance?: number;
-  creditLimit: number;
-  blockZeroCreditLimit?: boolean;
-  overrideCreditLimit: boolean;
+  isNamedCustomer: boolean; isOffline: boolean;
+  openBalance?: number; openBalanceMinor?: string;
+  creditLimit: number; creditLimitMinor?: string;
+  blockZeroCreditLimit?: boolean; overrideCreditLimit: boolean;
   hasPendingRetry: boolean;
   pendingRetryIsCredit: boolean;
   hasPendingLineEdit?: boolean;
@@ -66,7 +65,7 @@ const HANDHELD_FOOTER_CLS = 'sticky bottom-[calc(67px+env(safe-area-inset-bottom
 export function PosCartPanel(props: PosCartPanelProps) {
   const {
     layout, hideItems = false, cart, cartSubtotal, cartDiscount, cartTotal, draft, activeBankCode, bankAccounts, priceLists, activePriceListName,
-    allowPosCreditSales = true, isNamedCustomer, isOffline, openBalance, creditLimit, blockZeroCreditLimit, overrideCreditLimit,
+    allowPosCreditSales = true, isNamedCustomer, isOffline, openBalance, openBalanceMinor, creditLimit, creditLimitMinor, blockZeroCreditLimit, overrideCreditLimit,
     hasPendingRetry, pendingRetryIsCredit, isBusy, tenderInputRef,
     onCustomerChange, onPatchDraft, onOverrideCreditLimitChange, onChangeQty, onRemoveItem, onCartEmptied, onCheckout,
   } = props;
@@ -77,7 +76,7 @@ export function PosCartPanel(props: PosCartPanelProps) {
   const showTopTill = !isCredit && bankAccounts.length > 0;
   const invalidTender = isInvalidPosTender(draft.tendered);
   const trimmedTender = draft.tendered.trim();
-  const totalMinor = props.quoteTotalMinor !== undefined ? minorStringToBigInt(props.quoteTotalMinor) : toMinor(cartTotal);
+  const totalMinor = resolveExactMinor(props.quoteTotalMinor, cartTotal);
   const tenderedMinor = !invalidTender && trimmedTender ? toMinor(trimmedTender) : 0n;
   const changeDue = !isCredit && !invalidTender && totalMinor > 0n && tenderedMinor > totalMinor
     ? minorToNumber(tenderedMinor - totalMinor)
@@ -105,7 +104,7 @@ export function PosCartPanel(props: PosCartPanelProps) {
       <PosPaymentSection
         draft={draft} activeBankCode={activeBankCode} bankAccounts={bankAccounts} cartTotal={cartTotal} quoteTotalMinor={props.quoteTotalMinor}
         allowPosCreditSales={allowPosCreditSales} isNamedCustomer={isNamedCustomer} isOffline={isOffline}
-        openBalance={openBalance} creditLimit={creditLimit} blockZeroCreditLimit={blockZeroCreditLimit}
+        openBalance={openBalance} openBalanceMinor={openBalanceMinor} creditLimit={creditLimit} creditLimitMinor={creditLimitMinor} blockZeroCreditLimit={blockZeroCreditLimit}
         overrideCreditLimit={overrideCreditLimit} currencyPrefix={currencyPrefix} tenderInputRef={tenderInputRef}
         onSubmitShortcut={onSubmitShortcut} onPatchDraft={onPatchDraft}
         onOverrideCreditLimitChange={onOverrideCreditLimitChange}

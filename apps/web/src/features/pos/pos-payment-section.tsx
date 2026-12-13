@@ -1,18 +1,21 @@
 import type { KeyboardEvent, RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
-import { minorStringToBigInt, minorToNumber, toMinor } from '@tezaccount/shared';
+import { minorToNumber, toMinor } from '@tezaccount/shared';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { Badge } from '../../components/ui/badge';
 import { Input } from '../../components/ui/input';
 import { Money } from '../../components/ui/money';
 import { Select } from '../../components/ui/select';
 import { CreditLimitBanner } from '../sales/invoice-header-card';
+import { resolveExactMinor } from './pos-cart-lines';
 import type { PosCheckoutDraft } from './pos-cart-storage';
 import { isInvalidPosTender } from './pos-checkout-payload';
 
 export interface PosCustomerCreditBadgeProps {
   openBalance?: number;
+  openBalanceMinor?: string;
   creditLimit: number;
+  creditLimitMinor?: string;
   currencyPrefix: string;
 }
 
@@ -50,7 +53,9 @@ export interface PosPaymentSectionProps {
   isNamedCustomer: boolean;
   isOffline: boolean;
   openBalance?: number;
+  openBalanceMinor?: string;
   creditLimit: number;
+  creditLimitMinor?: string;
   blockZeroCreditLimit?: boolean;
   overrideCreditLimit: boolean;
   currencyPrefix: string;
@@ -61,36 +66,22 @@ export interface PosPaymentSectionProps {
 }
 
 export function PosPaymentSection({
-  draft,
-  activeBankCode,
-  bankAccounts,
-  cartTotal,
-  quoteTotalMinor,
-  allowPosCreditSales = true,
-  isNamedCustomer,
-  isOffline,
-  openBalance,
-  creditLimit,
-  blockZeroCreditLimit = false,
-  overrideCreditLimit,
-  currencyPrefix,
-  tenderInputRef,
-  onSubmitShortcut,
-  onPatchDraft,
-  onOverrideCreditLimitChange,
+  draft, activeBankCode, bankAccounts, cartTotal, quoteTotalMinor, allowPosCreditSales = true, isNamedCustomer, isOffline,
+  openBalance, openBalanceMinor, creditLimit, creditLimitMinor: creditLimitMinorStr, blockZeroCreditLimit = false,
+  overrideCreditLimit, currencyPrefix, tenderInputRef, onSubmitShortcut, onPatchDraft, onOverrideCreditLimitChange,
 }: PosPaymentSectionProps) {
   const { t } = useTranslation('pos');
   const invalidTender = isInvalidPosTender(draft.tendered);
   const trimmedTender = draft.tendered.trim();
-  const totalMinor = quoteTotalMinor !== undefined ? minorStringToBigInt(quoteTotalMinor) : toMinor(cartTotal);
+  const totalMinor = resolveExactMinor(quoteTotalMinor, cartTotal);
   const paidNowMinor = !invalidTender && trimmedTender ? toMinor(trimmedTender) : 0n;
   const isCredit = draft.saleType === 'credit';
   const onCreditMinor = totalMinor > paidNowMinor ? totalMinor - paidNowMinor : 0n;
   const onCreditAmount = minorToNumber(onCreditMinor);
   const fullPaidOnCredit = isCredit && !invalidTender && totalMinor > 0n && paidNowMinor >= totalMinor;
   const hasPartialDeposit = isCredit && isNamedCustomer && !invalidTender && paidNowMinor > 0n && !fullPaidOnCredit;
-  const projectedExposureMinor = toMinor(openBalance ?? 0) + onCreditMinor;
-  const creditLimitMinor = toMinor(creditLimit);
+  const projectedExposureMinor = resolveExactMinor(openBalanceMinor, openBalance) + onCreditMinor;
+  const creditLimitMinor = resolveExactMinor(creditLimitMinorStr, creditLimit);
   const projectedExposure = minorToNumber(projectedExposureMinor);
   const creditOverPositiveLimit = creditLimitMinor > 0n && projectedExposureMinor > creditLimitMinor;
   const creditBlockedAtZero = creditLimitMinor <= 0n && blockZeroCreditLimit && projectedExposureMinor > 0n;

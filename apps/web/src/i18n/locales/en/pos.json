@@ -45,6 +45,7 @@
     "noMatches": "No sellable products match",
     "service": "Service",
     "finishEditingLine": "Finish editing line quantity or rate before completing sale",
+    "qtyWholeError": "Enter a whole number quantity between 1 and {{max}}",
     "scanUnavailable": "Could not resolve \"{{term}}\" offline. Check connection or search cached items.",
     "hint": "Enter adds · Tab → Qty → Next row · Shift+Enter sells",
     "itemsSummary_one": "{{count}} line · {{units}} unit",

@@ -45,6 +45,7 @@
     "noMatches": "Koi farokht ke qabil product nahi mila",
     "service": "Service",
     "finishEditingLine": "Sale mukammal karne se pehle line ki tadaad ya rate durust karein",
+    "qtyWholeError": "1 se {{max}} ke darmiyan poora adad likhein",
     "scanUnavailable": "\"{{term}}\" offline talaash nahi ho saka. Internet check karein ya cached items mein dekhein.",
     "hint": "Enter shamil · Tab → Tadaad → Agli line · Shift+Enter sale",
     "itemsSummary_one": "{{count}} line · {{units}} unit",

@@ -7,8 +7,10 @@ import {
   isSalesLineQtyOutOfRange,
   isValidSalesLineQty,
   parseExactDecimalInput,
+  type ExpectedSalesLinePricing,
   type SalesDraftLine,
 } from '../sales/sales-lines/sales-line-draft.reducer';
+import type { SavedQuotationLineSnapshot } from './quotations.api';
 
 export type QuotationPricingState = 'ready' | 'loading' | 'unavailable';
 export type QuotationDraftErrorKey = 'lines.qtyTooLarge' | 'newInvoice.selectCustomerAndLine' | 'quotations.toast.pricesPending';
@@ -55,12 +57,53 @@ export function resolveQuotationPricingState(
 }
 
 export function didSavedQuotationTotalChange(
-  saved: { total: number; totalMinor?: string },
-  estimatedTotalMinor: bigint
+  saved: { total: number; totalMinor?: string; lines?: readonly SavedQuotationLineSnapshot[] },
+  estimatedTotalMinor: bigint,
+  expectedLines?: readonly ExpectedSalesLinePricing[]
 ): boolean {
   const savedTotalMinor = saved.totalMinor ? minorStringToBigInt(saved.totalMinor) : toMinor(saved.total);
 
-  return savedTotalMinor !== estimatedTotalMinor;
+  if (savedTotalMinor !== estimatedTotalMinor) {
+    return true;
+  }
+
+  if (!saved.lines || !expectedLines) {
+    return false;
+  }
+
+  if (saved.lines.length !== expectedLines.length) {
+    return true;
+  }
+
+  return saved.lines.some((actual, idx) => {
+    const expected = expectedLines[idx];
+
+    if (!expected) {
+      return true;
+    }
+
+    const buChanged = Boolean(expected.businessUnitId) && actual.businessUnitId !== expected.businessUnitId;
+
+    return actual.productId !== expected.productId
+      || actual.qtyOrdered !== expected.qtyOrdered
+      || actual.unitPriceMinor !== expected.unitPriceMinor
+      || actual.discountBps !== expected.discountBps
+      || actual.taxBps !== expected.taxBps
+      || actual.lineTotalMinor !== expected.lineTotalMinor
+      || buChanged;
+  });
+}
+
+export function repricedDocDestination(docType: 'SQ' | 'SO', activeQuoteId: string | undefined, savedId: string) {
+  if (docType === 'SO') {
+    return { section: 'sales-orders' as const };
+  }
+
+  if (!activeQuoteId) {
+    return { section: 'sales-quotation-workbench' as const, params: { quoteId: savedId } };
+  }
+
+  return null;
 }
 
 export function buildQuotationCreateLines(lines: readonly SalesDraftLine[]) {

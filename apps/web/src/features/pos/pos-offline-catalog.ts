@@ -1,4 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query';
+import { getActiveBranchId } from '../../app/active-branch';
 import type { MastersSearchResponse, SearchProductHit } from '../masters/masters-search.api';
 
 export interface CategoryTreeNode {
@@ -11,10 +12,15 @@ export interface PaginatedCachedProducts {
   total: number;
 }
 
-export function cachedPosProductLists(qc: QueryClient): SearchProductHit[][] {
+export function cachedPosProductLists(
+  qc: QueryClient,
+  branchId: string | null = getActiveBranchId()
+): SearchProductHit[][] {
+  const branchKey = branchId ?? '';
+
   return qc
     .getQueryCache()
-    .findAll({ queryKey: ['masters-search', 'products'] })
+    .findAll({ queryKey: ['masters-search', 'products', branchKey] })
     .sort((a, b) => b.state.dataUpdatedAt - a.state.dataUpdatedAt)
     .map((query) => (query.state.data as MastersSearchResponse<SearchProductHit> | undefined)?.items ?? []);
 }

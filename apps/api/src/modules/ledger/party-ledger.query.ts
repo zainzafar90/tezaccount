@@ -153,6 +153,7 @@ export async function queryPartyStatementFromLedgerTx(
     totalDebit: minorToNumber(totalDebitMinor),
     totalCredit: minorToNumber(totalCreditMinor),
     closingBalance: minorToNumber(runningMinor),
+    closingBalanceMinor: runningMinor.toString(),
     rows,
   };
 }

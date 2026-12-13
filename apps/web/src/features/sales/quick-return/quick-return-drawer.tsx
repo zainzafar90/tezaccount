@@ -189,7 +189,9 @@ export function QuickReturnDrawer({ isOpen, initialCustomerId = '', initialInvoi
         ) : (
           <ReturnableLineList
             lines={lines} selectedLineId={selectedLine?.lineId ?? ''} currencyPrefix={currencyPrefix}
-            isLoading={linesQuery.isPending} historical={linesQuery.data?.historical} onSelect={(line) => setSelectedLineId(line.lineId)}
+            isLoading={linesQuery.isPending} error={linesQuery.isError ? apiErrorMessage(linesQuery.error) : null}
+            historical={linesQuery.data?.historical} onRetry={() => void linesQuery.refetch()}
+            onSelect={(line) => setSelectedLineId(line.lineId)}
           />
         )}
 

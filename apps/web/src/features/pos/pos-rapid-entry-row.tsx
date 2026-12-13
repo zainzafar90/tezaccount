@@ -3,7 +3,7 @@ import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatMinor, minorStringToBigInt, toMinor } from '@tezaccount/shared';
 import { formatDisplayCurrency } from '../../app/format-currency';
-import { COMPLETE_RAPID_RATE_RE, MAX_POS_LINE_QTY, normalizeRapidRate, RAPID_DECIMAL_RE } from './pos-cart-lines';
+import { COMPLETE_RAPID_RATE_RE, MAX_POS_LINE_QTY, normalizeRapidRate, RAPID_DECIMAL_RE, validateRapidQtyInput } from './pos-cart-lines';
 import type { PosCartLine } from './pos-cart-panel';
 
 export interface PosRapidEntryRowProps {
@@ -34,10 +34,10 @@ export function PosRapidEntryRow({
   const [rateText, setRateText] = useState(item.customUnitPrice ?? String(item.unitPrice));
   const editingRateRef = useRef(false);
   const rateDirtyRef = useRef(false);
-  const parsedQty = /^\d+$/.test(qtyText) ? Number.parseInt(qtyText, 10) : null;
+  const qtyCheck = validateRapidQtyInput(qtyText);
   const trimmedRate = rateText.trim();
   const hasPendingRate = canOverridePrice && rateDirtyRef.current && (!COMPLETE_RAPID_RATE_RE.test(trimmedRate) || trimmedRate !== (item.customUnitPrice ?? String(item.unitPrice)));
-  const hasPendingEdit = parsedQty === null || parsedQty <= 0 || parsedQty !== item.qty || hasPendingRate;
+  const hasPendingEdit = qtyCheck.invalid || qtyCheck.parsed === null || qtyCheck.parsed !== item.qty || hasPendingRate;
 
   useEffect(() => setQtyText(String(item.qty)), [item.qty]);
   useEffect(() => {
@@ -54,33 +54,18 @@ export function PosRapidEntryRow({
   }, [item.productId, hasPendingEdit, onPendingEditChange]);
 
   function handleQtyChange(raw: string) {
-    if (!/^\d*$/.test(raw)) {
-      return;
-    }
-
-    if (raw.length > 0) {
-      const parsed = Number.parseInt(raw, 10);
-
-      if (!Number.isFinite(parsed) || parsed > MAX_POS_LINE_QTY) {
-        return;
-      }
-
-      setQtyText(raw);
-
-      if (parsed > 0) {
-        onSetQty(item.productId, parsed);
-      }
-
-      return;
-    }
-
     setQtyText(raw);
+    const next = validateRapidQtyInput(raw);
+
+    if (!next.invalid && next.parsed !== null) {
+      onSetQty(item.productId, next.parsed);
+    }
   }
 
   function handleQtyBlur() {
-    if (parsedQty === 0) {
+    if (qtyText.trim() === '0') {
       onRemoveItem(item.productId);
-    } else if (parsedQty === null || !Number.isFinite(parsedQty) || parsedQty <= 0 || parsedQty > MAX_POS_LINE_QTY) {
+    } else if (qtyText.trim() === '') {
       setQtyText(String(item.qty));
     }
   }
@@ -93,16 +78,17 @@ export function PosRapidEntryRow({
     if (event.key === 'Enter' && !event.shiftKey && !event.metaKey && !event.ctrlKey && !event.altKey) {
       event.preventDefault();
 
-      if (parsedQty === 0) {
+      if (qtyText.trim() === '0') {
         onRemoveItem(item.productId);
+        onFocusSearch();
+      } else if (!qtyCheck.invalid && qtyCheck.parsed !== null) {
+        onFocusSearch();
       }
-
-      onFocusSearch();
 
       return;
     }
 
-    if (event.key === 'Tab' && !event.shiftKey && !canOverridePrice && returnToSearchOnTab) {
+    if (event.key === 'Tab' && !event.shiftKey && !canOverridePrice && returnToSearchOnTab && !qtyCheck.invalid) {
       event.preventDefault();
       onFocusSearch();
     }
@@ -159,17 +145,26 @@ export function PosRapidEntryRow({
 
   const unitMinor = item.unitPriceMinor !== undefined ? minorStringToBigInt(item.unitPriceMinor) : toMinor(item.unitPrice);
   const lineTotalMinorBigInt = lineTotalMinor !== undefined ? minorStringToBigInt(lineTotalMinor) : unitMinor * BigInt(item.qty);
+  const qtyErrorText = qtyCheck.tooLarge
+    ? t('page.toast.maxQtyExceeded', { max: MAX_POS_LINE_QTY.toLocaleString() })
+    : t('rapid.qtyWholeError', { max: MAX_POS_LINE_QTY.toLocaleString() });
 
   return (
     <tr data-pos-rapid-row={item.productId} className="border-b border-[var(--ui-border-base)] transition-colors hover:bg-[var(--ui-bg-base-hover)]">
       <td className="font-mono-num px-3 py-2 text-xs text-[var(--ui-fg-muted)]">{index + 1}</td>
-      <td className="px-2 py-2"><span className="block truncate text-[13px] font-medium text-[var(--ui-fg-base)]" title={item.name}>{item.name}</span></td>
+      <td className="px-2 py-2">
+        <span className="block truncate text-[13px] font-medium text-[var(--ui-fg-base)]" title={item.name}>{item.name}</span>
+        {qtyCheck.invalid && (
+          <p role="alert" className="mt-0.5 text-[11px] font-medium text-rose-600 dark:text-rose-400">{qtyErrorText}</p>
+        )}
+      </td>
       <td className="px-2 py-1.5">
         <input
-          ref={(el) => registerQtyRef(item.productId, el)} type="text" inputMode="numeric"
+          ref={(el) => registerQtyRef(item.productId, el)} type="text" inputMode="numeric" aria-invalid={qtyCheck.invalid}
           aria-label={t('rapid.qtyAria', { name: item.name })} data-pos-line-qty={item.productId} disabled={locked}
           value={qtyText} onFocus={(e) => e.currentTarget.select()} onChange={(e) => handleQtyChange(e.target.value)}
-          onBlur={handleQtyBlur} onKeyDown={handleQtyKeyDown} className={CELL_INPUT_CLS}
+          onBlur={handleQtyBlur} onKeyDown={handleQtyKeyDown}
+          className={qtyCheck.invalid ? `${CELL_INPUT_CLS} ring-rose-500 focus:border-rose-500` : CELL_INPUT_CLS}
         />
       </td>
       <td className="px-2 py-1.5 text-end">
@@ -181,8 +176,7 @@ export function PosRapidEntryRow({
               editingRateRef.current = true;
               e.currentTarget.select();
             }}
-            onChange={(e) => handleRateChange(e.target.value)}
-            onBlur={commitRate} onKeyDown={handleRateKeyDown} className={CELL_INPUT_CLS}
+            onChange={(e) => handleRateChange(e.target.value)} onBlur={commitRate} onKeyDown={handleRateKeyDown} className={CELL_INPUT_CLS}
           />
         ) : (
           <div className="inline-flex items-center justify-end gap-1">

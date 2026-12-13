@@ -178,5 +178,14 @@ export async function createSalesPipelineDocTx(
     totalMinor: totalMinor.toString(),
     status: doc.status,
     version: doc.version,
+    lines: prepared.map((p) => ({
+      productId: p.productId,
+      businessUnitId: p.businessUnitId,
+      qtyOrdered: p.qtyOrdered,
+      unitPriceMinor: p.unitPriceMinor.toString(),
+      discountBps: p.discountBps,
+      taxBps: p.taxBps,
+      lineTotalMinor: p.lineTotalMinor.toString(),
+    })),
   };
 }

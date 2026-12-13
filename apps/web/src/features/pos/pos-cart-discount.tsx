@@ -1,3 +1,4 @@
+import type { KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { Input } from '../../components/ui/input';
@@ -23,6 +24,22 @@ const IDLE_PILL_CLS = 'inline-flex h-6 min-w-7 cursor-pointer items-center justi
 function acceptDiscountInput(type: 'amount' | 'pct', value: string, apply: (val: string) => void): void {
   if (type === 'pct' || FLAT_INPUT_RE.test(value)) {
     apply(value);
+  }
+}
+
+export function handleDiscountOrNotesKeyDown(
+  e: Pick<KeyboardEvent<HTMLInputElement>, 'key' | 'keyCode' | 'preventDefault'> & {
+    nativeEvent: { isComposing?: boolean; keyCode?: number };
+  },
+  onSubmitShortcut?: () => void
+): void {
+  if (e.nativeEvent.isComposing || e.keyCode === 229 || e.nativeEvent.keyCode === 229) {
+    return;
+  }
+
+  if (e.key === 'Enter' && onSubmitShortcut) {
+    e.preventDefault();
+    onSubmitShortcut();
   }
 }
 
@@ -73,12 +90,7 @@ export function PosCartDiscount({
               isMono
               placeholder="0"
               value={discountValue}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && onSubmitShortcut) {
-                  e.preventDefault();
-                  onSubmitShortcut();
-                }
-              }}
+              onKeyDown={(e) => handleDiscountOrNotesKeyDown(e, onSubmitShortcut)}
               onChange={(e) => acceptDiscountInput(discountType, e.target.value, onValueChange)}
               className="h-7 text-end text-xs"
             />
@@ -99,16 +111,7 @@ export function PosCartDiscount({
         aria-label={t('cart.notes')}
         placeholder={t('cart.notesPlaceholder')}
         value={notes}
-        onKeyDown={(e) => {
-          if (e.nativeEvent.isComposing || e.keyCode === 229) {
-            return;
-          }
-
-          if (e.key === 'Enter' && onSubmitShortcut) {
-            e.preventDefault();
-            onSubmitShortcut();
-          }
-        }}
+        onKeyDown={(e) => handleDiscountOrNotesKeyDown(e, onSubmitShortcut)}
         onChange={(e) => onNotesChange(e.target.value)}
         className="h-7 text-xs"
       />

@@ -6,7 +6,7 @@ import { useDebouncedValue } from '../../app/use-debounced-value';
 import { useMastersSearch, type SearchProductHit } from '../masters/masters-search.api';
 import { canMovePosFocus, parsePosSearchQuery, schedulePosFocus, type PosCatalogKeyboardHandle } from './pos-keyboard-utils';
 import { cachedPosProductLists, searchCachedProducts } from './pos-offline-catalog';
-import { runPendingPosScan, type PendingSearchHandle } from './use-pos-pending-search';
+import { runPendingPosScan, useEpochSearchDraft, type PendingSearchHandle } from './use-pos-pending-search';
 
 const RAPID_PAGE_SIZE = 16;
 
@@ -25,14 +25,11 @@ export function usePosRapidSearch(params: UsePosRapidSearchParams) {
   const { searchInputRef, catalogNavRef, qtyRefs, activeRowRef, saleEpoch, isOffline = false, pendingSearch, onReserveSeq, onAdd, onAdjustLastQty } = params;
   const { t } = useTranslation('pos');
   const qc = useQueryClient();
-  const [search, setSearch] = useState('');
+  const { search, searchRef, userMovedSelectionRef, inputGenRef, setSearchValue } = useEpochSearchDraft(saleEpoch);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [highlightedIndex, setHighlightedIndex] = useState(0);
   const [lastFocusedId, setLastFocusedId] = useState<string | null>(null);
   const keyboardNavRef = useRef(false);
-  const userMovedSelectionRef = useRef(false);
-  const inputGenRef = useRef(0);
-  const searchRef = useRef('');
   const parsed = parsePosSearchQuery(search);
   const debouncedTerm = useDebouncedValue(parsed.term, 120);
   const searchQuery = useMastersSearch<SearchProductHit>('products', debouncedTerm, !isOffline, RAPID_PAGE_SIZE, { posSellable: true }, 0);
@@ -45,8 +42,11 @@ export function usePosRapidSearch(params: UsePosRapidSearchParams) {
   useEffect(() => {
     setHighlightedIndex(0);
     userMovedSelectionRef.current = false;
-  }, [debouncedTerm]);
-  useEffect(() => setLastFocusedId(null), [saleEpoch]);
+  }, [debouncedTerm, saleEpoch, userMovedSelectionRef]);
+  useEffect(() => {
+    setLastFocusedId(null);
+    setDropdownOpen(false);
+  }, [saleEpoch]);
   useEffect(() => searchInputRef.current?.focus(), [searchInputRef]);
 
   function focusSearchInput() {
@@ -65,16 +65,6 @@ export function usePosRapidSearch(params: UsePosRapidSearchParams) {
     userMovedSelectionRef.current = true;
     setDropdownOpen(true);
     setHighlightedIndex((idx) => (idx + delta + catalog.length) % catalog.length);
-  }
-
-  function setSearchValue(next: string, bumpGen = false) {
-    if (bumpGen) {
-      inputGenRef.current += 1;
-      userMovedSelectionRef.current = false;
-    }
-
-    searchRef.current = next;
-    setSearch(next);
   }
 
   function commitProduct(prod: SearchProductHit, qty: number, epoch = saleEpoch, clearSearch = true, focusQty = true, expectedGen = ++inputGenRef.current, scanSeq?: number) {

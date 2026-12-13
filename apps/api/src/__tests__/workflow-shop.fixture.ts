@@ -8,7 +8,7 @@ import { bootstrapTenantOrg, ensureOrgOwnerUser } from '../modules/tenant/bootst
 
 const config = loadApiConfig();
 export const db = createDb(config.databaseUrl);
-const adminDb = createDb(config.databaseAdminUrl);
+export const adminDb = createDb(config.databaseAdminUrl);
 export const today = todayIsoDate();
 
 export async function shop() {

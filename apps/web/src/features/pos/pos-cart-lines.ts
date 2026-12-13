@@ -1,7 +1,28 @@
+import { minorStringToBigInt, toMinor } from '@tezaccount/shared';
 import type { SearchProductHit } from '../masters/masters-search.api';
 import type { PosCartLine } from './pos-cart-panel';
 
 export const MAX_POS_LINE_QTY = 99999;
+
+const MAX_SAFE_MINOR_NUMBER = 90_000_000_000_000;
+
+export function resolveExactMinor(minorStr: string | undefined, fallbackNum: number | undefined): bigint {
+  const trimmed = minorStr?.trim();
+
+  if (trimmed && /^-?\d+$/.test(trimmed)) {
+    return minorStringToBigInt(trimmed);
+  }
+
+  if (fallbackNum === undefined || !Number.isFinite(fallbackNum)) {
+    return 0n;
+  }
+
+  if (Math.abs(fallbackNum) <= MAX_SAFE_MINOR_NUMBER) {
+    return toMinor(fallbackNum);
+  }
+
+  return BigInt(Math.round(fallbackNum)) * 100n;
+}
 
 export interface PosCartLineMutationResult {
   cart: PosCartLine[];
@@ -130,4 +151,27 @@ export function resolveLastAddedTarget(current: LastAddedTarget, incoming: { id:
 
 export function removeCartLine(cart: PosCartLine[], productId: string): PosCartLine[] {
   return cart.filter((line) => line.productId !== productId);
+}
+
+export interface RapidQtyValidation {
+  parsed: number | null;
+  tooLarge: boolean;
+  invalid: boolean;
+}
+
+export function validateRapidQtyInput(raw: string): RapidQtyValidation {
+  const trimmed = raw.trim();
+
+  if (!trimmed) {
+    return { parsed: null, tooLarge: false, invalid: false };
+  }
+
+  if (!/^\d+$/.test(trimmed)) {
+    return { parsed: null, tooLarge: false, invalid: true };
+  }
+
+  const parsed = Number.parseInt(trimmed, 10);
+  const tooLarge = !Number.isFinite(parsed) || parsed > MAX_POS_LINE_QTY;
+
+  return { parsed, tooLarge, invalid: tooLarge || parsed <= 0 };
 }

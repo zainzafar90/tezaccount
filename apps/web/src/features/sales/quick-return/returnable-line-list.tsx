@@ -2,6 +2,7 @@ import { Check } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency, isolateLtr } from '../../../app/format-currency';
 import { Badge } from '../../../components/ui/badge';
+import { Button } from '../../../components/ui/button';
 import { DateText } from '../../../components/ui/date-text';
 import type { ReturnableLineDto } from './quick-return.api';
 
@@ -10,7 +11,9 @@ export interface ReturnableLineListProps {
   selectedLineId: string;
   currencyPrefix: string;
   isLoading: boolean;
+  error?: string | null;
   historical?: boolean;
+  onRetry?: () => void;
   onSelect: (line: ReturnableLineDto) => void;
 }
 
@@ -19,13 +22,28 @@ export function ReturnableLineList({
   selectedLineId,
   currencyPrefix,
   isLoading,
+  error,
   historical,
+  onRetry,
   onSelect,
 }: ReturnableLineListProps) {
-  const { t } = useTranslation('sales');
+  const { t } = useTranslation(['sales', 'common']);
 
   if (isLoading) {
     return <p className="py-6 text-center text-xs text-zinc-500">{t('quickReturn.loadingLines')}</p>;
+  }
+
+  if (error) {
+    return (
+      <div role="alert" className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-center text-xs text-rose-700 dark:text-rose-300">
+        <p>{error}</p>
+        {onRetry && (
+          <Button type="button" size="xs" variant="outline" onClick={onRetry} className="mt-2">
+            {t('common:actions.retry')}
+          </Button>
+        )}
+      </div>
+    );
   }
 
   if (lines.length === 0) {

@@ -168,6 +168,10 @@ export async function updateSalesQuotation(
         version: nextVersion,
         total: minorToNumber(totalMinor),
         totalMinor: totalMinor.toString(),
+        lines: prepared.map((p) => ({
+          productId: p.productId, businessUnitId: p.businessUnitId, qtyOrdered: p.qtyOrdered,
+          unitPriceMinor: p.unitPriceMinor.toString(), discountBps: p.discountBps, taxBps: p.taxBps, lineTotalMinor: p.lineTotalMinor.toString(),
+        })),
       },
     };
   });

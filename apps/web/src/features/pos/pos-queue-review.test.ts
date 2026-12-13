@@ -119,4 +119,46 @@ describe('repriceQueuedOrder', () => {
     });
     spy.mockRestore();
   });
+
+  it('strips both price override and discount in one pass and preserves original card collection across re-reviews', async () => {
+    const spy = vi.spyOn(posApi, 'fetchPosCustomerPrices')
+      .mockResolvedValueOnce({ priceListId: null, priceListName: null, prices: { p1: { unitPriceMinor: '10000', defaultDiscountBps: 0 } } })
+      .mockResolvedValueOnce({ priceListId: null, priceListName: null, prices: { p1: { unitPriceMinor: '10000', defaultDiscountBps: 0 } } })
+      .mockResolvedValueOnce({ priceListId: null, priceListName: null, prices: { p1: { unitPriceMinor: '10000', defaultDiscountBps: 0 } } });
+    const cardSale = makeOrder('off-both', {
+      paymentMode: 'card',
+      discountType: 'pct',
+      discountValue: 20,
+      tenderedMajor: '100.00',
+      acceptedQuote: {
+        priceListId: null,
+        totalMinor: '10000',
+        lines: [{ productId: 'p1', unitPriceMinor: '12500', discountMinor: '2500', lineTotalMinor: '10000' }],
+      },
+      lines: [{ productId: 'p1', qty: 1, unitPriceMajor: '125', taxRatePct: 0 }],
+    }, { summaryTotal: 100 });
+    const bothErr = new ApiHttpError('Both denied', 403, undefined, undefined, 'PRICE_AND_DISCOUNT_OVERRIDE_FORBIDDEN');
+    const recovery = classifyPosSyncError(bothErr, cardSale);
+
+    expect(recovery).toEqual({ reviewPrices: true, stripOverridesOnReview: true, stripDiscountOnReview: true });
+
+    const singlePass = await repriceQueuedOrder({ ...cardSale, ...recovery });
+
+    expect(singlePass.revised.summaryTotal).toBe(100);
+    expect(singlePass.tenderRefund).toBeNull();
+    expect(singlePass.tenderShortfall).toBeNull();
+    expect(singlePass.revised.originalCollectedMinor).toBe('10000');
+
+    const step1 = await repriceQueuedOrder({ ...cardSale, stripOverridesOnReview: true });
+
+    expect(step1.revised.summaryTotal).toBe(80);
+    expect(step1.revised.originalCollectedMinor).toBe('10000');
+
+    const step2 = await repriceQueuedOrder({ ...step1.revised, stripDiscountOnReview: true });
+
+    expect(step2.revised.summaryTotal).toBe(100);
+    expect(step2.tenderShortfall).toBeNull();
+    expect(step2.tenderRefund).toBeNull();
+    spy.mockRestore();
+  });
 });

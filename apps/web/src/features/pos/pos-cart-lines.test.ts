@@ -1,14 +1,17 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { SearchProductHit } from '../masters/masters-search.api';
+import { handleDiscountOrNotesKeyDown } from './pos-cart-discount';
 import {
   addCartLine,
   changeCartLineQty,
   MAX_POS_LINE_QTY,
   removeCartLine,
+  resolveExactMinor,
   resolveLastAddedTarget,
   tryAddCartLine,
   tryChangeCartLineQty,
   trySetCartLineQty,
+  validateRapidQtyInput,
 } from './pos-cart-lines';
 
 const charger = { id: 'p1', name: 'Charger', salePrice: 2000 } as SearchProductHit;
@@ -57,5 +60,22 @@ describe('pos cart lines', () => {
 
     expect(afterB).toEqual({ id: 'p2', seq: 2 });
     expect(afterLateA).toEqual({ id: 'p2', seq: 2 });
+  });
+
+  it('flags decimal and oversized rapid-entry quantities without silent conversion and blocks IME Enter in discount', () => {
+    expect(validateRapidQtyInput('1.5')).toEqual({ parsed: null, tooLarge: false, invalid: true });
+    expect(validateRapidQtyInput('100000')).toEqual({ parsed: 100000, tooLarge: true, invalid: true });
+    expect(validateRapidQtyInput('5')).toEqual({ parsed: 5, tooLarge: false, invalid: false });
+    expect(resolveExactMinor('9000000000000100', 90000000000001)).toBe(9000000000000100n);
+    expect(resolveExactMinor(undefined, 90000000000001)).toBe(9000000000000100n);
+
+    const submit = vi.fn();
+
+    handleDiscountOrNotesKeyDown({ key: 'Enter', keyCode: 229, preventDefault: vi.fn(), nativeEvent: { isComposing: true, keyCode: 229 } }, submit);
+    handleDiscountOrNotesKeyDown({ key: 'Enter', keyCode: 229, preventDefault: vi.fn(), nativeEvent: { isComposing: false } }, submit);
+    expect(submit).not.toHaveBeenCalled();
+
+    handleDiscountOrNotesKeyDown({ key: 'Enter', keyCode: 13, preventDefault: vi.fn(), nativeEvent: { isComposing: false, keyCode: 13 } }, submit);
+    expect(submit).toHaveBeenCalledTimes(1);
   });
 });

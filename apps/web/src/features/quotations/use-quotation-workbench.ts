@@ -7,10 +7,11 @@ import type { NavigateFn } from '../../app/nav-items';
 import { fetchMastersSearch, type SearchPartyHit, type SearchProductHit } from '../masters/masters-search.api';
 import { computeSalesDraftTotals, createEmptySalesLine, MAX_SALES_LINE_QTY, type SalesDraftLine } from '../sales/sales-lines/sales-line-draft.reducer';
 import { useCustomerStatement, useSalesRegister } from '../sales/sales-register.queries';
+import type { SavedQuotationLineSnapshot } from './quotations.api';
 import { useApproveQuotationMutation, useCreatePipelineDocMutation, useQuotationActionMutation, useQuotationDetail, useUpdateQuotationMutation } from './quotations.queries';
 import {
   buildQuotationCreateLines, buildQuotationUpdateLines, didSavedQuotationTotalChange,
-  useQuotationCustomerPrices, validateQuotationDraft,
+  repricedDocDestination, useQuotationCustomerPrices, validateQuotationDraft,
 } from './use-quotation-customer-prices';
 
 export function useQuotationWorkbench(onNavigate: NavigateFn, quoteId?: string, initialDocType: 'SQ' | 'SO' = 'SQ') {
@@ -117,8 +118,8 @@ export function useQuotationWorkbench(onNavigate: NavigateFn, quoteId?: string, 
     return res.document;
   }
 
-  function alertPriceChange(saved: { id: string; docNumber: string; total: number; totalMinor?: string }, forApprove = false) {
-    if (!didSavedQuotationTotalChange(saved, totals.estimatedTotalMinor)) {
+  function alertPriceChange(saved: { id: string; docNumber: string; total: number; totalMinor?: string; lines?: readonly SavedQuotationLineSnapshot[] }, forApprove = false) {
+    if (!didSavedQuotationTotalChange(saved, totals.estimatedTotalMinor, totals.pricedLines)) {
       return false;
     }
 
@@ -130,8 +131,10 @@ export function useQuotationWorkbench(onNavigate: NavigateFn, quoteId?: string, 
       toast.warning(t('quotations.toast.priceChangedSaved', vars));
     }
 
-    if (!activeQuoteId) {
-      onNavigate('sales-quotation-workbench', { quoteId: saved.id });
+    const dest = repricedDocDestination(docType, activeQuoteId, saved.id);
+
+    if (dest) {
+      onNavigate(dest.section, dest.params);
     }
 
     return true;
@@ -168,7 +171,7 @@ export function useQuotationWorkbench(onNavigate: NavigateFn, quoteId?: string, 
 
       toast.success(t('quotations.toast.saved', { docNumber: saved.docNumber }));
 
-      if (!activeQuoteId) {
+      if (!activeQuoteId && docType === 'SQ') {
         onNavigate('sales-quotation-workbench', { quoteId: saved.id });
       }
 
@@ -190,9 +193,7 @@ export function useQuotationWorkbench(onNavigate: NavigateFn, quoteId?: string, 
       const approved = await approveMut.mutateAsync({
         quoteId: saved.id,
         payload: {
-          expectedVersion: saved.version,
-          invoiceDate: todayPktIsoDate(),
-          idempotencyKey: idemRef.current,
+          expectedVersion: saved.version, invoiceDate: todayPktIsoDate(), idempotencyKey: idemRef.current,
           inlineReceipt: paidNow ? { amountMajor: paidNow, paymentMode: rcp.mode, bankAccountCode: activeBank } : undefined,
         },
       });

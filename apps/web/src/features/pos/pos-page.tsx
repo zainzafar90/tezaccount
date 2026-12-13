@@ -63,7 +63,7 @@ export function PosPage({ data }: { data: KhataOverviewResponse }) {
   const isOffline = !offline.isOnline;
   const canOverridePrice = canEditSalePrice(session);
   const allowPosCreditSales = smartQuery.data?.preferences.allowPosCreditSales !== false;
-  const { draft, isNamedCustomer, openBalance, creditLimit } = usePosCustomerDraft(draftState, data.today, allowPosCreditSales);
+  const { draft, isNamedCustomer, openBalance, openBalanceMinor, creditLimit, creditLimitMinor } = usePosCustomerDraft(draftState, data.today, allowPosCreditSales);
   const blockZeroCreditLimit = smartQuery.data?.preferences.zeroCreditLimitPolicy === 'block_credit';
   const bankAccounts = banksQuery.data?.accounts ?? [];
   const priceLists = priceListsQuery.data?.priceLists ?? [];
@@ -160,8 +160,8 @@ export function PosPage({ data }: { data: KhataOverviewResponse }) {
       layout={isWorkstation ? 'workstation' : 'handheld'} hideItems={isWorkstation && workstationMode === 'rapid'}
       pricingState={pricingState} cart={pricedCart} cartSubtotal={cartSubtotal} cartDiscount={cartDiscount} cartTotal={cartTotal} quoteTotalMinor={quote.totalMinor}
       draft={draft} activeBankCode={activeBankCode} bankAccounts={bankAccounts} priceLists={priceLists} activePriceListName={priceListName}
-      allowPosCreditSales={allowPosCreditSales} isNamedCustomer={isNamedCustomer} isOffline={isOffline} openBalance={openBalance}
-      creditLimit={creditLimit} blockZeroCreditLimit={blockZeroCreditLimit} overrideCreditLimit={overrideCreditLimit}
+      allowPosCreditSales={allowPosCreditSales} isNamedCustomer={isNamedCustomer} isOffline={isOffline} openBalance={openBalance} openBalanceMinor={openBalanceMinor}
+      creditLimit={creditLimit} creditLimitMinor={creditLimitMinor} blockZeroCreditLimit={blockZeroCreditLimit} overrideCreditLimit={overrideCreditLimit}
       hasPendingRetry={posCheckout.hasPendingRetry} pendingRetryIsCredit={posCheckout.pendingRetryIsCredit}
       hasPendingLineEdit={hasPendingLineEdit || hasPendingSearch || discountExceedsSubtotal} isBusy={posCheckout.isBusy}
       tenderInputRef={tenderInputRef} onCustomerChange={(val, hit) => patchDraft(buildCustomerDraftPatch(val, hit, draftState))}

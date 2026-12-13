@@ -22,15 +22,12 @@ export interface QueuedTenderRefund {
 
 export function classifyPosSyncError(error: unknown, item: QueuedPosOrder) {
   const isStalePrice = error instanceof ApiHttpError && error.status === 412;
-  const isPolicyPrice = error instanceof ApiHttpError && error.status === 403
-    && error.apiCode === 'PRICE_OVERRIDE_FORBIDDEN'
-    && item.payload.lines.some((line) => Boolean(line.unitPriceMajor));
-  const isPolicyDiscount = error instanceof ApiHttpError && error.status === 403
-    && error.apiCode === 'DISCOUNT_OVERRIDE_FORBIDDEN'
-    && Boolean(item.payload.discountValue);
-  const isExcessDiscount = error instanceof ApiHttpError && error.status === 400
-    && error.apiCode === 'DISCOUNT_EXCEEDS_SUBTOTAL'
-    && Boolean(item.payload.discountValue);
+  const hasOverrides = item.payload.lines.some((line) => Boolean(line.unitPriceMajor));
+  const hasDiscount = Boolean(item.payload.discountValue);
+  const isPolicyBoth = error instanceof ApiHttpError && error.status === 403 && error.apiCode === 'PRICE_AND_DISCOUNT_OVERRIDE_FORBIDDEN';
+  const isPolicyPrice = hasOverrides && (isPolicyBoth || (error instanceof ApiHttpError && error.status === 403 && error.apiCode === 'PRICE_OVERRIDE_FORBIDDEN'));
+  const isPolicyDiscount = hasDiscount && (isPolicyBoth || (error instanceof ApiHttpError && error.status === 403 && error.apiCode === 'DISCOUNT_OVERRIDE_FORBIDDEN'));
+  const isExcessDiscount = hasDiscount && error instanceof ApiHttpError && error.status === 400 && error.apiCode === 'DISCOUNT_EXCEEDS_SUBTOTAL';
 
   return {
     reviewPrices: isStalePrice || isPolicyPrice || isPolicyDiscount || isExcessDiscount,
@@ -87,6 +84,7 @@ export async function repriceQueuedOrder(order: QueuedPosOrder) {
   let tenderShortfall: QueuedTenderShortfall | null = null;
   let tenderRefund: QueuedTenderRefund | null = null;
   let preservedTenderMajor = payload.tenderedMajor;
+  let originalCollectedMinor = order.originalCollectedMinor;
 
   if (payload.saleType !== 'credit') {
     const rawTender = payload.tenderedMajor?.trim() ?? '';
@@ -95,8 +93,13 @@ export async function repriceQueuedOrder(order: QueuedPosOrder) {
       ? minorStringToBigInt(payload.acceptedQuote.totalMinor)
       : toMinor(order.summaryTotal);
     const explicitMinor = hasExplicitTender ? toMinor(rawTender) : originalQuoteMinor;
-    /* Original change was already returned; only net sale total remains in till */
-    const netCollectedMinor = explicitMinor < originalQuoteMinor ? explicitMinor : originalQuoteMinor;
+    /* Original change was already returned; preserve original net collection across re-reviews */
+    const initialCollectedMinor = explicitMinor < originalQuoteMinor ? explicitMinor : originalQuoteMinor;
+    const netCollectedMinor = originalCollectedMinor !== undefined
+      ? minorStringToBigInt(originalCollectedMinor)
+      : initialCollectedMinor;
+
+    originalCollectedMinor = netCollectedMinor.toString();
 
     if (netCollectedMinor < totalMinor) {
       tenderShortfall = {
@@ -127,6 +130,7 @@ export async function repriceQueuedOrder(order: QueuedPosOrder) {
     branchId: order.branchId,
     queuedAt: order.queuedAt,
     summaryTotal: total,
+    originalCollectedMinor,
     payload: {
       ...payload,
       tenderedMajor: preservedTenderMajor,
@@ -184,6 +188,7 @@ export async function confirmAndRepriceQueuedOrder(
     }
 
     revised.payload = { ...revised.payload, tenderedMajor: tenderShortfall.requiredMajor };
+    revised.originalCollectedMinor = toMinor(tenderShortfall.requiredMajor).toString();
   }
 
   if (tenderRefund) {

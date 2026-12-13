@@ -6,12 +6,12 @@ import { useDebouncedValue } from '../../app/use-debounced-value';
 import {
   fetchMastersSearch,
   useMastersSearch,
-  type MastersSearchResponse,
   type SearchProductHit,
 } from '../masters/masters-search.api';
 import { PosHandheldResults } from './pos-handheld-results';
 import { parsePosSearchQuery, type PosCatalogKeyboardHandle } from './pos-keyboard-utils';
-import { pickHandheldHit, searchCachedProducts } from './pos-product-search';
+import { cachedPosProductLists, searchCachedProducts } from './pos-offline-catalog';
+import { pickHandheldHit } from './pos-product-search';
 import type { PendingSearchHandle } from './use-pos-pending-search';
 
 export interface PosHandheldViewProps {
@@ -52,11 +52,9 @@ export function PosHandheldView(props: PosHandheldViewProps) {
     return isCurrent ? (resultsQuery.data?.items ?? []) : [];
   }
 
-  /* Offline: search pages already loaded this session */
+  /* Offline: search pages already loaded this session for active branch */
   function cachedMatches(term: string): SearchProductHit[] {
-    const pages = qc.getQueriesData<MastersSearchResponse<SearchProductHit>>({ queryKey: ['masters-search', 'products'] });
-
-    return searchCachedProducts(pages.map(([, page]) => page?.items ?? []), term, HANDHELD_RESULT_LIMIT);
+    return searchCachedProducts(cachedPosProductLists(qc), term, HANDHELD_RESULT_LIMIT);
   }
 
   function setSearch(text: string) {

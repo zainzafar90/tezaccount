@@ -18,7 +18,9 @@ function renderPayment(overrides: {
   isNamedCustomer?: boolean;
   isOffline?: boolean;
   openBalance?: number;
+  openBalanceMinor?: string;
   creditLimit?: number;
+  creditLimitMinor?: string;
 }) {
   return renderToStaticMarkup(
     <LocaleProvider>
@@ -30,7 +32,9 @@ function renderPayment(overrides: {
         isNamedCustomer={overrides.isNamedCustomer ?? true}
         isOffline={overrides.isOffline ?? false}
         openBalance={overrides.openBalance}
+        openBalanceMinor={overrides.openBalanceMinor}
         creditLimit={overrides.creditLimit ?? 0}
+        creditLimitMinor={overrides.creditLimitMinor}
         overrideCreditLimit={false}
         currencyPrefix="PKR"
         onPatchDraft={noop}
@@ -141,6 +145,27 @@ describe('POS credit UI and receipt preview', () => {
 
     expect(html).toContain('22,000');
     expect(html).toContain('20,000');
+  });
+
+  it('handles large customer credit limits above 90e12 via exact minor strings without crashing cash or credit sales', () => {
+    const cashHtml = renderPayment({
+      draft: { saleType: 'paid', paymentMode: 'cash' },
+      cartTotal: 1000,
+      creditLimit: 90000000000001,
+      creditLimitMinor: '9000000000000100',
+    });
+    const creditHtml = renderPayment({
+      draft: { saleType: 'credit', tendered: '' },
+      cartTotal: 1000,
+      openBalance: 0,
+      openBalanceMinor: '0',
+      creditLimit: 90000000000001,
+      creditLimitMinor: '9000000000000100',
+    });
+
+    expect(cashHtml).toContain('Amount Received');
+    expect(creditHtml).toContain('Adding to customer account');
+    expect(creditHtml).not.toContain('Manager Override');
   });
 
   it('renders legacy paid receipt without saleType and credit receipts with Paid Now / On Credit', () => {

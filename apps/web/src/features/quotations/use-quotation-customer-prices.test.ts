@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createEmptySalesLine, MAX_SALES_LINE_QTY } from '../sales/sales-lines/sales-line-draft.reducer';
 import {
   didSavedQuotationTotalChange,
+  repricedDocDestination,
   resolveQuotationPricingState,
   validateQuotationDraft,
 } from './use-quotation-customer-prices';
@@ -15,10 +16,27 @@ describe('quotation customer pricing and save guards', () => {
     expect(resolveQuotationPricingState(false, true, true, true)).toBe('ready');
   });
 
-  it('detects when the server-saved total differs from the reviewed preview total', () => {
+  it('detects when the server-saved total or any individual line pricing differs from the reviewed preview', () => {
     expect(didSavedQuotationTotalChange({ total: 80, totalMinor: '8000' }, 10000n)).toBe(true);
     expect(didSavedQuotationTotalChange({ total: 100, totalMinor: '10000' }, 10000n)).toBe(false);
     expect(didSavedQuotationTotalChange({ total: 80 }, 10000n)).toBe(true);
+
+    const lineA = { productId: 'p1', businessUnitId: 'bu-1', qtyOrdered: '1.0000', unitPriceMinor: '10000', discountBps: 0, taxBps: 0, lineTotalMinor: '10000' };
+    const lineB = { productId: 'p2', businessUnitId: 'bu-2', qtyOrdered: '1.0000', unitPriceMinor: '10000', discountBps: 0, taxBps: 0, lineTotalMinor: '10000' };
+    const expectedLines = [lineA, lineB];
+    const offsettingSaved = {
+      total: 200,
+      totalMinor: '20000',
+      lines: [
+        { ...lineA, unitPriceMinor: '12000', lineTotalMinor: '12000' },
+        { ...lineB, unitPriceMinor: '8000', lineTotalMinor: '8000' },
+      ],
+    };
+
+    expect(didSavedQuotationTotalChange(offsettingSaved, 20000n, expectedLines)).toBe(true);
+    expect(didSavedQuotationTotalChange({ total: 200, totalMinor: '20000', lines: expectedLines }, 20000n, expectedLines)).toBe(false);
+    expect(repricedDocDestination('SO', undefined, 'so-1')).toEqual({ section: 'sales-orders' });
+    expect(repricedDocDestination('SQ', undefined, 'sq-1')).toEqual({ section: 'sales-quotation-workbench', params: { quoteId: 'sq-1' } });
   });
 
   it('blocks saves while automatic prices are refreshing or when a line quantity exceeds the safe limit', () => {
