@@ -2,6 +2,7 @@ import { computeDocumentLinePricing } from '@tezaccount/accounting-core';
 import { MAX_SAFE_QTY, minorStringToBigInt, minorToDecimalString, minorToNumber, pctToBps, toMinor } from '@tezaccount/shared';
 import type { SearchProductHit } from '../../masters/masters-search.api';
 
+const RAW_DECIMAL_RE = /^(?:\d+(?:\.\d*)?|\.\d+)$/;
 const EXACT_DECIMAL_RE = /^(?:\d+(?:\.\d{0,4})?|\.\d{1,4})$/;
 const MAX_SAFE_MONEY_NUM = 90_000_000_000_000;
 
@@ -48,13 +49,20 @@ export function isValidSalesLineQty(raw: string): boolean {
 export function parseExactDecimalInput(raw: string): string | null {
   const trimmed = raw.trim();
 
-  if (!trimmed || !EXACT_DECIMAL_RE.test(trimmed)) {
+  if (!trimmed || !RAW_DECIMAL_RE.test(trimmed)) {
     return null;
   }
 
   const withLeadingZero = trimmed.startsWith('.') ? `0${trimmed}` : trimmed;
+  const withoutTrailingDot = withLeadingZero.endsWith('.') ? withLeadingZero.slice(0, -1) : withLeadingZero;
 
-  return withLeadingZero.endsWith('.') ? withLeadingZero.slice(0, -1) : withLeadingZero;
+  if (EXACT_DECIMAL_RE.test(withoutTrailingDot)) {
+    return withoutTrailingDot;
+  }
+
+  const normalized = withoutTrailingDot.replace(/(\.\d*?[1-9])0+$/, '$1').replace(/\.0+$/, '');
+
+  return EXACT_DECIMAL_RE.test(normalized) ? normalized : null;
 }
 
 export interface SalesDraftLine {

@@ -25,10 +25,10 @@ export function validateQuotationDraft(
     return { ok: false, errorKey: 'lines.qtyTooLarge' };
   }
 
-  const valid = lines.filter((l) => l.productId && isValidSalesLineQty(l.qty));
-  const hasBadRate = valid.some((l) => l.unitPrice.trim() && !parseExactDecimalInput(l.unitPrice));
+  const populated = lines.filter((l) => Boolean(l.productId));
+  const hasInvalidLine = populated.some((l) => !isValidSalesLineQty(l.qty) || (l.unitPrice.trim() !== '' && !parseExactDecimalInput(l.unitPrice)));
 
-  if (!customerId || valid.length === 0 || hasBadRate) {
+  if (!customerId || populated.length === 0 || hasInvalidLine) {
     return { ok: false, errorKey: 'newInvoice.selectCustomerAndLine' };
   }
 
@@ -36,7 +36,7 @@ export function validateQuotationDraft(
     return { ok: false, errorKey: 'quotations.toast.pricesPending' };
   }
 
-  return { ok: true, valid };
+  return { ok: true, valid: populated };
 }
 
 export function resolveQuotationPricingState(

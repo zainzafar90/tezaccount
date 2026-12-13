@@ -1,8 +1,13 @@
 import { minorStringToBigInt, minorToDecimalString, minorToNumber, toMinor } from '@tezaccount/shared';
+import { apiErrorMessage } from '../../app/api-error-message';
 import { ApiHttpError } from '../../app/http-client';
-import { fetchPosCustomerPrices } from './pos.api';
+import { beginWorkflow } from '../../app/workflow-events';
+import { fetchPosCustomerPrices, postPosCheckout, type PosReceiptDto } from './pos.api';
 import { computePosCartTotals } from './pos-cart-totals';
-import type { QueuedPosOrder } from './pos-offline-queue';
+import {
+  orderRevisionFingerprint, posOrderLockName, withCrossTabReviewLock,
+  type PosOfflineQueue, type QueuedPosOrder,
+} from './pos-offline-queue';
 import { applyCustomerPriceRates } from './use-pos-customer-prices';
 
 export { confirmAndRepriceQueuedOrder } from './pos-queue-confirm';
@@ -93,7 +98,7 @@ export async function repriceQueuedOrder(order: QueuedPosOrder) {
       ? minorStringToBigInt(payload.acceptedQuote.totalMinor)
       : toMinor(order.summaryTotal);
     const explicitMinor = hasExplicitTender ? toMinor(rawTender) : originalQuoteMinor;
-    /* Original change was already returned; preserve original net collection across re-reviews */
+    /* Preserve net collection across re-reviews */
     const initialCollectedMinor = explicitMinor < originalQuoteMinor ? explicitMinor : originalQuoteMinor;
     const netCollectedMinor = originalCollectedMinor !== undefined
       ? minorStringToBigInt(originalCollectedMinor)
@@ -142,4 +147,45 @@ export async function repriceQueuedOrder(order: QueuedPosOrder) {
   };
 
   return { revised, changes: lineChanges.join('\n'), tenderShortfall, tenderRefund, zeroTotalBlocked };
+}
+
+export async function syncLockedQueuedOrder(params: {
+  orgId: string;
+  userId: string;
+  clientOfflineId: string;
+  reviewedId?: string;
+  queue: PosOfflineQueue;
+}): Promise<{ synced: number; failed: number; receipt: PosReceiptDto | null }> {
+  const outcome = { synced: 0, failed: 0, receipt: null as PosReceiptDto | null };
+
+  await withCrossTabReviewLock(posOrderLockName(params.orgId, params.userId, params.clientOfflineId), async () => {
+    const live = params.queue.list().find((o) => o.clientOfflineId === params.clientOfflineId);
+
+    if (!live || live.reviewPrices || live.pendingAdjustment) {
+      return;
+    }
+
+    const expectedFp = orderRevisionFingerprint(live);
+    const finish = beginWorkflow({ workflow: 'pos_sync', retry: live.failedMessage !== undefined || live.clientOfflineId === params.reviewedId });
+
+    try {
+      const res = await postPosCheckout(live.payload, live.branchId ?? null, live.summaryTotal);
+
+      params.queue.removeIfMatch(live.clientOfflineId, expectedFp);
+      finish('success');
+      outcome.synced = 1;
+      outcome.receipt = res.receipt;
+    } catch (error) {
+      finish('failure');
+      const recovery = classifyPosSyncError(error, live);
+
+      params.queue.markFailed(
+        live.clientOfflineId, apiErrorMessage(error), recovery.reviewPrices,
+        recovery.stripOverridesOnReview, recovery.stripDiscountOnReview, expectedFp
+      );
+      outcome.failed = 1;
+    }
+  });
+
+  return outcome;
 }

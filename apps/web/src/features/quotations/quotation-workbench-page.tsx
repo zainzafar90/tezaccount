@@ -34,7 +34,7 @@ export function QuotationWorkbenchPage({ onNavigate, quoteId, initialDocType = '
   const smartQuery = useSmartSettings();
   const wb = useQuotationWorkbench(onNavigate, quoteId, initialDocType);
   const { formProps, postButtonProps } = usePostingForm(() => {
-    if (wb.isEditable && !wb.isBusy) {
+    if ((wb.isEditable || wb.hasPendingCreate) && !wb.isBusy) {
       void wb.handleSaveAndClose();
     }
   });
@@ -117,10 +117,10 @@ export function QuotationWorkbenchPage({ onNavigate, quoteId, initialDocType = '
         onRemoveLine={(idx) => wb.setLines((p) => p.filter((_, i) => i !== idx))}
       />
 
-      {wb.isNew && <ReviewOption checked={wb.requestApproval} onChange={wb.setRequestApproval} />}
-      {wb.docType === 'SQ' && !wb.requestApproval && wb.isEditable && (
+      {wb.isNew && <ReviewOption checked={wb.requestApproval} disabled={wb.isSubmissionLocked} onChange={wb.setRequestApproval} />}
+      {wb.docType === 'SQ' && !wb.requestApproval && (wb.isEditable || wb.hasPendingApproval) && (
         <InlineReceiptPanel
-          isOpen={wb.rcp.open} onToggle={() => wb.setRcp((r) => ({ ...r, open: !r.open }))}
+          isOpen={wb.rcp.open} disabled={wb.isSubmissionLocked} onToggle={() => wb.setRcp((r) => ({ ...r, open: !r.open }))}
           bankAccounts={wb.regQuery.data?.bankAccounts ?? []} activeBank={wb.activeBank}
           mode={wb.rcp.mode} amount={wb.rcp.amount} estimatedTotal={minorToDecimalString(wb.totals.estimatedTotalMinor)} currencyPrefix={currencyPrefix}
           onChangeBank={(bank) => wb.setRcp((r) => ({ ...r, bank }))}
@@ -131,7 +131,9 @@ export function QuotationWorkbenchPage({ onNavigate, quoteId, initialDocType = '
 
       <QuotationWorkbenchActions
         postButtonProps={postButtonProps}
-        requestApproval={wb.requestApproval} docType={wb.docType} isEditable={wb.isEditable} isBusy={wb.isBusy} quoteId={wb.activeQuoteId}
+        requestApproval={wb.requestApproval} docType={wb.docType} isEditable={wb.isEditable}
+        hasPendingCreate={wb.hasPendingCreate} hasPendingApproval={wb.hasPendingApproval}
+        isBusy={wb.isBusy} quoteId={wb.activeQuoteId}
         convertedInvoiceId={d?.quotation.convertedInvoiceId} status={d?.quotation.status}
         onCancel={() => onNavigate(backSection)}
         onSaveAndClose={() => void wb.handleSaveAndClose()}

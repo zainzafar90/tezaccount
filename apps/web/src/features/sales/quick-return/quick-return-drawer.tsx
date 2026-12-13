@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { isWalkInCustomerName, type SalesCreditRefundMode } from '@tezaccount/shared';
+import { CURRENCY_BY_CODE, isWalkInCustomerName, type SalesCreditRefundMode } from '@tezaccount/shared';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '../../../app/api-error-message';
@@ -25,10 +25,7 @@ import { estimateSingleLineReturnSurplus, resolveDrawerRefundMode } from './retu
 import { ReturnableLineList } from './returnable-line-list';
 
 export interface QuickReturnDrawerProps {
-  isOpen: boolean;
-  initialCustomerId?: string;
-  initialInvoiceId?: string;
-  initialLineId?: string;
+  isOpen: boolean; initialCustomerId?: string; initialInvoiceId?: string; initialLineId?: string;
   onClose: () => void;
   onPostedCredit?: (creditId: string) => void;
   onPostedClaim?: (claimNumber: string) => void;
@@ -45,6 +42,9 @@ export function QuickReturnDrawer({ isOpen, initialCustomerId = '', initialInvoi
   const [search, setSearch] = useState('');
   const [selectedLineId, setSelectedLineId] = useState('');
   const { data: session } = useSessionQuery();
+  const orgCurrency = session?.organization?.baseCurrency;
+  const displayCurrency = orgCurrency && orgCurrency !== 'PKR' ? orgCurrency : currencyPrefix;
+  const currencyDigits = CURRENCY_BY_CODE.get(orgCurrency ?? 'PKR')?.minorDigits ?? 2;
   const allowCredit = hasSessionPermission(session, 'sales_credits', 'add');
   const allowClaim = hasSessionPermission(session, 'customer_claims', 'add');
   const [choice, setMode] = useState<'return_good' | 'warranty_claim'>('return_good');
@@ -87,10 +87,10 @@ export function QuickReturnDrawer({ isOpen, initialCustomerId = '', initialInvoi
     if (selectedLineKey) {
       setReplacementLotId('');
       setQtyStr(String(Math.min(1, selectedLineMax)));
-      setApprovedAmount(selectedLineRate.toFixed(2));
+      setApprovedAmount(selectedLineRate.toFixed(currencyDigits));
       idemRef.current = crypto.randomUUID();
     }
-  }, [selectedLineKey, selectedLineMax, selectedLineRate]);
+  }, [currencyDigits, selectedLineKey, selectedLineMax, selectedLineRate]);
 
   async function handlePost() {
     if (submitting || !selectedLine || !canPost || linesQuery.isFetching) {
@@ -188,7 +188,7 @@ export function QuickReturnDrawer({ isOpen, initialCustomerId = '', initialInvoi
           </p>
         ) : (
           <ReturnableLineList
-            lines={lines} selectedLineId={selectedLine?.lineId ?? ''} currencyPrefix={currencyPrefix}
+            lines={lines} selectedLineId={selectedLine?.lineId ?? ''} currencyPrefix={displayCurrency}
             isLoading={linesQuery.isPending} error={linesQuery.isError ? apiErrorMessage(linesQuery.error) : null}
             historical={linesQuery.data?.historical} onRetry={() => void linesQuery.refetch()}
             onSelect={(line) => setSelectedLineId(line.lineId)}
@@ -197,7 +197,7 @@ export function QuickReturnDrawer({ isOpen, initialCustomerId = '', initialInvoi
 
         {selectedLine && (
           <QuickReturnForm
-            line={selectedLine} currencyPrefix={currencyPrefix} allowCredit={allowCredit} allowClaim={allowClaim}
+            line={selectedLine} currencyPrefix={displayCurrency} allowCredit={allowCredit} allowClaim={allowClaim}
             mode={mode} resolution={resolution} surplusMode={surplusMode} replacementLotId={replacementLotId}
             onReplacementLot={setReplacementLotId} refundMode={refundMode} refundBankCode={refundBankCode}
             bankAccounts={bankAccounts} qtyStr={qtyStr} docDate={docDate} approvedAmount={approvedAmount}

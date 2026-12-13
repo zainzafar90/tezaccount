@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import * as posApi from './pos.api';
-import { createPosOfflineQueue, orderRevisionFingerprint, type QueuedPosOrder } from './pos-offline-queue';
+import { createPosOfflineQueue, orderRevisionFingerprint, withCrossTabReviewLock, type QueuedPosOrder } from './pos-offline-queue';
 import { stubBrowserStorage } from './pos-memory-storage';
 import { confirmAndRepriceQueuedOrder, runLockedOrderReview } from './pos-queue-confirm';
 
@@ -158,6 +158,56 @@ describe('confirmAndRepriceQueuedOrder durability and bounds', () => {
     } finally {
       window.confirm = origConfirm;
       spy.mockRestore();
+    }
+  });
+
+  it('rejects stale delayed markFailed overwrites and prevents cross-tab fallback lock theft after 60s', async () => {
+    stubBrowserStorage();
+    const queue = createPosOfflineQueue('org-lock', 'user-lock', window.localStorage);
+    const initial = queuedCash('stale-1', '8000');
+
+    queue.enqueue(initial);
+    const staleFp = orderRevisionFingerprint(initial);
+
+    queue.enqueue({
+      ...initial,
+      revision: 1,
+      reviewPrices: true,
+      pendingAdjustment: {
+        kind: 'collect', paymentMode: 'cash', amountMajor: '20.00',
+        priorCollectedMinor: '8000', targetCollectedMinor: '10000',
+      },
+    });
+
+    expect(queue.markFailed('stale-1', 'timeout', false, false, false, staleFp)).toBe(false);
+    expect(queue.markFailed('stale-1', 'timeout', false, false, false)).toBe(true);
+    expect(queue.list()[0]?.reviewPrices).toBe(true);
+    expect(queue.list()[0]?.pendingAdjustment?.amountMajor).toBe('20.00');
+
+    const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(1_000);
+    let releaseFirst: (() => void) | null = null;
+
+    try {
+      const firstPromise = withCrossTabReviewLock('order-ttl', async () => {
+        await new Promise<void>((resolve) => {
+          releaseFirst = resolve;
+        });
+
+        return 'tab-a';
+      }, window.localStorage, 'tab-A');
+
+      nowSpy.mockReturnValue(1_000 + 300_000);
+      const stolen = await withCrossTabReviewLock('order-ttl', async () => 'tab-b', window.localStorage, 'tab-B');
+
+      expect(stolen.acquired).toBe(false);
+
+      if (releaseFirst) {
+        (releaseFirst as () => void)();
+      }
+
+      expect(await firstPromise).toEqual({ acquired: true, value: 'tab-a' });
+    } finally {
+      nowSpy.mockRestore();
     }
   });
 });

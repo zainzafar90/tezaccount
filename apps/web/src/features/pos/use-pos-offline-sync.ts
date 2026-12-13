@@ -5,14 +5,17 @@ import { toast } from 'sonner';
 import { apiErrorMessage } from '../../app/api-error-message';
 import { isActiveWorkspace } from '../../app/http-client';
 import { invalidateLedgerQueries } from '../../app/query-keys';
-import { beginWorkflow, reportQueue } from '../../app/workflow-events';
+import { reportQueue } from '../../app/workflow-events';
 import { workspaceScope } from '../auth/auth.api';
 import { sessionOptions } from '../auth/auth.queries';
-import { postPosCheckout, type PosReceiptDto } from './pos.api';
+import type { PosReceiptDto } from './pos.api';
 import { adoptLegacyPosOrder, discardLegacyPosOrder, listLegacyPosOrders } from './pos-offline-legacy';
-import { createPosOfflineQueue, type QueuedPosOrder } from './pos-offline-queue';
+import {
+  createPosOfflineQueue, orderRevisionFingerprint, posOrderLockName, withCrossTabReviewLock,
+  type QueuedPosOrder,
+} from './pos-offline-queue';
 import { runLockedOrderReview } from './pos-queue-confirm';
-import { classifyPosSyncError } from './pos-queue-review';
+import { syncLockedQueuedOrder } from './pos-queue-review';
 
 interface PosSyncResult {
   synced: number;
@@ -102,32 +105,17 @@ export function usePosOfflineSync(orgId: string, userId: string, onReceipt: (rec
         break;
       }
 
-      if (item.reviewPrices) {
+      if (item.reviewPrices || item.pendingAdjustment) {
         continue;
       }
 
-      const retry = item.failedMessage !== undefined || item.clientOfflineId === reviewedId;
-      const finish = beginWorkflow({ workflow: 'pos_sync', retry });
+      const step = await syncLockedQueuedOrder({ orgId, userId, clientOfflineId: item.clientOfflineId, reviewedId, queue });
 
-      try {
-        const res = await postPosCheckout(item.payload, item.branchId ?? null, item.summaryTotal);
+      result.synced += step.synced;
+      result.failed += step.failed;
 
-        queue.remove(item.clientOfflineId);
-        finish('success');
-        result.synced += 1;
-        result.lastReceipt = res.receipt;
-      } catch (error) {
-        finish('failure');
-        const recovery = classifyPosSyncError(error, item);
-
-        queue.markFailed(
-          item.clientOfflineId,
-          apiErrorMessage(error),
-          recovery.reviewPrices,
-          recovery.stripOverridesOnReview,
-          recovery.stripDiscountOnReview
-        );
-        result.failed += 1;
+      if (step.receipt) {
+        result.lastReceipt = step.receipt;
       }
     }
 
@@ -178,9 +166,25 @@ export function usePosOfflineSync(orgId: string, userId: string, onReceipt: (rec
   }
 
   const remove = useCallback((id: string) => {
-    queue.remove(id);
-    refresh();
-  }, [queue, refresh]);
+    void withCrossTabReviewLock(posOrderLockName(orgId, userId, id), async () => {
+      const live = queue.list().find((o) => o.clientOfflineId === id);
+
+      if (!live) {
+        refresh();
+
+        return;
+      }
+
+      if (live.pendingAdjustment) {
+        toast.error(t('attention.recoverBeforeDiscard', { defaultValue: 'Reconcile the pending cash adjustment before discarding this order.' }));
+
+        return;
+      }
+
+      queue.removeIfMatch(id, orderRevisionFingerprint(live));
+      refresh();
+    });
+  }, [orgId, queue, refresh, t, userId]);
 
   const adoptLegacy = useCallback((id: string) => {
     if (allowLegacy) {

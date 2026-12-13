@@ -83,6 +83,7 @@ export function QuotationWorkbenchHeader({
         <Select
           label={t('quotations.fields.docType')}
           value={docType}
+          disabled={!isEditable}
           options={[
             { value: 'SQ', label: t('quotations.types.SQ') },
             { value: 'SO', label: t('quotations.types.SO') },

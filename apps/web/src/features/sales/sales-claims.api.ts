@@ -76,6 +76,7 @@ export interface ClaimsListResponse {
   openClaimsCount: number;
   filteredApprovedTotalMinor: string;
   filteredApprovedTotalMajor: string;
+  baseCurrency?: string;
   baseDigits?: number;
 }
 

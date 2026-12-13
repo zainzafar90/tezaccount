@@ -3,11 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Search, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useDebouncedValue } from '../../app/use-debounced-value';
-import {
-  fetchMastersSearch,
-  useMastersSearch,
-  type SearchProductHit,
-} from '../masters/masters-search.api';
+import { fetchMastersSearch, useMastersSearch, type SearchProductHit } from '../masters/masters-search.api';
 import { PosHandheldResults } from './pos-handheld-results';
 import { parsePosSearchQuery, type PosCatalogKeyboardHandle } from './pos-keyboard-utils';
 import { cachedPosProductLists, searchCachedProducts } from './pos-offline-catalog';
@@ -15,14 +11,9 @@ import { pickHandheldHit } from './pos-product-search';
 import type { PendingSearchHandle } from './use-pos-pending-search';
 
 export interface PosHandheldViewProps {
-  cartQtyById: ReadonlyMap<string, number>;
-  currencyPrefix: string;
-  searchInputRef: RefObject<HTMLInputElement | null>;
-  catalogNavRef: RefObject<PosCatalogKeyboardHandle | null>;
-  saleEpoch: number;
-  isOffline: boolean;
-  pendingSearch?: PendingSearchHandle;
-  cart: ReactNode;
+  cartQtyById: ReadonlyMap<string, number>; currencyPrefix: string;
+  searchInputRef: RefObject<HTMLInputElement | null>; catalogNavRef: RefObject<PosCatalogKeyboardHandle | null>;
+  saleEpoch: number; isOffline: boolean; pendingSearch?: PendingSearchHandle; cart: ReactNode;
   onReserveSeq?: () => number;
   onAdd: (prod: SearchProductHit, qty?: number, saleEpoch?: number, scanSeq?: number) => void;
 }
@@ -74,6 +65,13 @@ export function PosHandheldView(props: PosHandheldViewProps) {
     searchEpochRef.current = saleEpoch;
     searchRef.current = text;
     setTyped({ epoch: saleEpoch, text });
+  }
+
+  function cancelActiveSubmission() {
+    if (inputGenRef.current === activeSubmittedGenRef.current && activeSubmittedTokenRef.current !== null) {
+      pendingSearch?.cancelToken(activeSubmittedTokenRef.current);
+      activeSubmittedTokenRef.current = null;
+    }
   }
 
   function pick(prod: SearchProductHit, qty = parsed.qty, epoch = saleEpoch, clearInput = true, scanSeq?: number) {
@@ -154,8 +152,8 @@ export function PosHandheldView(props: PosHandheldViewProps) {
 
       if (!search) {
         pendingSearch?.cancelAll();
-      } else if (inputGenRef.current === activeSubmittedGenRef.current && activeSubmittedTokenRef.current !== null) {
-        pendingSearch?.cancelToken(activeSubmittedTokenRef.current);
+      } else {
+        cancelActiveSubmission();
       }
 
       setSearch('');
@@ -191,10 +189,7 @@ export function PosHandheldView(props: PosHandheldViewProps) {
               type="button"
               aria-label={t('page.clearSearch')}
               onClick={() => {
-                if (inputGenRef.current === activeSubmittedGenRef.current && activeSubmittedTokenRef.current !== null) {
-                  pendingSearch?.cancelToken(activeSubmittedTokenRef.current);
-                }
-
+                cancelActiveSubmission();
                 setSearch('');
                 searchInputRef.current?.focus();
               }}
@@ -209,7 +204,11 @@ export function PosHandheldView(props: PosHandheldViewProps) {
       {isSearching ? (
         <PosHandheldResults
           items={items} query={parsed.term} isSearching={!isOffline && (!isCurrent || resultsQuery.isFetching)}
-          cartQtyById={cartQtyById} currencyPrefix={currencyPrefix} onPick={(prod) => pick(prod)}
+          cartQtyById={cartQtyById} currencyPrefix={currencyPrefix}
+          onPick={(prod) => {
+            cancelActiveSubmission();
+            pick(prod);
+          }}
         />
       ) : (
         cart

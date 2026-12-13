@@ -75,7 +75,10 @@ export function checkInvoicePost(input: InvoicePostCheckInput): InvoicePostCheck
     return { ok: false, errorKey: 'lines.qtyTooLarge' };
   }
 
-  if (!input.customerId || postableLines(input.lines).length === 0) {
+  const populated = input.lines.filter((l) => Boolean(l.productId));
+  const hasInvalidLine = populated.some((l) => !isValidSalesLineQty(l.qty) || (l.unitPrice.trim() !== '' && !parseExactDecimalInput(l.unitPrice)));
+
+  if (!input.customerId || populated.length === 0 || hasInvalidLine) {
     return { ok: false, errorKey: 'newInvoice.selectCustomerAndLine' };
   }
 

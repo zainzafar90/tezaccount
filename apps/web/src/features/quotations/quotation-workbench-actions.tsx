@@ -6,6 +6,8 @@ export interface QuotationWorkbenchActionsProps {
   docType: 'SQ' | 'SO';
   requestApproval: boolean;
   isEditable: boolean;
+  hasPendingCreate?: boolean;
+  hasPendingApproval?: boolean;
   isBusy: boolean;
   quoteId?: string;
   convertedInvoiceId?: string | null;
@@ -20,7 +22,7 @@ export interface QuotationWorkbenchActionsProps {
 }
 
 export function QuotationWorkbenchActions({
-  docType, requestApproval, isEditable, isBusy, quoteId, convertedInvoiceId, status, postButtonProps,
+  docType, requestApproval, isEditable, hasPendingCreate = false, hasPendingApproval = false, isBusy, quoteId, convertedInvoiceId, status, postButtonProps,
   onCancel, onSaveAndClose, onSaveAndPrint, onApproveAndPost, onReopen, onViewConvertedInvoice,
 }: QuotationWorkbenchActionsProps) {
   const { t } = useTranslation(['sales', 'common']);
@@ -32,13 +34,13 @@ export function QuotationWorkbenchActions({
       </Button>
 
       <div className="flex flex-wrap items-center gap-2">
-        {docType === 'SQ' && (
+        {docType === 'SQ' && !hasPendingApproval && !hasPendingCreate && (
           <Button type="button" size="sm" variant="outline" onClick={onSaveAndPrint} disabled={isBusy}>
             <Printer className="size-3.5" /> {isEditable ? t('quotations.actions.saveAndPrint') : t('common:actions.print')}
           </Button>
         )}
 
-        {isEditable && (
+        {(isEditable || hasPendingCreate) && (
           <Button
             type={postButtonProps?.type ?? 'button'}
             name={postButtonProps?.name}
@@ -51,7 +53,7 @@ export function QuotationWorkbenchActions({
           </Button>
         )}
 
-        {docType === 'SQ' && !requestApproval && isEditable && (
+        {docType === 'SQ' && !requestApproval && (isEditable || hasPendingApproval) && (
           <Button type="button" size="sm" variant="primary" onClick={onApproveAndPost} disabled={isBusy}>
             <FileCheck2 className="size-3.5" /> {t('quotations.actions.approveAndPost')}
           </Button>

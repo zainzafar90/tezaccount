@@ -3,7 +3,7 @@ import type { TFunction } from 'i18next';
 import { toast } from 'sonner';
 import { isPosQuoteOutOfRange } from './pos-checkout-payload';
 import {
-  orderRevisionFingerprint, withCrossTabReviewLock,
+  orderRevisionFingerprint, posOrderLockName, withCrossTabReviewLock,
   type PendingPosCashAdjustment, type PosOfflineQueue, type QueuedPosOrder,
 } from './pos-offline-queue';
 import { repriceQueuedOrder } from './pos-queue-review';
@@ -17,8 +17,8 @@ export async function runLockedOrderReview(params: {
   onRefresh: () => void;
   t: TFunction<'pos'>;
 }): Promise<QueuedPosOrder | null> {
-  const { value } = await withCrossTabReviewLock(`pos-review:${params.orgId}:${params.userId}:${params.id}`, async () => {
-    const item = params.queue.list().find((order) => order.clientOfflineId === params.id && order.reviewPrices);
+  const { value } = await withCrossTabReviewLock(posOrderLockName(params.orgId, params.userId, params.id), async () => {
+    const item = params.queue.list().find((order) => order.clientOfflineId === params.id && (order.reviewPrices || Boolean(order.pendingAdjustment)));
 
     if (!item) {
       return null;

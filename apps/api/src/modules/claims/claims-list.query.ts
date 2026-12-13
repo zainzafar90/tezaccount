@@ -93,7 +93,7 @@ export async function listWarrantyClaims(
   );
 
   return withTenantTx(db, organizationId, async (tx) => {
-    const [{ baseDigits }, rows, [agg], [counts]] = await Promise.all([
+    const [{ baseCurrency, baseDigits }, rows, [agg], [counts]] = await Promise.all([
       resolveOrgBaseCurrencyTx(tx, organizationId),
       tx.select().from(claims).where(where).orderBy(desc(claims.createdAt), desc(claims.id)).limit(limit).offset(offset),
       tx.select({
@@ -159,6 +159,7 @@ export async function listWarrantyClaims(
       openClaimsCount: counts?.openCnt ?? 0,
       filteredApprovedTotalMinor: agg?.approved ?? '0',
       filteredApprovedTotalMajor: minorToDecimalString(BigInt(agg?.approved ?? '0'), baseDigits),
+      baseCurrency,
       baseDigits,
       limit,
       offset,

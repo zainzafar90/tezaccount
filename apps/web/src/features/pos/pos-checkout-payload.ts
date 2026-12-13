@@ -27,12 +27,24 @@ export function parsePosTendered(value: string): number {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
 }
 
-export function isDefinitivePosClientError(error: unknown): boolean {
+function isDefinitivePosConflictCode(apiCode?: string): boolean {
+  return Boolean(apiCode && !apiCode.startsWith('IDEMPOTENCY_') && apiCode !== 'STATE_CONFLICT' && apiCode !== 'UNIQUE_CONFLICT');
+}
+
+export function isDefinitivePosClientError(error: unknown, ambiguous = false): boolean {
   if (!(error instanceof ApiHttpError)) {
     return false;
   }
 
-  return error.status >= 400 && error.status < 500 && error.status !== 408 && error.status !== 409 && error.status !== 429;
+  const definitiveConflict = error.status === 409 && isDefinitivePosConflictCode(error.apiCode);
+
+  if (ambiguous) {
+    const domainBad = error.status === 400 && Boolean(error.apiCode) && error.apiCode !== 'VALIDATION_ERROR' && error.apiCode !== 'BAD_REQUEST';
+
+    return error.status === 412 || error.status === 422 || definitiveConflict || domainBad;
+  }
+
+  return error.status === 409 ? definitiveConflict : (error.status >= 400 && error.status < 500 && error.status !== 408 && error.status !== 429);
 }
 
 export function buildPosCheckoutPayload(

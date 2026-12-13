@@ -3,6 +3,7 @@ import { CheckCircle2 } from 'lucide-react';
 import { Trans, useTranslation } from 'react-i18next';
 import type { ParseKeys } from 'i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
+import { todayPktIsoDate } from '../../app/format-date';
 import { useLocale } from '../../app/locale-context';
 import type { UrlPagedList } from '../../app/use-url-paged-list';
 import { AsyncEntityCombobox } from '../../components/ui/async-entity-combobox';
@@ -22,7 +23,7 @@ export interface SupplierRmaQueueProps {
   total: number;
   approvedTotal: number;
   list: UrlPagedList;
-  today: string;
+  today?: string;
   isSettling: boolean;
   onSettleRma: (payload: SettleRmaPayload) => void;
 }
@@ -85,7 +86,14 @@ export function SupplierRmaQueue({
           {claims.map((claim) => {
             const pickedSupplierId = supplierByClaim[claim.id] || undefined;
             const notes = notesByClaim[claim.id] ?? '';
-            const settlement = { claimId: claim.id, settledDate: today, supplierId: pickedSupplierId, notes: notes.trim() || undefined };
+            const settle = (outcome: SettleRmaPayload['outcome'], replacementSerial?: string) => onSettleRma({
+              claimId: claim.id,
+              settledDate: today ?? todayPktIsoDate(),
+              supplierId: pickedSupplierId,
+              notes: notes.trim() || undefined,
+              outcome,
+              replacementSerial,
+            });
             const hasSupplier = Boolean(claim.supplierId || pickedSupplierId);
 
             return (
@@ -161,7 +169,7 @@ export function SupplierRmaQueue({
                       variant="primary"
                       size="sm"
                       disabled={isSettling || Boolean(claim.serialNumber && !serials[claim.id]?.trim())}
-                      onClick={() => onSettleRma({ ...settlement, outcome: 'supplier_replacement', replacementSerial: serials[claim.id]?.trim() })}
+                      onClick={() => settle('supplier_replacement', serials[claim.id]?.trim())}
                     >
                       {t('rma.replaced')}
                     </Button>
@@ -170,7 +178,7 @@ export function SupplierRmaQueue({
                       size="sm"
                       disabled={isSettling || !hasSupplier}
                       title={!hasSupplier ? t('rma.pickSupplierFirst') : undefined}
-                      onClick={() => onSettleRma({ ...settlement, outcome: 'supplier_credit' })}
+                      onClick={() => settle('supplier_credit')}
                     >
                       {t('rma.creditNote')}
                     </Button>
@@ -178,7 +186,7 @@ export function SupplierRmaQueue({
                       variant="dangerOutline"
                       size="sm"
                       disabled={isSettling}
-                      onClick={() => onSettleRma({ ...settlement, outcome: 'written_off' })}
+                      onClick={() => settle('written_off')}
                     >
                       {t('rma.writeOff')}
                     </Button>

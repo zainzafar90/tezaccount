@@ -99,7 +99,7 @@ describe('quotation-create-guard', () => {
   });
 
   it('updates newly created SQ instead of minting duplicate Q2 after definitive approve failure', async () => {
-    const savedQuoteRef = { current: null as { id: string; version: number } | null };
+    const savedQuoteRef = { current: null as { id: string; version: number; docType: 'SQ' | 'SO' } | null };
     const pendingCreateRef = { current: null as FrozenPipelineCreate | null };
     const idemRef = { current: 'sq-key-1' };
     const create = vi.fn(async () => ({ id: 'q-1', version: 1 }));
@@ -119,5 +119,41 @@ describe('quotation-create-guard', () => {
     expect(second).toEqual({ id: 'q-1', version: 2 });
     expect(create).toHaveBeenCalledTimes(1);
     expect(update).toHaveBeenCalledWith('q-1', 1);
+    await expect(saveOrUpdateQuotationDoc({
+      existing: null, docType: 'SO', savedQuoteRef, pendingCreateRef, idemRef,
+      createDraft: BASE_DRAFT, priceGuard: GUARD_100, update, create,
+    })).rejects.toThrow('different document type');
+  });
+
+  it('releases frozen create on 412 after transport drop and releases approval on 409 INVALID_ORDER_INVOICE_DATE', async () => {
+    const refs = { pending: { current: null as FrozenPipelineCreate | null }, idem: { current: 'so-412-1' } };
+
+    await expect(runFrozenPipelineCreate(refs, BASE_DRAFT, GUARD_100, async () => {
+      throw new Error('socket closed');
+    })).rejects.toThrow('socket closed');
+    expect(refs.pending.current?.ambiguous).toBe(true);
+
+    await expect(runFrozenPipelineCreate(refs, BASE_DRAFT, GUARD_100, async () => {
+      throw new ApiHttpError('price changed', 412, undefined, undefined, 'PIPELINE_PRICE_CHANGED');
+    })).rejects.toThrow('price changed');
+    expect(refs.pending.current).toBeNull();
+    expect(refs.idem.current).not.toBe('so-412-1');
+
+    const pendingApproveRef = { current: null as FrozenQuoteApproval | null };
+    const resolveTarget = vi.fn(async () => ({
+      quoteId: 'q-date',
+      version: 1,
+      payload: { expectedVersion: 1, invoiceDate: '2026-12-13', idempotencyKey: 'apr-date-1' },
+    }));
+
+    await expect(runFrozenApproveQuote(pendingApproveRef, resolveTarget, async () => {
+      throw new ApiHttpError('in progress', 409, undefined, undefined, 'IDEMPOTENCY_IN_PROGRESS');
+    })).rejects.toThrow('in progress');
+    expect(pendingApproveRef.current?.ambiguous).toBe(true);
+
+    await expect(runFrozenApproveQuote(pendingApproveRef, resolveTarget, async () => {
+      throw new ApiHttpError('invoice precedes quotation', 409, undefined, undefined, 'INVALID_ORDER_INVOICE_DATE');
+    })).rejects.toThrow('invoice precedes quotation');
+    expect(pendingApproveRef.current).toBeNull();
   });
 });

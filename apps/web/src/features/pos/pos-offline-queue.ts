@@ -1,5 +1,7 @@
 import type { PosCheckoutPayload } from './pos.api';
 
+export { getOrCreatePosTabId, posOrderLockName, withCrossTabReviewLock } from './pos-cross-tab-lock';
+
 export interface PendingPosCashAdjustment {
   kind: 'collect' | 'refund';
   paymentMode: string;
@@ -35,69 +37,21 @@ export function orderRevisionFingerprint(order: QueuedPosOrder): string {
   });
 }
 
-export async function withCrossTabReviewLock<T>(
-  lockName: string,
-  fn: () => Promise<T>,
-  storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | null = typeof window !== 'undefined' ? window.localStorage : null
-): Promise<{ acquired: boolean; value?: T }> {
-  const locksApi = typeof navigator !== 'undefined' ? (navigator as Navigator & { locks?: LockManager }).locks : undefined;
-
-  if (locksApi && typeof locksApi.request === 'function') {
-    let acquired = false;
-    let value: T | undefined;
-
-    await locksApi.request(lockName, { ifAvailable: true }, async (lock) => {
-      if (!lock) {
-        return;
-      }
-
-      acquired = true;
-      value = await fn();
-    });
-
-    return { acquired, value };
-  }
-
-  if (!storage) {
-    return { acquired: true, value: await fn() };
-  }
-
-  const key = `tezaccount_lock:${lockName}`;
-  const now = Date.now();
-  const existing = storage.getItem(key);
-
-  if (existing) {
-    const expires = Number(existing.split(':')[1] ?? '0');
-
-    if (Number.isFinite(expires) && expires > now) {
-      return { acquired: false };
-    }
-  }
-
-  const token = `${crypto.randomUUID()}:${now + 60_000}`;
-
-  storage.setItem(key, token);
-
-  if (storage.getItem(key) !== token) {
-    return { acquired: false };
-  }
-
-  try {
-    return { acquired: true, value: await fn() };
-  } finally {
-    if (storage.getItem(key) === token) {
-      storage.removeItem(key);
-    }
-  }
-}
-
 export type PosQueueStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem' | 'key' | 'length'>;
 
 export interface PosOfflineQueue {
   enqueue(order: QueuedPosOrder): void;
   list(): QueuedPosOrder[];
   remove(clientOfflineId: string): void;
-  markFailed(clientOfflineId: string, message: string, reviewPrices?: boolean, stripOverridesOnReview?: boolean, stripDiscountOnReview?: boolean): void;
+  removeIfMatch(clientOfflineId: string, expectedFingerprint: string): boolean;
+  markFailed(
+    clientOfflineId: string,
+    message: string,
+    reviewPrices?: boolean,
+    stripOverridesOnReview?: boolean,
+    stripDiscountOnReview?: boolean,
+    expectedFingerprint?: string
+  ): boolean;
 }
 
 export function posQueuePrefix(orgId: string, userId: string): string {
@@ -163,14 +117,41 @@ export function createPosOfflineQueue(
     list,
     enqueue: (order) => storage.setItem(keyOf(order.clientOfflineId), JSON.stringify(order)),
     remove: (id) => storage.removeItem(keyOf(id)),
-    markFailed: (id, message, reviewPrices, stripOverridesOnReview, stripDiscountOnReview) => {
+    removeIfMatch: (id, expectedFingerprint) => {
       const current = parseQueuedOrder(storage.getItem(keyOf(id)));
 
-      if (current) {
-        storage.setItem(keyOf(id), JSON.stringify({
-          ...current, revision: (current.revision ?? 0) + 1, failedMessage: message, reviewPrices, stripOverridesOnReview, stripDiscountOnReview,
-        }));
+      if (!current || orderRevisionFingerprint(current) !== expectedFingerprint) {
+        return false;
       }
+
+      storage.removeItem(keyOf(id));
+
+      return true;
+    },
+    markFailed: (id, message, reviewPrices, stripOverridesOnReview, stripDiscountOnReview, expectedFingerprint) => {
+      const current = parseQueuedOrder(storage.getItem(keyOf(id)));
+
+      if (!current) {
+        return false;
+      }
+
+      if (expectedFingerprint !== undefined && orderRevisionFingerprint(current) !== expectedFingerprint) {
+        return false;
+      }
+
+      /* Keep reviewPrices while cash adjustment is pending */
+      const nextReviewPrices = current.pendingAdjustment ? true : reviewPrices;
+
+      storage.setItem(keyOf(id), JSON.stringify({
+        ...current,
+        revision: (current.revision ?? 0) + 1,
+        failedMessage: message,
+        reviewPrices: nextReviewPrices,
+        stripOverridesOnReview,
+        stripDiscountOnReview,
+      }));
+
+      return true;
     },
   };
 }

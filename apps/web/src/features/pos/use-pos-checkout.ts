@@ -115,6 +115,8 @@ export function usePosCheckout(params: UsePosCheckoutParams) {
         return blocked(t('page.toast.queueUnavailable'));
       }
 
+      const previousSubmitted = submittedRef.current;
+
       /* Persist offline key before enqueue, then clear */
       persistCart(clientOfflineId, sale);
 
@@ -122,7 +124,8 @@ export function usePosCheckout(params: UsePosCheckoutParams) {
         params.onEnqueueOffline({ clientOfflineId, queuedAt: new Date().toISOString(), payload: sale.payload, summaryTotal: sale.summaryTotal, branchId: sale.branchId });
       } catch {
         clientOfflineIdRef.current = clientOfflineId;
-        persistCart(clientOfflineId, null);
+        submittedRef.current = previousSubmitted;
+        persistCart(clientOfflineId, previousSubmitted);
 
         return blocked(t('attention.storageError'));
       }
@@ -164,7 +167,11 @@ export function usePosCheckout(params: UsePosCheckoutParams) {
         void qc.invalidateQueries({ queryKey: ['pos-customer-prices'] });
       }
 
-      if (!sale.ambiguous && isDefinitivePosClientError(error)) {
+      if (isDefinitivePosClientError(error, Boolean(sale.ambiguous))) {
+        if (sale.ambiguous) {
+          clientOfflineIdRef.current = null;
+        }
+
         submittedRef.current = null;
         setHasPendingRetry(false);
         setPendingRetryIsCredit(false);

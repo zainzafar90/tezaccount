@@ -61,6 +61,8 @@ export function SalesClaimsTable({ highlightClaimNumber, onClearHighlight, onNav
   });
   const rows = claimsQuery.data?.claims ?? [];
   const total = claimsQuery.data?.totalClaims ?? rows.length;
+  const orgCurrency = claimsQuery.data?.baseCurrency ?? session?.organization?.baseCurrency;
+  const displayCurrency = orgCurrency && orgCurrency !== 'PKR' ? orgCurrency : currencyPrefix;
   const baseDigits = claimsQuery.data?.baseDigits ?? 2;
   const isStaleQuery = claimsQuery.isPlaceholderData || (!exactDeepLink && search !== debouncedQ);
 
@@ -185,7 +187,7 @@ export function SalesClaimsTable({ highlightClaimNumber, onClearHighlight, onNav
                       <Badge color={claim.resolution === 'direct_swap' ? 'sky' : 'emerald'}>{resolutionKey ? t(resolutionKey) : claim.resolution.replace(/_/g, ' ')}</Badge>
                     </td>
                     <td className="font-mono-num whitespace-nowrap px-3.5 py-2 text-end font-medium text-[var(--ui-fg-base)]" dir="ltr">
-                      {formatMinor(minorStringToBigInt(claim.approvedAmountMinor), currencyPrefix, baseDigits)}
+                      {formatMinor(minorStringToBigInt(claim.approvedAmountMinor), displayCurrency, baseDigits)}
                     </td>
                     <td className="overflow-hidden whitespace-nowrap px-3.5 py-2">
                       <StatusBadge

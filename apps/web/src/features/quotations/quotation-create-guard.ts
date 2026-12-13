@@ -72,12 +72,24 @@ export function freezePipelineCreatePayload(
   return { signature, payload: { ...candidate, idempotencyKey: newKey() }, ambiguous: false };
 }
 
-export function isDefinitivePipelineError(error: unknown): boolean {
+function isDefinitiveConflictCode(apiCode?: string): boolean {
+  return Boolean(apiCode && !apiCode.startsWith('IDEMPOTENCY_') && apiCode !== 'STATE_CONFLICT' && apiCode !== 'UNIQUE_CONFLICT');
+}
+
+export function isDefinitivePipelineError(error: unknown, ambiguous = false): boolean {
   if (!(error instanceof ApiHttpError)) {
     return false;
   }
 
-  return error.status >= 400 && error.status < 500 && error.status !== 408 && error.status !== 409 && error.status !== 429;
+  const definitiveConflict = error.status === 409 && isDefinitiveConflictCode(error.apiCode);
+
+  if (ambiguous) {
+    const domainBad = error.status === 400 && Boolean(error.apiCode) && error.apiCode !== 'VALIDATION_ERROR' && error.apiCode !== 'BAD_REQUEST';
+
+    return error.status === 412 || error.status === 422 || definitiveConflict || domainBad;
+  }
+
+  return error.status === 409 ? definitiveConflict : (error.status >= 400 && error.status < 500 && error.status !== 408 && error.status !== 429);
 }
 
 export async function runFrozenPipelineCreate<T>(
@@ -98,7 +110,7 @@ export async function runFrozenPipelineCreate<T>(
 
     return res;
   } catch (err) {
-    if (!frozen.ambiguous && isDefinitivePipelineError(err)) {
+    if (isDefinitivePipelineError(err, frozen.ambiguous)) {
       refs.pending.current = null;
       refs.idem.current = crypto.randomUUID();
     } else {
@@ -134,7 +146,7 @@ export async function runFrozenApproveQuote<T>(
 
     return res;
   } catch (err) {
-    if (!frozen.ambiguous && isDefinitivePipelineError(err)) {
+    if (isDefinitivePipelineError(err, frozen.ambiguous)) {
       pendingRef.current = null;
     } else {
       pendingRef.current = { ...frozen, ambiguous: true };
@@ -165,9 +177,9 @@ export async function saveOrUpdateQuotationDoc<
   TUpdate extends { id: string; version: number },
   TCreate extends { id: string; version: number },
 >(params: {
-  existing: { id: string; version: number } | null;
+  existing: { id: string; version: number; docType: 'SQ' | 'SO' } | null;
   docType: 'SQ' | 'SO';
-  savedQuoteRef: { current: { id: string; version: number } | null };
+  savedQuoteRef: { current: { id: string; version: number; docType: 'SQ' | 'SO' } | null };
   pendingCreateRef: { current: FrozenPipelineCreate | null };
   idemRef: { current: string };
   createDraft: Omit<PipelineCreatePayload, 'idempotencyKey' | 'expectedTotalMinor' | 'expectedLines'>;
@@ -178,9 +190,13 @@ export async function saveOrUpdateQuotationDoc<
   const target = params.existing ?? params.savedQuoteRef.current;
 
   if (target) {
+    if (target.docType !== params.docType) {
+      throw new Error('This document is already saved with a different document type.');
+    }
+
     const updated = await params.update(target.id, target.version);
 
-    params.savedQuoteRef.current = { id: updated.id, version: updated.version };
+    params.savedQuoteRef.current = { id: updated.id, version: updated.version, docType: target.docType };
 
     return updated;
   }
@@ -192,7 +208,7 @@ export async function saveOrUpdateQuotationDoc<
     params.create
   );
 
-  params.savedQuoteRef.current = params.docType === 'SQ' ? { id: created.id, version: created.version } : null;
+  params.savedQuoteRef.current = params.docType === 'SQ' ? { id: created.id, version: created.version, docType: 'SQ' } : null;
 
   return created;
 }

@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { ApiHttpError } from '../../app/http-client';
 import { stubBrowserStorage } from './pos-memory-storage';
 import { hasInvalidPosLineDrafts } from './pos-cart-lines';
 import { EMPTY_POS_DRAFT, loadPosCart, newSaleDraft, reconcileRestoredPosCart, reuseOrCreateClientOfflineId, savePosCart, type PersistedPosCart } from './pos-cart-storage';
+import { isDefinitivePosClientError } from './pos-checkout-payload';
 
 const cart = [{ productId: 'p', name: 'Cable', unitPrice: 5, qty: 2 }];
 
@@ -111,5 +113,12 @@ describe('newSaleDraft', () => {
       taxRatePct: saved.draft.taxRatePct,
       discountType: saved.draft.discountType,
     });
+  });
+
+  it('allows 412 repricing after an ambiguous transport drop while keeping 403/idempotency conflicts frozen', () => {
+    expect(isDefinitivePosClientError(new ApiHttpError('changed', 412, undefined, undefined, 'POS_QUOTE_CHANGED'), true)).toBe(true);
+    expect(isDefinitivePosClientError(new ApiHttpError('forbidden', 403, undefined, undefined, 'FORBIDDEN'), true)).toBe(false);
+    expect(isDefinitivePosClientError(new ApiHttpError('in progress', 409, undefined, undefined, 'IDEMPOTENCY_IN_PROGRESS'), true)).toBe(false);
+    expect(isDefinitivePosClientError(new ApiHttpError('stale', 409, undefined, undefined, 'STALE_VERSION'), true)).toBe(true);
   });
 });

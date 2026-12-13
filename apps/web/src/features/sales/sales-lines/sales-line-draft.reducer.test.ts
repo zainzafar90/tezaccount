@@ -9,6 +9,7 @@ import {
   MAX_SALES_LINE_QTY,
   parseExactDecimalInput,
 } from './sales-line-draft.reducer';
+import { checkInvoicePost, postableLines } from '../invoice-post-payload';
 import { isSalesRowImeEvent } from './sales-line-row';
 
 describe('parseExactDecimalInput and computeSalesDraftTotals', () => {
@@ -95,5 +96,30 @@ describe('parseExactDecimalInput and computeSalesDraftTotals', () => {
     expect(isSalesRowImeEvent({ keyCode: 13, nativeEvent: { isComposing: false, keyCode: 229 } })).toBe(true);
     expect(isSalesRowImeEvent({ keyCode: 13, nativeEvent: { isComposing: true } })).toBe(true);
     expect(isSalesRowImeEvent({ keyCode: 13, nativeEvent: { isComposing: false, keyCode: 13 } })).toBe(false);
+  });
+
+  it('normalizes trailing fractional zeros and rejects invalid populated lines instead of dropping them', () => {
+    expect(parseExactDecimalInput('2.00000')).toBe('2');
+    expect(parseExactDecimalInput('2.50000')).toBe('2.5');
+    expect(parseExactDecimalInput('2.12345')).toBeNull();
+    expect(isValidSalesLineQty('2.00000')).toBe(true);
+    expect(isValidSalesLineQty('2.12345')).toBe(false);
+
+    const validTwoLines = [
+      { ...createEmptySalesLine('a'), productId: 'p1', qty: '1', unitPrice: '100.00' },
+      { ...createEmptySalesLine('b'), productId: 'p2', qty: '2.00000', unitPrice: '100.00' },
+    ];
+    const invalidSecondLine = [
+      { ...createEmptySalesLine('a'), productId: 'p1', qty: '1', unitPrice: '100.00' },
+      { ...createEmptySalesLine('b'), productId: 'p2', qty: '2.12345', unitPrice: '100.00' },
+    ];
+
+    expect(postableLines(validTwoLines)).toHaveLength(2);
+    expect(checkInvoicePost({
+      customerId: 'c1', lines: validTwoLines, settlement: 'later', receipts: [], expectedTotalMinor: '30000',
+    }).ok).toBe(true);
+    expect(checkInvoicePost({
+      customerId: 'c1', lines: invalidSecondLine, settlement: 'later', receipts: [], expectedTotalMinor: '10000',
+    })).toEqual({ ok: false, errorKey: 'newInvoice.selectCustomerAndLine' });
   });
 });

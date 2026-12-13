@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { PackageX } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
+import { todayPktIsoDate } from '../../app/format-date';
 import { useLocale } from '../../app/locale-context';
 import { AsyncEntityCombobox } from '../../components/ui/async-entity-combobox';
 import { Badge } from '../../components/ui/badge';
@@ -14,7 +15,7 @@ import type { ShelfWarrantyLotItem } from './shelf-warranty.types';
 
 export interface QuarantineStockTableProps {
   lots: ShelfWarrantyLotItem[];
-  today: string;
+  today?: string;
   isSettling: boolean;
   onSettleLot: (payload: SettleQuarantineLotPayload) => void;
 }
@@ -37,7 +38,7 @@ export function QuarantineStockTable({ lots, today, isSettling, onSettleLot }: Q
     onSettleLot({
       lotId: lot.id,
       replacementSerial: outcome === 'supplier_replacement' ? serials[lot.id]?.trim() : undefined,
-      settledDate: today,
+      settledDate: today ?? todayPktIsoDate(),
       outcome,
       supplierId: pickedSupplierId,
     });

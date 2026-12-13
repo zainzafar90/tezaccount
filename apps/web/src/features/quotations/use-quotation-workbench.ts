@@ -14,13 +14,9 @@ import { buildQuotationCreateLines, buildQuotationUpdateLines, didSavedQuotation
 
 export function useQuotationWorkbench(onNavigate: NavigateFn, quoteId?: string, initialDocType: 'SQ' | 'SO' = 'SQ') {
   const { t } = useTranslation('sales');
-  const regQuery = useSalesRegister({ limit: 1, slim: true });
-  const detailQuery = useQuotationDetail(quoteId ?? null);
-  const createMut = useCreatePipelineDocMutation();
-  const updateMut = useUpdateQuotationMutation();
-  const approveMut = useApproveQuotationMutation();
-  const actionMut = useQuotationActionMutation();
-
+  const [createdQuoteId, setCreatedQuoteId] = useState<string | null>(null);
+  const [hasPendingCreate, setHasPendingCreate] = useState(false);
+  const [hasPendingApproval, setHasPendingApproval] = useState(false);
   const [requestApproval, setRequestApproval] = useState(false);
   const [docType, setDocType] = useState<'SQ' | 'SO'>(initialDocType);
   const [customerId, setCustomerId] = useState('');
@@ -39,7 +35,14 @@ export function useQuotationWorkbench(onNavigate: NavigateFn, quoteId?: string, 
   const idemRef = useRef(crypto.randomUUID());
   const pendingCreateRef = useRef<FrozenPipelineCreate | null>(null);
   const pendingApproveRef = useRef<FrozenQuoteApproval | null>(null);
-  const savedQuoteRef = useRef<{ id: string; version: number } | null>(null);
+  const savedQuoteRef = useRef<{ id: string; version: number; docType: 'SQ' | 'SO' } | null>(null);
+  const effectiveQuoteId = quoteId ?? createdQuoteId ?? undefined;
+  const regQuery = useSalesRegister({ limit: 1, slim: true });
+  const detailQuery = useQuotationDetail(effectiveQuoteId ?? null);
+  const createMut = useCreatePipelineDocMutation();
+  const updateMut = useUpdateQuotationMutation();
+  const approveMut = useApproveQuotationMutation();
+  const actionMut = useQuotationActionMutation();
   const custStmt = useCustomerStatement(!detailQuery.data && customerId ? customerId : null);
 
   useEffect(() => {
@@ -50,14 +53,8 @@ export function useQuotationWorkbench(onNavigate: NavigateFn, quoteId?: string, 
     }
 
     hydratedRef.current = `${d.quotation.id}-${d.quotation.version}`;
-    setDocType(d.quotation.docType);
-    setCustomerId(d.customer.id);
-    setDocDate(d.quotation.docDate);
-    setDueDate(d.quotation.dueDate);
-    setReference(d.quotation.reference);
-    setSalespersonId(d.quotation.salespersonId);
-    setNotes(d.quotation.notes);
-    setLines(hydrateQuotationLines(d));
+    setDocType(d.quotation.docType); setCustomerId(d.customer.id); setDocDate(d.quotation.docDate); setDueDate(d.quotation.dueDate);
+    setReference(d.quotation.reference); setSalespersonId(d.quotation.salespersonId); setNotes(d.quotation.notes); setLines(hydrateQuotationLines(d));
     const pIds = [...new Set(d.lines.map((l) => l.productId))];
 
     if (pIds.length > 0) {
@@ -70,11 +67,13 @@ export function useQuotationWorkbench(onNavigate: NavigateFn, quoteId?: string, 
   const fallbackProducts = useMemo(() => new Map((detailQuery.data?.lines ?? []).map((l) => [l.productId, { value: l.productId, label: `${l.productCode} · ${l.productName}` }])), [detailQuery.data]);
 
   const d = detailQuery.data;
-  const activeQuoteId = d?.quotation.id ?? quoteId;
+  const activeQuoteId = d?.quotation.id ?? effectiveQuoteId;
   const isNew = !activeQuoteId;
-  const isEditable = isNew || d?.quotation.status === 'in_progress';
-  const defaultDisc = isEditable ? (selectedCustomer?.defaultDiscountPct ?? (d?.customer.id === customerId ? (d.customer.defaultDiscountPct ?? 0) : 0)) : 0;
-  const { effectiveProducts, pricingState } = useQuotationCustomerPrices(customerId, lines, selectedProducts, isEditable);
+  const isDocEditable = d ? d.quotation.status === 'in_progress' : (!quoteId || Boolean(createdQuoteId));
+  const isSubmissionLocked = hasPendingApproval || hasPendingCreate;
+  const isEditable = isDocEditable && !isSubmissionLocked;
+  const defaultDisc = isDocEditable ? (selectedCustomer?.defaultDiscountPct ?? (d?.customer.id === customerId ? (d.customer.defaultDiscountPct ?? 0) : 0)) : 0;
+  const { effectiveProducts, pricingState } = useQuotationCustomerPrices(customerId, lines, selectedProducts, isDocEditable);
   const totals = computeSalesDraftTotals(lines, effectiveProducts, defaultDisc);
   const activeBank = rcp.bank || regQuery.data?.bankAccounts?.[0]?.code || '230901';
 
@@ -85,7 +84,7 @@ export function useQuotationWorkbench(onNavigate: NavigateFn, quoteId?: string, 
       return null;
     }
 
-    const check = validateQuotationDraft(customerId, lines, isEditable, pricingState);
+    const check = validateQuotationDraft(customerId, lines, isDocEditable, pricingState);
 
     if (!check.ok) {
       toast.error(t(check.errorKey, { max: MAX_SALES_LINE_QTY.toLocaleString() }));
@@ -93,17 +92,30 @@ export function useQuotationWorkbench(onNavigate: NavigateFn, quoteId?: string, 
       return null;
     }
 
-    return saveOrUpdateQuotationDoc({
-      existing: activeQuoteId && d ? { id: activeQuoteId, version: d.quotation.version } : null,
-      docType, savedQuoteRef, pendingCreateRef, idemRef,
-      createDraft: { docType, requestApproval, customerId, salespersonId: salespersonId || undefined, docDate, dueDate: dueDate || undefined, reference: reference.trim() || undefined, notes: notes.trim() || undefined, lines: buildQuotationCreateLines(check.valid) },
-      priceGuard: buildPipelinePriceGuard(docType, requestApproval, totals, enforceQuoteGuard),
-      update: async (id, expectedVersion) => (await updateMut.mutateAsync({
-        quoteId: id,
-        payload: { expectedVersion, customerId, salespersonId: salespersonId || null, docDate, dueDate: dueDate || null, reference: reference.trim() || null, notes: notes.trim() || null, lines: buildQuotationUpdateLines(check.valid) },
-      })).quotation,
-      create: async (payload) => (await createMut.mutateAsync(payload)).document,
-    });
+    const tracked = savedQuoteRef.current;
+    const loadedExisting = activeQuoteId && d
+      ? { id: activeQuoteId, version: tracked?.id === activeQuoteId ? Math.max(tracked.version, d.quotation.version) : d.quotation.version, docType: d.quotation.docType }
+      : null;
+
+    try {
+      const saved = await saveOrUpdateQuotationDoc({
+        existing: loadedExisting, docType, savedQuoteRef, pendingCreateRef, idemRef,
+        createDraft: { docType, requestApproval, customerId, salespersonId: salespersonId || undefined, docDate, dueDate: dueDate || undefined, reference: reference.trim() || undefined, notes: notes.trim() || undefined, lines: buildQuotationCreateLines(check.valid) },
+        priceGuard: buildPipelinePriceGuard(docType, requestApproval, totals, enforceQuoteGuard),
+        update: async (id, expectedVersion) => (await updateMut.mutateAsync({ quoteId: id, payload: { expectedVersion, customerId, salespersonId: salespersonId || null, docDate, dueDate: dueDate || null, reference: reference.trim() || null, notes: notes.trim() || null, lines: buildQuotationUpdateLines(check.valid) } })).quotation,
+        create: async (payload) => (await createMut.mutateAsync(payload)).document,
+      });
+
+      hydratedRef.current = `${saved.id}-${saved.version}`;
+
+      if (!activeQuoteId && docType === 'SQ') {
+        setCreatedQuoteId(saved.id);
+      }
+
+      return saved;
+    } finally {
+      setHasPendingCreate(Boolean(pendingCreateRef.current));
+    }
   }
 
   function alertPriceChange(saved: { id: string; docNumber: string; total: number; totalMinor?: string; lines?: readonly SavedQuotationLineSnapshot[] }, forApprove = false) {
@@ -123,8 +135,8 @@ export function useQuotationWorkbench(onNavigate: NavigateFn, quoteId?: string, 
     return true;
   }
 
-  async function handleSaveAndClose() {
-    if (hasPendingImmediateReceipt(docType, requestApproval, isEditable, rcp)) {
+  async function saveAndNotify(blockWithReceipt: boolean, onSaved: (saved: { id: string; docNumber: string }) => void) {
+    if (blockWithReceipt && hasPendingImmediateReceipt(docType, requestApproval, isDocEditable, rcp)) {
       toast.error(t('quotations.toast.clearReceiptFirst'));
 
       return;
@@ -138,42 +150,24 @@ export function useQuotationWorkbench(onNavigate: NavigateFn, quoteId?: string, 
       }
 
       toast.success(t('quotations.toast.saved', { docNumber: saved.docNumber }));
-      onNavigate(docType === 'SO' ? 'sales-orders' : 'sales-quotations');
+      onSaved(saved);
     } catch (err) {
       toast.error(apiErrorMessage(err));
     }
   }
 
-  async function handleSaveAndPrint() {
-    if (!isEditable && activeQuoteId) {
+  function handleSaveAndClose() {
+    return saveAndNotify(true, () => onNavigate(docType === 'SO' ? 'sales-orders' : 'sales-quotations'));
+  }
+
+  function handleSaveAndPrint() {
+    if (!isDocEditable && activeQuoteId) {
       setPrintQuoteId(activeQuoteId);
 
       return;
     }
 
-    if (!activeQuoteId && hasPendingImmediateReceipt(docType, requestApproval, isEditable, rcp)) {
-      toast.error(t('quotations.toast.clearReceiptFirst'));
-
-      return;
-    }
-
-    try {
-      const saved = await saveDocument();
-
-      if (!saved || alertPriceChange(saved)) {
-        return;
-      }
-
-      toast.success(t('quotations.toast.saved', { docNumber: saved.docNumber }));
-
-      if (!activeQuoteId && docType === 'SQ') {
-        onNavigate('sales-quotation-workbench', { quoteId: saved.id });
-      }
-
-      setPrintQuoteId(saved.id);
-    } catch (err) {
-      toast.error(apiErrorMessage(err));
-    }
+    return saveAndNotify(!activeQuoteId, (saved) => setPrintQuoteId(saved.id));
   }
 
   async function handleApproveAndPost() {
@@ -201,11 +195,14 @@ export function useQuotationWorkbench(onNavigate: NavigateFn, quoteId?: string, 
       setPostedInvoiceId(approved.invoice.id);
     } catch (err) {
       toast.error(apiErrorMessage(err));
+    } finally {
+      setHasPendingApproval(Boolean(pendingApproveRef.current));
     }
   }
 
   return {
     requestApproval: isNew && requestApproval, setRequestApproval, regQuery, detailQuery, d, activeQuoteId, isNew, isEditable,
+    hasPendingCreate, hasPendingApproval, isSubmissionLocked,
     docType, setDocType, customerId, setCustomerId, selectedCustomer, setSelectedCustomer, custStmt, selectedProducts, setSelectedProducts,
     fallbackProducts, docDate, setDocDate, dueDate, setDueDate, reference, setReference, salespersonId, setSalespersonId,
     notes, setNotes, lines, setLines, rcp, setRcp, activeBank, defaultDisc, totals, effectiveProducts, printQuoteId, setPrintQuoteId,
