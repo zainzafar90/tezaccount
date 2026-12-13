@@ -1,4 +1,4 @@
-import { useEffect, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatMinor, minorStringToBigInt, toMinor } from '@tezaccount/shared';
@@ -23,6 +23,7 @@ export interface PosRapidEntryRowProps {
 }
 
 const DECIMAL_RE = /^\d*(\.\d{0,2})?$/;
+const COMPLETE_RATE_RE = /^\d+(?:\.\d{1,2})?$/;
 const CELL_INPUT_CLS ='font-mono-num h-7 w-full rounded-md border border-transparent bg-[var(--ui-bg-field)] px-2 text-end text-[13px] text-[var(--ui-fg-base)] outline-none ring-1 ring-[var(--ui-border-base)] transition hover:bg-[var(--ui-bg-field-hover)] focus:border-[var(--ui-accent-border)] focus:bg-[var(--ui-bg-base)] focus:ring-0 focus:shadow-[var(--ui-shadow-focus)] disabled:opacity-50';
 
 export function PosRapidEntryRow({
@@ -32,12 +33,18 @@ export function PosRapidEntryRow({
   const { t } = useTranslation(['pos', 'common']);
   const [qtyText, setQtyText] = useState(String(item.qty));
   const [rateText, setRateText] = useState(item.customUnitPrice ?? String(item.unitPrice));
+  const editingRateRef = useRef(false);
   const parsedQty = /^\d+$/.test(qtyText) ? Number.parseInt(qtyText, 10) : null;
-  const hasPendingEdit = parsedQty === null || parsedQty <= 0 || parsedQty !== item.qty
-    || (canOverridePrice && normalizeRapidRate(rateText) !== rateText.trim());
+  const trimmedRate = rateText.trim();
+  const hasPendingRate = canOverridePrice && (!COMPLETE_RATE_RE.test(trimmedRate) || trimmedRate !== (item.customUnitPrice ?? String(item.unitPrice)));
+  const hasPendingEdit = parsedQty === null || parsedQty <= 0 || parsedQty !== item.qty || hasPendingRate;
 
   useEffect(() => setQtyText(String(item.qty)), [item.qty]);
-  useEffect(() => setRateText(item.customUnitPrice ?? String(item.unitPrice)), [item.customUnitPrice, item.unitPrice]);
+  useEffect(() => {
+    if (!editingRateRef.current) {
+      setRateText(item.customUnitPrice ?? String(item.unitPrice));
+    }
+  }, [item.customUnitPrice, item.unitPrice]);
 
   useEffect(() => {
     onPendingEditChange?.(item.productId, hasPendingEdit);
@@ -72,11 +79,7 @@ export function PosRapidEntryRow({
   function handleQtyBlur() {
     if (parsedQty === 0) {
       onRemoveItem(item.productId);
-
-      return;
-    }
-
-    if (parsedQty === null || !Number.isFinite(parsedQty) || parsedQty <= 0 || parsedQty > MAX_POS_LINE_QTY) {
+    } else if (parsedQty === null || !Number.isFinite(parsedQty) || parsedQty <= 0 || parsedQty > MAX_POS_LINE_QTY) {
       setQtyText(String(item.qty));
     }
   }
@@ -110,10 +113,14 @@ export function PosRapidEntryRow({
     }
 
     setRateText(raw);
-    onSetCustomPrice(item.productId, raw);
+
+    if (raw === '' || COMPLETE_RATE_RE.test(raw)) {
+      onSetCustomPrice(item.productId, raw);
+    }
   }
 
   function commitRate() {
+    editingRateRef.current = false;
     const normalized = normalizeRapidRate(rateText);
 
     if (!normalized) {
@@ -123,10 +130,8 @@ export function PosRapidEntryRow({
       return;
     }
 
-    if (normalized !== rateText) {
-      setRateText(normalized);
-      onSetCustomPrice(item.productId, normalized);
-    }
+    setRateText(normalized);
+    onSetCustomPrice(item.productId, normalized);
   }
 
   function handleRateKeyDown(event: KeyboardEvent<HTMLInputElement>) {
@@ -150,16 +155,12 @@ export function PosRapidEntryRow({
   }
 
   const unitMinor = item.unitPriceMinor !== undefined ? minorStringToBigInt(item.unitPriceMinor) : toMinor(item.unitPrice);
-  const lineTotalMinorBigInt = lineTotalMinor !== undefined
-    ? minorStringToBigInt(lineTotalMinor)
-    : unitMinor * BigInt(item.qty);
+  const lineTotalMinorBigInt = lineTotalMinor !== undefined ? minorStringToBigInt(lineTotalMinor) : unitMinor * BigInt(item.qty);
 
   return (
     <tr data-pos-rapid-row={item.productId} className="border-b border-[var(--ui-border-base)] transition-colors hover:bg-[var(--ui-bg-base-hover)]">
       <td className="font-mono-num px-3 py-2 text-xs text-[var(--ui-fg-muted)]">{index + 1}</td>
-      <td className="px-2 py-2">
-        <span className="block truncate text-[13px] font-medium text-[var(--ui-fg-base)]" title={item.name}>{item.name}</span>
-      </td>
+      <td className="px-2 py-2"><span className="block truncate text-[13px] font-medium text-[var(--ui-fg-base)]" title={item.name}>{item.name}</span></td>
       <td className="px-2 py-1.5">
         <input
           ref={(el) => registerQtyRef(item.productId, el)} type="text" inputMode="numeric"
@@ -173,7 +174,11 @@ export function PosRapidEntryRow({
           <input
             type="text" inputMode="decimal" aria-label={t('rapid.rateAria', { name: item.name })}
             data-pos-line-rate={item.productId} disabled={locked} value={rateText}
-            onFocus={(e) => e.currentTarget.select()} onChange={(e) => handleRateChange(e.target.value)}
+            onFocus={(e) => {
+              editingRateRef.current = true;
+              e.currentTarget.select();
+            }}
+            onChange={(e) => handleRateChange(e.target.value)}
             onBlur={commitRate} onKeyDown={handleRateKeyDown} className={CELL_INPUT_CLS}
           />
         ) : (

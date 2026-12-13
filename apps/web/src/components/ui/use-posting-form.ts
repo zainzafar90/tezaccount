@@ -56,8 +56,12 @@ function isTargetInsideOwnForm(form: HTMLFormElement, target: EventTarget | null
   return targetDialog === formDialog;
 }
 
+function isImeEvent(event: KeyboardEvent<HTMLFormElement>): boolean {
+  return Boolean(event.nativeEvent.isComposing || event.keyCode === 229 || event.nativeEvent.keyCode === 229);
+}
+
 export function handlePostingKeyDownCapture(event: KeyboardEvent<HTMLFormElement>): void {
-  if (event.key !== 'Enter' || event.nativeEvent.isComposing || !(event.ctrlKey || event.metaKey)) {
+  if (event.key !== 'Enter' || isImeEvent(event) || !(event.ctrlKey || event.metaKey)) {
     return;
   }
 
@@ -71,7 +75,7 @@ export function handlePostingKeyDownCapture(event: KeyboardEvent<HTMLFormElement
 }
 
 export function handlePostingKeyDown(event: KeyboardEvent<HTMLFormElement>): void {
-  if (event.key !== 'Enter' || event.nativeEvent.isComposing) {
+  if (event.key !== 'Enter' || isImeEvent(event)) {
     return;
   }
 

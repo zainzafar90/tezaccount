@@ -80,6 +80,31 @@ describe('resolvePosSearchHit & offline guards', () => {
     expect(offlineUnknown.failed).toBe(true);
   });
 
+  it('rejects ambiguous cross-field barcode/code collisions and excludes archived products from offline cache', async () => {
+    const prodA = makeProduct('pa', 'AAA', 'Product A', { barcode: 'XYZ' });
+    const prodB = makeProduct('pb', 'XYZ', 'Product B', { barcode: '999' });
+    const collision = await resolvePosSearchHit([prodA, prodB], 'XYZ', 'XYZ', [], 0, false);
+
+    expect(collision.product).toBeNull();
+    expect(collision.failed).toBe(true);
+
+    const explicitPick = await resolvePosSearchHit([prodA, prodB], 'XYZ', 'XYZ', [], 1, false, { preferPickIndex: true });
+
+    expect(explicitPick.product?.id).toBe('pb');
+
+    const archived = makeProduct('arch', 'OLD-1', 'Archived Part', { status: 'archived', stockOnHand: 5 });
+    const cached = searchCachedProducts([[archived]], 'OLD-1', 16);
+
+    expect(cached).toHaveLength(0);
+
+    const offlineArchived = await resolvePosSearchHit([], 'OLD-1', '', [], 0, true, {
+      isOffline: true, cachedLists: [[archived]],
+    });
+
+    expect(offlineArchived.product).toBeNull();
+    expect(offlineArchived.failed).toBe(true);
+  });
+
   it('blocks frozen underpaid and zero-total submissions before offline enqueue', () => {
     const basePayload = {
       saleDate: '2026-12-13',

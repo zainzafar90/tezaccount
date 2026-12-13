@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { BookOpen, ShieldAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatMinor, minorStringToBigInt } from '@tezaccount/shared';
 import { useLocale } from '../../app/locale-context';
 import type { NavigateFn } from '../../app/nav-items';
+import { useUrlParam } from '../../app/url-state';
 import { useDebouncedValue } from '../../app/use-debounced-value';
 import { ActionMenu, type ActionMenuItem } from '../../components/ui/action-menu';
 import { Badge } from '../../components/ui/badge';
@@ -15,7 +16,7 @@ import { QueryErrorState } from '../../components/ui/query-error-state';
 import { StatusBadge } from '../../components/ui/status-badge';
 import { TableContainer } from '../../components/ui/table-container';
 import { useSmartSettings } from '../settings/smart-settings.queries';
-import { CLAIM_RESOLUTION_KEYS, CLAIM_RMA_STATUS_BADGE, useWarrantyClaims, type ClaimStatusFilter } from './sales-claims.api';
+import { CLAIM_RESOLUTION_KEYS, CLAIM_RMA_STATUS_BADGE, parseClaimStatusFilter, useWarrantyClaims, type ClaimStatusFilter } from './sales-claims.api';
 
 export interface SalesClaimsTableProps {
   highlightClaimNumber?: string | null;
@@ -28,20 +29,24 @@ const PAGE_SIZE = 50;
 export function SalesClaimsTable({ highlightClaimNumber, onClearHighlight, onNavigate }: SalesClaimsTableProps) {
   const { currencyPrefix } = useLocale();
   const { t } = useTranslation(['sales', 'common', 'warranty']);
-  const [search, setSearch] = useState(() => highlightClaimNumber ?? '');
-  const [status, setStatus] = useState<ClaimStatusFilter>('all');
-  const [page, setPage] = useState(0);
+  const [urlSearch, setUrlSearch] = useUrlParam('cq', '');
+  const [urlStatus, setUrlStatus] = useUrlParam('cstatus', 'all');
+  const [urlPage, setUrlPage] = useUrlParam('cpage', '0');
+  const search = urlSearch || (highlightClaimNumber ?? '');
+  const status = parseClaimStatusFilter(urlStatus);
+  const page = Math.max(0, Number.parseInt(urlPage, 10) || 0);
+  const setPage = (next: number) => setUrlPage(next > 0 ? String(next) : '0');
   const debouncedQ = useDebouncedValue(search, 160);
   const smartQuery = useSmartSettings();
   const warrantyEnabled = smartQuery.data?.modules.warranty !== false;
 
   useEffect(() => {
     if (highlightClaimNumber) {
-      setSearch(highlightClaimNumber);
-      setStatus('all');
-      setPage(0);
+      setUrlSearch(highlightClaimNumber);
+      setUrlStatus('all');
+      setUrlPage('0');
     }
-  }, [highlightClaimNumber]);
+  }, [highlightClaimNumber, setUrlPage, setUrlSearch, setUrlStatus]);
 
   const exactDeepLink = Boolean(highlightClaimNumber && search.trim() === highlightClaimNumber);
   const claimsQuery = useWarrantyClaims({
@@ -62,9 +67,9 @@ export function SalesClaimsTable({ highlightClaimNumber, onClearHighlight, onNav
     const maxPage = Math.max(0, Math.ceil(claimsQuery.data.totalClaims / PAGE_SIZE) - 1);
 
     if (page > maxPage) {
-      setPage(maxPage);
+      setUrlPage(maxPage > 0 ? String(maxPage) : '0');
     }
-  }, [claimsQuery.data, isStaleQuery, page]);
+  }, [claimsQuery.data, isStaleQuery, page, setUrlPage]);
 
   const rmaLabels: Record<string, string> = {
     open_with_supplier: t('warranty:rma.status.openWithSupplier'), unrecoverable: t('warranty:rma.status.unrecoverable'),
@@ -86,8 +91,8 @@ export function SalesClaimsTable({ highlightClaimNumber, onClearHighlight, onNav
             <Button
               key={tab} size="xs" variant={status === tab ? 'dark' : 'outline'}
               onClick={() => {
-                setStatus(tab);
-                setPage(0);
+                setUrlStatus(tab);
+                setUrlPage('0');
               }}
             >
               {tabLabels[tab]}
@@ -101,8 +106,8 @@ export function SalesClaimsTable({ highlightClaimNumber, onClearHighlight, onNav
               onClearHighlight?.();
             }
 
-            setSearch(v);
-            setPage(0);
+            setUrlSearch(v);
+            setUrlPage('0');
           }}
         />
       </div>

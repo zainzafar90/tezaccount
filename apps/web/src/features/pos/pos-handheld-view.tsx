@@ -44,7 +44,8 @@ export function PosHandheldView(props: PosHandheldViewProps) {
   );
   const isCurrent = isSearching && debouncedTerm === parsed.term && !resultsQuery.isPlaceholderData
     && (resultsQuery.data?.query.trim().toLowerCase() ?? '') === parsed.term.trim().toLowerCase();
-  const items = isOffline ? cachedMatches(parsed.term) : liveMatches();
+  const offlineItems = isSearching ? cachedMatches(parsed.term) : [];
+  const items = isOffline ? offlineItems : liveMatches();
 
   function liveMatches(): SearchProductHit[] {
     return isCurrent ? (resultsQuery.data?.items ?? []) : [];
@@ -70,16 +71,17 @@ export function PosHandheldView(props: PosHandheldViewProps) {
   }
 
   async function submitSearch() {
-    const epoch = saleEpoch;
     const term = parsed.term;
+
+    if (!term) {
+      return;
+    }
+
+    const epoch = saleEpoch;
     const qty = parsed.qty;
     const ready = isOffline || isCurrent;
-    const needsAsync = Boolean(term && !ready);
+    const needsAsync = !ready;
     const pending = pendingSearch?.begin();
-
-    if (needsAsync) {
-      setSearch('');
-    }
 
     try {
       const fresh = needsAsync
@@ -93,7 +95,7 @@ export function PosHandheldView(props: PosHandheldViewProps) {
       const hit = pickHandheldHit(fresh?.items ?? items, term);
 
       if (hit) {
-        pick(hit, qty, epoch, !needsAsync);
+        pick(hit, qty, epoch, true);
       } else {
         searchInputRef.current?.blur();
       }

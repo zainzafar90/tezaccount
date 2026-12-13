@@ -40,6 +40,8 @@ export interface ColumnSetting {
 
 export type ColumnSettings = Record<string, ColumnSetting>;
 
+const LEGACY_MIN_COLUMN_WIDTH = 96;
+
 export const MIN_COLUMN_WIDTH = 148;
 export const MAX_COLUMN_WIDTH = 800;
 export const MAX_VIEW_NAME = 60;
@@ -85,10 +87,12 @@ export function readColumns(raw: unknown): ColumnSettings {
 
     const { label, width, hidden } = item;
 
+    const validWidth = typeof width === 'number' && Number.isInteger(width) && width >= LEGACY_MIN_COLUMN_WIDTH && width <= MAX_COLUMN_WIDTH;
+
     settings[key] = {
       hidden: hidden === true,
       label: typeof label === 'string' ? label.trim().slice(0, MAX_VIEW_NAME) : undefined,
-      width: typeof width === 'number' && Number.isInteger(width) && width >= MIN_COLUMN_WIDTH && width <= MAX_COLUMN_WIDTH ? width : undefined,
+      width: validWidth ? Math.max(width, MIN_COLUMN_WIDTH) : undefined,
     };
   }
 

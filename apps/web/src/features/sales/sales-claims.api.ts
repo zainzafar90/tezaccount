@@ -4,6 +4,10 @@ import { queryKeys } from '../../app/query-keys';
 
 export type ClaimStatusFilter = 'all' | 'open' | 'settled' | 'rejected';
 
+export function parseClaimStatusFilter(raw: string): ClaimStatusFilter {
+  return raw === 'open' || raw === 'settled' || raw === 'rejected' ? raw : 'all';
+}
+
 export const CLAIM_RESOLUTION_KEYS: Record<string, 'quickReturn.resolutions.invoice_credit' | 'quickReturn.resolutions.direct_swap' | 'quickReturn.resolutions.partial_allowance'> = {
   invoice_credit: 'quickReturn.resolutions.invoice_credit',
   direct_swap: 'quickReturn.resolutions.direct_swap',

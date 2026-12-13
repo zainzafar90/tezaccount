@@ -36,10 +36,11 @@ describe('Browser view preferences', () => {
   it('bounds column widths, trims labels and ignores malformed overrides', () => {
     const settings = readColumns({
       customer: { width: 245, label: '  Client ', hidden: true }, date: { hidden: 'yes', width: -1 },
-      total: { width: 2000 }, status: [], extra: null,
+      legacy: { width: 120 }, total: { width: 2000 }, status: [], extra: null,
     });
 
     expect(settings.customer).toEqual({ label: 'Client', width: 245, hidden: true });
+    expect(settings.legacy?.width).toBe(148);
     expect(settings.date?.hidden).toBe(false);
     expect(settings.date?.width).toBeUndefined();
     expect(settings.total?.width).toBeUndefined();

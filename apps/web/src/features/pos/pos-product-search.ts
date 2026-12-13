@@ -7,13 +7,7 @@ export interface PosSearchHit {
   failed?: false;
 }
 
-export interface PosSearchMiss {
-  product: null;
-  matchedTerm: false;
-  failed: boolean;
-}
-
-export type PosSearchResult = PosSearchHit | PosSearchMiss;
+export type PosSearchResult = PosSearchHit | { product: null; matchedTerm: false; failed: boolean };
 
 export interface ResolvePosSearchOptions {
   preferPickIndex?: boolean;
@@ -21,46 +15,85 @@ export interface ResolvePosSearchOptions {
   cachedLists?: SearchProductHit[][];
 }
 
+type ExactMatchLookup = { status: 'none' } | { status: 'unique'; product: SearchProductHit } | { status: 'ambiguous' };
+
 export function cachedPosProductLists(qc: QueryClient): SearchProductHit[][] {
-  return qc
-    .getQueriesData<MastersSearchResponse<SearchProductHit>>({ queryKey: ['masters-search', 'products'] })
-    .map(([, page]) => page?.items ?? []);
+  return qc.getQueriesData<MastersSearchResponse<SearchProductHit>>({ queryKey: ['masters-search', 'products'] }).map(([, page]) => page?.items ?? []);
+}
+
+export function isPosSellableProduct(p: SearchProductHit): boolean {
+  return p.status === 'active' && (p.productType === 'service' || p.stockOnHand > 0);
 }
 
 export function isExactProductCode(p: SearchProductHit, needle: string): boolean {
-  return (
-    p.code.toLowerCase() === needle
-    || (p.sku ?? '').toLowerCase() === needle
-    || (p.barcode ?? '').toLowerCase() === needle
-  );
+  return p.code.toLowerCase() === needle || (p.sku ?? '').toLowerCase() === needle || (p.barcode ?? '').toLowerCase() === needle;
 }
 
-export function findExactBarcodeHit(items: SearchProductHit[], term: string): SearchProductHit | undefined {
+export function resolveExactProductMatch(items: SearchProductHit[], term: string): ExactMatchLookup {
   const needle = term.trim().toLowerCase();
 
   if (!needle) {
-    return undefined;
+    return { status: 'none' };
   }
 
-  return items.find((p) => isExactProductCode(p, needle));
+  const matchedById = new Map<string, SearchProductHit>();
+
+  for (const prod of items) {
+    if (isExactProductCode(prod, needle)) {
+      matchedById.set(prod.id, prod);
+    }
+  }
+
+  if (matchedById.size === 0) {
+    return { status: 'none' };
+  }
+
+  if (matchedById.size > 1) {
+    return { status: 'ambiguous' };
+  }
+
+  const [only] = matchedById.values();
+
+  return only ? { status: 'unique', product: only } : { status: 'none' };
 }
 
-function findCachedExactHit(
-  lists: SearchProductHit[][] | undefined,
-  term: string,
-  categoryIds: string[]
-): SearchProductHit | undefined {
+export function findExactBarcodeHit(items: SearchProductHit[], term: string): SearchProductHit | undefined {
+  const res = resolveExactProductMatch(items, term);
+
+  return res.status === 'unique' ? res.product : undefined;
+}
+
+function collectEligibleCached(lists: SearchProductHit[][] | undefined, categoryIds: string[]): SearchProductHit[] {
   if (!lists || lists.length === 0) {
-    return undefined;
+    return [];
   }
 
   const allowed = categoryIds.length > 0 ? new Set(categoryIds) : null;
-  const sellable = lists.flat().filter((p) => (
-    (p.productType === 'service' || p.stockOnHand > 0)
-    && (!allowed || (p.categoryId !== null && p.categoryId !== undefined && allowed.has(p.categoryId)))
-  ));
+  const seen = new Set<string>();
+  const out: SearchProductHit[] = [];
 
-  return findExactBarcodeHit(sellable, term);
+  for (const prod of lists.flat()) {
+    if (seen.has(prod.id) || !isPosSellableProduct(prod)) {
+      continue;
+    }
+
+    if (allowed && (!prod.categoryId || !allowed.has(prod.categoryId))) {
+      continue;
+    }
+
+    seen.add(prod.id);
+    out.push(prod);
+  }
+
+  return out;
+}
+
+export function exactMatchToResult(lookup: ExactMatchLookup): PosSearchResult | null {
+  if (lookup.status === 'unique') {
+    return { product: lookup.product, matchedTerm: true };
+  }
+
+  return lookup.status === 'ambiguous' ? { product: null, matchedTerm: false, failed: true } : null;
 }
 
 /* Scanners submit before the debounced query settles */
@@ -84,28 +117,25 @@ export async function resolvePosSearchHit(
   }
 
   if (isOffline && term) {
-    const cachedHit = findCachedExactHit(cachedLists, term, categoryIds) ?? (!isStale ? findExactBarcodeHit(items, term) : undefined);
+    const pool = [...collectEligibleCached(cachedLists, categoryIds), ...(!isStale ? items.filter(isPosSellableProduct) : [])];
+    const exactRes = exactMatchToResult(resolveExactProductMatch(pool, term));
 
-    if (cachedHit) {
-      return { product: cachedHit, matchedTerm: true };
+    if (exactRes) {
+      return exactRes;
     }
 
-    if (!isStale && items.length > 0) {
-      const picked = items[Math.min(pickIndex, items.length - 1)];
+    const picked = !isStale && items.length > 0 ? items[Math.min(pickIndex, items.length - 1)] : undefined;
 
-      if (picked) {
-        return { product: picked, matchedTerm: false };
-      }
-    }
-
-    return { product: null, matchedTerm: false, failed: true };
+    return picked && isPosSellableProduct(picked)
+      ? { product: picked, matchedTerm: false }
+      : { product: null, matchedTerm: false, failed: true };
   }
 
   if (!isStale) {
-    const exactLocal = findExactBarcodeHit(items, term);
+    const exactLocal = exactMatchToResult(resolveExactProductMatch(items, term));
 
     if (exactLocal) {
-      return { product: exactLocal, matchedTerm: true };
+      return exactLocal;
     }
   }
 
@@ -113,23 +143,22 @@ export async function resolvePosSearchHit(
     const fresh = await fetchMastersSearch<SearchProductHit>('products', term, 16, 0, { posSellable: true, categoryIds }).catch(() => null);
 
     if (fresh) {
-      const exactFresh = findExactBarcodeHit(fresh.items, term);
+      const exactFresh = exactMatchToResult(resolveExactProductMatch(fresh.items, term));
 
       if (exactFresh) {
-        return { product: exactFresh, matchedTerm: true };
+        return exactFresh;
       }
 
-      if (fresh.items.length === 1 && fresh.items[0]) {
-        return { product: fresh.items[0], matchedTerm: false };
-      }
-
-      return { product: null, matchedTerm: false, failed: true };
+      return fresh.items.length === 1 && fresh.items[0]
+        ? { product: fresh.items[0], matchedTerm: false }
+        : { product: null, matchedTerm: false, failed: true };
     }
 
-    const fallback = findCachedExactHit(cachedLists, term, categoryIds) ?? (!isStale ? findExactBarcodeHit(items, term) : undefined);
+    const fallbackPool = [...collectEligibleCached(cachedLists, categoryIds), ...(!isStale ? items.filter(isPosSellableProduct) : [])];
+    const fallback = resolveExactProductMatch(fallbackPool, term);
 
-    return fallback
-      ? { product: fallback, matchedTerm: true }
+    return fallback.status === 'unique'
+      ? { product: fallback.product, matchedTerm: true }
       : { product: null, matchedTerm: false, failed: true };
   }
 
@@ -146,10 +175,14 @@ export async function resolvePosSearchHit(
 
 /* Typed names need a tap; only exact or single hits auto-add */
 export function pickHandheldHit(items: SearchProductHit[], term: string): SearchProductHit | undefined {
-  const exact = findExactBarcodeHit(items, term);
+  const exact = resolveExactProductMatch(items, term);
 
-  if (exact) {
-    return exact;
+  if (exact.status === 'unique') {
+    return exact.product;
+  }
+
+  if (exact.status === 'ambiguous') {
+    return undefined;
   }
 
   return items.length === 1 ? items[0] : undefined;
@@ -162,37 +195,21 @@ export function searchCachedProducts(
   categoryIds: string[] = []
 ): SearchProductHit[] {
   const needle = term.trim().toLowerCase();
-  const allowed = categoryIds.length > 0 ? new Set(categoryIds) : null;
+  const eligible = collectEligibleCached(lists, categoryIds);
+
+  if (!needle) {
+    return eligible.slice(0, limit);
+  }
+
   const exact: SearchProductHit[] = [];
   const partial: SearchProductHit[] = [];
-  const seen = new Set<string>();
 
-  for (const prod of lists.flat()) {
-    if (seen.has(prod.id)) {
-      continue;
-    }
-
-    if (prod.productType !== 'service' && prod.stockOnHand <= 0) {
-      continue;
-    }
-
-    if (allowed && (!prod.categoryId || !allowed.has(prod.categoryId))) {
-      continue;
-    }
-
-    if (!needle) {
-      seen.add(prod.id);
-      partial.push(prod);
-      continue;
-    }
-
+  for (const prod of eligible) {
     const haystack = `${prod.name} ${prod.code} ${prod.sku ?? ''} ${prod.barcode ?? ''}`.toLowerCase();
 
     if (isExactProductCode(prod, needle)) {
-      seen.add(prod.id);
       exact.push(prod);
     } else if (haystack.includes(needle)) {
-      seen.add(prod.id);
       partial.push(prod);
     }
   }

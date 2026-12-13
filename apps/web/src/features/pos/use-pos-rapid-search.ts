@@ -9,6 +9,7 @@ import { cachedPosProductLists, searchCachedProducts } from './pos-product-searc
 import { runPendingPosScan, type PendingSearchHandle } from './use-pos-pending-search';
 
 const RAPID_PAGE_SIZE = 16;
+const canMoveFocus = (el: HTMLInputElement | null) => typeof document === 'undefined' || !document.activeElement || document.activeElement === document.body || document.activeElement === el;
 
 export interface UsePosRapidSearchParams {
   searchInputRef: RefObject<HTMLInputElement | null>;
@@ -89,7 +90,7 @@ export function usePosRapidSearch(params: UsePosRapidSearchParams) {
 
     if (!focusQty || qty > 1) {
       globalThis.requestAnimationFrame(() => {
-        if (inputGenRef.current === expectedGen && !searchRef.current) {
+        if (inputGenRef.current === expectedGen && !searchRef.current && canMoveFocus(searchInputRef.current)) {
           searchInputRef.current?.focus();
         }
       });
@@ -100,7 +101,7 @@ export function usePosRapidSearch(params: UsePosRapidSearchParams) {
     setLastFocusedId(prod.id);
     setDropdownOpen(false);
     globalThis.requestAnimationFrame(() => {
-      if (inputGenRef.current !== expectedGen || searchRef.current) {
+      if (inputGenRef.current !== expectedGen || searchRef.current || !canMoveFocus(searchInputRef.current)) {
         return;
       }
 
@@ -187,7 +188,7 @@ export function usePosRapidSearch(params: UsePosRapidSearchParams) {
       return;
     }
 
-    if (!search && (event.key === '+' || event.key === '=' || event.key === '-')) {
+    if (!search && !event.ctrlKey && !event.metaKey && !event.altKey && (event.key === '+' || event.key === '=' || event.key === '-')) {
       event.preventDefault();
       onAdjustLastQty?.(event.key === '-' ? -1 : 1);
 

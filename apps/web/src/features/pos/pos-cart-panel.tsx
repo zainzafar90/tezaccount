@@ -103,7 +103,7 @@ export function PosCartPanel(props: PosCartPanelProps) {
   function renderPaymentSection(onSubmitShortcut: () => void) {
     return (
       <PosPaymentSection
-        draft={draft} activeBankCode={activeBankCode} bankAccounts={bankAccounts} cartTotal={cartTotal}
+        draft={draft} activeBankCode={activeBankCode} bankAccounts={bankAccounts} cartTotal={cartTotal} quoteTotalMinor={props.quoteTotalMinor}
         allowPosCreditSales={allowPosCreditSales} isNamedCustomer={isNamedCustomer} isOffline={isOffline}
         openBalance={openBalance} creditLimit={creditLimit} blockZeroCreditLimit={blockZeroCreditLimit}
         overrideCreditLimit={overrideCreditLimit} currencyPrefix={currencyPrefix} tenderInputRef={tenderInputRef}

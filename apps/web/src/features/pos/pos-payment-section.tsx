@@ -1,5 +1,6 @@
 import type { RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
+import { minorStringToBigInt, minorToNumber, toMinor } from '@tezaccount/shared';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { Badge } from '../../components/ui/badge';
 import { Input } from '../../components/ui/input';
@@ -7,7 +8,7 @@ import { Money } from '../../components/ui/money';
 import { Select } from '../../components/ui/select';
 import { CreditLimitBanner } from '../sales/invoice-header-card';
 import type { PosCheckoutDraft } from './pos-cart-storage';
-import { isInvalidPosTender, parsePosTendered } from './pos-checkout-payload';
+import { isInvalidPosTender } from './pos-checkout-payload';
 
 export interface PosCustomerCreditBadgeProps {
   openBalance?: number;
@@ -44,6 +45,7 @@ export interface PosPaymentSectionProps {
   activeBankCode: string;
   bankAccounts: Array<{ code: string; name: string }>;
   cartTotal: number;
+  quoteTotalMinor?: string;
   allowPosCreditSales?: boolean;
   isNamedCustomer: boolean;
   isOffline: boolean;
@@ -63,6 +65,7 @@ export function PosPaymentSection({
   activeBankCode,
   bankAccounts,
   cartTotal,
+  quoteTotalMinor,
   allowPosCreditSales = true,
   isNamedCustomer,
   isOffline,
@@ -77,17 +80,22 @@ export function PosPaymentSection({
   onOverrideCreditLimitChange,
 }: PosPaymentSectionProps) {
   const { t } = useTranslation('pos');
-  const paidNow = parsePosTendered(draft.tendered);
   const invalidTender = isInvalidPosTender(draft.tendered);
+  const trimmedTender = draft.tendered.trim();
+  const totalMinor = quoteTotalMinor !== undefined ? minorStringToBigInt(quoteTotalMinor) : toMinor(cartTotal);
+  const paidNowMinor = !invalidTender && trimmedTender ? toMinor(trimmedTender) : 0n;
   const isCredit = draft.saleType === 'credit';
-  const onCreditAmount = Math.max(0, cartTotal - paidNow);
-  const fullPaidOnCredit = isCredit && !invalidTender && cartTotal > 0 && paidNow >= cartTotal;
-  const hasPartialDeposit = isCredit && isNamedCustomer && !invalidTender && paidNow > 0 && !fullPaidOnCredit;
-  const projectedExposure = (openBalance ?? 0) + onCreditAmount;
-  const creditOverPositiveLimit = creditLimit > 0 && projectedExposure > creditLimit;
-  const creditBlockedAtZero = creditLimit <= 0 && blockZeroCreditLimit && projectedExposure > 0;
+  const onCreditMinor = totalMinor > paidNowMinor ? totalMinor - paidNowMinor : 0n;
+  const onCreditAmount = minorToNumber(onCreditMinor);
+  const fullPaidOnCredit = isCredit && !invalidTender && totalMinor > 0n && paidNowMinor >= totalMinor;
+  const hasPartialDeposit = isCredit && isNamedCustomer && !invalidTender && paidNowMinor > 0n && !fullPaidOnCredit;
+  const projectedExposureMinor = toMinor(openBalance ?? 0) + onCreditMinor;
+  const creditLimitMinor = toMinor(creditLimit);
+  const projectedExposure = minorToNumber(projectedExposureMinor);
+  const creditOverPositiveLimit = creditLimitMinor > 0n && projectedExposureMinor > creditLimitMinor;
+  const creditBlockedAtZero = creditLimitMinor <= 0n && blockZeroCreditLimit && projectedExposureMinor > 0n;
   const creditLimitExceeded =
-    isCredit && isNamedCustomer && !invalidTender && !fullPaidOnCredit && onCreditAmount > 0 && (creditOverPositiveLimit || creditBlockedAtZero);
+    isCredit && isNamedCustomer && !invalidTender && !fullPaidOnCredit && onCreditMinor > 0n && (creditOverPositiveLimit || creditBlockedAtZero);
 
   const baseModes = [
     { value: 'cash', label: t('cart.payment.cash') },

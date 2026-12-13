@@ -146,7 +146,7 @@ export function PosCatalogPanel({
       return;
     }
 
-    if (!search && (event.key === '+' || event.key === '=' || event.key === '-')) {
+    if (!search && !event.ctrlKey && !event.metaKey && !event.altKey && (event.key === '+' || event.key === '=' || event.key === '-')) {
       event.preventDefault();
       onAdjustLastQty?.(event.key === '-' ? -1 : 1);
 
