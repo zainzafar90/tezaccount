@@ -204,7 +204,7 @@ export function PosRapidEntryRow({
           </div>
         )}
       </td>
-      <td className="font-mono-num px-3 py-2 text-end text-[13px] font-medium text-[var(--ui-fg-base)]" dir="ltr">{formatMinor(lineTotalMinorBigInt, currencyPrefix)}</td>
+      <td className="font-mono-num whitespace-nowrap px-3 py-2 text-end text-[13px] font-medium text-[var(--ui-fg-base)]" dir="ltr">{formatMinor(lineTotalMinorBigInt, currencyPrefix)}</td>
       <td className="px-2 py-1.5 text-center">
         <button
           type="button" tabIndex={-1} disabled={locked} aria-label={t('cart.removeItem')} data-pos-line-control="remove"

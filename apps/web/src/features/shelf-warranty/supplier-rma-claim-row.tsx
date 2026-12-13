@@ -2,6 +2,7 @@ import { forwardRef, useState } from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { ParseKeys } from 'i18next';
+import { todayPktIsoDate } from '../../app/format-date';
 import { AsyncEntityCombobox } from '../../components/ui/async-entity-combobox';
 import { Badge, StatusDot, type BadgeColor } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
@@ -15,7 +16,7 @@ import type { ShelfWarrantyClaimItem } from './shelf-warranty.types';
 
 export interface SupplierRmaClaimRowProps {
   claim: ShelfWarrantyClaimItem;
-  today: string;
+  today?: string;
   highlighted: boolean;
   isSettling: boolean;
   onSettleRma: (payload: SettleRmaPayload) => void;
@@ -47,7 +48,14 @@ export const SupplierRmaClaimRow = forwardRef<HTMLDivElement, SupplierRmaClaimRo
   const [notes, setNotes] = useState('');
   const [supplierId, setSupplierId] = useState('');
   const status = RMA_STATUS[claim.supplierRmaStatus];
-  const settlement = { claimId: claim.id, settledDate: today, supplierId: supplierId || undefined, notes: notes.trim() || undefined };
+  const settle = (outcome: SettleRmaPayload['outcome'], replacementSerial?: string) => onSettleRma({
+    claimId: claim.id,
+    settledDate: today ?? todayPktIsoDate(),
+    supplierId: supplierId || undefined,
+    notes: notes.trim() || undefined,
+    outcome,
+    replacementSerial,
+  });
   const hasSupplier = Boolean(claim.supplierId || supplierId);
   const isOpen = claim.supplierRmaStatus === 'open_with_supplier';
   const isClosed = !isOpen && !['needs_review', 'customer_logged'].includes(claim.supplierRmaStatus);
@@ -116,7 +124,7 @@ export const SupplierRmaClaimRow = forwardRef<HTMLDivElement, SupplierRmaClaimRo
             variant="primary"
             size="sm"
             disabled={isSettling || Boolean(claim.serialNumber && !serial.trim())}
-            onClick={() => onSettleRma({ ...settlement, outcome: 'supplier_replacement', replacementSerial: serial.trim() || undefined })}
+            onClick={() => settle('supplier_replacement', serial.trim() || undefined)}
           >
             {t('rma.replaced')}
           </Button>
@@ -125,11 +133,11 @@ export const SupplierRmaClaimRow = forwardRef<HTMLDivElement, SupplierRmaClaimRo
             size="sm"
             disabled={isSettling || !hasSupplier}
             title={!hasSupplier ? t('rma.pickSupplierFirst') : undefined}
-            onClick={() => onSettleRma({ ...settlement, outcome: 'supplier_credit' })}
+            onClick={() => settle('supplier_credit')}
           >
             {t('rma.creditNote')}
           </Button>
-          <Button variant="dangerOutline" size="sm" disabled={isSettling} onClick={() => onSettleRma({ ...settlement, outcome: 'written_off' })}>
+          <Button variant="dangerOutline" size="sm" disabled={isSettling} onClick={() => settle('written_off')}>
             {t('rma.writeOff')}
           </Button>
         </div>

@@ -90,18 +90,22 @@ export function PosCartCustomer({
       </div>
 
       {priceLists.length > 0 && (
-        <div className="flex flex-wrap items-end gap-2">
-          <div className="min-w-0 flex-1">
-            <Select
-              label={t('cart.priceTier')}
-              value={draft.priceListId}
-              options={priceTierOptions}
-              onChange={(val) => onPatchDraft({ priceListId: val })}
-            />
+        <div className="flex flex-col gap-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <label htmlFor="pos-price-tier-select" className="block text-sm font-medium text-ui-fg-base">
+              {t('cart.priceTier')}
+            </label>
+            {!draft.priceListId && activePriceListName && (
+              <Badge color="emerald">{activePriceListName}</Badge>
+            )}
           </div>
-          {activePriceListName && (
-            <Badge color="emerald">{activePriceListName}</Badge>
-          )}
+          <Select
+            id="pos-price-tier-select"
+            ariaLabel={t('cart.priceTier')}
+            value={draft.priceListId}
+            options={priceTierOptions}
+            onChange={(val) => onPatchDraft({ priceListId: val })}
+          />
         </div>
       )}
     </div>

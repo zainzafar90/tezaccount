@@ -49,7 +49,7 @@ export function PosRapidEntryPanel(props: PosRapidEntryPanelProps) {
     <section data-pos-rapid-panel="true" className="ui-card flex min-h-0 min-w-0 flex-col overflow-hidden">
       <div className="min-h-0 flex-1 overflow-auto overscroll-contain">
         <table className="w-full min-w-[500px] table-fixed border-collapse text-start">
-          <colgroup><col className="w-8" /><col /><col className="w-16" /><col className="w-24" /><col className="w-24" /><col className="w-8" /></colgroup>
+          <colgroup><col className="w-8" /><col /><col className="w-16" /><col className="w-24" /><col className="w-32" /><col className="w-8" /></colgroup>
           <thead className="sticky top-0 z-10 border-b border-[var(--ui-border-base)] bg-[var(--ui-bg-subtle)] text-xs font-medium text-[var(--ui-fg-subtle)]">
             <tr>
               <th className="px-2.5 py-2 text-start">#</th><th className="px-2 py-2 text-start">{t('rapid.product')}</th>

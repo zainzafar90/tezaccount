@@ -103,6 +103,28 @@ describe('POS credit UI and receipt preview', () => {
     expect(html).toContain('>Credit<');
   });
 
+  it('only shows the active price-tier badge when Price Tier is on Auto', () => {
+    const renderWithTier = (priceListId: string) =>
+      renderToStaticMarkup(
+        <QueryClientProvider client={new QueryClient()}>
+          <LocaleProvider>
+            <PosCartPanel
+              layout="workstation" cart={[]} cartSubtotal={0} cartDiscount={0} cartTotal={0}
+              draft={{ ...EMPTY_POS_DRAFT, priceListId }} activeBankCode="110201" bankAccounts={banks}
+              priceLists={[{ id: 'pl-1', name: 'Wholesale', isDefault: false }]} activePriceListName="Wholesale"
+              isNamedCustomer={false} isOffline={false} creditLimit={0} overrideCreditLimit={false}
+              hasPendingRetry={false} pendingRetryIsCredit={false} isBusy={false}
+              onCustomerChange={noop} onPatchDraft={noop} onOverrideCreditLimitChange={noop}
+              onChangeQty={noop} onRemoveItem={noop} onCartEmptied={noop} onCheckout={noop}
+            />
+          </LocaleProvider>
+        </QueryClientProvider>
+      );
+
+    expect(renderWithTier('').match(/Wholesale/g)).toHaveLength(1);
+    expect(renderWithTier('pl-1').match(/Wholesale/g)).toHaveLength(1);
+  });
+
   it('shows adding-to-account summary and hides Received Via when paid-now is empty on credit', () => {
     const html = renderPayment({ draft: { saleType: 'credit', tendered: '' } });
 

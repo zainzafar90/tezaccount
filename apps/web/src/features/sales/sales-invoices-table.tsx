@@ -96,10 +96,11 @@ export function SalesInvoicesTable({
       <TableBody>
         {rows.length === 0 && <TableEmptyRow colSpan={columns.span}>{emptyLabel}</TableEmptyRow>}
         {rows.map((inv) => {
-          const displayStatus = inv.status !== 'voided' && inv.balanceDue <= 0 ? 'settled' : inv.status;
+          const isVoided = inv.status === 'voided';
+          const displayStatus = !isVoided && inv.balanceDue <= 0 ? 'settled' : inv.status;
 
           return (
-            <TableRow key={inv.id} className={cn(inv.status === 'voided' && 'opacity-55')}>
+            <TableRow key={inv.id} data-voided={isVoided ? 'true' : undefined} className={cn(isVoided && 'opacity-65 [&_td:not(:last-child)]:line-through')}>
               <TableCell hidden={columns.hidden('date')}><DocumentCell inv={inv} /></TableCell>
               <TableCell hidden={columns.hidden('customer')}><CustomerCell inv={inv} /></TableCell>
               <TableCell hidden={columns.hidden('total')} isNumeric><Money amount={inv.total} prefix={currencyPrefix} className="text-ui-fg-base" /></TableCell>
@@ -116,6 +117,7 @@ export function SalesInvoicesTable({
               <SalesInvoiceRowActions
                 invoice={inv}
                 defaultTpl={defaultTpl}
+                showVoidBadge={isVoided && columns.hidden('status')}
                 onPrint={(tpl, manualStyle) => onPrint(inv.id, tpl, manualStyle)}
                 onRecordReceipt={() => onRecordReceipt(inv.customerId, inv.id)}
                 onDuplicate={() => onDuplicate(inv.id)}

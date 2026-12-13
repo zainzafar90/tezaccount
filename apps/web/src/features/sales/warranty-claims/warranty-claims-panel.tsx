@@ -19,6 +19,7 @@ const HIGHLIGHT_MS = 6000;
 const FILTER_LABELS: Record<ClaimListFilter, ParseKeys<'sales'>> = {
   open: 'warrantyClaims.filters.open',
   settled: 'warrantyClaims.filters.settled',
+  rejected: 'warrantyClaims.filters.rejected',
   all: 'warrantyClaims.filters.all',
 };
 
@@ -27,7 +28,7 @@ export function WarrantyClaimsPanel({ onNavigate }: { onNavigate: NavigateFn }) 
   const { currencyPrefix } = useLocale();
   const claims = useClaimListParams();
   const query = useClaimList(claims.params);
-  const { setHighlightId } = claims;
+  const { setHighlightId, setPage } = claims;
 
   const rows = query.data?.claims ?? [];
   const counts = query.data?.counts;
@@ -36,6 +37,18 @@ export function WarrantyClaimsPanel({ onNavigate }: { onNavigate: NavigateFn }) 
   const baseDigits = query.data?.baseDigits ?? 2;
   const highlighted = rows.some((row) => row.id === claims.highlightId || row.claimNumber === claims.highlightId);
   const statusOptions = CLAIM_LIST_FILTERS.map((value) => ({ value, label: t(FILTER_LABELS[value]), count: counts?.[value] }));
+
+  useEffect(() => {
+    if (query.isPlaceholderData || !query.data) {
+      return;
+    }
+
+    const maxPage = Math.max(0, Math.ceil(query.data.total / claims.pageSize) - 1);
+
+    if (claims.page > maxPage) {
+      setPage(maxPage);
+    }
+  }, [claims.page, claims.pageSize, query.data, query.isPlaceholderData, setPage]);
 
   useEffect(() => {
     if (!highlighted) {
@@ -68,7 +81,7 @@ export function WarrantyClaimsPanel({ onNavigate }: { onNavigate: NavigateFn }) 
           onNavigate={onNavigate}
         />
       </TableContainer>
-      <PaginationBar flush page={claims.page} pageSize={claims.pageSize} total={query.data?.total ?? 0} onPageChange={claims.setPage} />
+      <PaginationBar flush page={claims.page} pageSize={claims.pageSize} total={query.data?.total ?? 0} disabled={query.isPlaceholderData} onPageChange={claims.setPage} />
     </>
   );
 }

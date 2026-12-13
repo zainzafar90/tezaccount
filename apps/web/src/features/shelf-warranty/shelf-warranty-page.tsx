@@ -12,11 +12,7 @@ import { useSettleQuarantineLot, useSettleSupplierRma, useShelfWarranty } from '
 import { SupplierRmaQueue } from './supplier-rma-queue';
 import { apiErrorMessage } from '../../app/api-error-message';
 
-export interface ShelfWarrantyPageProps {
-  today: string;
-}
-
-export function ShelfWarrantyPage({ today }: ShelfWarrantyPageProps) {
+export function ShelfWarrantyPage() {
   const { t } = useTranslation(['warranty', 'common']);
   const claimsList = useUrlPagedList('c', 25);
   const shelfQuery = useShelfWarranty(claimsList.params);
@@ -73,7 +69,6 @@ export function ShelfWarrantyPage({ today }: ShelfWarrantyPageProps) {
 
       <QuarantineStockTable
         lots={quarantineLots}
-        today={today}
         isSettling={settleLotMutation.isPending}
         onSettleLot={(payload) =>
           settleLotMutation.mutate(payload, {
@@ -88,7 +83,6 @@ export function ShelfWarrantyPage({ today }: ShelfWarrantyPageProps) {
         total={shelfQuery.data.totalClaims}
         approvedTotal={shelfQuery.data.filteredApprovedTotal}
         list={claimsList}
-        today={today}
         isSettling={settleMutation.isPending}
         onSettleRma={(payload) =>
           settleMutation.mutate(payload, {

@@ -1,7 +1,7 @@
 import type { ClaimStatus } from '@tezaccount/shared';
 import { requestJson } from '../../../app/http-client';
 
-export const CLAIM_LIST_FILTERS = ['open', 'settled', 'all'] as const;
+export const CLAIM_LIST_FILTERS = ['open', 'settled', 'rejected', 'all'] as const;
 
 export type ClaimListFilter = (typeof CLAIM_LIST_FILTERS)[number];
 

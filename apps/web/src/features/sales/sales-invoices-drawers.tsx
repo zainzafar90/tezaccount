@@ -38,10 +38,11 @@ export interface SalesInvoicesDrawersProps {
   drawers: ReturnType<typeof useSalesInvoicesDrawers>;
   defaultTpl: PrintTemplateKind;
   currencyPrefix: string;
-  onPostedClaim: (claimId: string) => void;
+  onPostedClaim?: (claimId: string) => void;
+  onViewClaim?: (claimNumber: string) => void;
 }
 
-export function SalesInvoicesDrawers({ drawers, defaultTpl, currencyPrefix, onPostedClaim }: SalesInvoicesDrawersProps) {
+export function SalesInvoicesDrawers({ drawers, defaultTpl, currencyPrefix, onPostedClaim, onViewClaim }: SalesInvoicesDrawersProps) {
   const { print, quickReturn, offset, receipt, batchOpen, voidTarget, creditInvoiceId } = drawers;
   const offsetQuery = useSalesRegister({ customerId: offset?.customerId, docType: 'SI', statusFilter: 'open', slim: true }, Boolean(offset));
   const batchQuery = useSalesRegister(undefined, batchOpen);
@@ -64,6 +65,7 @@ export function SalesInvoicesDrawers({ drawers, defaultTpl, currencyPrefix, onPo
         onClose={() => drawers.setQuickReturn(null)}
         onPostedCredit={printCredit}
         onPostedClaim={onPostedClaim}
+        onViewClaim={onViewClaim}
       />
       <SalesCreditDrawer key={creditInvoiceId ?? 'sc-drawer'} invoiceId={creditInvoiceId} onClose={() => drawers.setCreditInvoiceId(null)} onPosted={printCredit} />
       {batchOpen && batchQuery.data && <BatchInvoiceDrawer isOpen data={batchQuery.data} onClose={() => drawers.setBatchOpen(false)} />}

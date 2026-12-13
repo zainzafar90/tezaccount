@@ -26,6 +26,8 @@ export interface NavParams {
   bankAccountId?: string;
   party?: string;
   cq?: string;
+  view?: string;
+  highlight?: string;
 }
 
 export type NavigateFn = (section: AppSection, params?: NavParams) => void;
@@ -51,6 +53,8 @@ const NAV_PARAM_KEYS: Array<keyof NavParams> = [
   'bankAccountId',
   'party',
   'cq',
+  'view',
+  'highlight',
 ];
 
 const VALID_STOCK_FILTERS = new Set<string>(['all', 'in_stock', 'low_stock', 'out_of_stock', 'oversold']);

@@ -41,9 +41,10 @@ export function SalesInvoicesPage({ onNavigate, returnsMode = false, initialActi
   const { focusClaim } = useClaimListParams();
   const { setQuickReturn } = drawers;
 
-  const canViewClaims = returnsMode && hasSessionPermission(session, 'customer_claims', 'view');
-  const view: ReturnsView = canViewClaims && rawView === 'claims' ? 'claims' : 'credits';
-  const regQuery = useSalesRegister({ ...filters.params, slim: true }, view === 'credits');
+  const canViewReturns = !returnsMode || !session || hasSessionPermission(session, 'sales_credits', 'view');
+  const canViewClaims = returnsMode && (!session || hasSessionPermission(session, 'customer_claims', 'view'));
+  const view: ReturnsView = canViewClaims && (rawView === 'claims' || !canViewReturns) ? 'claims' : 'credits';
+  const regQuery = useSalesRegister({ ...filters.params, slim: true }, canViewReturns && view === 'credits');
   const smartQuery = useSmartSettings();
   const defaultTpl = (smartQuery.data?.preferences.defaultInvoiceTemplate ?? 'mini') as PrintTemplateKind;
   const totalInvoices = regQuery.data?.totalInvoices ?? 0;
@@ -81,15 +82,15 @@ export function SalesInvoicesPage({ onNavigate, returnsMode = false, initialActi
             />
           )}
         />
-        {canViewClaims && (
+        {returnsMode && (canViewReturns || canViewClaims) && (
           <div className="px-4 sm:px-6">
             <ViewTabs<ReturnsView>
               variant="underline"
               label={t('returnsPage.viewLabel')}
               value={view}
               options={[
-                { value: 'credits', label: t('returnsPage.views.credits') },
-                { value: 'claims', label: t('returnsPage.views.claims') },
+                ...(canViewReturns ? [{ value: 'credits' as const, label: t('returnsPage.views.credits') }] : []),
+                ...(canViewClaims ? [{ value: 'claims' as const, label: t('returnsPage.views.claims') }] : []),
               ]}
               onChange={setView}
             />
@@ -109,7 +110,15 @@ export function SalesInvoicesPage({ onNavigate, returnsMode = false, initialActi
           />
         )}
       </Container>
-      <SalesInvoicesDrawers drawers={drawers} defaultTpl={defaultTpl} currencyPrefix={currencyPrefix} onPostedClaim={handlePostedClaim} />
+      <SalesInvoicesDrawers
+        drawers={drawers}
+        defaultTpl={defaultTpl}
+        currencyPrefix={currencyPrefix}
+        onPostedClaim={returnsMode ? handlePostedClaim : undefined}
+        onViewClaim={!returnsMode && (!session || hasSessionPermission(session, 'customer_claims', 'view'))
+          ? (claimNumber) => onNavigate('sales-returns', { view: 'claims', highlight: claimNumber })
+          : undefined}
+      />
     </>
   );
 }

@@ -66,10 +66,15 @@ export function PurchasePaymentsTable({
             const isForeign = Boolean(pay.currencyCode && pay.currencyCode !== 'PKR');
             const payPrefix = isForeign ? (pay.currencyCode ?? currencyPrefix) : currencyPrefix;
             const fxGl = pay.realizedFxGainLoss ?? 0;
+            const cashPrimaryText = formatDisplayCurrency(isForeign ? (pay.cashAmountTxn ?? pay.cashAmount) : pay.cashAmount, payPrefix);
+            const cashBaseText = isForeign ? formatDisplayCurrency(pay.cashAmount, currencyPrefix) : '';
+            const whtText = pay.whtAmount > 0 ? formatCurrency(pay.whtAmount, '') : '—';
+            const settledText = formatDisplayCurrency(pay.totalSettled, currencyPrefix);
+            const fxText = fxGl !== 0 ? `FX ${fxGl > 0 ? '+' : ''}${formatDisplayCurrency(fxGl, currencyPrefix)}` : '';
             const sub = pay.notes || pay.reference;
 
             return (
-              <TableRow key={pay.id} className={isVoided ? 'opacity-55' : undefined}>
+              <TableRow key={pay.id} data-voided={isVoided ? 'true' : undefined} className={isVoided ? 'opacity-65 [&_td:not(:last-child)]:line-through' : undefined}>
                 <TableCell hidden={columns.hidden('voucherNo')} className="min-w-44">
                   <div className="flex items-center gap-1.5">
                     <span className="font-mono-num font-medium text-ui-fg-base">{pay.voucherNo}</span>
@@ -84,51 +89,54 @@ export function PurchasePaymentsTable({
                 <TableCell hidden={columns.hidden('date')} className="w-28 font-mono-num whitespace-nowrap"><DateText value={pay.paymentDate} /></TableCell>
                 {!hideCost && (
                   <>
-                    <TableCell hidden={columns.hidden('cashAmount')} isNumeric className="w-36 text-ui-fg-base">
-                      <div>{formatDisplayCurrency(isForeign ? (pay.cashAmountTxn ?? pay.cashAmount) : pay.cashAmount, payPrefix)}</div>
-                      {isForeign && <div className="text-xs text-ui-fg-muted">{formatDisplayCurrency(pay.cashAmount, currencyPrefix)}</div>}
+                    <TableCell hidden={columns.hidden('cashAmount')} isNumeric title={cashBaseText ? `${cashPrimaryText} (${cashBaseText})` : cashPrimaryText} className="w-36 whitespace-normal text-ui-fg-base [overflow-wrap:anywhere]">
+                      <div title={cashPrimaryText}>{cashPrimaryText}</div>
+                      {isForeign && <div title={cashBaseText} className="text-xs text-ui-fg-muted">{cashBaseText}</div>}
                     </TableCell>
-                    <TableCell hidden={columns.hidden('wht')} isNumeric className="w-28 text-ui-fg-muted">
-                      {pay.whtAmount > 0 ? formatCurrency(pay.whtAmount, '') : '—'}
+                    <TableCell hidden={columns.hidden('wht')} isNumeric title={pay.whtAmount > 0 ? whtText : undefined} className="w-28 whitespace-normal text-ui-fg-muted [overflow-wrap:anywhere]">
+                      {whtText}
                     </TableCell>
-                    <TableCell hidden={columns.hidden('totalSettled')} isNumeric className="w-36 font-medium text-emerald-700 dark:text-emerald-400">
-                      <div>{formatDisplayCurrency(pay.totalSettled, currencyPrefix)}</div>
+                    <TableCell hidden={columns.hidden('totalSettled')} isNumeric title={fxText ? `${settledText} (${fxText})` : settledText} className="w-36 whitespace-normal font-medium text-emerald-700 dark:text-emerald-400 [overflow-wrap:anywhere]">
+                      <div title={settledText}>{settledText}</div>
                       {fxGl !== 0 && (
-                        <div className={`text-xs ${fxGl > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
-                          FX {fxGl > 0 ? '+' : ''}{formatDisplayCurrency(fxGl, currencyPrefix)}
+                        <div title={fxText} className={`text-xs ${fxGl > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                          {fxText}
                         </div>
                       )}
                     </TableCell>
                   </>
                 )}
                 <TableActionsCell>
-                  <RowActionMenu
-                    groups={[
-                      [!hideCost && {
-                        label: t('actions.paymentPdf'), icon: <FileText />, onClick: () => onOpenPdf({
-                          title: t('payments.pdfTitle', { number: pay.voucherNo }),
-                          url: `/api/purchases/payments/${encodeURIComponent(pay.id)}/pdf`,
-                          filename: pay.voucherNo,
-                          supportsThermal: true,
-                          documentType: 'VP',
-                          sharePhone: sup?.phone ?? undefined,
-                          summary: t('payments.summary', {
-                            number: pay.voucherNo,
-                            supplier: pay.supplierName,
-                            settled: formatDisplayCurrency(pay.totalSettled, currencyPrefix),
+                  <div className="inline-flex items-center justify-end gap-1.5">
+                    {isVoided && columns.hidden('voucherNo') && <StatusBadge status="voided" />}
+                    <RowActionMenu
+                      groups={[
+                        [!hideCost && {
+                          label: t('actions.paymentPdf'), icon: <FileText />, onClick: () => onOpenPdf({
+                            title: t('payments.pdfTitle', { number: pay.voucherNo }),
+                            url: `/api/purchases/payments/${encodeURIComponent(pay.id)}/pdf`,
+                            filename: pay.voucherNo,
+                            supportsThermal: true,
+                            documentType: 'VP',
+                            sharePhone: sup?.phone ?? undefined,
+                            summary: t('payments.summary', {
+                              number: pay.voucherNo,
+                              supplier: pay.supplierName,
+                              settled: formatDisplayCurrency(pay.totalSettled, currencyPrefix),
+                            }),
                           }),
-                        }),
-                      }],
-                      [canVoid && !isVoided && {
-                        label: t('common:actions.void'), icon: <Ban />, danger: true, onClick: () => onOpenVoid({
-                          title: t('payments.voidTitle', { number: pay.voucherNo }),
-                          endpoint: `/api/purchases/payments/${encodeURIComponent(pay.id)}/void`,
-                          voucherNo: pay.voucherNo,
-                          defaultDate: today,
-                        }),
-                      }],
-                    ]}
-                  />
+                        }],
+                        [canVoid && !isVoided && {
+                          label: t('common:actions.void'), icon: <Ban />, danger: true, onClick: () => onOpenVoid({
+                            title: t('payments.voidTitle', { number: pay.voucherNo }),
+                            endpoint: `/api/purchases/payments/${encodeURIComponent(pay.id)}/void`,
+                            voucherNo: pay.voucherNo,
+                            defaultDate: today,
+                          }),
+                        }],
+                      ]}
+                    />
+                  </div>
                 </TableActionsCell>
               </TableRow>
             );

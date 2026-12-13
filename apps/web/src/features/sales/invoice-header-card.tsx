@@ -79,7 +79,7 @@ export function InvoiceHeaderCard({
             {selectedCustomer.creditLimit > 0 && (
               <Badge color="sky">{t('header.limit')} <span dir="ltr">{formatDisplayCurrency(selectedCustomer.creditLimit, currencyPrefix)}</span></Badge>
             )}
-            {appliedPriceListName && <Badge color="emerald">{appliedPriceListName}</Badge>}
+            {!priceListId && appliedPriceListName && <Badge color="emerald">{appliedPriceListName}</Badge>}
           </div>
         )}
       </div>

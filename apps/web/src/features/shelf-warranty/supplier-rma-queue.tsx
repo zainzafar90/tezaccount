@@ -16,7 +16,7 @@ export interface SupplierRmaQueueProps {
   total: number;
   approvedTotal: number;
   list: UrlPagedList;
-  today: string;
+  today?: string;
   isSettling: boolean;
   onSettleRma: (payload: SettleRmaPayload) => void;
 }

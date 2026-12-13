@@ -8,7 +8,10 @@ import { StatusBadge } from '../../../components/ui/status-badge';
 import {
   Table, TableActionsCell, TableActionsHeaderCell, TableBody, TableCell, TableEmptyRow, TableHead, TableHeaderCell, TableRow,
 } from '../../../components/ui/table';
+import { hasAnySessionPermission } from '../../auth/auth.api';
+import { useSessionQuery } from '../../auth/auth.queries';
 import { claimResolutionKey } from '../../khata/claim-resolution-key';
+import { useSmartSettings } from '../../settings/smart-settings.queries';
 import type { NavigateFn } from '../../../app/nav-params';
 import { customerLedgerUrl, isPlainLeftClick } from './claim-links';
 import type { ClaimListItem } from './claims-list.api';
@@ -47,6 +50,11 @@ function CustomerLink({ customer, onNavigate }: { customer: NonNullable<ClaimLis
 export function WarrantyClaimsTable({ rows, highlightId, currencyPrefix, baseDigits = 2, emptyLabel, onNavigate }: WarrantyClaimsTableProps) {
   const { t } = useTranslation(['sales', 'common']);
   const { t: tLedger } = useTranslation('ledger');
+  const session = useSessionQuery().data;
+  const smartQuery = useSmartSettings();
+  const canViewKhata = !session || hasAnySessionPermission(session, ['sales_invoices', 'tranche_receipts', 'combined_statements']);
+  const canViewWarranty = smartQuery.data?.modules.warranty !== false
+    && (!session || hasAnySessionPermission(session, ['customer_claims', 'shelf_alerts', 'quarantine_stock', 'supplier_rma']));
   const scrollIntoView = useCallback((node: HTMLElement | null) => {
     node?.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' });
   }, []);
@@ -78,7 +86,7 @@ export function WarrantyClaimsTable({ rows, highlightId, currencyPrefix, baseDig
                 <p ref={highlighted ? scrollIntoView : undefined} className="font-mono-num font-medium text-ui-fg-base">{claim.claimNumber}</p>
                 <p className="text-xs text-ui-fg-muted"><DateText value={claim.claimDate} /></p>
               </TableCell>
-              <TableCell>{customer ? <CustomerLink customer={customer} onNavigate={onNavigate} /> : '—'}</TableCell>
+              <TableCell>{customer && canViewKhata ? <CustomerLink customer={customer} onNavigate={onNavigate} /> : (customer?.name ?? '—')}</TableCell>
               <TableCell className="font-mono-num">{claim.invoice?.number ?? '—'}</TableCell>
               <TableCell>
                 <span title={claim.product.code} className="inline-block max-w-[160px] truncate align-middle text-ui-fg-base">{claim.product.name}</span>
@@ -95,8 +103,8 @@ export function WarrantyClaimsTable({ rows, highlightId, currencyPrefix, baseDig
                 <RowActionMenu
                   groups={[
                     [
-                      customer && { label: t('warrantyClaims.actions.openLedger'), icon: <BookUser />, onClick: () => onNavigate('khata', { party: customer.id }) },
-                      claim.supplierRma.exists && { label: t('warrantyClaims.actions.viewRma'), icon: <PackageSearch />, onClick: () => onNavigate('warranty', { cq: claim.claimNumber }) },
+                      customer && canViewKhata && { label: t('warrantyClaims.actions.openLedger'), icon: <BookUser />, onClick: () => onNavigate('khata', { party: customer.id }) },
+                      claim.supplierRma.exists && canViewWarranty && { label: t('warrantyClaims.actions.viewRma'), icon: <PackageSearch />, onClick: () => onNavigate('warranty', { cq: claim.claimNumber }) },
                     ],
                   ]}
                 />

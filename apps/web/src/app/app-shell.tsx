@@ -28,7 +28,7 @@ import { useAppNavigation } from './url-state';
 import { usePaletteHotkey } from './use-palette-hotkey';
 import { useSettingsReturnMemory } from './use-settings-return-memory';
 
-const KHATA_DEPENDENT_SECTIONS = new Set<AppSection>(['khata', 'pos', 'warranty', 'accounting', 'accounting-coa']);
+const KHATA_DEPENDENT_SECTIONS = new Set<AppSection>(['khata', 'pos', 'accounting', 'accounting-coa']);
 
 export function AppShell() {
   const { activeSection, displaySection, navParams, navSeq, isNavigating, navigate, navigateToUrl, clearAction } = useAppNavigation();

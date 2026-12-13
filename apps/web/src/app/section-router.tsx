@@ -182,7 +182,7 @@ export function SectionRouter({
       {activeSection === 'price-lists' && (
         <PriceListsPage initialAction={navParams.action} actionSeq={navSeq} onConsumeAction={onConsumeAction} />
       )}
-      {activeSection === 'warranty' && khataData && <ShelfWarrantyPage today={khataData.today} />}
+      {activeSection === 'warranty' && <ShelfWarrantyPage />}
       {warehouseTab && (
         <WarehousesPage
           initialTab={warehouseTab}

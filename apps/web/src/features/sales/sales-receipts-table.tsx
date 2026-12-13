@@ -53,7 +53,7 @@ export function SalesReceiptsTable({
             const canSettle = !review && !isVoided && r.unallocated > 0;
 
             return (
-              <TableRow key={r.id} className={isVoided ? 'opacity-55' : undefined}>
+              <TableRow key={r.id} data-voided={isVoided ? 'true' : undefined} className={isVoided ? 'opacity-65 [&_td:not(:last-child)]:line-through' : undefined}>
                 <TableCell hidden={columns.hidden('date')} className="w-44">
                   <div className="flex flex-wrap items-center gap-x-2">
                     <span className="font-mono-num font-medium text-ui-fg-base">{r.voucherNo}</span>
@@ -94,16 +94,19 @@ export function SalesReceiptsTable({
                   <Money amount={r.totalSettled} prefix={currencyPrefix} mode="signed" />
                 </TableCell>
                 <TableActionsCell>
-                  <RowActionMenu
-                    groups={[
-                      [{ label: t('receipts.pdf'), icon: <FileText />, onClick: () => onPdf(r) }],
-                      [
-                        canSettle && { label: t('receipts.apply'), icon: <CheckCircle2 />, onClick: () => onApply(r) },
-                        canSettle && { label: t('receipts.refund'), icon: <RotateCcw />, onClick: () => onRefund(r) },
-                      ],
-                      [!review && !isVoided && { label: t('common:actions.void'), icon: <Ban />, danger: true, onClick: () => onVoid(r) }],
-                    ]}
-                  />
+                  <div className="inline-flex items-center justify-end gap-1.5">
+                    {isVoided && columns.hidden('date') && <StatusBadge status="voided" />}
+                    <RowActionMenu
+                      groups={[
+                        [{ label: t('receipts.pdf'), icon: <FileText />, onClick: () => onPdf(r) }],
+                        [
+                          canSettle && { label: t('receipts.apply'), icon: <CheckCircle2 />, onClick: () => onApply(r) },
+                          canSettle && { label: t('receipts.refund'), icon: <RotateCcw />, onClick: () => onRefund(r) },
+                        ],
+                        [!review && !isVoided && { label: t('common:actions.void'), icon: <Ban />, danger: true, onClick: () => onVoid(r) }],
+                      ]}
+                    />
+                  </div>
                 </TableActionsCell>
               </TableRow>
             );

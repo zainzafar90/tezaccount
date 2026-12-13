@@ -7,10 +7,11 @@ export interface PaginationBarProps {
   pageSize: number;
   total: number;
   flush?: boolean;
+  disabled?: boolean;
   onPageChange: (nextPage: number) => void;
 }
 
-export function PaginationBar({ page, pageSize, total, flush = false, onPageChange }: PaginationBarProps) {
+export function PaginationBar({ page, pageSize, total, flush = false, disabled = false, onPageChange }: PaginationBarProps) {
   const { t } = useTranslation('ui');
 
   if (total <= pageSize && !flush) {
@@ -41,10 +42,10 @@ export function PaginationBar({ page, pageSize, total, flush = false, onPageChan
         <span className="font-mono-num whitespace-nowrap px-1">
           {t('pagination.page', { page: safePage + 1, pages: totalPages })}
         </span>
-        <Button size="xs" variant="ghost" disabled={safePage <= 0} onClick={() => onPageChange(safePage - 1)}>
+        <Button size="xs" variant="ghost" disabled={disabled || safePage <= 0} onClick={() => onPageChange(safePage - 1)}>
           {t('pagination.previous')}
         </Button>
-        <Button size="xs" variant="ghost" disabled={safePage >= totalPages - 1} onClick={() => onPageChange(safePage + 1)}>
+        <Button size="xs" variant="ghost" disabled={disabled || safePage >= totalPages - 1} onClick={() => onPageChange(safePage + 1)}>
           {t('pagination.next')}
         </Button>
       </div>

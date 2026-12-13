@@ -43,6 +43,25 @@ describe('invoice form parts', () => {
     expect(renderHeader(true)).not.toContain('Ref / Order #');
   });
 
+  it('shows the applied price-tier badge only when Price Tier is on Auto', () => {
+    const renderTier = (priceListId: string) =>
+      renderToStaticMarkup(
+        <QueryClientProvider client={new QueryClient()}>
+          <InvoiceHeaderCard
+            {...headerProps}
+            selectedCustomer={{ creditLimit: 0, openBalance: 0 }}
+            priceLists={[{ id: 'pl-1', name: 'Wholesale', isDefault: false }]}
+            priceListId={priceListId}
+            appliedPriceListName="Wholesale"
+            moreOpen={false}
+          />
+        </QueryClientProvider>
+      );
+
+    expect(renderTier('').match(/Wholesale/g)).toHaveLength(1);
+    expect(renderTier('pl-1').match(/Wholesale/g)).toHaveLength(1);
+  });
+
   it('shows last rate and stock per location on a line', () => {
     const html = renderToStaticMarkup(
       <InvoiceLineContextView

@@ -672,6 +672,7 @@
     "filters": {
       "open": "Open",
       "settled": "Settled",
+      "rejected": "Rejected",
       "all": "All"
     },
     "empty": "No warranty claims match these filters.",

@@ -3,6 +3,7 @@ import type { ParseKeys } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { useReviewMode } from '../../app/review-mode';
 import { RowActionMenu, type RowActionGroup } from '../../components/ui/row-action-menu';
+import { StatusBadge } from '../../components/ui/status-badge';
 import { TableActionsCell } from '../../components/ui/table';
 import type { VoidDocumentTarget } from '../../components/ui/void-document-dialog';
 import type { PrintTemplateKind } from './invoice-print-modal';
@@ -30,6 +31,7 @@ export interface SalesInvoiceRowActionsProps {
     balanceDue: number;
   };
   defaultTpl: PrintTemplateKind;
+  showVoidBadge?: boolean;
   onPrint: (tpl: PrintTemplateKind, manualStyle?: boolean) => void;
   onRecordReceipt: () => void;
   onDuplicate: () => void;
@@ -42,6 +44,7 @@ export interface SalesInvoiceRowActionsProps {
 export function SalesInvoiceRowActions({
   invoice,
   defaultTpl,
+  showVoidBadge = false,
   onPrint,
   onRecordReceipt,
   onDuplicate,
@@ -85,7 +88,10 @@ export function SalesInvoiceRowActions({
 
   return (
     <TableActionsCell>
-      <RowActionMenu groups={groups} />
+      <div className="inline-flex items-center justify-end gap-1.5">
+        {showVoidBadge && <StatusBadge status="voided" />}
+        <RowActionMenu groups={groups} />
+      </div>
     </TableActionsCell>
   );
 }

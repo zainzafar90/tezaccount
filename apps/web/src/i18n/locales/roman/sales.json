@@ -672,6 +672,7 @@
     "filters": {
       "open": "Khulay",
       "settled": "Tay Shuda",
+      "rejected": "Mustarad",
       "all": "Sab"
     },
     "empty": "In filters ke mutabiq koi warranty claim nahi mila.",
