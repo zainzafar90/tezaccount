@@ -152,14 +152,14 @@ export function AccountFormDrawer({
         )}
 
         {!isEdit && !isBankOnly && selectedSection?.category === 'asset' && selectedSection.code !== '2309' && (
-          <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-zinc-700 dark:text-zinc-300">
+          <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-ui-fg-subtle">
             <input type="checkbox" checked={isBankOrCash} onChange={(e) => setIsBankOrCash(e.target.checked)} className="size-4 accent-emerald-600" />
             <span>{t('form.enableBank')}</span>
           </label>
         )}
 
         {showBankFields && (
-          <div className="space-y-3 rounded-lg border border-zinc-950/10 bg-zinc-50 p-3 dark:border-white/10 dark:bg-white/[3%]">
+          <div className="space-y-3 rounded-lg border border-ui-border-base bg-ui-bg-subtle p-3">
             {!isEdit && fxEnabled && (
               <Select searchable label="Account Currency" value={currencyCode} options={CURRENCY_OPTIONS} onChange={setCurrencyCode} />
             )}
@@ -170,8 +170,8 @@ export function AccountFormDrawer({
             <Input label={t('form.ibanLabel')} value={iban} onChange={(e) => setIban(e.target.value)} placeholder="PK36MEZN0002810104455123" />
             <label className="flex cursor-pointer items-center justify-between gap-3 pt-1">
               <div>
-                <p className="text-xs font-semibold text-zinc-900 dark:text-white">{t('form.overdraft')}</p>
-                <p className="text-[11px] text-zinc-500 dark:text-zinc-400">{t('form.overdraftHelp')}</p>
+                <p className="text-xs font-semibold text-ui-fg-base">{t('form.overdraft')}</p>
+                <p className="text-[11px] text-ui-fg-muted">{t('form.overdraftHelp')}</p>
               </div>
               <input type="checkbox" checked={allowOverdraft} onChange={(e) => setAllowOverdraft(e.target.checked)} className="size-4 shrink-0 accent-emerald-600" />
             </label>

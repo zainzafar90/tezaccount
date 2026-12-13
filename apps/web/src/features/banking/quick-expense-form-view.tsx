@@ -90,7 +90,7 @@ export function QuickExpenseForm({ data, onClose }: QuickExpenseFormProps) {
         value={draft.note}
         onChange={(e) => update('note', e.target.value)}
       />
-      <p className="text-xs text-zinc-500 dark:text-zinc-400">{t('banking:quickExpense.hint')}</p>
+      <p className="text-xs text-ui-fg-muted">{t('banking:quickExpense.hint')}</p>
       <div className="flex justify-end gap-2 pt-2">
         <Button type="button" variant="outline" onClick={onClose}>
           {t('common:actions.cancel')}

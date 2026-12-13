@@ -45,6 +45,7 @@ export const queryKeys = {
   quotationBilling: ['quotation-billing'] as const,
   platformOverview: ['platform-overview'] as const,
   publicKhata: (token: string) => ['public-khata', token] as const,
+  salesClaims: ['sales-claims'] as const,
 };
 
 export async function invalidateLedgerQueries(queryClient: QueryClient): Promise<void> {
@@ -70,5 +71,6 @@ export async function invalidateLedgerQueries(queryClient: QueryClient): Promise
     queryClient.invalidateQueries({ queryKey: queryKeys.warehousesOverview }),
     queryClient.invalidateQueries({ queryKey: queryKeys.taxOverview }),
     queryClient.invalidateQueries({ queryKey: queryKeys.fxOverview }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.salesClaims }),
   ]);
 }

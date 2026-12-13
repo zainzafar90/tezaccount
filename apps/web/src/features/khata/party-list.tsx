@@ -3,7 +3,10 @@ import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import { cn } from '../../components/ui/cn';
+import { Container, ContainerSection } from '../../components/ui/container';
 import { Input } from '../../components/ui/input';
+import { PaginationBar } from '../../components/ui/pagination-bar';
+import { Switch } from '../../components/ui/switch';
 import type { CustomerKhataView } from './khata.types';
 
 export interface PartyListProps {
@@ -11,96 +14,90 @@ export interface PartyListProps {
   selectedId: string;
   searchQuery: string;
   showZero: boolean;
+  page: number;
+  pageSize: number;
+  total: number;
   onSearchChange: (value: string) => void;
   onToggleZero: () => void;
   onSelectCustomer: (customerId: string) => void;
+  onPageChange: (page: number) => void;
+}
+
+function PartyRow({ customer, isSelected, onSelect }: { customer: CustomerKhataView; isSelected: boolean; onSelect: () => void }) {
+  const { currencyPrefix } = useLocale();
+  const unitSummary = customer.openByUnit.map((u) => `${u.unitName} ${u.remaining.toLocaleString()}`).join(' · ');
+  const meta = unitSummary || `${customer.accountNumber} · ${customer.phone}`;
+
+  return (
+    <li>
+      <button
+        type="button"
+        aria-current={isSelected || undefined}
+        onClick={onSelect}
+        className={cn(
+          'flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-start outline-none transition-colors focus-visible:bg-ui-bg-base-hover sm:px-6',
+          isSelected ? 'bg-ui-bg-highlight' : 'hover:bg-ui-bg-base-hover'
+        )}
+      >
+        <span className="min-w-0">
+          <span className="block truncate text-sm font-medium text-ui-fg-base">{customer.businessName}</span>
+          <span className="mt-0.5 block truncate text-xs text-ui-fg-muted" title={meta}>{meta}</span>
+        </span>
+        <span className="flex shrink-0 items-center gap-1.5">
+          <span
+            className={cn(
+              'font-mono-num text-sm font-medium',
+              customer.openReceivable > 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-ui-fg-muted'
+            )}
+          >
+            {formatDisplayCurrency(customer.openReceivable, currencyPrefix)}
+          </span>
+          <ChevronRight className="size-4 text-ui-fg-muted lg:hidden rtl:rotate-180" />
+        </span>
+      </button>
+    </li>
+  );
 }
 
 export function PartyList({
-  customers,
-  selectedId,
-  searchQuery,
-  showZero,
-  onSearchChange,
-  onToggleZero,
-  onSelectCustomer,
+  customers, selectedId, searchQuery, showZero, page, pageSize, total,
+  onSearchChange, onToggleZero, onSelectCustomer, onPageChange,
 }: PartyListProps) {
   const { t } = useTranslation('ledger');
-  const { currencyPrefix } = useLocale();
 
   return (
-    <aside className="space-y-2.5 lg:col-span-4">
-      <div className="relative">
-        <Search className="pointer-events-none absolute start-3 top-2.5 size-4 text-zinc-400" />
-        <Input
-          type="text"
-          value={searchQuery}
-          onChange={(e) => onSearchChange(e.target.value)}
-          placeholder={t('searchParties')}
-          hasLeadingIcon
-        />
-      </div>
-
-      <button
-        type="button"
-        aria-pressed={showZero}
-        onClick={onToggleZero}
-        className={cn(
-          'rounded-full border px-3 py-1 text-xs font-medium transition-colors',
-          showZero
-            ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-            : 'border-zinc-950/10 text-zinc-600 hover:bg-zinc-950/[2.5%] dark:border-white/10 dark:text-zinc-300'
+    <Container>
+      <ContainerSection className="flex flex-wrap items-center gap-x-4 gap-y-3">
+        <div className="relative min-w-48 flex-1">
+          <Search className="pointer-events-none absolute start-3 top-2.5 size-4 text-ui-fg-muted" />
+          <Input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => onSearchChange(e.target.value)}
+            placeholder={t('searchParties')}
+            aria-label={t('searchParties')}
+            hasLeadingIcon
+          />
+        </div>
+        <label className="flex shrink-0 cursor-pointer items-center gap-2 text-sm text-ui-fg-subtle">
+          <Switch checked={showZero} onChange={onToggleZero} />
+          {t('showZeroBalances')}
+        </label>
+      </ContainerSection>
+      <ul className="divide-y divide-ui-border-base">
+        {customers.map((customer) => (
+          <PartyRow
+            key={customer.id}
+            customer={customer}
+            isSelected={customer.id === selectedId}
+            onSelect={() => onSelectCustomer(customer.id)}
+          />
+        ))}
+        {customers.length === 0 && (
+          <li className="px-6 py-10 text-center text-sm text-ui-fg-muted">{t('noParties')}</li>
         )}
-      >
-        {t('showZeroBalances')}
-      </button>
-
-      <div className="divide-y divide-zinc-950/5 overflow-hidden rounded-xl border border-zinc-950/10 bg-white dark:divide-white/5 dark:border-white/10 dark:bg-zinc-900/60">
-        {customers.map((customer) => {
-          const isSelected = customer.id === selectedId;
-          const unitSummary = customer.openByUnit
-            .map((u) => `${u.unitName} ${u.remaining.toLocaleString()}`)
-            .join(' · ');
-
-          return (
-            <button
-              key={customer.id}
-              type="button"
-              onClick={() => onSelectCustomer(customer.id)}
-              className={cn(
-                'w-full cursor-pointer px-3.5 py-3 text-start transition-colors',
-                isSelected
-                  ? 'bg-emerald-500/8 dark:bg-emerald-500/12'
-                  : 'hover:bg-zinc-950/[2.5%] dark:hover:bg-white/[4%]'
-              )}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-zinc-950 dark:text-white">
-                    {customer.businessName}
-                  </p>
-                  <p className="mt-0.5 truncate text-xs text-zinc-500 dark:text-zinc-400">
-                    {unitSummary || `${customer.accountNumber} · ${customer.phone}`}
-                  </p>
-                </div>
-                <div className="flex shrink-0 items-center gap-1.5 text-end">
-                  <p
-                    className={cn(
-                      'font-mono-num text-sm font-semibold',
-                      customer.openReceivable > 0
-                        ? 'text-emerald-600 dark:text-emerald-400'
-                        : 'text-zinc-500 dark:text-zinc-400'
-                    )}
-                  >
-                    {formatDisplayCurrency(customer.openReceivable, currencyPrefix)}
-                  </p>
-                  <ChevronRight className="size-4 text-zinc-400 lg:hidden rtl:rotate-180" />
-                </div>
-              </div>
-            </button>
-          );
-        })}
-      </div>
-    </aside>
+      </ul>
+      <PaginationBar flush page={page} pageSize={pageSize} total={total} onPageChange={onPageChange} />
+    </Container>
   );
 }

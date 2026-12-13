@@ -88,7 +88,7 @@ export function AuditFilters({ values, onChange }: { values: Values; onChange: (
         onChange={auditType => onChange({ auditType })} />
       <Select label={t('activity.columns.user')} value={values.auditUserId ?? ''} searchable
         options={[{ value: '', label: t('activity.allUsers') }, ...users]} onChange={auditUserId => onChange({ auditUserId })} />
-      <p className="col-span-full text-xs text-zinc-500 dark:text-zinc-400">{t('activity.period')}</p>
+      <p className="col-span-full text-xs text-ui-fg-muted">{t('activity.period')}</p>
       {query.isError && (
         <div className="col-span-full">
           <QueryErrorState title={t('activity.optionsFailed')} error={query.error} onRetry={() => void query.refetch()} />

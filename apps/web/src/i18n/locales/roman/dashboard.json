@@ -21,8 +21,7 @@
   "asOf": "Tareekh:",
   "warrantyExpiring_one": "{{count}} warranty khatam hone wali hai",
   "warrantyExpiring_other": "{{count}} warranties khatam hone wali hain",
-  "pendingCheques_one": "{{count}} cheque pending hai",
-  "pendingCheques_other": "{{count}} cheques pending hain",
+  "pendingCheques": "Cheques pending hain",
   "booksBalanced": "Hisaab Barabar Hai",
   "checkTrialBalance": "Trial Balance check karein",
   "periodAria": "Dashboard ki reporting muddat",
@@ -68,10 +67,11 @@
     "empty": "Suppliers ka koi bill baqi nahi."
   },
   "topShare": "Top {{count}} = {{pct}}%",
-  "openInvoices_one": "{{count}} invoice khula hai",
-  "openInvoices_other": "{{count}} invoices khule hain",
-  "openBills_one": "{{count}} bill khula hai",
-  "openBills_other": "{{count}} bills khule hain",
+  "topParties": {
+    "openInvoices": "Khule invoices",
+    "openBills": "Khule bills",
+    "share": "Hissa"
+  },
   "aging": {
     "report": "Report",
     "totalOpen": "Kul Baqaya",

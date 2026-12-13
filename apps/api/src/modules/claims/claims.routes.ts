@@ -1,17 +1,43 @@
-import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
+import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
 import type { TezAccountDb } from '@tezaccount/db';
 import { logWarrantyClaimSchema, settleQuarantineLotSchema, settleSupplierRmaSchema } from '@tezaccount/shared';
 import { requirePermission, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
+import { CLAIM_LIST_FILTERS } from './claim-list-bucket.js';
+import { listCustomerClaims } from './claim-list.query.js';
 import { settleQuarantineLot } from './quarantine-lot-rma.service.js';
 import { settleSupplierRma } from './supplier-rma.service.js';
 import { logWarrantyClaim } from './warranty-claim.service.js';
 
+const claimListQuerySchema = z.object({
+  status: z.enum(CLAIM_LIST_FILTERS).default('all'),
+  q: z.string().trim().max(120).optional(),
+  customerId: z.string().uuid().optional(),
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+  offset: z.coerce.number().int().min(0).max(1_000_000).default(0),
+});
+
 export function createClaimsRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
+  router.get('/api/claims', requirePermission('customer_claims', 'view'));
   router.post('/api/claims', requireRoles('owner', 'manager', 'clerk'), requirePermission('customer_claims', 'add'));
   router.post('/api/claims/settle-rma', requireRoles('owner', 'manager'), requirePermission('supplier_rma', 'approve'));
   router.post('/api/claims/settle-quarantine-lot', requireRoles('owner', 'manager'), requirePermission('supplier_rma', 'approve'));
+
+  router.openapi(
+    createRoute({
+      method: 'get',
+      path: '/api/claims',
+      tags: ['Warranty & Claims RMA'],
+      request: { query: claimListQuerySchema },
+      responses: {
+        200: { description: 'Customer warranty Claims with open, settled and rejected bucket counts' },
+        400: { description: 'Invalid filter or paging parameters' },
+        403: { description: 'customer_claims:view permission required' },
+      },
+    }),
+    async (c) => c.json(await listCustomerClaims(db, c.get('organizationId'), c.req.valid('query')))
+  );
 
   router.openapi(
     createRoute({

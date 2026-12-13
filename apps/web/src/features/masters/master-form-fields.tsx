@@ -154,13 +154,13 @@ export function MasterFormFields({ entity, data, form, onChange }: MasterFormFie
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:items-end">
             <Input id="prod-sup-w" type="number" min={0} label={t('masters:form.supplierWarranty')} value={form.supplierWarrantyDays} onChange={(e) => onChange('supplierWarrantyDays', e.target.value)} isMono />
             <Input id="prod-cus-w" type="number" min={0} label={t('masters:form.customerWarranty')} value={form.customerWarrantyDays} onChange={(e) => onChange('customerWarrantyDays', e.target.value)} isMono />
-            <label className="flex cursor-pointer items-center gap-2 pb-2 text-xs text-zinc-700 dark:text-zinc-300">
+            <label className="flex cursor-pointer items-center gap-2 pb-2 text-xs text-ui-fg-subtle">
               <input type="checkbox" checked={form.trackShelfExpiry} onChange={(e) => onChange('trackShelfExpiry', e.target.checked)} className="size-4 accent-emerald-600" />
               <span>{t('masters:form.trackExpiry')}</span>
             </label>
           </div>
           {form.productType === 'stock' && (
-            <label className="flex cursor-pointer items-center gap-2 text-xs text-zinc-700 dark:text-zinc-300">
+            <label className="flex cursor-pointer items-center gap-2 text-xs text-ui-fg-subtle">
               <input type="checkbox" checked={form.trackSerials} onChange={e => onChange('trackSerials', e.target.checked)} className="size-4 accent-emerald-600" />
               <span>{t('masters:form.trackSerials')}</span>
             </label>
@@ -178,7 +178,7 @@ export function MasterFormFields({ entity, data, form, onChange }: MasterFormFie
         </>
       )}
       {entity !== 'units' && (
-        <details className="text-sm text-zinc-800 dark:text-zinc-100">
+        <details className="text-sm text-ui-fg-subtle">
           <summary className="cursor-pointer font-medium">{t('masters:form.reportFields')}</summary>
           <div className="mt-3 grid grid-cols-2 gap-3">
             {form.customFields.map((value, index) => (

@@ -16,7 +16,7 @@ function CostInsightBody({ productId, currencyPrefix }: ProductCostInsightPopove
   const query = useProductCostInsight(productId, true);
 
   if (query.isPending) {
-    return <p className="text-xs text-zinc-500 dark:text-zinc-400">{t('costInsight.loading')}</p>;
+    return <p className="text-xs text-ui-fg-muted">{t('costInsight.loading')}</p>;
   }
 
   if (query.isError || !query.data) {
@@ -36,20 +36,20 @@ function CostInsightBody({ productId, currencyPrefix }: ProductCostInsightPopove
       </div>
 
       {d.lastPurchase ? (
-        <div className="space-y-1 px-0.5 text-zinc-700 dark:text-zinc-200">
+        <div className="space-y-1 px-0.5 text-ui-fg-subtle">
           <div className="flex justify-between gap-3">
-            <span className="text-zinc-500 dark:text-zinc-400">{t('costInsight.billNo')}</span>
+            <span className="text-ui-fg-muted">{t('costInsight.billNo')}</span>
             <span className="font-mono-num font-medium">{d.lastPurchase.billNumber}</span>
           </div>
           <div className="flex justify-between gap-3">
-            <span className="text-zinc-500 dark:text-zinc-400">{t('costInsight.billDate')}</span>
+            <span className="text-ui-fg-muted">{t('costInsight.billDate')}</span>
             <DateText value={d.lastPurchase.billDate} />
           </div>
           <div className="flex justify-between gap-3">
-            <span className="text-zinc-500 dark:text-zinc-400">{t('costInsight.qtyPurchased')}</span>
+            <span className="text-ui-fg-muted">{t('costInsight.qtyPurchased')}</span>
             <span className="font-mono-num">{d.lastPurchase.qtyPurchased}</span>
           </div>
-          <div className="flex justify-between gap-3 font-semibold text-zinc-950 dark:text-white">
+          <div className="flex justify-between gap-3 font-semibold text-ui-fg-base">
             <span>{t('costInsight.lastRate')}</span>
             <span dir="ltr" className="font-mono-num shrink-0 whitespace-nowrap text-emerald-700 dark:text-emerald-400">
               {formatDisplayCurrency(d.lastPurchase.unitPurchaseRate, currencyPrefix)}
@@ -57,7 +57,7 @@ function CostInsightBody({ productId, currencyPrefix }: ProductCostInsightPopove
           </div>
           {d.lastPurchase.landedCostPerUnit > 0 && (
             <div className="flex justify-between gap-3">
-              <span className="text-zinc-500 dark:text-zinc-400">{t('costInsight.landedCost')}</span>
+              <span className="text-ui-fg-muted">{t('costInsight.landedCost')}</span>
               <span dir="ltr" className="font-mono-num shrink-0 whitespace-nowrap">
                 +{formatDisplayCurrency(d.lastPurchase.landedCostPerUnit, currencyPrefix)}
               </span>
@@ -65,21 +65,21 @@ function CostInsightBody({ productId, currencyPrefix }: ProductCostInsightPopove
           )}
         </div>
       ) : (
-        <p className="px-0.5 text-zinc-500 dark:text-zinc-400">
+        <p className="px-0.5 text-ui-fg-muted">
           {t('costInsight.noBillsYet', {
             cost: formatDisplayCurrency(d.catalogPurchaseCost, currencyPrefix),
           })}
         </p>
       )}
 
-      <div className="border-t border-zinc-950/10 pt-1.5 dark:border-white/10">
-        <div className="flex justify-between gap-3 text-zinc-600 dark:text-zinc-300">
+      <div className="border-t border-ui-border-base pt-1.5">
+        <div className="flex justify-between gap-3 text-ui-fg-subtle">
           <span>{t('costInsight.avgCostOnHand')}</span>
-          <span dir="ltr" className="font-mono-num shrink-0 whitespace-nowrap font-semibold text-zinc-950 dark:text-white">
+          <span dir="ltr" className="font-mono-num shrink-0 whitespace-nowrap font-semibold text-ui-fg-base">
             {d.avgCostOnHand !== null ? formatDisplayCurrency(d.avgCostOnHand, currencyPrefix) : '—'}
           </span>
         </div>
-        <div className="mt-0.5 flex justify-between gap-3 text-[11px] text-zinc-500 dark:text-zinc-400">
+        <div className="mt-0.5 flex justify-between gap-3 text-[11px] text-ui-fg-muted">
           <span>{t('costInsight.inStock')}</span>
           <span className="font-mono-num">{d.stockOnHand}</span>
         </div>
@@ -106,7 +106,7 @@ export function ProductCostInsightPopover({ productId, currencyPrefix }: Product
 
           <PopoverPanel
             anchor="bottom end"
-            className="z-50 mt-1.5 w-72 rounded-xl border border-zinc-950/10 bg-white p-3 shadow-lg dark:border-white/15 dark:bg-zinc-900"
+            className="z-50 mt-1.5 w-72 rounded-lg border border-zinc-950/10 bg-ui-bg-base p-3 shadow-lg dark:border-white/15"
           >
             {open && <CostInsightBody productId={productId} currencyPrefix={currencyPrefix} />}
           </PopoverPanel>

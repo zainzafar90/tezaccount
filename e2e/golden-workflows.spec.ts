@@ -60,6 +60,7 @@ test.describe('TezAccount Golden Browser Workflows + Deterministic DB Invariants
   test('2. POS Counter: Cash | Credit toggle, walk-in block, Paid Now preservation, Credit checkout', async ({ page, request }) => {
     const guard = attachBrowserErrorGuards(page);
 
+    await page.addInitScript(() => localStorage.setItem('tezaccount_pos_entry_mode', 'catalog'));
     await page.goto('/pos');
     await expect(page.getByRole('radio', { name: /^Cash$/ })).toBeVisible();
     await expect(page.getByRole('radio', { name: /^Credit$/ })).toBeVisible();
@@ -167,10 +168,11 @@ test.describe('TezAccount Golden Browser Workflows + Deterministic DB Invariants
     const searchInput = page.getByPlaceholder(/Search/i).first();
 
     await searchInput.fill(usdSupplierName);
-    const payBtn = page.getByRole('button', { name: /^Pay$/i }).first();
+    const actions = page.getByRole('row').filter({ hasText: usdSupplierName }).getByRole('button', { name: 'Actions' }).first();
 
-    await expect(payBtn).toBeVisible();
-    await payBtn.click();
+    await expect(actions).toBeVisible();
+    await actions.click();
+    await page.getByRole('menuitem', { name: /^Pay$/i }).click();
 
     await expect(page.getByLabel(/Payment Currency/i)).toHaveValue(/USD/);
     await expect(page.locator('#vp-cash')).toHaveValue('75');

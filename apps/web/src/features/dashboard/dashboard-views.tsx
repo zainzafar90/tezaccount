@@ -80,7 +80,7 @@ export function DashboardViews({ active, views, save, ready, empty, scope, raw }
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <LayoutDashboard className="hidden size-4 text-zinc-500 sm:block" />
+      <LayoutDashboard className="hidden size-4 text-ui-fg-muted sm:block" />
       <Select
         compact
         clearable={false}
@@ -100,14 +100,14 @@ export function DashboardViews({ active, views, save, ready, empty, scope, raw }
         <Plus className="size-3.5" /> {t('views.add')}
       </Button>
 
-      {empty && <p className="text-xs text-zinc-500 dark:text-zinc-400">{t('views.branch')}</p>}
+      {empty && <p className="text-sm text-ui-fg-muted">{t('views.branch')}</p>}
 
       {draft && (
         <SheetDialog isOpen onClose={close} title={draft.id ? t('views.edit') : t('views.add')} subtitle={t('ui:views.local')} size="lg">
-          {stale && <p role="alert" className="mb-3 text-sm text-rose-700 dark:text-rose-300">{t('views.stale')}</p>}
+          {stale && <p role="alert" className="mb-3 text-sm text-ui-fg-error">{t('views.stale')}</p>}
           {deleting ? (
             <div className="space-y-5">
-              <p className="break-words text-sm text-zinc-900 dark:text-white">{t('views.confirm', { name: draft.name })}</p>
+              <p className="break-words text-sm text-ui-fg-base">{t('views.confirm', { name: draft.name })}</p>
               <div className="flex justify-end gap-2">
                 <Button size="sm" onClick={() => setDeleting(false)}>{t('common:actions.cancel')}</Button>
                 <Button size="sm" variant="danger" disabled={stale} onClick={remove}>{t('views.delete')}</Button>
@@ -117,23 +117,23 @@ export function DashboardViews({ active, views, save, ready, empty, scope, raw }
             <form onSubmit={submit} className="space-y-4">
               <Input label={t('views.name')} placeholder={t('views.placeholder')} maxLength={MAX_VIEW_NAME} value={draft.name}
                 onChange={e => setDraft({ ...draft, name: e.target.value })} required />
-              {duplicate && <p role="alert" className="text-xs text-rose-600 dark:text-rose-400">{t('views.duplicate')}</p>}
+              {duplicate && <p role="alert" className="text-sm text-ui-fg-error">{t('views.duplicate')}</p>}
               <fieldset className="grid gap-2 sm:grid-cols-2">
-                <legend className="mb-2 text-xs font-semibold text-zinc-700 dark:text-zinc-300">
+                <legend className="mb-2 text-sm font-medium text-ui-fg-base">
                   {t('views.widgets', { visible: WIDGETS.length - draft.hidden.length, total: WIDGETS.length })}
                 </legend>
                 {WIDGETS.map(widget => {
                   const label = widget === 'summary' ? t('views.summary') : t(`${widget}.title`);
 
                   return (
-                    <label key={widget} className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-zinc-950/10 px-3 py-2.5 text-xs text-zinc-900 dark:border-white/10 dark:text-white">
+                    <label key={widget} className="flex cursor-pointer items-center justify-between gap-3 rounded-md px-3 py-2 text-sm text-ui-fg-base shadow-borders-base">
                       {label}
                       <Switch checked={!draft.hidden.includes(widget)} ariaLabel={label} onChange={enabled => toggle(widget, enabled)} />
                     </label>
                   );
                 })}
               </fieldset>
-              {noWidgets && <p role="alert" className="text-xs text-rose-600 dark:text-rose-400">{t('views.minimum')}</p>}
+              {noWidgets && <p role="alert" className="text-sm text-ui-fg-error">{t('views.minimum')}</p>}
               <div className="flex flex-wrap items-center justify-end gap-2">
                 {draft.id && (
                   <Button size="sm" variant="dangerOutline" className="me-auto" onClick={() => setDeleting(true)}>

@@ -50,7 +50,10 @@
     "period": "Tax month",
     "pickMonth": "Choose a tax month to load the annex.",
     "notRegistered": "Not registered. Add NTN or STRN in Settings to enable annex export.",
-    "missingHs": "MISSING"
+    "missingHs": "MISSING",
+    "title": "FBR IRIS Annex Returns",
+    "empty": "No annex entries for this tax month.",
+    "loading": "Loading annex..."
   },
   "drawer": {
     "rateTitle": "Configure Regional Tax Rate",

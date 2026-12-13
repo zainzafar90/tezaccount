@@ -156,14 +156,14 @@ export function ChequeFormatDialog({ storageKey, cheque, today, onClose }: Props
               setFormat(formats.some(f => f.name === item.name) ? { ...item, name: '' } : item);
             }} />
         )}
-        <div className="rounded-xl bg-zinc-100 p-3 dark:bg-black/20">
+        <div className="rounded-lg bg-ui-bg-subtle p-3 shadow-borders-base">
           <div className="relative mx-auto max-w-xl bg-white shadow-sm ring-1 ring-black/10" dir="ltr">
             {showScan && background && <img src={background} alt="" className="absolute inset-0 h-full w-full opacity-60" />}
             {valid
               ? <ChequeLeaf ref={leaf} format={format} cheque={cheque ?? sample} />
               : <p role="alert" className="p-8 text-center text-sm text-rose-700">{t('printing.invalid')}</p>}
           </div>
-          <div className="mt-3 flex flex-wrap items-center justify-center gap-2 text-xs text-zinc-600 dark:text-zinc-300">
+          <div className="mt-3 flex flex-wrap items-center justify-center gap-2 text-xs text-ui-fg-subtle">
             <label className="inline-flex flex-wrap items-center gap-2">
               {t('printing.scan')}
               <input
@@ -186,7 +186,7 @@ export function ChequeFormatDialog({ storageKey, cheque, today, onClose }: Props
         <ChequeFormatFields format={format} onChange={setFormat} />
         {preview.error && <p role="alert" className="text-sm text-rose-600">{apiErrorMessage(preview.error)}</p>}
         {history && (
-          <div className="space-y-2 rounded-lg bg-zinc-50 p-3 text-xs dark:bg-white/5">
+          <div className="space-y-2 rounded-lg bg-ui-bg-subtle p-3 text-xs">
             <p role="status" className="font-semibold">{t('printing.requests', { total: history.requestCount })}</p>
             {history.recent.map(({ requestedAt, reason: note }, i) => (
               <p key={history.requestCount - i} className="break-words">
@@ -200,8 +200,8 @@ export function ChequeFormatDialog({ storageKey, cheque, today, onClose }: Props
             )}
           </div>
         )}
-        <div className="flex flex-wrap items-center gap-3 border-t border-zinc-950/10 pt-3 dark:border-white/10">
-          <p className="min-w-48 flex-1 text-xs leading-5 text-zinc-500 dark:text-zinc-400">{t('printing.hint')}</p>
+        <div className="flex flex-wrap items-center gap-3 border-t border-ui-border-base pt-3">
+          <p className="min-w-48 flex-1 text-xs leading-5 text-ui-fg-muted">{t('printing.hint')}</p>
           <Button size="sm" onClick={saveFormat} disabled={!valid || !format.name.trim()}>
             {formats.some(f => f.name === format.name.trim()) ? t('printing.update') : t('printing.save')}
           </Button>

@@ -1,3 +1,6 @@
+/* SVG units scale down in narrow cards */
+export const CHART_TEXT = 'text-[10px] @max-sm:text-[18px]';
+
 export function formatCompactAxis(val: number): string {
   const abs = Math.abs(val);
   const sign = val < 0 ? '-' : '';

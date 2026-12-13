@@ -60,14 +60,14 @@ function ColumnEditor({ fields, visible, saved, onSave, disabled, scope, raw }: 
       <Button size="xs" disabled={disabled} onClick={() => setEdit({ scope, raw, draft: saved })}>
         <Columns3 className="size-3.5" />
         {t('views.title')}
-        <span className="text-zinc-500 dark:text-zinc-400">{t('views.visible', { visible, total: fields.length })}</span>
+        <span className="text-ui-fg-muted">{t('views.visible', { visible, total: fields.length })}</span>
       </Button>
       <SheetDialog isOpen={open} onClose={() => setEdit(null)} title={t('views.title')} subtitle={t('views.local')} size="md">
         <form onSubmit={submit} className="space-y-4">
-          <p className="text-xs text-zinc-500 dark:text-zinc-400">{t('views.widthHint', { min: MIN_COLUMN_WIDTH, max: MAX_COLUMN_WIDTH })}</p>
+          <p className="text-xs text-ui-fg-muted">{t('views.widthHint', { min: MIN_COLUMN_WIDTH, max: MAX_COLUMN_WIDTH })}</p>
           {fields.map(({ key, label, required }) => (
             <fieldset key={key} className="space-y-1.5">
-              <label className="flex cursor-pointer items-center justify-between gap-2 text-xs font-medium text-zinc-900 dark:text-white">
+              <label className="flex cursor-pointer items-center justify-between gap-2 text-xs font-medium text-ui-fg-base">
                 {label}
                 <Switch ariaLabel={t('views.show', { label })} disabled={required} checked={!draft[key]?.hidden} onChange={checked => change(key, { hidden: !checked })} />
               </label>

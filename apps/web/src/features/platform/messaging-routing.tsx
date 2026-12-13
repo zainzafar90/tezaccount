@@ -41,8 +41,8 @@ export function MessagingRoute({ center, preferences, onChange }: PreferencesPro
           options={[{ value: '', label: t('messaging.none') }, ...options.filter(option => option.value !== preferred)]}
           onChange={value => onChange({ ...preferences, fallback: (value || null) as MessageRoute | null })} />
       </div>
-      <p className="text-xs text-zinc-600 dark:text-zinc-300">{t('messaging.personalInfo')}</p>
-      <section className="space-y-3 rounded-xl border border-zinc-500/20 bg-zinc-500/5 p-4">
+      <p className="text-xs text-ui-fg-subtle">{t('messaging.personalInfo')}</p>
+      <section className="space-y-3 rounded-lg border border-ui-border-base bg-ui-bg-subtle p-4">
         <h3 className="flex items-center gap-2 font-semibold">
           <ShieldCheck aria-hidden className="size-4 text-emerald-600" />{t('messaging.preview')}
         </h3>
@@ -101,16 +101,16 @@ export function MessagingTemplates({ preferences, onChange }: PreferencesProps) 
       {active && (
         <label className="block text-xs font-medium">
           {t('integration.message')}
-          <textarea className="mt-1 block w-full rounded-lg border border-zinc-500/30 bg-transparent p-3 text-sm"
+          <textarea className="mt-1 block w-full rounded-lg border border-ui-border-strong bg-transparent p-3 text-sm"
             dir={language === 'ur' ? 'rtl' : 'ltr'} rows={4} value={active.body} maxLength={1600}
             onChange={e => edit({ ...active, body: e.target.value })} />
         </label>
       )}
-      <p className="text-xs text-zinc-600 dark:text-zinc-300">{t('messaging.templateHelp')}</p>
+      <p className="text-xs text-ui-fg-subtle">{t('messaging.templateHelp')}</p>
       <ul className="flex flex-wrap gap-2">
         {preferences.templates.map(template => (
           <li key={template.event + template.language}>
-            <button type="button" className="rounded-full border border-zinc-500/20 px-3 py-1 text-xs"
+            <button type="button" className="rounded-full border border-ui-border-base px-3 py-1 text-xs"
               onClick={() => {
                 setEvent(template.event);
                 setLanguage(template.language);

@@ -17,13 +17,26 @@
     "method": "Tareeqa",
     "cost": "Laagat",
     "accumulatedDep": "Jama Dep",
-    "nbv": "NBV",
-    "statusAction": "Halat / Amal"
+    "nbv": "NBV"
   },
   "empty": "Abhi tak koi fixed asset register nahi hua.",
+  "noMatches": "Aap ki talash se koi fixed asset nahi mila.",
   "acquired": "Khareed",
   "dispose": "Farokht / Khatam karein",
   "disposed": "Nikal diya gaya",
+  "fullyDepreciated": "Mukammal Depreciate",
+  "hidden": "Chhupa hua",
+  "methodLife_one": "{{method}} · {{count}} mahina",
+  "methodLife_other": "{{method}} · {{count}} mahine",
+  "proRata": "Pehla mahina pro-rata",
+  "openingDep": "Opening: {{amount}}",
+  "disposeDialog": {
+    "title": "{{assetCode}} · {{name}} farokht / khatam karein",
+    "subtitle": "Disposal journal post karta hai, jama shuda depreciation hatata hai aur nafa ya nuqsan darj karta hai.",
+    "date": "Disposal ki Tareekh",
+    "proceeds": "Farokht ki Raqam ({{currency}})",
+    "currentNbv": "Maujooda Net Book Value: {{amount}}"
+  },
   "toast": {
     "disposed": "{{assetCode}} nikal diya gaya"
   },

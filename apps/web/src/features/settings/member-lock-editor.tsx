@@ -63,7 +63,7 @@ export function MemberLockEditor({ members, onClose }: Props) {
   return (
     <SheetDialog isOpen title={t('locks.edit', { count: members.length })} size="md" onClose={close}>
       <form className="space-y-4" onSubmit={submit}>
-        <div className="max-h-48 divide-y divide-zinc-950/10 overflow-y-auto dark:divide-white/10">
+        <div className="max-h-48 divide-y divide-ui-border-base overflow-y-auto">
           {members.map(member => (
             <div key={member.policyId} className="flex flex-wrap items-center justify-between gap-1 py-2 text-sm wrap-anywhere">
               <span><b>{member.name}</b><span className="block text-xs">{member.email}</span></span>

@@ -34,11 +34,11 @@ export function ReviewOption({ checked, onChange }: { checked: boolean; onChange
   const { t } = useTranslation('common');
 
   return (
-    <label className="flex cursor-pointer items-start gap-2 text-sm text-zinc-900 dark:text-zinc-100">
+    <label className="flex cursor-pointer items-start gap-2 text-sm text-ui-fg-base">
       <input className="mt-1 accent-emerald-700" type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)} />
       <span>
         {t('review.request')}
-        {checked && <span className="block text-xs text-zinc-600 dark:text-zinc-300">{t('review.warning')}</span>}
+        {checked && <span className="block text-xs text-ui-fg-subtle">{t('review.warning')}</span>}
       </span>
     </label>
   );
@@ -55,12 +55,12 @@ export function DocumentReviewButton({ id, type, status }: Props) {
   return (
     <>
       <Button size="xs" variant="outline" onClick={() => setOpen(true)}>{t('review.title')}</Button>
-      {open && <ReviewDialog target={{ type, id }} onClose={() => setOpen(false)} />}
+      {open && <DocumentReviewDialog target={{ type, id }} onClose={() => setOpen(false)} />}
     </>
   );
 }
 
-function ReviewDialog({ target, onClose }: { target: ReviewTarget; onClose: () => void }) {
+export function DocumentReviewDialog({ target, onClose }: { target: ReviewTarget; onClose: () => void }) {
   const { t } = useTranslation('common');
   const client = useQueryClient();
   const key = useRef(crypto.randomUUID());
@@ -126,13 +126,13 @@ function ReviewDialog({ target, onClose }: { target: ReviewTarget; onClose: () =
       {query.isPending && <p role="status">{t('review.loading')}</p>}
       {query.isError && <QueryErrorState title={t('review.failed')} error={query.error} onRetry={() => void query.refetch()} />}
       {doc && !query.isError && (
-        <div className="space-y-4 text-sm text-zinc-800 dark:text-zinc-100">
+        <div className="space-y-4 text-sm text-ui-fg-subtle">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <b className="wrap-anywhere">{doc.number} · {doc.party}</b>
             <StatusBadge status={doc.status} />
           </div>
           <DateText value={doc.date} />
-          <ul className="divide-y divide-zinc-200 dark:divide-zinc-700">
+          <ul className="divide-y divide-ui-border-base">
             {doc.items.map((item, i) => (
               <li key={i} className="flex flex-wrap justify-between gap-2 py-2">
                 <span className="wrap-anywhere">{item.code} · {item.product} × {item.quantity.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '')}</span>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SearchProductHit } from '../masters/masters-search.api';
-import { addCartLine, changeCartLineQty, removeCartLine } from './pos-cart-lines';
+import { addCartLine, changeCartLineQty, removeCartLine, setCartLineQty, setCartLineRate } from './pos-cart-lines';
 
 const charger = { id: 'p1', name: 'Charger', salePrice: 2000 } as SearchProductHit;
 const battery = { id: 'p2', name: 'Battery', salePrice: 2500 } as SearchProductHit;
@@ -25,5 +25,15 @@ describe('pos cart lines', () => {
     expect(changeCartLineQty(cart, 'p1', -1).map((l) => l.productId)).toEqual(['p2']);
     expect(changeCartLineQty(cart, 'p2', -1).find((l) => l.productId === 'p2')?.qty).toBe(1);
     expect(removeCartLine(cart, 'p2').map((l) => l.productId)).toEqual(['p1']);
+  });
+
+  it('sets an exact qty and a manual rate per line, and clears the rate', () => {
+    const cart = addCartLine(addCartLine([], charger, 1), battery, 2);
+    const repriced = setCartLineRate(setCartLineQty(cart, 'p2', 5), 'p2', '240000');
+
+    expect(repriced.find((l) => l.productId === 'p2')).toMatchObject({ qty: 5, rateOverrideMinor: '240000' });
+    expect(setCartLineQty(cart, 'p1', 0)).toEqual(cart);
+    expect(setCartLineRate(repriced, 'p2', undefined).find((l) => l.productId === 'p2')).not.toHaveProperty('rateOverrideMinor');
+    expect(repriced.find((l) => l.productId === 'p1')).toBe(cart[0]);
   });
 });

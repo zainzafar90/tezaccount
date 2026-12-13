@@ -12,15 +12,25 @@ async function createRecord(request: APIRequestContext, name: string, data: obje
   return (await saved.json())[name].id as string;
 }
 
-async function printCard(page: Page, path: string, entity: string, code: string, id: string, template: string) {
+async function printCard(page: Page, path: string, entity: string, code: string, id: string, template: string, inRowMenu = false) {
   await page.goto(path + '?q=' + encodeURIComponent(code));
-  const button = page.getByRole('button', { name: 'Print card ' + code, exact: true });
+  const rowMenu = page.getByRole('row').filter({ hasText: code }).getByRole('button', { name: 'Actions' });
+  const button = inRowMenu ? rowMenu : page.getByRole('button', { name: 'Print card ' + code, exact: true });
+
+  if (inRowMenu) {
+    await rowMenu.scrollIntoViewIfNeeded();
+  }
 
   await expect(button).toBeInViewport();
   await page.screenshot({ path: test.info().outputPath('cards-' + entity + '-list.png'), animations: 'disabled' });
   const pdf = page.waitForResponse(r => r.url().endsWith('/api/masters/' + entity + '/' + id + '/card.pdf?template=' + template));
 
   await button.click();
+
+  if (inRowMenu) {
+    await page.getByRole('menuitem', { name: 'Print card', exact: true }).click();
+  }
+
   expect((await pdf).status()).toBe(200);
   const dialog = page.getByRole('dialog');
 
@@ -70,7 +80,7 @@ test('Customer card uses the named default and a one-copy A4 override', async ({
     await expect(dialog.getByRole('listitem')).toContainText('Front desk');
     await page.screenshot({ path: info.outputPath('cards-settings.png'), animations: 'disabled' });
 
-    await printCard(page, '/sales/customers', 'customers', code, id, 'mini80mm');
+    await printCard(page, '/sales/customers', 'customers', code, id, 'mini80mm', true);
     await expect(dialog.getByRole('button', { name: 'Print template' })).toContainText('Front desk');
     await download(page, info, 'cards-customer-thermal', 'CUS-' + code + ' - Front desk', '226.77');
     const a4 = page.waitForResponse(r => r.url().endsWith('/card.pdf?template=a4'));
@@ -80,7 +90,8 @@ test('Customer card uses the named default and a one-copy A4 override', async ({
     await download(page, info, 'cards-customer', 'CUS-' + code, '595.28');
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
-    await page.getByRole('button', { name: 'Print card ' + code }).click();
+    await page.getByRole('row').filter({ hasText: code }).getByRole('button', { name: 'Actions' }).click();
+    await page.getByRole('menuitem', { name: 'Print card', exact: true }).click();
     await expect(dialog.getByRole('button', { name: '80mm Thermal Roll' })).toHaveAttribute('aria-pressed', 'true');
     guard.assertClean();
   } finally {
@@ -101,9 +112,9 @@ test.describe('Cards on a phone', () => {
       code: productCode, name: 'Copper cable 2.5 mm', sku: 'CC-250', salePriceMajor: '40', purchaseCostMajor: '20',
     });
 
-    await printCard(page, '/purchases/suppliers', 'suppliers', supplierCode, supplierId, 'a4');
+    await printCard(page, '/purchases/suppliers', 'suppliers', supplierCode, supplierId, 'a4', true);
     await download(page, info, 'cards-supplier', 'SUP-' + supplierCode, '595.28');
-    const dialog = await printCard(page, '/inventory/products', 'products', productCode, productId, 'a4');
+    const dialog = await printCard(page, '/inventory/products', 'products', productCode, productId, 'a4', true);
     const thermal = page.waitForResponse(r => r.url().endsWith('/card.pdf?template=mini80mm'));
 
     await dialog.getByRole('button', { name: '80mm Thermal Roll' }).tap();

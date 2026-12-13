@@ -7,6 +7,17 @@ export interface PosCatalogKeyboardHandle {
   addHighlighted: () => void;
   typeChar: (ch: string) => void;
   hasSearchText: () => boolean;
+  holdCheckout?: () => boolean;
+}
+
+export interface ImeKeyEvent {
+  keyCode: number;
+  nativeEvent: { isComposing?: boolean };
+}
+
+/* Enter/Tab inside an IME candidate window */
+export function isImeComposing(event: ImeKeyEvent): boolean {
+  return event.nativeEvent.isComposing === true || event.keyCode === 229;
 }
 
 export function isMacPlatform(): boolean {

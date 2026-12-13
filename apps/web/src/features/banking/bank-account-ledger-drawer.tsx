@@ -5,6 +5,7 @@ import { DateText } from '../../components/ui/date-text';
 import { PaginationBar } from '../../components/ui/pagination-bar';
 import { Input } from '../../components/ui/input';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
+import { Table, TableBody, TableCell, TableEmptyRow, TableHead, TableHeaderCell, TableRow } from '../../components/ui/table';
 import { TableContainer } from '../../components/ui/table-container';
 import { useBankAccountLedger } from './banking.queries';
 import { bankVoucherLabel } from './banking-voucher-types';
@@ -64,27 +65,27 @@ export function BankAccountLedgerDrawer({
         </div>
 
         {query.isPending && (
-          <p className="py-8 text-center text-sm text-zinc-500">{t('banking:ledger.loading')}</p>
+          <p className="py-8 text-center text-sm text-ui-fg-muted">{t('banking:ledger.loading')}</p>
         )}
 
         {data && (
           <>
-            <div className="grid shrink-0 grid-cols-2 gap-3 rounded-xl border border-zinc-950/10 bg-zinc-50 p-3 text-xs dark:border-white/10 dark:bg-white/5">
+            <div className="grid shrink-0 grid-cols-2 gap-3 rounded-lg bg-ui-bg-subtle p-3 text-sm shadow-borders-base">
               <div>
-                <p className="text-zinc-500">{t('banking:ledger.opening')}</p>
-                <p className="mt-0.5 font-mono-num text-sm font-bold text-zinc-950 dark:text-white">
+                <p className="text-ui-fg-subtle">{t('banking:ledger.opening')}</p>
+                <p className="mt-0.5 font-mono-num font-semibold text-ui-fg-base">
                   {formatDisplayCurrency(data.openingBalance, displayPrefix)}
                 </p>
               </div>
               <div className="text-end">
-                <p className="text-zinc-500">{t('banking:ledger.closing')}</p>
-                <p className="mt-0.5 font-mono-num text-sm font-bold text-emerald-600 dark:text-emerald-400">
+                <p className="text-ui-fg-subtle">{t('banking:ledger.closing')}</p>
+                <p className="mt-0.5 font-mono-num font-semibold text-emerald-600 dark:text-emerald-400">
                   {formatDisplayCurrency(data.closingBalance, displayPrefix)}
                 </p>
               </div>
             </div>
 
-            <p className="font-mono-num text-xs text-zinc-500">
+            <p className="font-mono-num text-sm text-ui-fg-subtle">
               {t('banking:ledger.totals', {
                 moneyIn: formatDisplayCurrency(data.totalMoneyIn, displayPrefix),
                 moneyOut: formatDisplayCurrency(data.totalMoneyOut, displayPrefix),
@@ -93,47 +94,44 @@ export function BankAccountLedgerDrawer({
             </p>
 
             <TableContainer stickyHeader>
-              <table className="min-w-full divide-y divide-zinc-950/10 text-xs dark:divide-white/10">
-                <thead className="uppercase text-zinc-500 dark:text-zinc-400">
+              <Table>
+                <TableHead>
                   <tr>
-                    <th className="px-3 py-2 text-start">{t('common:fields.date')}</th>
-                    <th className="px-3 py-2 text-start">{t('banking:columns.typeRef')}</th>
-                    <th className="px-3 py-2 text-start">{t('common:fields.description')}</th>
-                    <th className="px-3 py-2 text-end">{t('banking:columns.moneyIn')}</th>
-                    <th className="px-3 py-2 text-end">{t('banking:columns.moneyOut')}</th>
-                    <th className="px-3 py-2 text-end">{t('common:fields.balance')}</th>
+                    <TableHeaderCell className="w-32">{t('common:fields.date')}</TableHeaderCell>
+                    <TableHeaderCell className="w-80">{t('banking:columns.typeRef')}</TableHeaderCell>
+                    <TableHeaderCell className="max-w-0 min-w-48">{t('common:fields.description')}</TableHeaderCell>
+                    <TableHeaderCell align="end" className="w-36">{t('banking:columns.moneyIn')}</TableHeaderCell>
+                    <TableHeaderCell align="end" className="w-36">{t('banking:columns.moneyOut')}</TableHeaderCell>
+                    <TableHeaderCell align="end" className="w-40">{t('common:fields.balance')}</TableHeaderCell>
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
-                  {data.rows.length === 0 ? (
-                    <tr>
-                      <td colSpan={6} className="px-3 py-6 text-center text-zinc-500">
-                        {t('banking:ledger.empty')}
-                      </td>
-                    </tr>
-                  ) : (
-                    data.rows.map((row) => (
-                      <tr key={row.id}>
-                        <td className="whitespace-nowrap px-3 py-2 font-mono-num text-zinc-500"><DateText value={row.entryDate} /></td>
-                        <td className="px-3 py-2">
-                          <span className="font-semibold text-zinc-900 dark:text-zinc-100">{bankVoucherLabel((key) => t(`banking:${key}`), row.voucherType, row.typeLabel)}</span>
-                          <span className="ms-1.5 font-mono-num text-[11px] text-zinc-400">{row.voucherNo}</span>
-                        </td>
-                        <td className="max-w-[200px] truncate px-3 py-2 text-zinc-600 dark:text-zinc-300">{row.description}</td>
-                        <td className="whitespace-nowrap px-3 py-2 text-end font-mono-num text-emerald-600 dark:text-emerald-400">
-                          {row.moneyIn > 0 ? formatDisplayCurrency(row.moneyIn, displayPrefix) : '—'}
-                        </td>
-                        <td className="whitespace-nowrap px-3 py-2 text-end font-mono-num text-rose-600 dark:text-rose-400">
-                          {row.moneyOut > 0 ? formatDisplayCurrency(row.moneyOut, displayPrefix) : '—'}
-                        </td>
-                        <td className="whitespace-nowrap px-3 py-2 text-end font-mono-num font-semibold text-zinc-950 dark:text-white">
-                          {formatDisplayCurrency(row.runningBalance, displayPrefix)}
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
+                </TableHead>
+                <TableBody>
+                  {data.rows.length === 0 && <TableEmptyRow colSpan={6}>{t('banking:ledger.empty')}</TableEmptyRow>}
+                  {data.rows.map((row) => (
+                    <TableRow key={row.id}>
+                      <TableCell className="w-32 font-mono-num whitespace-nowrap"><DateText value={row.entryDate} /></TableCell>
+                      <TableCell className="w-80">
+                        <div className="max-w-64 truncate" title={row.voucherNo}>
+                          <span className="font-medium text-ui-fg-base">{bankVoucherLabel((key) => t(`banking:${key}`), row.voucherType, row.typeLabel)}</span>
+                          <span className="ms-1.5 font-mono-num text-ui-fg-muted">{row.voucherNo}</span>
+                        </div>
+                      </TableCell>
+                      <TableCell className="max-w-0 min-w-48">
+                        <div className="truncate" title={row.description}>{row.description}</div>
+                      </TableCell>
+                      <TableCell isNumeric className={row.moneyIn > 0 ? 'w-36 text-emerald-600 dark:text-emerald-400' : 'w-36 text-ui-fg-muted'}>
+                        {row.moneyIn > 0 ? formatDisplayCurrency(row.moneyIn, displayPrefix) : '—'}
+                      </TableCell>
+                      <TableCell isNumeric className={row.moneyOut > 0 ? 'w-36 text-rose-600 dark:text-rose-400' : 'w-36 text-ui-fg-muted'}>
+                        {row.moneyOut > 0 ? formatDisplayCurrency(row.moneyOut, displayPrefix) : '—'}
+                      </TableCell>
+                      <TableCell isNumeric className="w-40 font-medium text-ui-fg-base">
+                        {formatDisplayCurrency(row.runningBalance, displayPrefix)}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
             </TableContainer>
 
             <PaginationBar page={page} pageSize={LEDGER_PAGE_SIZE} total={data.totalRows} onPageChange={setPage} />

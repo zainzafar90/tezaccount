@@ -36,12 +36,11 @@
     "empty": "No tasks yet. Add your first shop follow-up or filing reminder above.",
     "start": "Start",
     "markDone": "Mark Done",
-    "deleteAria": "Delete {{title}}"
+    "delete": "Delete"
   },
   "approvals": {
     "item": "Item",
     "requestedBy": "Requested By",
-    "decision": "Decision",
     "empty": "No pending approvals right now.",
     "notePlaceholder": "Optional note...",
     "approve": "Approve",
@@ -59,6 +58,11 @@
     "toast": {
       "approved": "Request approved",
       "rejected": "Request rejected"
+    },
+    "dialog": {
+      "approveTitle": "Approve Request",
+      "rejectTitle": "Reject Request",
+      "note": "Note"
     }
   }
 }

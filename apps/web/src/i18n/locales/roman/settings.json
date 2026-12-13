@@ -50,7 +50,8 @@
     "groups": {
       "general": "General",
       "usersAccess": "Users aur Access",
-      "accountingTax": "Accounting aur Tax"
+      "accountingTax": "Accounting aur Tax",
+      "operations": "Operations"
     },
     "tabs": {
       "features": "Smart Settings",
@@ -62,10 +63,7 @@
       "usersRoles": "Users aur Roles",
       "activity": "Activity aur Lock Log"
     },
-    "links": {
-      "accounting": "Journals aur Chart of Accounts",
-      "tax": "Taxes aur Saal ka Akhir"
-    }
+    "back": "Settings se wapas jaayein"
   },
   "features": {
     "loading": "Smart settings load ho rahi hain...",
@@ -214,7 +212,9 @@
       "title": "Business Divisions ({{count}})",
       "subtitle": "Alag dukaan counters ya product departments ko ek customer bill par track karein, duplicate accounts ke baghair.",
       "add": "Division shamil karein",
-      "priority": "{{code}} · Tarjeeh {{rank}}"
+      "priority": "Tarjeeh",
+      "loading": "Business divisions load ho rahi hain...",
+      "empty": "Abhi tak koi business division nahi."
     }
   },
   "company": {
@@ -251,7 +251,6 @@
     "namePlaceholder": "Hall Road Main Branch",
     "add": "Branch Shamil karein",
     "empty": "Abhi tak koi branch set nahi ki gayi.",
-    "renameAria": "{{name}} ka naam badlein",
     "setDefault": "Default banayein",
     "archive": "Archive karein",
     "activate": "Active karein",
@@ -267,7 +266,7 @@
     "loadFailed": "Bank aur cash accounts load nahi ho sake.",
     "sectionName": "Cash aur Bank",
     "title": "Bank Accounts aur Cash Registers ({{count}})",
-    "combined": "Kul balance:",
+    "combined": "Kul balance",
     "usedAcross": "Wasooli, supplier payments, transfers aur counter tills mein istemal hota hai.",
     "openBanking": "Banking aur Reconciliation kholein",
     "add": "Bank / Cash Account shamil karein"
@@ -348,8 +347,7 @@
       "member": "Member",
       "role": "Role",
       "dateLock": "Accounting Date Lock",
-      "billingPrivacy": "Billing aur Privacy",
-      "action": "Amal"
+      "billingPrivacy": "Billing aur Privacy"
     },
     "editAccess": "Access Edit karein",
     "suspended": "Muattal",

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { EMPTY_POS_DRAFT } from './pos-cart-storage';
 import { buildPosCheckoutPayload } from './pos-checkout-payload';
 import { computePosCartTotals } from './pos-cart-totals';
+import { applyCustomerPriceRates } from './use-pos-customer-prices';
 
 const line = { productId: 'p', name: 'Cable', unitPrice: 30, qty: 1 };
 
@@ -55,5 +56,44 @@ describe('accepted POS prices', () => {
     expect(online.capturedOffline).toBeUndefined();
     expect(online.acceptedQuote).toEqual(quote);
     expect(online.lines).toEqual([{ productId: 'p', qty: 1, taxRatePct: 0 }]);
+  });
+});
+
+describe('manual rate from Rapid Entry', () => {
+  const dealer = { productId: 'p', name: 'Panel', unitPrice: 850, unitPriceMinor: '85000', defaultDiscountBps: 1000, qty: 2 };
+  const manual = { ...dealer, rateOverrideMinor: '80000' };
+  const fitting = { productId: 's', name: 'Screen Fitting', unitPrice: 500, unitPriceMinor: '50000', qty: 1 };
+
+  it('replaces the unit price but keeps the dealer discount and a service line', () => {
+    expect(computePosCartTotals([manual, fitting], 'amount', '', 0, 'tier').quote).toEqual({
+      priceListId: 'tier', totalMinor: '194000',
+      lines: [
+        { productId: 'p', unitPriceMinor: '80000', discountMinor: '16000', lineTotalMinor: '144000' },
+        { productId: 's', unitPriceMinor: '50000', discountMinor: '0', lineTotalMinor: '50000' },
+      ],
+    });
+  });
+
+  it('lets a counter discount replace the dealer discount on the manual rate, same as list rates', () => {
+    expect(computePosCartTotals([manual, fitting], 'pct', '5', 0).quote.totalMinor).toBe('199500');
+    expect(computePosCartTotals([manual, fitting], 'amount', '100', 0).quote.lines.map((l) => l.discountMinor)).toEqual(['7619', '2381']);
+    expect(computePosCartTotals([manual, fitting], 'amount', '100', 0).quote.totalMinor).toBe('200000');
+  });
+
+  it('sends the manual rate as exact minor units only for overridden lines', () => {
+    const payload = buildPosCheckoutPayload(EMPTY_POS_DRAFT, [manual, fitting], '2026-12-09', 'id');
+
+    expect(payload.lines).toEqual([
+      { productId: 'p', qty: 2, taxRatePct: 0, unitPriceMinor: '80000' },
+      { productId: 's', qty: 1, taxRatePct: 0 },
+    ]);
+  });
+
+  it('keeps the manual rate when customer prices are reapplied', () => {
+    const [priced] = applyCustomerPriceRates([{ ...manual, unitPriceMinor: '120000', defaultDiscountBps: 0 }], {
+      p: { unitPriceMinor: '85000', defaultDiscountBps: 1000 },
+    });
+
+    expect(priced).toMatchObject({ unitPriceMinor: '85000', defaultDiscountBps: 1000, rateOverrideMinor: '80000' });
   });
 });

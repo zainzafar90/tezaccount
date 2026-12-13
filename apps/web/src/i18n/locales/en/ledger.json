@@ -22,6 +22,7 @@
     "claimLogged": "Logged warranty claim: {{claimNumber}}"
   },
   "showZeroBalances": "Show zero balances",
+  "noParties": "No parties found.",
   "timeline": {
     "title": "Account history",
     "showingOf": "{{shown}} of {{total}}",
@@ -106,7 +107,8 @@
   "invoice": {
     "due": "Due {{amount}}",
     "left": "Left {{amount}}",
-    "claimUntil": "Claim until {{date}}"
+    "claimUntil": "Claim until {{date}}",
+    "empty": "No bills to show."
   },
   "receipts": {
     "empty": "No installments recorded yet.",

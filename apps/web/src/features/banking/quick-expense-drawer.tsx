@@ -20,7 +20,7 @@ export function QuickExpenseDrawer({ open, onClose }: QuickExpenseDrawerProps) {
         <QueryErrorState title={t('quickExpense.loadFailed')} error={overview.error} onRetry={() => void overview.refetch()} />
       )}
       {!overview.data && !overview.isError && (
-        <p className="py-8 text-center text-sm text-zinc-500">{t('quickExpense.loading')}</p>
+        <p className="py-8 text-center text-sm text-ui-fg-muted">{t('quickExpense.loading')}</p>
       )}
     </SheetDialog>
   );

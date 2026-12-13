@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PurchasesOverviewDto } from './purchases.types';
 import type { BillExpRow, BillProdRow } from './supplier-bill-lines-section';
-import { hasPartialBillRows } from './supplier-bill-row-validation';
+import { hasPartialBillRows, isBillExpRowComplete, isBillProdRowComplete } from './supplier-bill-row-validation';
 import { previewForeignBaseAmount, previewForeignMajorBase, resolveSupplierPaymentDefaults } from './supplier-bill-rows';
 
 const blankProd: BillProdRow = { key: 'p', productId: '', qty: '1', unitCost: '', taxRatePct: '0', lotCode: '', warrantyDays: '90' };
@@ -44,6 +44,28 @@ describe('hasPartialBillRows', () => {
 
   it('accepts complete rows', () => {
     expect(hasPartialBillRows([{ ...blankProd, productId: 'x', unitCost: '5' }], [])).toBe(false);
+  });
+});
+
+describe('bill row completeness', () => {
+  it('treats blank rows as incomplete so Tab never stacks blank lines', () => {
+    expect(isBillProdRowComplete(blankProd)).toBe(false);
+    expect(isBillExpRowComplete(blankExp)).toBe(false);
+  });
+
+  it('needs a product with positive qty and cost, and one unit per serial', () => {
+    const line = { ...blankProd, productId: 'x', unitCost: '5' };
+
+    expect(isBillProdRowComplete(line)).toBe(true);
+    expect(isBillProdRowComplete({ ...line, unitCost: '' })).toBe(false);
+    expect(isBillProdRowComplete({ ...line, serialNumber: 'SN-1', qty: '2' })).toBe(false);
+  });
+
+  it('needs account, description and amount on an expense line', () => {
+    const line = { ...blankExp, accountCode: '5100', description: 'Freight', amount: '250' };
+
+    expect(isBillExpRowComplete(line)).toBe(true);
+    expect(isBillExpRowComplete({ ...line, description: '' })).toBe(false);
   });
 });
 

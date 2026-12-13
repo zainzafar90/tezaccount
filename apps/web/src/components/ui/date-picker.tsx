@@ -5,6 +5,7 @@ import { CalendarDays, X } from 'lucide-react';
 import { DEFAULT_DISPLAY_DATE_FORMAT, formatDisplayDate } from '../../app/format-date';
 import { useSmartSettings } from '../../features/settings/smart-settings.queries';
 import { cn } from './cn';
+import { FIELD_CLASSES } from './field-styles';
 import { parseIsoDate, toIsoDate } from './date-picker-utils';
 
 const LazyCalendar = lazy(() => import('./calendar').then((m) => ({ default: m.Calendar })));
@@ -50,7 +51,7 @@ export function DatePicker({
   const displayLabel = selected ? formatDisplayDate(toIsoDate(selected), dateFormat) : '';
   const triggerSize = compact
     ? 'h-8 py-1 ps-2.5 pe-2.5 text-xs'
-    : 'py-2.5 ps-3 pe-3 text-base/6 sm:py-1.5 sm:text-sm/6';
+    : 'py-2.5 ps-3 pe-3 text-base/6 sm:py-1.5 sm:text-sm/5';
 
   const control = (
     <Popover className={cn('relative', className)}>
@@ -73,23 +74,23 @@ export function DatePicker({
               disabled={disabled}
               aria-label={ariaLabel ?? label ?? resolvedPlaceholder}
               className={cn(
-                'group flex w-full cursor-pointer items-center gap-2 rounded-lg border border-zinc-950/10 bg-white text-start shadow-2xs transition-colors hover:border-zinc-950/20 focus:outline-none data-focus:border-zinc-950 data-open:border-zinc-950 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:bg-zinc-900/90 dark:hover:border-white/20 dark:data-focus:border-white/40 dark:data-open:border-white/40',
+                'group flex w-full cursor-pointer items-center gap-2 text-start', FIELD_CLASSES,
                 triggerSize,
                 !required && selected && 'pe-7'
               )}
             >
               <CalendarDays
                 className={cn(
-                  'shrink-0 text-zinc-400 transition-colors group-hover:text-zinc-600 group-data-open:text-emerald-600 dark:text-zinc-500 dark:group-hover:text-zinc-300 dark:group-data-open:text-emerald-400',
+                  'shrink-0 text-ui-fg-muted transition-colors group-hover:text-ui-fg-subtle group-data-open:text-ui-fg-interactive',
                   compact ? 'size-3.5' : 'size-4'
                 )}
               />
               {displayLabel ? (
-                <span className="font-mono-num min-w-0 flex-1 truncate font-medium text-zinc-950 dark:text-zinc-100">
+                <span className="font-mono-num min-w-0 flex-1 truncate font-medium text-ui-fg-base">
                   {displayLabel}
                 </span>
               ) : (
-                <span className="min-w-0 flex-1 truncate text-zinc-400 dark:text-zinc-500">
+                <span className="min-w-0 flex-1 truncate text-ui-fg-muted">
                   {resolvedPlaceholder}
                 </span>
               )}
@@ -103,7 +104,7 @@ export function DatePicker({
                   e.stopPropagation();
                   onChange('');
                 }}
-                className="absolute end-1.5 inline-flex size-5 cursor-pointer items-center justify-center rounded-md text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-white/10 dark:hover:text-zinc-200"
+                className="absolute end-1.5 inline-flex size-5 cursor-pointer items-center justify-center rounded-md text-ui-fg-muted transition-colors hover:bg-ui-bg-base-hover hover:text-ui-fg-subtle"
               >
                 <X className="size-3" />
               </button>
@@ -113,9 +114,9 @@ export function DatePicker({
           <PopoverPanel
             transition
             anchor={{ to: 'bottom start', gap: 6, padding: 12 }}
-            className="z-[80] origin-top rounded-xl bg-white/95 shadow-xl ring-1 ring-zinc-950/10 backdrop-blur-xl transition-[transform,opacity] duration-150 ease-out focus:outline-none data-closed:scale-95 data-closed:opacity-0 dark:bg-zinc-900/95 dark:ring-white/15"
+            className="z-[80] origin-top rounded-lg bg-ui-bg-base shadow-elevation-flyout transition-[transform,opacity] duration-150 ease-out focus:outline-none data-closed:scale-95 data-closed:opacity-0"
           >
-            <Suspense fallback={<div className="h-[312px] w-[276px] p-3 text-xs text-zinc-400">{t('datePicker.loadingCalendar')}</div>}>
+            <Suspense fallback={<div className="h-[312px] w-[276px] p-3 text-xs text-ui-fg-muted">{t('datePicker.loadingCalendar')}</div>}>
               <LazyCalendar
                 selected={selected}
                 minDate={minDate}
@@ -141,7 +142,7 @@ export function DatePicker({
     <div className="flex flex-col gap-1.5">
       <label
         htmlFor={controlId}
-        className="block text-sm/6 font-medium text-zinc-950 sm:text-xs/5 dark:text-zinc-200"
+        className="block text-sm font-medium text-ui-fg-base"
       >
         {label}
       </label>

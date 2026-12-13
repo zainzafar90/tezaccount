@@ -25,12 +25,12 @@ export function ReturnableLineList({
   const { t } = useTranslation('sales');
 
   if (isLoading) {
-    return <p className="py-6 text-center text-xs text-zinc-500">{t('quickReturn.loadingLines')}</p>;
+    return <p className="py-6 text-center text-xs text-ui-fg-muted">{t('quickReturn.loadingLines')}</p>;
   }
 
   if (lines.length === 0) {
     return (
-      <div className="rounded-xl border border-dashed border-zinc-950/15 p-5 text-center text-xs text-zinc-500 dark:border-white/15 dark:text-zinc-400">
+      <div className="rounded-lg border border-dashed border-ui-border-strong p-5 text-center text-xs text-ui-fg-muted">
         {t('quickReturn.noMatchingLines')}
         {historical && <p className="mt-2">{t('credit.historyRestricted')}</p>}
       </div>
@@ -49,7 +49,7 @@ export function ReturnableLineList({
             type="button"
             onClick={() => onSelect(line)}
             aria-pressed={active}
-            className={`@container w-full cursor-pointer rounded-xl border p-3 text-start transition ${
+            className={`@container w-full cursor-pointer rounded-lg border p-3 text-start transition ${
               active
                 ? 'border-emerald-600 bg-emerald-500/10 ring-1 ring-emerald-500/40 dark:border-emerald-500 dark:bg-emerald-500/15'
                 : 'border-zinc-950/10 bg-white hover:border-zinc-950/25 hover:bg-zinc-50/70 dark:border-white/10 dark:bg-zinc-900/60 dark:hover:border-white/25 dark:hover:bg-white/[4%]'
@@ -58,17 +58,17 @@ export function ReturnableLineList({
             <div className="flex flex-col gap-2 @2xl:flex-row @2xl:justify-between">
               <div className="min-w-0 @2xl:flex-1">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="font-mono-num wrap-anywhere text-base font-semibold sm:text-xs text-zinc-950 dark:text-white">
+                  <span className="font-mono-num wrap-anywhere text-base font-semibold sm:text-xs text-ui-fg-base">
                     {line.invoiceNumber}
                   </span>
                   {line.reference && (
                     <Badge color="zinc" className="wrap-anywhere whitespace-normal">{line.reference}</Badge>
                   )}
-                  <span className="wrap-anywhere text-base text-zinc-500 sm:text-[11px]">
+                  <span className="wrap-anywhere text-base text-ui-fg-muted sm:text-[11px]">
                     <DateText value={line.invoiceDate} /> · {line.customerName}
                   </span>
                 </div>
-                <p className="mt-1 wrap-anywhere text-base font-medium sm:text-xs text-zinc-900 dark:text-zinc-100">
+                <p className="mt-1 wrap-anywhere text-base font-medium sm:text-xs text-ui-fg-base">
                   {line.productCode} · {line.productName}{line.serialNumber && ' · ' + line.serialNumber}
                 </p>
               </div>
@@ -95,7 +95,7 @@ export function ReturnableLineList({
               </div>
             </div>
 
-            <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-base sm:text-[11px] text-zinc-500 dark:text-zinc-400">
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-base sm:text-[11px] text-ui-fg-muted">
               <span>{t('quickReturn.ratePerUnit', { rate: isolateLtr(formatDisplayCurrency(line.unitNetRate, currencyPrefix)) })}</span>
               <span>{t('quickReturn.returnableLeft', { qty: line.returnableQty, sold: line.qtySold })}</span>
             </div>

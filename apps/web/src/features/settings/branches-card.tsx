@@ -1,13 +1,15 @@
-import { Building2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '../../app/api-error-message';
+import { Container, ContainerHeader, ContainerSection } from '../../components/ui/container';
+import { Table, TableActionsHeaderCell, TableBody, TableEmptyRow, TableHead, TableHeaderCell } from '../../components/ui/table';
+import { TableContainer } from '../../components/ui/table-container';
 import { BranchAddForm } from './branch-add-form';
-import { BranchRow } from './branch-row';
+import { BranchRow, BRANCH_COLUMN_COUNT } from './branch-row';
 import { useBranchesQuery, useUpdateBranchMutation, type BranchUpdateInput } from './branches.api';
 
 export function BranchesCard() {
-  const { t } = useTranslation('settings');
+  const { t } = useTranslation(['settings', 'common']);
   const query = useBranchesQuery();
   const updateMut = useUpdateBranchMutation();
   const branches = query.data?.branches ?? [];
@@ -26,28 +28,31 @@ export function BranchesCard() {
   }
 
   return (
-    <div className="rounded-xl border border-zinc-950/10 bg-white p-5 dark:border-white/10 dark:bg-zinc-900/60">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Building2 className="size-4 text-zinc-600 dark:text-zinc-300" />
-          <h2 className="text-sm font-semibold text-zinc-950 dark:text-white">
-            {t('branches.title', { count: branches.length })}
-          </h2>
-        </div>
-        <span className="text-xs text-zinc-500">{t('branches.hint')}</span>
-      </div>
-
-      <BranchAddForm />
-
-      <div className="divide-y divide-zinc-950/5 text-xs dark:divide-white/5">
-        {branches.length === 0 ? (
-          <p className="py-3 text-zinc-500">{t('branches.empty')}</p>
-        ) : (
-          branches.map((br) => (
-            <BranchRow key={br.id} branch={br} isBusy={updateMut.isPending} onUpdate={(payload) => handleUpdate(br.id, payload)} />
-          ))
-        )}
-      </div>
-    </div>
+    <Container>
+      <ContainerHeader title={t('branches.title', { count: branches.length })} subtitle={t('branches.hint')} />
+      <ContainerSection>
+        <BranchAddForm />
+      </ContainerSection>
+      <TableContainer flush>
+        <Table>
+          <TableHead>
+            <tr>
+              <TableHeaderCell className="w-28">{t('common:fields.code')}</TableHeaderCell>
+              <TableHeaderCell className="min-w-48">{t('branches.name')}</TableHeaderCell>
+              <TableHeaderCell className="min-w-36">{t('branches.phone')}</TableHeaderCell>
+              <TableHeaderCell className="min-w-48">{t('branches.address')}</TableHeaderCell>
+              <TableHeaderCell className="w-32">{t('common:fields.status')}</TableHeaderCell>
+              <TableActionsHeaderCell />
+            </tr>
+          </TableHead>
+          <TableBody>
+            {branches.length === 0 && <TableEmptyRow colSpan={BRANCH_COLUMN_COUNT}>{t('branches.empty')}</TableEmptyRow>}
+            {branches.map((br) => (
+              <BranchRow key={br.id} branch={br} isBusy={updateMut.isPending} onUpdate={(payload) => handleUpdate(br.id, payload)} />
+            ))}
+          </TableBody>
+        </Table>
+      </TableContainer>
+    </Container>
   );
 }

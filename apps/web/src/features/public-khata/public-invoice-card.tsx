@@ -23,37 +23,37 @@ export function PublicInvoiceCard({ invoice, currencyPrefix }: PublicInvoiceCard
   const { t } = useTranslation('ledger');
 
   return (
-    <div className="rounded-xl border border-zinc-950/10 p-4 dark:border-white/10">
+    <div className="rounded-lg border border-ui-border-base p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <Receipt className="size-4 text-zinc-400" />
-          <span dir="ltr" className="font-mono-num text-sm font-semibold text-zinc-950 dark:text-white">
+          <Receipt className="size-4 text-ui-fg-muted" />
+          <span dir="ltr" className="font-mono-num text-sm font-semibold text-ui-fg-base">
             {invoice.invoiceNumber}
           </span>
-          <span dir="ltr" className="font-mono-num text-xs text-zinc-500 dark:text-zinc-400">
+          <span dir="ltr" className="font-mono-num text-xs text-ui-fg-muted">
             {formatDisplayDate(invoice.invoiceDate)}
           </span>
           <Badge color={invoice.status === 'paid' ? 'emerald' : 'amber'}>
             {t(STATUS_KEYS[invoice.status] ?? 'public.status.unknown')}
           </Badge>
         </div>
-        <span className="font-mono-num text-sm font-semibold text-emerald-600 dark:text-emerald-400">
+        <span className="font-mono-num text-sm font-medium text-ui-fg-base">
           {t('public.open', { amount: formatDisplayCurrency(invoice.balanceDue, currencyPrefix) })}
         </span>
       </div>
 
-      <div className="mt-3 divide-y divide-zinc-950/5 border-t border-zinc-950/5 pt-2 text-xs dark:divide-white/5 dark:border-white/5">
+      <div className="mt-3 divide-y divide-ui-border-base border-t border-ui-border-base pt-2 text-xs">
         {invoice.lines.map((line) => (
           <div key={line.id} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
-            <span className="text-zinc-800 dark:text-zinc-200">
+            <span className="text-ui-fg-subtle">
               {line.productName} × {line.qty}{' '}
-              <span className="text-zinc-500 dark:text-zinc-400">({line.businessUnitName})</span>
+              <span className="text-ui-fg-muted">({line.businessUnitName})</span>
             </span>
             <div className="flex items-center gap-2">
               {line.claimExpiresAt && (
                 <Badge color="emerald">{t('invoice.claimUntil', { date: formatDisplayDate(line.claimExpiresAt) })}</Badge>
               )}
-              <span className="font-mono-num font-semibold text-zinc-950 dark:text-white">
+              <span className="font-mono-num font-semibold text-ui-fg-base">
                 {formatDisplayCurrency(line.lineTotal, currencyPrefix)}
               </span>
             </div>

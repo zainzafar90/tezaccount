@@ -22,6 +22,7 @@
     "claimLogged": "Warranty claim darj ho gaya: {{claimNumber}}"
   },
   "showZeroBalances": "Zero balance bhi dikhayein",
+  "noParties": "Koi party nahi mili.",
   "timeline": {
     "title": "Hisaab ki tafseel",
     "showingOf": "{{total}} mein se {{shown}}",
@@ -106,7 +107,8 @@
   "invoice": {
     "due": "Baqaya {{amount}}",
     "left": "Baqi {{amount}}",
-    "claimUntil": "Claim {{date}} tak"
+    "claimUntil": "Claim {{date}} tak",
+    "empty": "Dikhane ke liye koi bill nahi."
   },
   "receipts": {
     "empty": "Abhi tak koi qist darj nahi hui.",

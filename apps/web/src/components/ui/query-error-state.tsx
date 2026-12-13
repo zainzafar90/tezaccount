@@ -16,7 +16,7 @@ export function QueryErrorState({ title, error, onRetry }: QueryErrorStateProps)
   return (
     <div
       role="alert"
-      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-700 dark:text-rose-300"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-ui-tag-red-border bg-ui-tag-red-bg p-4 text-sm text-ui-tag-red-text"
     >
       <div className="flex items-center gap-2">
         <AlertCircle className="size-4 shrink-0" />

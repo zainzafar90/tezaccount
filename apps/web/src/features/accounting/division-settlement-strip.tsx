@@ -1,8 +1,8 @@
-import { Layers } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import { Badge } from '../../components/ui/badge';
+import { Container, ContainerHeader } from '../../components/ui/container';
 import type { BusinessUnitSummary } from '../khata/khata.types';
 
 export interface DivisionSettlementStripProps {
@@ -13,58 +13,54 @@ export function DivisionSettlementStrip({ businessUnits }: DivisionSettlementStr
   const { t } = useTranslation('accounting');
   const { currencyPrefix } = useLocale();
 
+  if (businessUnits.length === 0) {
+    return null;
+  }
+
   return (
-    <div>
-      <div className="mb-3 flex items-center gap-2">
-        <Layers className="size-4 text-zinc-400" />
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-          {t('settlement.title')}
-        </h3>
-      </div>
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+    <Container>
+      <ContainerHeader title={t('settlement.title')} />
+      <div className="grid grid-cols-1 divide-y divide-ui-border-base md:grid-cols-3 md:divide-x md:divide-y-0 rtl:md:divide-x-reverse">
         {businessUnits.map((unit) => (
-          <div
-            key={unit.id}
-            className="rounded-xl border border-zinc-950/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900/60"
-          >
+          <div key={unit.id} className="px-4 py-4 sm:px-6">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="size-2.5 rounded-full" style={{ backgroundColor: unit.colorHex }} />
-                <span className="font-semibold text-zinc-950 dark:text-white">{unit.name}</span>
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: unit.colorHex }} />
+                <span className="truncate text-sm font-medium text-ui-fg-base">{unit.name}</span>
               </div>
               <Badge color="zinc" className="font-mono-num">
                 {t('settlement.priority', { rank: unit.priorityRank })}
               </Badge>
             </div>
-            <div className="mt-3.5 grid grid-cols-2 gap-y-2.5 text-xs">
+            <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2.5 text-xs">
               <div>
-                <p className="text-zinc-500 dark:text-zinc-400">{t('settlement.cashCollected')}</p>
-                <p className="font-mono-num mt-0.5 font-semibold text-emerald-600 dark:text-emerald-400">
+                <dt className="text-ui-fg-subtle">{t('settlement.cashCollected')}</dt>
+                <dd className="mt-0.5 font-mono-num text-sm font-medium text-emerald-600 dark:text-emerald-400">
                   {formatDisplayCurrency(unit.cashCollected, currencyPrefix)}
-                </p>
+                </dd>
               </div>
               <div>
-                <p className="text-zinc-500 dark:text-zinc-400">{t('settlement.openReceivables')}</p>
-                <p className="font-mono-num mt-0.5 font-semibold text-zinc-950 dark:text-white">
+                <dt className="text-ui-fg-subtle">{t('settlement.openReceivables')}</dt>
+                <dd className="mt-0.5 font-mono-num text-sm font-medium text-ui-fg-base">
                   {formatDisplayCurrency(unit.openReceivable, currencyPrefix)}
-                </p>
+                </dd>
               </div>
               <div>
-                <p className="text-zinc-500 dark:text-zinc-400">{t('settlement.grossProfit')}</p>
-                <p className="font-mono-num mt-0.5 font-semibold text-zinc-950 dark:text-white">
+                <dt className="text-ui-fg-subtle">{t('settlement.grossProfit')}</dt>
+                <dd className="mt-0.5 font-mono-num text-sm font-medium text-ui-fg-base">
                   {formatDisplayCurrency(unit.grossProfit, currencyPrefix)}
-                </p>
+                </dd>
               </div>
               <div>
-                <p className="text-zinc-500 dark:text-zinc-400">{t('settlement.sharedTillOwes')}</p>
-                <p className="font-mono-num mt-0.5 font-semibold text-amber-600 dark:text-amber-400">
+                <dt className="text-ui-fg-subtle">{t('settlement.sharedTillOwes')}</dt>
+                <dd className="mt-0.5 font-mono-num text-sm font-medium text-amber-600 dark:text-amber-400">
                   {formatDisplayCurrency(unit.interUnitDue, currencyPrefix)}
-                </p>
+                </dd>
               </div>
-            </div>
+            </dl>
           </div>
         ))}
       </div>
-    </div>
+    </Container>
   );
 }

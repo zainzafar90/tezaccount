@@ -30,7 +30,7 @@ export function ReportPrintDefaults({ prefs, onSave }: Pick<SettingsPrintDefault
 
   return (
     <fieldset className="mt-5 grid gap-4 sm:grid-cols-2">
-      <legend className="mb-3 text-sm font-semibold text-zinc-950 dark:text-white">
+      <legend className="mb-3 text-sm font-semibold text-ui-fg-base">
         {t('features.defaults.reportPaper.title')}
       </legend>
       {REPORT_PRINT_PRESETS.map(({ key, variant }) => (

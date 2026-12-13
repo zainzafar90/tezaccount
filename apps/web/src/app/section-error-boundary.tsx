@@ -39,11 +39,11 @@ export class SectionErrorBoundary extends Component<SectionErrorBoundaryProps, S
     }
 
     return (
-      <div className="my-8 rounded-xl border border-rose-500/20 bg-rose-500/10 p-6 text-center">
-        <p className="text-sm font-semibold text-rose-800 dark:text-rose-200">
+      <div className="my-8 rounded-lg border border-ui-tag-red-border bg-ui-tag-red-bg p-6 text-center">
+        <p className="text-sm font-medium text-ui-tag-red-text">
           This view ran into a rendering issue
         </p>
-        <p className="mt-1 text-xs text-rose-700/80 dark:text-rose-300/80">
+        <p className="mt-1 text-xs text-ui-tag-red-text">
           {this.state.error.message || 'Please retry or reload to refresh cached scripts.'}
         </p>
         <div className="mt-4 flex flex-wrap justify-center gap-2">

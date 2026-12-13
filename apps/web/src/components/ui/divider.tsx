@@ -10,7 +10,7 @@ export function Divider({ isSoft = false, className }: DividerProps) {
     <hr
       className={cn(
         'w-full border-t',
-        isSoft ? 'border-zinc-950/5 dark:border-white/5' : 'border-zinc-950/10 dark:border-white/10',
+        isSoft ? 'border-ui-border-base' : 'border-ui-border-base',
         className
       )}
     />

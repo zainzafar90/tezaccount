@@ -1,12 +1,12 @@
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { formatDisplayDate } from '../../app/format-date';
-import { Badge } from '../../components/ui/badge';
 import { useDateFormat } from '../../components/ui/date-text';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
+import { StatusBadge } from '../../components/ui/status-badge';
+import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from '../../components/ui/table';
 import { TableContainer } from '../../components/ui/table-container';
 import { DocumentPrintButton } from '../settings/document-print-button';
-import { journalStatusLabel } from './accounting-labels';
 import { useJournalDetail } from './accounting.queries';
 
 export interface JournalDetailDrawerProps {
@@ -14,6 +14,8 @@ export interface JournalDetailDrawerProps {
   currencyPrefix: string;
   onClose: () => void;
 }
+
+const FOOT_CELL = 'h-12 w-36 whitespace-nowrap px-4 py-2 text-end font-mono-num last:pe-6';
 
 export function JournalDetailDrawer({ journalId, currencyPrefix, onClose }: JournalDetailDrawerProps) {
   const { t } = useTranslation(['accounting', 'common']);
@@ -31,52 +33,52 @@ export function JournalDetailDrawer({ journalId, currencyPrefix, onClose }: Jour
       size="xl"
       onClose={onClose}
     >
-      {query.isPending && <p className="py-8 text-center text-sm text-zinc-500">{t('journal.detailLoading')}</p>}
+      {query.isPending && <p className="py-8 text-center text-sm text-ui-fg-muted">{t('journal.detailLoading')}</p>}
       {data && (
         <div className="space-y-4">
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <Badge color={data.entry.status === 'posted' ? 'emerald' : 'zinc'}>{journalStatusLabel(t, data.entry.status)}</Badge>
+          <div className="flex flex-wrap items-center gap-3 text-sm">
+            <StatusBadge status={data.entry.status} />
             {data.canPrint && <DocumentPrintButton template="journalTemplate" id={data.entry.id} number={data.entry.voucherNo} />}
-            {data.entry.reference && <span className="text-zinc-500">{t('journal.ref', { reference: data.entry.reference })}</span>}
+            {data.entry.reference && <span className="text-ui-fg-muted">{t('journal.ref', { reference: data.entry.reference })}</span>}
           </div>
 
           <TableContainer>
-            <table className="min-w-full divide-y divide-zinc-950/10 text-xs dark:divide-white/10">
-              <thead className="bg-zinc-50 uppercase text-zinc-500 dark:bg-white/5 dark:text-zinc-400">
+            <Table>
+              <TableHead>
                 <tr>
-                  <th className="px-3 py-2 text-start">{t('common:fields.account')}</th>
-                  <th className="px-3 py-2 text-start">{t('journal.detailDivisionColumn')}</th>
-                  <th className="px-3 py-2 text-start">{t('common:fields.description')}</th>
-                  <th className="px-3 py-2 text-end">{t('common:fields.debit')}</th>
-                  <th className="px-3 py-2 text-end">{t('common:fields.credit')}</th>
+                  <TableHeaderCell className="min-w-56">{t('common:fields.account')}</TableHeaderCell>
+                  <TableHeaderCell className="min-w-28">{t('journal.detailDivisionColumn')}</TableHeaderCell>
+                  <TableHeaderCell className="min-w-48">{t('common:fields.description')}</TableHeaderCell>
+                  <TableHeaderCell align="end" className="w-36">{t('common:fields.debit')}</TableHeaderCell>
+                  <TableHeaderCell align="end" className="w-36">{t('common:fields.credit')}</TableHeaderCell>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
+              </TableHead>
+              <TableBody>
                 {data.lines.map((line) => (
-                  <tr key={line.id}>
-                    <td className="px-3 py-2">
-                      <span className="font-mono-num text-zinc-400">{line.accountCode}</span>{' '}
-                      <span className="font-medium text-zinc-900 dark:text-white">{line.accountName}</span>
-                    </td>
-                    <td className="px-3 py-2 text-zinc-500">{line.divisionName}</td>
-                    <td className="px-3 py-2 text-zinc-600 dark:text-zinc-300">{line.description}</td>
-                    <td className="px-3 py-2 text-end font-mono-num">
+                  <TableRow key={line.id}>
+                    <TableCell className="max-w-72 truncate" title={`${line.accountCode} ${line.accountName}`}>
+                      <span className="font-mono-num text-ui-fg-muted">{line.accountCode}</span>{' '}
+                      <span className="font-medium text-ui-fg-base">{line.accountName}</span>
+                    </TableCell>
+                    <TableCell>{line.divisionName}</TableCell>
+                    <TableCell className="max-w-64 truncate" title={line.description}>{line.description}</TableCell>
+                    <TableCell isNumeric className="w-36 text-ui-fg-base">
                       {line.debit > 0 ? formatDisplayCurrency(line.debit, currencyPrefix) : '—'}
-                    </td>
-                    <td className="px-3 py-2 text-end font-mono-num">
+                    </TableCell>
+                    <TableCell isNumeric className="w-36 text-ui-fg-base">
                       {line.credit > 0 ? formatDisplayCurrency(line.credit, currencyPrefix) : '—'}
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-              <tfoot className="bg-zinc-50 font-semibold dark:bg-white/5">
+              </TableBody>
+              <tfoot className="border-t border-ui-border-base font-medium text-ui-fg-base">
                 <tr>
-                  <td colSpan={3} className="px-3 py-2 text-end">{t('journal.totals')}</td>
-                  <td className="px-3 py-2 text-end font-mono-num">{formatDisplayCurrency(totalDebit, currencyPrefix)}</td>
-                  <td className="px-3 py-2 text-end font-mono-num">{formatDisplayCurrency(totalCredit, currencyPrefix)}</td>
+                  <td colSpan={3} className="h-12 px-4 py-2 ps-6 text-end">{t('journal.totals')}</td>
+                  <td className={FOOT_CELL}>{formatDisplayCurrency(totalDebit, currencyPrefix)}</td>
+                  <td className={FOOT_CELL}>{formatDisplayCurrency(totalCredit, currencyPrefix)}</td>
                 </tr>
               </tfoot>
-            </table>
+            </Table>
           </TableContainer>
         </div>
       )}

@@ -76,7 +76,7 @@ export function ReceiptAllocateDrawer({
             { value: 'priority_waterfall', label: t('record.form.priorityOrder') },
           ]}
         />
-        <p className="text-xs text-zinc-500">
+        <p className="text-xs text-ui-fg-muted">
           {t('allocate.hint')}
         </p>
         <div className="flex justify-end gap-2">
@@ -155,7 +155,7 @@ export function CreditOffsetDrawer({
     >
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
         {openInvoices.length === 0 ? (
-          <p className="text-xs text-zinc-500">{t('allocate.noOpenInvoices')}</p>
+          <p className="text-xs text-ui-fg-muted">{t('allocate.noOpenInvoices')}</p>
         ) : (
           <>
             <Select

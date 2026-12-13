@@ -17,13 +17,26 @@
     "method": "Method",
     "cost": "Cost",
     "accumulatedDep": "Accum Dep",
-    "nbv": "NBV",
-    "statusAction": "Status / Action"
+    "nbv": "NBV"
   },
   "empty": "No fixed assets registered yet.",
+  "noMatches": "No fixed assets match your search.",
   "acquired": "Acq",
   "dispose": "Dispose",
   "disposed": "Disposed",
+  "fullyDepreciated": "Fully Depreciated",
+  "hidden": "Hidden",
+  "methodLife_one": "{{method}} · {{count}} month",
+  "methodLife_other": "{{method}} · {{count}} months",
+  "proRata": "Pro-rata first month",
+  "openingDep": "Opening: {{amount}}",
+  "disposeDialog": {
+    "title": "Dispose {{assetCode}} · {{name}}",
+    "subtitle": "Posts disposal journal, derecognizes accumulated depreciation, and books gain or loss.",
+    "date": "Disposal Date",
+    "proceeds": "Sale Proceeds ({{currency}})",
+    "currentNbv": "Current Net Book Value: {{amount}}"
+  },
   "toast": {
     "disposed": "Disposed {{assetCode}}"
   },

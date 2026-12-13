@@ -5,12 +5,11 @@ import { queryKeys } from '../../app/query-keys';
 import { useUrlParam } from '../../app/url-state';
 import { useUrlPagedList } from '../../app/use-url-paged-list';
 import { Button } from '../../components/ui/button';
+import { Container, ContainerHeader, ContainerSection } from '../../components/ui/container';
 import { DateText } from '../../components/ui/date-text';
 import { Input } from '../../components/ui/input';
-import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { PaginationBar } from '../../components/ui/pagination-bar';
 import { QueryErrorState } from '../../components/ui/query-error-state';
-import { SectionHeader } from '../../components/ui/section-header';
 import { Select } from '../../components/ui/select';
 import { hasAnySessionPermission, hasSessionPermission } from '../auth/auth.api';
 import { useSessionQuery } from '../auth/auth.queries';
@@ -35,7 +34,7 @@ export function ShipmentDocuments({ children }: { children: React.ReactNode }) {
   const show = kinds.length > 0 && (tab === 'documents' || !overview);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {overview && kinds.length > 0 && (
         <div className="flex flex-wrap gap-2">
           <Button size="sm" variant={show ? 'outline' : 'dark'} aria-pressed={!show} onClick={() => setTab('')}>
@@ -80,43 +79,43 @@ function DocumentRegister({ kinds, first }: { kinds: Kind[]; first: Kind }) {
   }
 
   return (
-    <section className="space-y-4">
-      <SectionHeader title={t('documents.title')} subtitle={t('documents.hint')} />
-      <div className="grid gap-3 sm:grid-cols-3">
+    <Container>
+      <ContainerHeader level="h1" title={t('documents.title')} subtitle={t('documents.hint')} />
+      <ContainerSection className="grid gap-3 sm:grid-cols-3">
         <Select label={t('documents.type')} value={kind} onChange={value => change(setKind, value)}
           options={kinds.map(value => ({ value, label: types[value] }))} />
         <Input label={t('documents.search')} maxLength={120} value={list.search} onChange={e => list.setSearch(e.target.value)} />
         <Select label={t('documents.order')} value={order} onChange={value => change(setSort, value)}
           options={[{ value: 'newest', label: t('documents.newest') }, { value: 'oldest', label: t('documents.oldest') }]} />
-      </div>
+      </ContainerSection>
       {result.isError && matches && (
-        <QueryErrorState title={t('page.loadFailed')} error={result.error} onRetry={() => void result.refetch()} />
+        <ContainerSection>
+          <QueryErrorState title={t('page.loadFailed')} error={result.error} onRetry={() => void result.refetch()} />
+        </ContainerSection>
       )}
-      {!result.isError && !data && <PageSkeleton variant="table" label={t('page.loading')} />}
+      {!result.isError && !data && <p className="px-6 py-10 text-center text-sm text-ui-fg-muted">{t('page.loading')}</p>}
+      {data && !result.isError && !data.rows.length && (
+        <ContainerSection className="flex flex-wrap items-center justify-center gap-3 py-8 text-sm text-ui-fg-subtle">
+          <span>{t('documents.empty')}</span>
+          <Button size="sm" onClick={() => list.setSearch('')}>{t('documents.reset')}</Button>
+        </ContainerSection>
+      )}
+      {data && !result.isError && data.rows.map(row => (
+        <div key={row.id} className="flex items-center gap-3 px-4 py-3 text-sm sm:px-6">
+          <div className="min-w-0 flex-1 space-y-0.5 wrap-anywhere">
+            <p className="text-ui-fg-base">
+              <span className="font-mono-num font-medium">{row.number}</span> <span className="text-ui-fg-subtle">· <DateText value={row.date} /></span>
+            </p>
+            <p className="text-ui-fg-subtle">{row.reference}</p>
+            {row.shipment && <p className="font-mono-num text-ui-fg-subtle">{t('documents.shipment')} · {row.shipment}</p>}
+          </div>
+          {print.button(kind, row.id, row.number)}
+        </div>
+      ))}
       {data && !result.isError && (
-        <>
-          {!data.rows.length && (
-            <div className="flex flex-wrap items-center gap-3 text-sm">
-              <span>{t('documents.empty')}</span>
-              <Button size="sm" onClick={() => list.setSearch('')}>{t('documents.reset')}</Button>
-            </div>
-          )}
-          <ul className="divide-y divide-zinc-950/10 rounded-xl border border-zinc-950/10 dark:divide-white/10 dark:border-white/10">
-            {data.rows.map(row => (
-              <li key={row.id} className="flex items-center gap-3 px-4 py-3 text-sm">
-                <div className="min-w-0 flex-1 space-y-1 wrap-anywhere">
-                  <p><b>{row.number}</b> · <DateText value={row.date} /></p>
-                  <p className="text-zinc-600 dark:text-zinc-300">{row.reference}</p>
-                  {row.shipment && <p className="font-mono-num text-xs">{t('documents.shipment')} · {row.shipment}</p>}
-                </div>
-                {print.button(kind, row.id, row.number)}
-              </li>
-            ))}
-          </ul>
-          <PaginationBar page={list.page} pageSize={list.pageSize} total={data.total} onPageChange={list.setPage} />
-        </>
+        <PaginationBar flush page={list.page} pageSize={list.pageSize} total={data.total} onPageChange={list.setPage} />
       )}
       {print.preview}
-    </section>
+    </Container>
   );
 }

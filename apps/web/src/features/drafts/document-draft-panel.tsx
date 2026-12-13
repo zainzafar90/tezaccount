@@ -115,7 +115,7 @@ export function DocumentDraftPanel({ state, payload, disabled, onRestore }: Draf
         <FolderOpen className="size-4" />{title}
       </Button>
       {active && (
-        <span className="break-all text-zinc-600 dark:text-zinc-300">
+        <span className="break-all text-ui-fg-subtle">
           {t(active.template ? 'drafts.template' : 'drafts.editing')} · {active.name}
         </span>
       )}
@@ -136,16 +136,16 @@ export function DocumentDraftPanel({ state, payload, disabled, onRestore }: Draf
               </Button>
             )}
           </div>
-          {templates && !invoice && <p className="text-xs text-zinc-500 dark:text-zinc-400">{t('drafts.freshDate')}</p>}
-          {invoice && <p className="text-xs text-zinc-500 dark:text-zinc-400">{t('drafts.templateRules')}</p>}
+          {templates && !invoice && <p className="text-xs text-ui-fg-muted">{t('drafts.freshDate')}</p>}
+          {invoice && <p className="text-xs text-ui-fg-muted">{t('drafts.templateRules')}</p>}
           {list.isError && <p role="alert">{apiErrorMessage(list.error)}</p>}
           {list.data?.drafts.length === 0 && <p className="text-sm">{t('drafts.empty')}</p>}
-          <ul className="divide-y divide-zinc-950/10 dark:divide-white/10">
+          <ul className="divide-y divide-ui-border-base">
             {list.data?.drafts.map(row => (
               <li key={row.id} className="flex flex-wrap items-center gap-2 py-3 text-sm">
                 <div className="min-w-32 flex-1">
                   <strong className="break-all">{row.name}</strong>
-                  <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                  <p className="text-xs text-ui-fg-muted">
                     {t(row.template ? 'drafts.template' : 'common:status.draft')} · <DateText value={row.updatedAt.slice(0, 10)} />
                   </p>
                 </div>

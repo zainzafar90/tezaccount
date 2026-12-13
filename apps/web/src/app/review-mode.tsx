@@ -31,12 +31,12 @@ export function ReviewBanner() {
   }
 
   return (
-    <div role="status" className="mb-4 flex items-start gap-3 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-950 dark:border-sky-400/25 dark:bg-sky-400/10 dark:text-sky-100">
+    <div role="status" className="mb-3 flex items-start gap-3 rounded-lg border border-ui-tag-blue-border bg-ui-tag-blue-bg px-4 py-3 text-sm text-ui-tag-blue-text">
       <LockKeyhole aria-hidden className="mt-0.5 size-4 shrink-0" />
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <strong className="font-semibold">{t('review.title')}</strong>
         <span>{t('review.through')} <time className="font-mono-num" dateTime={date}>{formatDisplayDate(date)}</time></span>
-        <span className="text-xs text-sky-800 dark:text-sky-200">{t('review.limits')}</span>
+        <span className="text-xs text-ui-tag-blue-text">{t('review.limits')}</span>
       </div>
     </div>
   );
@@ -47,8 +47,8 @@ export function ReviewNavigation({ onNavigate, demo = false }: { onNavigate: Nav
 
   return (
     <section className="mx-auto flex max-w-lg flex-col items-center gap-4 py-14 text-center">
-      <ClipboardList aria-hidden className="size-9 text-zinc-500 dark:text-zinc-400" />
-      <h2 className="text-lg font-semibold text-zinc-950 dark:text-white">{demo ? t('review.demoUnavailable') : t('review.unavailable')}</h2>
+      <ClipboardList aria-hidden className="size-9 text-ui-fg-muted" />
+      <h2 className="text-lg font-semibold text-ui-fg-base">{demo ? t('review.demoUnavailable') : t('review.unavailable')}</h2>
       <div className="flex flex-wrap justify-center gap-2">
         <Button onClick={() => onNavigate('sales-invoices')}>{t('review.invoices')}</Button>
         <Button variant="outline" onClick={() => onNavigate('reports')}>{t('menus.reports')}</Button>

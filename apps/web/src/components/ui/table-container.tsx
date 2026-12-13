@@ -5,16 +5,27 @@ export interface TableContainerProps {
   children: ReactNode;
   className?: string;
   stickyHeader?: boolean;
+  flush?: boolean;
 }
 
-export function TableContainer({ children, className, stickyHeader = false }: TableContainerProps) {
+export const TABLE_NORMALIZE = cn(
+  '[&_thead_tr]:border-b [&_thead_tr]:border-ui-border-base [&_thead_tr]:bg-ui-bg-subtle',
+  '[&_thead_th]:whitespace-nowrap [&_thead_th]:text-sm [&_thead_th]:font-medium [&_thead_th]:normal-case [&_thead_th]:tracking-normal [&_thead_th]:text-ui-fg-subtle',
+  '[&_tfoot_tr]:bg-ui-bg-subtle',
+  '[:where(&)_tbody_td]:text-sm [:where(&)_tbody_tr]:transition-colors [:where(&)_tbody_tr:hover]:bg-ui-bg-base-hover'
+);
+
+const CARD = 'rounded-lg bg-ui-bg-base shadow-elevation-card-rest';
+
+export function TableContainer({ children, className, stickyHeader = false, flush = false }: TableContainerProps) {
   if (stickyHeader) {
     return (
       <div
         className={cn(
-          'min-h-0 flex-1 overflow-auto rounded-xl border border-zinc-950/10 bg-white dark:border-white/10 dark:bg-zinc-900/60',
-          '[&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-10 [&_thead_th]:bg-zinc-50 dark:[&_thead_th]:bg-zinc-900',
-          '[&_thead_th]:shadow-[inset_0_-1px_0_0_rgba(9,9,11,0.1)] dark:[&_thead_th]:shadow-[inset_0_-1px_0_0_rgba(255,255,255,0.1)]',
+          'relative min-h-0 flex-1 overflow-auto',
+          !flush && CARD,
+          TABLE_NORMALIZE,
+          '[&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-10 [&_thead_th]:bg-ui-bg-subtle [&_thead_th]:shadow-[inset_0_-1px_0_0_var(--border-base)]',
           className
         )}
       >
@@ -24,12 +35,7 @@ export function TableContainer({ children, className, stickyHeader = false }: Ta
   }
 
   return (
-    <div
-      className={cn(
-        'overflow-x-auto whitespace-nowrap rounded-xl border border-zinc-950/10 bg-white dark:border-white/10 dark:bg-zinc-900/60',
-        className
-      )}
-    >
+    <div className={cn('relative overflow-x-auto overscroll-x-contain whitespace-nowrap', !flush && CARD, TABLE_NORMALIZE, className)}>
       <div className="inline-block min-w-full align-middle">{children}</div>
     </div>
   );

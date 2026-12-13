@@ -119,7 +119,7 @@ export function GoodsReceiptForm({ order, form, onClose }: Props) {
     <form {...formProps} className="space-y-4">
       <div>
         <h3 className="font-semibold">{form.kind === 'bill' ? t('goods.billFor', { number: form.note.number }) : t('goods.receive')}</h3>
-        <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{isBill ? t('goods.billHint') : t('goods.receiveHint')}</p>
+        <p className="mt-1 text-xs text-ui-fg-muted">{isBill ? t('goods.billHint') : t('goods.receiveHint')}</p>
       </div>
       <DocumentDraftPanel state={draft} payload={payload} onRestore={restore} disabled={pending} />
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -132,10 +132,10 @@ export function GoodsReceiptForm({ order, form, onClose }: Props) {
         </>}
       </div>
       {rows.map((row, i) => (
-        <div key={row.received?.id ?? row.source.id} className="grid grid-cols-2 items-end gap-3 rounded-lg bg-zinc-50 p-3 sm:grid-cols-4 dark:bg-white/5">
+        <div key={row.received?.id ?? row.source.id} className="grid grid-cols-2 items-end gap-3 rounded-lg bg-ui-bg-subtle p-3 sm:grid-cols-4">
           <div className="col-span-2 min-w-0">
             <div className="truncate text-sm font-semibold">{row.source.productName}</div>
-            <div className="break-words text-xs text-zinc-500 dark:text-zinc-400">
+            <div className="break-words text-xs text-ui-fg-muted">
               {row.max} × {formatMinor(BigInt(row.source.unitCostMinor), order.currencyCode, digits)}
               {row.received && <span> · {row.received.lotCode} {row.received.serialNumber}</span>}
             </div>

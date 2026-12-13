@@ -12,19 +12,19 @@ export function KhataSummaryStrip({ summary }: KhataSummaryStripProps) {
   const { currencyPrefix } = useLocale();
 
   return (
-    <div className="grid grid-cols-2 divide-y divide-zinc-950/5 rounded-xl border border-zinc-950/10 bg-white sm:grid-cols-2 sm:divide-x sm:divide-y-0 dark:divide-white/5 dark:border-white/10 dark:bg-zinc-900/60">
-      <div className="px-4 py-3">
-        <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">{t('youWillGet')}</p>
-        <p className="font-mono-num mt-0.5 text-lg font-semibold text-emerald-600 dark:text-emerald-400">
+    <dl className="grid grid-cols-2 divide-x divide-ui-border-base">
+      <div className="min-w-0 px-4 py-4 sm:px-6">
+        <dt className="text-sm text-ui-fg-subtle">{t('youWillGet')}</dt>
+        <dd className="font-mono-num mt-1 text-base/6 font-medium sm:text-lg/7 text-emerald-700 dark:text-emerald-400">
           {formatDisplayCurrency(summary.youWillGet, currencyPrefix)}
-        </p>
+        </dd>
       </div>
-      <div className="px-4 py-3">
-        <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">{t('cashCollected')}</p>
-        <p className="font-mono-num mt-0.5 text-lg font-semibold text-zinc-950 dark:text-white">
+      <div className="min-w-0 px-4 py-4 sm:px-6">
+        <dt className="text-sm text-ui-fg-subtle">{t('cashCollected')}</dt>
+        <dd className="font-mono-num mt-1 text-base/6 font-medium sm:text-lg/7 text-ui-fg-base">
           {formatDisplayCurrency(summary.cashCollected, currencyPrefix)}
-        </p>
+        </dd>
       </div>
-    </div>
+    </dl>
   );
 }

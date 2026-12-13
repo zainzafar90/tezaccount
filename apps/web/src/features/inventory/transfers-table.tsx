@@ -1,9 +1,11 @@
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { useUrlPagedList } from '../../app/use-url-paged-list';
+import { Container, ContainerHeader, ContainerSection } from '../../components/ui/container';
 import { DateText } from '../../components/ui/date-text';
 import { ListSearchInput } from '../../components/ui/list-search-input';
 import { PaginationBar } from '../../components/ui/pagination-bar';
+import { Table, TableBody, TableCell, TableEmptyRow, TableHead, TableHeaderCell, TableRow } from '../../components/ui/table';
 import { TableContainer } from '../../components/ui/table-container';
 import { useTransfersPage } from './warehouses.queries';
 
@@ -20,52 +22,48 @@ export function TransfersTable({ currencyPrefix }: TransfersTableProps) {
   const transfers = query.data?.transfers ?? [];
   const total = query.data?.totalTransfers ?? 0;
   const totalCost = query.data?.filteredTotalCost ?? null;
+  const subtitle = totalCost === null
+    ? undefined
+    : t('warehouses.locations.transfersTotal', { count: total, amount: formatDisplayCurrency(totalCost, currencyPrefix) });
 
   return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <Container>
+      <ContainerHeader title={t('warehouses.locations.transfersTitle')} subtitle={subtitle} />
+      <ContainerSection>
         <ListSearchInput value={list.search} onChange={list.setSearch} />
-        {totalCost !== null && (
-          <span className="font-mono-num text-xs text-zinc-500">
-            {t('warehouses.locations.transfersTotal', { count: total, amount: formatDisplayCurrency(totalCost, currencyPrefix) })}
-          </span>
-        )}
-      </div>
-      <TableContainer>
-        <table className="min-w-full divide-y divide-zinc-950/10 text-xs dark:divide-white/10">
-          <thead className="bg-zinc-50 uppercase text-zinc-500 dark:bg-white/5 dark:text-zinc-400">
+      </ContainerSection>
+      <TableContainer flush>
+        <Table>
+          <TableHead>
             <tr>
-              <th className="px-4 py-2.5 text-start">{t('warehouses.locations.columns.ref')}</th>
-              <th className="px-4 py-2.5 text-start">{t('warehouses.locations.columns.date')}</th>
-              <th className="px-4 py-2.5 text-start">{t('warehouses.locations.columns.product')}</th>
-              <th className="px-4 py-2.5 text-start">{t('warehouses.locations.columns.route')}</th>
-              <th className="px-4 py-2.5 text-end">{t('warehouses.locations.columns.qty')}</th>
-              <th className="px-4 py-2.5 text-end">{t('warehouses.locations.columns.value')}</th>
+              <TableHeaderCell className="w-36">{t('warehouses.locations.columns.ref')}</TableHeaderCell>
+              <TableHeaderCell className="w-32">{t('warehouses.locations.columns.date')}</TableHeaderCell>
+              <TableHeaderCell className="min-w-48">{t('warehouses.locations.columns.product')}</TableHeaderCell>
+              <TableHeaderCell className="min-w-56">{t('warehouses.locations.columns.route')}</TableHeaderCell>
+              <TableHeaderCell align="end" className="w-24">{t('warehouses.locations.columns.qty')}</TableHeaderCell>
+              <TableHeaderCell align="end" className="w-36">{t('warehouses.locations.columns.value')}</TableHeaderCell>
             </tr>
-          </thead>
-          <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
-            {transfers.length === 0 ? (
-              <tr>
-                <td colSpan={6} className="px-4 py-6 text-center text-zinc-500">
-                  {t('warehouses.locations.empty')}
-                </td>
-              </tr>
-            ) : (
-              transfers.map((tr) => (
-                <tr key={tr.id}>
-                  <td className="px-4 py-2.5 font-mono-num font-semibold">{tr.transferNumber}</td>
-                  <td className="px-4 py-2.5 font-mono-num text-zinc-500"><DateText value={tr.transferDate} /></td>
-                  <td className="px-4 py-2.5 font-medium">{tr.productName}</td>
-                  <td className="px-4 py-2.5 text-zinc-600 dark:text-zinc-300">{tr.fromWarehouseName} <span className="inline-block rtl:rotate-180">&rarr;</span> {tr.toWarehouseName}</td>
-                  <td className="px-4 py-2.5 text-end font-mono-num">{tr.qtyBase}</td>
-                  <td className="px-4 py-2.5 text-end font-mono-num">{formatDisplayCurrency(tr.totalCost, currencyPrefix)}</td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
+          </TableHead>
+          <TableBody>
+            {transfers.length === 0 && <TableEmptyRow colSpan={6}>{t('warehouses.locations.empty')}</TableEmptyRow>}
+            {transfers.map((tr) => (
+              <TableRow key={tr.id}>
+                <TableCell className="font-mono-num font-medium text-ui-fg-base" dir="ltr">{tr.transferNumber}</TableCell>
+                <TableCell className="font-mono-num"><DateText value={tr.transferDate} /></TableCell>
+                <TableCell className="max-w-72">
+                  <span title={tr.productName} className="block truncate text-ui-fg-base">{tr.productName}</span>
+                </TableCell>
+                <TableCell>
+                  {tr.fromWarehouseName} <span className="inline-block rtl:rotate-180">&rarr;</span> {tr.toWarehouseName}
+                </TableCell>
+                <TableCell isNumeric>{tr.qtyBase}</TableCell>
+                <TableCell isNumeric className="text-ui-fg-base">{formatDisplayCurrency(tr.totalCost, currencyPrefix)}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
       </TableContainer>
-      <PaginationBar page={list.page} pageSize={TRANSFERS_PAGE_SIZE} total={total} onPageChange={list.setPage} />
-    </div>
+      <PaginationBar flush page={list.page} pageSize={TRANSFERS_PAGE_SIZE} total={total} onPageChange={list.setPage} />
+    </Container>
   );
 }

@@ -12,6 +12,11 @@ const CATEGORY_NAMES = [
 ];
 
 test.describe('POS category filter search', () => {
+  /* These flows drive the product grid */
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('tezaccount_pos_entry_mode', 'catalog'));
+  });
+
   test.beforeAll(async ({ request }) => {
     await enableModulesForE2e(request);
 

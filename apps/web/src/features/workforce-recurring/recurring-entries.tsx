@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { apiErrorMessage } from '../../app/api-error-message';
 import { useUrlParam } from '../../app/url-state';
 import { Button } from '../../components/ui/button';
+import { ContainerSection } from '../../components/ui/container';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
 import { hasSessionPermission } from '../auth/auth.api';
 import { useSessionQuery } from '../auth/auth.queries';
@@ -11,6 +12,7 @@ import { RecurringActivity } from './recurring-activity';
 import { RecurringTemplatesTable } from './recurring-templates-table';
 import type { RecurringOverviewDto } from './workforce-recurring.api';
 import { useWorkforceRecurringMutations } from './workforce-recurring.queries';
+import { PILL_TAB_LIST, pillTabClasses } from './workforce-tabs';
 
 interface Props {
   data: RecurringOverviewDto;
@@ -90,26 +92,28 @@ export function RecurringEntries({ data, refreshing, onRefresh }: Props) {
     }
   }
 
+  const views = [
+    missed && { key: 'due', label: t('activity.title'), selected: showDue },
+    missed && { key: 'history', label: t('activity.history'), selected: view === 'history' },
+    templates && missed && { key: 'templates', label: t('activity.schedules'), selected: showTemplates },
+  ].filter((item) => item !== false);
+
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
-        {missed && (
-          <>
-            <Button size="xs" variant={showDue ? 'dark' : 'outline'} aria-pressed={showDue}
-              onClick={() => setView('due')}>{t('activity.title')}</Button>
-            <Button size="xs" variant={view === 'history' ? 'dark' : 'outline'} aria-pressed={view === 'history'}
-              onClick={() => setView('history')}>{t('activity.history')}</Button>
-          </>
-        )}
-        {templates && missed && (
-          <Button size="xs" variant={showTemplates ? 'dark' : 'outline'} aria-pressed={showTemplates}
-            onClick={() => setView('templates')}>{t('activity.schedules')}</Button>
-        )}
-        {batch && showDue && data.missedCount > 0 && (
-          <Button size="xs" className="sm:ms-auto" disabled={refreshing || pending}
-            onClick={() => setTarget({ kind: 'batch', date: data.today })}>{t('menu.runDue')}</Button>
-        )}
-      </div>
+    <>
+      {(views.length > 0 || (batch && showDue && data.missedCount > 0)) && (
+        <ContainerSection className="flex flex-wrap items-center justify-between gap-2">
+          <div role="tablist" className={PILL_TAB_LIST}>
+            {views.map((item) => (
+              <button key={item.key} type="button" role="tab" aria-selected={item.selected}
+                className={pillTabClasses(item.selected)} onClick={() => setView(item.key)}>{item.label}</button>
+            ))}
+          </div>
+          {batch && showDue && data.missedCount > 0 && (
+            <Button size="xs" disabled={refreshing || pending}
+              onClick={() => setTarget({ kind: 'batch', date: data.today })}>{t('menu.runDue')}</Button>
+          )}
+        </ContainerSection>
+      )}
       {showTemplates && (
         <RecurringTemplatesTable templates={data.templates} today={data.today} runPending={pending} togglePending={updateTemplateStatus.isPending}
           onRun={run ? review : undefined} onToggle={modify ? (id, status) => void toggle(id, status) : undefined} />
@@ -118,7 +122,7 @@ export function RecurringEntries({ data, refreshing, onRefresh }: Props) {
         <RecurringActivity data={data} history={view === 'history'} refreshing={refreshing} onRefresh={onRefresh} onRun={run ? review : undefined} />
       )}
       <SheetDialog isOpen={Boolean(target)} title={t('activity.confirm')} size="md" onClose={() => !pending && setTarget(null)}>
-        <div className="space-y-4 text-sm text-zinc-700 dark:text-zinc-200">
+        <div className="space-y-4 text-sm text-ui-fg-subtle">
           {schedule && (
             <p className="wrap-anywhere">
               <strong>{schedule.name} · {schedule.nextRunDate}</strong><br />
@@ -134,6 +138,6 @@ export function RecurringEntries({ data, refreshing, onRefresh }: Props) {
           </div>
         </div>
       </SheetDialog>
-    </div>
+    </>
   );
 }

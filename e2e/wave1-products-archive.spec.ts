@@ -31,21 +31,29 @@ test.describe('Wave 1: Products Active/Archived/All filter & Unarchive workflow'
     const statusGroup = page.getByRole('group', { name: 'Filter by record status' });
     const row = page.locator('tbody tr').filter({ hasText: productName }).first();
 
+    const rowAction = async (name: string) => {
+      await row.getByRole('button', { name: 'Actions' }).click();
+      await page.getByRole('menuitem', { name, exact: true }).click();
+    };
+
     await expect(row).toBeVisible();
-    await row.getByRole('button', { name: 'Archive', exact: true }).click();
+    await rowAction('Archive');
     await expect(page.locator('tbody tr').filter({ hasText: productName })).toHaveCount(0);
 
     await statusGroup.getByRole('button', { name: 'Archived', exact: true }).click();
     await expect(row).toBeVisible();
-    await expect(row.getByRole('button', { name: 'Unarchive', exact: true })).toBeVisible();
+    await row.getByRole('button', { name: 'Actions' }).click();
+    await expect(page.getByRole('menuitem', { name: 'Unarchive', exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
 
     await statusGroup.getByRole('button', { name: 'All', exact: true }).click();
     await expect(row).toBeVisible();
 
-    await row.getByRole('button', { name: 'Unarchive', exact: true }).click();
+    await rowAction('Unarchive');
     await statusGroup.getByRole('button', { name: 'Active', exact: true }).click();
     await expect(row).toBeVisible();
-    await expect(row.getByRole('button', { name: 'Archive', exact: true })).toBeVisible();
+    await row.getByRole('button', { name: 'Actions' }).click();
+    await expect(page.getByRole('menuitem', { name: 'Archive', exact: true })).toBeVisible();
 
     guard.assertClean();
   });

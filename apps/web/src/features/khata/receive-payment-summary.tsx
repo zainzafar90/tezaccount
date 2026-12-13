@@ -15,7 +15,7 @@ export interface ReceivePaymentSummaryProps {
   onKeepAdvance: (value: boolean) => void;
 }
 
-const NOTE = 'rounded-lg px-3 py-2 text-xs';
+const NOTE = 'rounded-lg border px-3 py-2 text-sm';
 
 export function ReceivePaymentSummary({ plan, isPdc, chequeDate, hasPicks, keepAdvance, onKeepAdvance }: ReceivePaymentSummaryProps) {
   const { t } = useTranslation('ledger');
@@ -26,7 +26,7 @@ export function ReceivePaymentSummary({ plan, isPdc, chequeDate, hasPicks, keepA
 
   if (isPdc) {
     return (
-      <p className={`${NOTE} bg-sky-50 text-sky-800 dark:bg-sky-500/10 dark:text-sky-300`}>
+      <p className={`${NOTE} border-ui-tag-blue-border bg-ui-tag-blue-bg text-ui-tag-blue-text`}>
         {t('receive.chequeLater', { date: formatDisplayDate(chequeDate, dateFormat) })}
       </p>
     );
@@ -34,22 +34,22 @@ export function ReceivePaymentSummary({ plan, isPdc, chequeDate, hasPicks, keepA
 
   return (
     <div className="space-y-2">
-      <p className="text-xs text-zinc-500 dark:text-zinc-400">
+      <p className="text-sm text-ui-fg-subtle">
         {hasPicks ? t('receive.pickedBills') : t('receive.oldestFirst')}
       </p>
 
       {plan.divisions.length > 1 && (
-        <p className="font-mono-num text-xs font-medium text-zinc-800 dark:text-zinc-200">{divisionLine}</p>
+        <p className="font-mono-num text-sm font-medium text-ui-fg-base">{divisionLine}</p>
       )}
 
       {plan.picksExceedAmount && (
-        <p role="alert" className={`${NOTE} bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300`}>
+        <p role="alert" className={`${NOTE} border-ui-tag-red-border bg-ui-tag-red-bg text-ui-tag-red-text`}>
           {t('receive.overPicked')}
         </p>
       )}
 
       {plan.surplusMinor > 0n && (
-        <label className={`${NOTE} flex items-start gap-2 bg-amber-50 text-amber-900 dark:bg-amber-500/10 dark:text-amber-200`}>
+        <label className={`${NOTE} flex items-start gap-2 border-ui-tag-orange-border bg-ui-tag-orange-bg text-ui-tag-orange-text`}>
           <input
             type="checkbox"
             className="mt-0.5"

@@ -83,12 +83,12 @@ export function DispatchDialog({ order, warehouses, mutation, onClose }: Props) 
           }}
         />
         <p className="text-sm">{t('pipeline.dispatchInfo')}</p>
-        <ul className="max-h-56 divide-y divide-zinc-950/10 overflow-auto dark:divide-white/10">
+        <ul className="max-h-56 divide-y divide-ui-border-base overflow-auto">
           {items.map((item, index) => (
             <li key={item.id} className="grid grid-cols-[1fr_7rem] items-center gap-2 py-2 text-sm">
               <div className="min-w-0 wrap-anywhere">
                 <p>{index + 1}. {item.code} · {item.name}</p>
-                <p className="text-xs text-zinc-600 dark:text-zinc-300">{t('pipeline.remaining', { qty: item.remaining })}</p>
+                <p className="text-xs text-ui-fg-subtle">{t('pipeline.remaining', { qty: item.remaining })}</p>
               </div>
               <Input isMono inputMode="decimal" maxLength={20} aria-label={t('pipeline.sendQty', { row: index + 1, name: item.name })}
                 value={amounts[item.id] ?? ''} onChange={event => setAmounts({ ...amounts, [item.id]: event.target.value })} />

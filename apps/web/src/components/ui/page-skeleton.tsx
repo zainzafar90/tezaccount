@@ -5,8 +5,8 @@ export interface PageSkeletonProps {
   label?: string;
 }
 
-const PULSE = 'animate-pulse rounded-md bg-zinc-950/[0.06] dark:bg-white/[0.07]';
-const CARD = 'rounded-xl border border-zinc-950/10 bg-white dark:border-white/10 dark:bg-zinc-900';
+const PULSE = 'animate-pulse rounded-md bg-ui-bg-component-hover';
+const CARD = 'rounded-lg bg-ui-bg-base shadow-elevation-card-rest';
 
 function SkeletonHeader() {
   return (
@@ -115,10 +115,10 @@ function TableSkeletonBody() {
         <div className={`${PULSE} h-9 w-28 rounded-lg`} />
       </div>
       <div className={`${CARD} overflow-hidden`}>
-        <div className="border-b border-zinc-950/10 bg-zinc-50/80 px-4 py-3 dark:border-white/10 dark:bg-white/[0.03]">
+        <div className="border-b border-ui-border-base bg-ui-bg-subtle px-4 py-3">
           <div className={`${PULSE} h-4 w-full`} />
         </div>
-        <div className="divide-y divide-zinc-950/5 px-4 dark:divide-white/5">
+        <div className="divide-y divide-ui-border-base px-4">
           {[0, 1, 2, 3, 4, 5, 6, 7].map((row) => (
             <div key={row} className="flex items-center gap-4 py-3.5">
               <div className={`${PULSE} h-4 w-24 shrink-0`} />

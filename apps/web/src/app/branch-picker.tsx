@@ -12,7 +12,7 @@ export function BranchPicker() {
 
   return (
     <div className="flex items-center gap-1.5">
-      <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">{t('topBar.workingAt')}</span>
+      <span className="text-xs font-medium text-ui-fg-muted">{t('topBar.workingAt')}</span>
       <Select
         compact
         ariaLabel={t('topBar.workingAt')}

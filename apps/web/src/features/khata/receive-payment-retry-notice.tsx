@@ -9,7 +9,7 @@ export function ReceivePaymentRetryNotice({ onStartOver }: ReceivePaymentRetryNo
   const { t } = useTranslation('ledger');
 
   return (
-    <div role="alert" className="space-y-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
+    <div role="alert" className="space-y-2 rounded-lg border border-ui-tag-orange-border bg-ui-tag-orange-bg px-3 py-2 text-sm text-ui-tag-orange-text">
       <p>{t('receive.retryNotice')}</p>
       <Button type="button" size="xs" variant="outline" onClick={onStartOver}>{t('receive.startOver')}</Button>
     </div>

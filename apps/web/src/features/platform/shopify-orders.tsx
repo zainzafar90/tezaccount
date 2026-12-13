@@ -102,10 +102,10 @@ export function ShopifyOrders({ onClose }: { onClose: () => void }) {
                 <RefreshCw className="size-3.5" /> {t('website.refresh')}
               </Button>
             </div>
-            {data.total === 0 && <p className="text-sm text-zinc-500 dark:text-zinc-400">{t('website.empty')}</p>}
+            {data.total === 0 && <p className="text-sm text-ui-fg-muted">{t('website.empty')}</p>}
             <div role="group" aria-label={t('website.values')} className="grid grid-cols-2 gap-2 md:grid-cols-3">
               {data.summary.map(group => (
-                <div key={group.status + group.currencyCode} className="rounded-xl bg-zinc-50 p-3 ring-1 ring-zinc-950/10 dark:bg-white/5 dark:ring-white/10">
+                <div key={group.status + group.currencyCode} className="rounded-lg bg-ui-bg-subtle p-3 ring-1 ring-ui-border-base">
                   <div className="flex flex-wrap items-center justify-between gap-1 text-xs">
                     <StatusBadge status={group.status} />
                     <span className="font-mono-num">{group.count}</span>
@@ -114,7 +114,7 @@ export function ShopifyOrders({ onClose }: { onClose: () => void }) {
                 </div>
               ))}
             </div>
-            <ul className="divide-y divide-zinc-950/10 dark:divide-white/10">
+            <ul className="divide-y divide-ui-border-base">
               {data.rows.map(row => (
                 <li key={row.docNumber} className="grid gap-2 py-3 sm:grid-cols-2">
                   <div className="space-y-1">
@@ -123,14 +123,14 @@ export function ShopifyOrders({ onClose }: { onClose: () => void }) {
                       <a className="wrap-anywhere text-emerald-700 underline underline-offset-2 dark:text-emerald-300"
                         href={SECTION_PATHS['sales-orders'] + '?q=' + encodeURIComponent(row.docNumber)}>{row.docNumber}</a>
                     </div>
-                    <p className="text-xs text-zinc-600 dark:text-zinc-300">{t('website.date')} <DateText value={row.docDate} /></p>
+                    <p className="text-xs text-ui-fg-subtle">{t('website.date')} <DateText value={row.docDate} /></p>
                   </div>
                   <div className="space-y-1 sm:text-end">
                     <div className="flex flex-wrap items-center gap-2 text-sm sm:justify-end">
                       <StatusBadge status={row.status} />
                       <strong dir="ltr" className="font-mono-num wrap-anywhere">{amount(row)}</strong>
                     </div>
-                    <p className="text-xs text-zinc-600 dark:text-zinc-300">
+                    <p className="text-xs text-ui-fg-subtle">
                       {t('website.received')} <time dateTime={row.receivedAt}>{formatKarachiTimestamp(row.receivedAt)} PKT</time>
                     </p>
                   </div>

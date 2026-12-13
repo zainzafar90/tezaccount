@@ -50,7 +50,8 @@
     "groups": {
       "general": "General",
       "usersAccess": "Users & Access",
-      "accountingTax": "Accounting & Tax"
+      "accountingTax": "Accounting & Tax",
+      "operations": "Operations"
     },
     "tabs": {
       "features": "Smart Settings",
@@ -62,10 +63,7 @@
       "usersRoles": "Users & Roles",
       "activity": "Activity & Lock Log"
     },
-    "links": {
-      "accounting": "Journals & Chart of Accounts",
-      "tax": "Taxes & Year End"
-    }
+    "back": "Leave settings"
   },
   "features": {
     "loading": "Loading smart settings...",
@@ -214,7 +212,9 @@
       "title": "Business Divisions ({{count}})",
       "subtitle": "Track separate shop counters or product departments on one customer bill without duplicate accounts.",
       "add": "Add Division",
-      "priority": "{{code}} · Priority {{rank}}"
+      "priority": "Priority",
+      "loading": "Loading business divisions...",
+      "empty": "No business divisions yet."
     }
   },
   "company": {
@@ -251,7 +251,6 @@
     "namePlaceholder": "Hall Road Main Branch",
     "add": "Add Branch",
     "empty": "No branches configured yet.",
-    "renameAria": "Rename {{name}}",
     "setDefault": "Set Default",
     "archive": "Archive",
     "activate": "Activate",
@@ -267,7 +266,7 @@
     "loadFailed": "Could not load bank and cash accounts.",
     "sectionName": "Cash & Bank",
     "title": "Bank Accounts & Cash Registers ({{count}})",
-    "combined": "Combined balance:",
+    "combined": "Combined balance",
     "usedAcross": "Used across receipts, supplier payments, transfers, and counter tills.",
     "openBanking": "Open Banking & Reconciliation",
     "add": "Add Bank / Cash Account"
@@ -348,8 +347,7 @@
       "member": "Member",
       "role": "Role",
       "dateLock": "Accounting Date Lock",
-      "billingPrivacy": "Billing & Privacy",
-      "action": "Action"
+      "billingPrivacy": "Billing & Privacy"
     },
     "editAccess": "Edit Access",
     "suspended": "Suspended",

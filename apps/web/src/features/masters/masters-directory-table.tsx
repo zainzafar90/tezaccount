@@ -1,10 +1,13 @@
 import { useReviewMode } from '../../app/review-mode';
-import { ArrowRightLeft, Pencil } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowRightLeft, Pencil } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
-import { Button } from '../../components/ui/button';
+import { RowActionMenu } from '../../components/ui/row-action-menu';
 import { SortableHeader, type SortDir } from '../../components/ui/sortable-header';
 import { StatusBadge } from '../../components/ui/status-badge';
+import {
+  Table, TableActionsCell, TableActionsHeaderCell, TableBody, TableCell, TableEmptyRow, TableHead, TableHeaderCell, TableRow,
+} from '../../components/ui/table';
 import { TableContainer } from '../../components/ui/table-container';
 import type { DirectoryRow } from './masters-directory-rows';
 import { useMasterCardPrint } from './use-master-card-print';
@@ -23,6 +26,15 @@ export interface MastersDirectoryTableProps {
   onToggleStatus: (row: DirectoryRow) => void;
 }
 
+interface ColumnHeaderProps {
+  label: string;
+  sortKey: string;
+  className: string;
+  align?: 'start' | 'end';
+}
+
+const HEADER_CELL = 'h-10 px-4 first:ps-6';
+
 export function MastersDirectoryTable({
   rows, pending,
   isProducts,
@@ -39,101 +51,92 @@ export function MastersDirectoryTable({
   const { t } = useTranslation(['masters', 'common']);
   const cards = useMasterCardPrint();
 
+  function column({ label, sortKey, className, align = 'start' }: ColumnHeaderProps) {
+    if (sortable && onSort) {
+      return (
+        <SortableHeader
+          label={label} sortKey={sortKey} activeSortBy={sortBy} activeSortDir={sortDir} align={align}
+          className={`${HEADER_CELL} ${className}`} onSort={onSort}
+        />
+      );
+    }
+
+    return <TableHeaderCell align={align} className={className}>{label}</TableHeaderCell>;
+  }
+
+  function actionGroups(row: DirectoryRow) {
+    const archived = row.status !== 'active';
+
+    return [
+      [cards.action(row.entity, row.id, row.code)],
+      [
+        { label: t('common:actions.edit'), icon: <Pencil />, disabled: review, onClick: () => onEdit(row) },
+        isProducts && onTransfer && row.entity === 'products' && {
+          label: t('masters:table.transfer'), icon: <ArrowRightLeft />, disabled: review, onClick: () => onTransfer(row),
+        },
+      ],
+      [{
+        label: archived ? t('masters:table.unarchive') : t('masters:table.archive'),
+        icon: archived ? <ArchiveRestore /> : <Archive />,
+        disabled: review,
+        onClick: () => onToggleStatus(row),
+      }],
+    ];
+  }
+
   return (
-    <TableContainer>
-      <table className="min-w-full divide-y divide-zinc-950/10 text-sm dark:divide-white/10">
-        <thead className="bg-zinc-50 text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:bg-white/5 dark:text-zinc-400">
+    <TableContainer flush>
+      <Table>
+        <TableHead>
           <tr>
-            {sortable && onSort ? (
-              <>
-                <SortableHeader label={t('common:fields.code')} sortKey="code" activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} />
-                <SortableHeader label={t('common:fields.name')} sortKey="name" activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} />
-              </>
-            ) : (
-              <>
-                <th className="px-4 py-3 text-start">{t('common:fields.code')}</th>
-                <th className="px-4 py-3 text-start">{t('common:fields.name')}</th>
-              </>
-            )}
+            {column({ label: t('common:fields.code'), sortKey: 'code', className: 'w-40 min-w-36' })}
+            {column({ label: t('common:fields.name'), sortKey: 'name', className: 'min-w-56' })}
             {isProducts ? (
               <>
-                {sortable && onSort ? (
-                  <SortableHeader label={t('masters:table.category')} sortKey="category" activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} />
-                ) : (
-                  <th className="px-4 py-3 text-start">{t('masters:table.category')}</th>
-                )}
-                {sortable && onSort ? (
-                  <>
-                    <SortableHeader label={t('masters:table.salePrice')} sortKey="salePrice" activeSortBy={sortBy} activeSortDir={sortDir} align="end" onSort={onSort} />
-                    <SortableHeader label={t('masters:table.qtyOnHand')} sortKey="stockOnHand" activeSortBy={sortBy} activeSortDir={sortDir} align="end" onSort={onSort} />
-                  </>
-                ) : (
-                  <>
-                    <th className="px-4 py-3 text-end">{t('masters:table.salePrice')}</th>
-                    <th className="px-4 py-3 text-end">{t('masters:table.qtyOnHand')}</th>
-                  </>
-                )}
+                {column({ label: t('masters:table.category'), sortKey: 'category', className: 'w-44 min-w-36' })}
+                {column({ label: t('masters:table.salePrice'), sortKey: 'salePrice', align: 'end', className: 'w-40 min-w-36' })}
+                {column({ label: t('masters:table.qtyOnHand'), sortKey: 'stockOnHand', align: 'end', className: 'w-36 min-w-32' })}
               </>
             ) : (
-              <th className="px-4 py-3 text-start">{t('masters:table.details')}</th>
+              <TableHeaderCell className="min-w-48">{t('masters:table.details')}</TableHeaderCell>
             )}
-            {sortable && onSort ? (
-              <SortableHeader label={t('common:fields.status')} sortKey="status" activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} />
-            ) : (
-              <th className="px-4 py-3 text-start">{t('common:fields.status')}</th>
-            )}
-            <th className="px-4 py-3 text-end">{t('masters:table.action')}</th>
+            {column({ label: t('common:fields.status'), sortKey: 'status', className: 'w-32 min-w-28' })}
+            <TableActionsHeaderCell />
           </tr>
-        </thead>
-        <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
-          {rows.length === 0 ? (
-            <tr>
-              <td colSpan={isProducts ? 7 : 5} className="px-4 py-8 text-center text-xs text-zinc-500">
-                {pending ? t('masters:page.loading') : t('masters:table.empty')}
-              </td>
-            </tr>
-          ) : (
-            rows.map((row) => (
-              <tr key={row.id}>
-                <td className="px-4 py-3 text-xs text-zinc-500">
-                  <span className="block font-mono-num">{row.code}</span>
-                  {cards.button(row.entity, row.id, row.code)}
-                </td>
-                <td className="px-4 py-3 font-medium text-zinc-950 dark:text-white">{row.name}</td>
-                {isProducts ? (
-                  <>
-                    <td className="px-4 py-3 text-xs text-zinc-500">{row.categoryLabel ?? '—'}</td>
-                    <td className="px-4 py-3 text-end font-mono-num text-xs font-medium text-zinc-900 dark:text-zinc-100">
-                      {formatDisplayCurrency(row.salePrice ?? 0, currencyPrefix)}
-                    </td>
-                    <td className="px-4 py-3 text-end font-mono-num text-xs font-semibold text-zinc-950 dark:text-white">
-                      {row.qtyOnHand ?? 0}
-                    </td>
-                  </>
-                ) : (
-                  <td className="px-4 py-3 text-xs text-zinc-500">{row.details}</td>
-                )}
-                <td className="px-4 py-3"><StatusBadge status={row.status} /></td>
-                <td className="px-4 py-3 text-end">
-                  <div className="inline-flex items-center gap-1.5">
-                    <Button size="xs" variant="outline" disabled={review} onClick={() => onEdit(row)}>
-                      <Pencil className="size-3" /> {t('common:actions.edit')}
-                    </Button>
-                    {isProducts && onTransfer && row.entity === 'products' && (
-                      <Button size="xs" variant="outline" disabled={review} onClick={() => onTransfer(row)}>
-                        <ArrowRightLeft className="size-3" /> {t('masters:table.transfer')}
-                      </Button>
-                    )}
-                    <Button size="xs" variant="ghost" disabled={review} onClick={() => onToggleStatus(row)}>
-                      {row.status === 'active' ? t('masters:table.archive') : t('masters:table.unarchive')}
-                    </Button>
-                  </div>
-                </td>
-              </tr>
-            ))
+        </TableHead>
+        <TableBody>
+          {rows.length === 0 && (
+            <TableEmptyRow colSpan={isProducts ? 7 : 5}>
+              {pending ? t('masters:page.loading') : t('masters:table.empty')}
+            </TableEmptyRow>
           )}
-        </tbody>
-      </table>
+          {rows.map((row) => (
+            <TableRow key={row.id}>
+              <TableCell className="font-mono-num text-ui-fg-subtle">{row.code}</TableCell>
+              <TableCell className="max-w-96">
+                <span title={row.name} className="block truncate font-medium text-ui-fg-base">{row.name}</span>
+              </TableCell>
+              {isProducts ? (
+                <>
+                  <TableCell className="max-w-56">
+                    <span title={row.categoryLabel} className="block truncate">{row.categoryLabel ?? '—'}</span>
+                  </TableCell>
+                  <TableCell isNumeric className="text-ui-fg-base">{formatDisplayCurrency(row.salePrice ?? 0, currencyPrefix)}</TableCell>
+                  <TableCell isNumeric className="font-medium text-ui-fg-base">{row.qtyOnHand ?? 0}</TableCell>
+                </>
+              ) : (
+                <TableCell className="max-w-96">
+                  <span title={row.details} className="block truncate">{row.details}</span>
+                </TableCell>
+              )}
+              <TableCell><StatusBadge status={row.status} /></TableCell>
+              <TableActionsCell>
+                <RowActionMenu groups={actionGroups(row)} />
+              </TableActionsCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
       {cards.preview}
     </TableContainer>
   );

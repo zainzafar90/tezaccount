@@ -21,7 +21,7 @@ function measurement(label: string, value: number, change: (n: number) => void) 
 
 function toggle(label: string, value: boolean, change: (checked: boolean) => void) {
   return (
-    <label className="inline-flex items-center gap-2 text-sm text-zinc-900 dark:text-zinc-100">
+    <label className="inline-flex items-center gap-2 text-sm text-ui-fg-base">
       <input type="checkbox" checked={value} onChange={e => change(e.target.checked)} className="size-4 accent-emerald-600" />
       {label}
     </label>
@@ -45,7 +45,7 @@ export function ChequeFormatFields({ format, onChange }: FormatProps) {
         {measurement(t('printing.offsetX'), format.offsetX, offsetX => onChange({ ...format, offsetX }))}
         {measurement(t('printing.offsetY'), format.offsetY, offsetY => onChange({ ...format, offsetY }))}
       </div>
-      <div className="grid grid-cols-2 gap-3 border-t border-zinc-950/10 pt-4 md:grid-cols-4 dark:border-white/10">
+      <div className="grid grid-cols-2 gap-3 border-t border-ui-border-base pt-4 md:grid-cols-4">
         <Select
           label={t('printing.field')} value={key} onChange={v => setKey(v as ChequeField)} options={[
             { value: 'date', label: t('drawer.chequeDate') }, { value: 'payee', label: t('printing.payee') },

@@ -17,6 +17,7 @@
     "closingRate": "Closing Rate",
     "gainLoss": "Gain / Loss",
     "noReval": "No FX revaluations posted yet.",
+    "autoReversal": "Auto-reverses",
     "badge_one": "{{count}} ISO-4217 Currency",
     "badge_other": "{{count}} ISO-4217 Currencies"
   },

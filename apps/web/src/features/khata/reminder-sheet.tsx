@@ -17,10 +17,10 @@ export function ReminderPanel({ message, onSend, onCancel }: ReminderPanelProps)
   return (
     <div className="space-y-4">
       <div>
-        <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+        <p className="text-sm font-medium text-ui-fg-base">
           {t('reminder.preview')}
         </p>
-        <p className="mt-2 whitespace-pre-wrap rounded-lg border border-zinc-950/10 bg-zinc-50 p-3 text-sm text-zinc-900 dark:border-white/10 dark:bg-white/[4%] dark:text-zinc-100">
+        <p className="mt-2 whitespace-pre-wrap rounded-lg bg-ui-bg-subtle p-3 text-sm text-ui-fg-base shadow-borders-base">
           {message}
         </p>
       </div>

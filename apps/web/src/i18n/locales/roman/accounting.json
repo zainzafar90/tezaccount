@@ -8,8 +8,10 @@
     "booksBalanced": "Books Balanced hain",
     "ledgerTab": "Ledger aur Trial Balance",
     "coaTab": "Chart of Accounts",
+    "viewsAria": "Ledger ke views",
     "accrual": "Accrual",
     "cash": "Cash",
+    "basisAria": "Accounting ki bunyaad",
     "fromAria": "Ledger shuru ki tareekh",
     "fromPlaceholder": "Shuru ki tareekh",
     "toAria": "Ledger aakhri tareekh",
@@ -39,6 +41,7 @@
   },
   "clearing": {
     "title": "Inter-Division Clearing Hisaab ({{count}})",
+    "empty": "Abhi tak koi inter-division clearing nahin hui.",
     "reasons": {
       "voidReversal": "Void reversal",
       "sharedTillSupplierPayout": "Shared till se supplier ko adaigi",
@@ -55,8 +58,8 @@
   "coa": {
     "loadFailed": "Chart of Accounts load nahi ho saka: {{message}}",
     "loading": "Chart of Accounts load ho raha hai...",
-    "searchAria": "Chart of accounts mein talaash karein",
     "searchPlaceholder": "Code ya naam talaash karein...",
+    "categoriesAria": "Account ki qismein",
     "newAccount": "Naya Account",
     "empty": "Filter se koi account match nahi hua.",
     "columns": {
@@ -77,12 +80,12 @@
     "sharedTillOwes": "Shared Till ka Division par Baqaya"
   },
   "journal": {
-    "registerTitle": "Posted Journal Entries (Lines dekhne ke liye View dabayein)",
+    "registerTitle": "Posted Journal Entries",
     "entryNo": "Entry #",
+    "empty": "Aap ke filter se milti koi journal entry nahin.",
     "view": "Dekhein",
     "reverse": "Reverse",
     "reverseTitle": "Journal Reverse — {{voucherNo}}",
-    "reverseTitleBare": "Journal Reverse",
     "reverseSubtitle": "Ulti balancing entry banti hai taake audit trail mehfooz rahe.",
     "reversalDate": "Reversal ki Tareekh",
     "reason": "Reversal ki Wajah",
@@ -121,6 +124,7 @@
   },
   "activity": {
     "title": "Account Activity (Aakhri Ledger Entries)",
+    "empty": "Is muddat mein koi ledger line nahin.",
     "voucher": "Voucher"
   },
   "profitLoss": {

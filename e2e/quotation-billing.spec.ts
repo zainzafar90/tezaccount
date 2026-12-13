@@ -36,7 +36,12 @@ for (const width of [375, 1440]) {
     await page.goto('/sales/quotations?q=' + docNumber);
 
     const settings = page.getByRole('button', { name: 'Billing rules', exact: true });
-    const control = page.getByRole('button', { name: 'Billing exception', exact: true });
+    const control = {
+      click: async () => {
+        await page.getByRole('row').filter({ hasText: docNumber }).getByRole('button', { name: 'Actions' }).click();
+        await page.getByRole('menuitem', { name: 'Billing exception', exact: true }).click();
+      },
+    };
 
     await settings.press('Enter');
     await dialog.getByLabel('Quantity tolerance (%)').fill('125');

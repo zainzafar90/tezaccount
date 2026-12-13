@@ -1,9 +1,11 @@
-import { ArrowRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
-import { Button } from '../../components/ui/button';
-import { cn } from '../../components/ui/cn';
+import { Badge } from '../../components/ui/badge';
+import { Container, ContainerHeader } from '../../components/ui/container';
+import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from '../../components/ui/table';
+import { TableContainer } from '../../components/ui/table-container';
 import type { TopPartyRow } from './dashboard.api';
+import { DashboardCardEmpty, DashboardCardLink } from './dashboard-card';
 
 export interface DashboardPartyCardProps {
   title: string;
@@ -17,6 +19,8 @@ export interface DashboardPartyCardProps {
   onSelectParty?: (partyId: string) => void;
 }
 
+const OPTIONAL_COLUMN = 'hidden sm:table-cell';
+
 export function DashboardPartyCard({
   title,
   actionLabel,
@@ -28,65 +32,66 @@ export function DashboardPartyCard({
   onAction,
   onSelectParty,
 }: DashboardPartyCardProps) {
-  const { t } = useTranslation('dashboard');
+  const { t } = useTranslation(['dashboard', 'common']);
   const visible = rows.slice(0, 8);
-  const maxBal = visible[0]?.balanceDue ?? 0;
+  const openTotal = totalOpenBalance && totalOpenBalance > 0 ? totalOpenBalance : null;
   const topSum = visible.reduce((acc, r) => acc + Math.max(0, r.balanceDue), 0);
-  const topPct = totalOpenBalance && totalOpenBalance > 0 ? Math.min(100, Math.round((topSum / totalOpenBalance) * 100)) : null;
+  const topPct = openTotal ? Math.min(100, Math.round((topSum / openTotal) * 100)) : null;
+  const isInvoice = docKind === 'invoice';
 
   return (
-    <div className="@container rounded-xl border border-zinc-950/10 bg-white p-5 dark:border-white/10 dark:bg-zinc-900/60">
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <h3 className="truncate text-sm font-semibold text-zinc-950 dark:text-white">{title}</h3>
-          {topPct !== null && visible.length > 0 && (
-            <span className="font-mono-num shrink-0 rounded-md bg-zinc-950/[5%] px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-zinc-600 dark:bg-white/10 dark:text-zinc-300">
-              {t('topShare', { count: visible.length, pct: topPct })}
-            </span>
-          )}
-        </div>
-        <Button size="xs" variant="outline" onClick={onAction}>
-          {actionLabel} <ArrowRight className="size-3 rtl:rotate-180" />
-        </Button>
-      </div>
-      <div className="mt-3 space-y-1">
-        {visible.length === 0 ? (
-          <p className="py-4 text-center text-xs text-zinc-500">{emptyText}</p>
-        ) : (
-          visible.map((row) => {
-            const widthPct = maxBal > 0 ? Math.max(4, Math.round((row.balanceDue / maxBal) * 100)) : 0;
-            const sharePct = totalOpenBalance && totalOpenBalance > 0 ? Math.round((row.balanceDue / totalOpenBalance) * 100) : null;
-
-            return (
-              <button
-                key={row.partyId}
-                type="button"
-                onClick={() => onSelectParty?.(row.partyId)}
-                className="relative flex w-full cursor-pointer items-center justify-between gap-3 overflow-hidden rounded-lg px-2.5 py-2 text-start text-xs hover:bg-zinc-950/[3%] dark:hover:bg-white/5"
-              >
-                <span
-                  aria-hidden="true"
-                  style={{ width: `${widthPct}%` }}
-                  className={cn(
-                    'pointer-events-none absolute inset-y-1 start-0 rounded-md',
-                    docKind === 'invoice' ? 'bg-emerald-500/[7%] dark:bg-emerald-400/10' : 'bg-rose-500/[7%] dark:bg-rose-400/10'
-                  )}
-                />
-                <div className="relative min-w-0">
-                  <p className="truncate font-medium text-zinc-900 dark:text-white">{row.name}</p>
-                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                    {docKind === 'invoice' ? t('openInvoices', { count: row.openCount }) : t('openBills', { count: row.openCount })}
-                    {sharePct !== null && sharePct > 0 ? ` · ${sharePct}%` : ''}
-                  </p>
-                </div>
-                <span className="font-mono-num relative shrink-0 font-semibold tabular-nums text-zinc-950 dark:text-white">
-                  {formatDisplayCurrency(row.balanceDue, currencyPrefix)}
-                </span>
-              </button>
-            );
-          })
+    <Container className="flex flex-col overflow-hidden">
+      <ContainerHeader
+        title={title}
+        badge={topPct !== null && visible.length > 0 && (
+          <Badge className="font-mono-num">{t('topShare', { count: visible.length, pct: topPct })}</Badge>
         )}
-      </div>
-    </div>
+        actions={<DashboardCardLink label={actionLabel} onClick={onAction} />}
+      />
+
+      {visible.length === 0 ? (
+        <DashboardCardEmpty description={emptyText} />
+      ) : (
+        <TableContainer flush className="flex-1">
+          <Table>
+            <TableHead>
+              <tr>
+                <TableHeaderCell>{isInvoice ? t('common:fields.customer') : t('common:fields.supplier')}</TableHeaderCell>
+                <TableHeaderCell align="end" className={OPTIONAL_COLUMN}>
+                  {isInvoice ? t('topParties.openInvoices') : t('topParties.openBills')}
+                </TableHeaderCell>
+                <TableHeaderCell align="end" className={OPTIONAL_COLUMN}>{t('topParties.share')}</TableHeaderCell>
+                <TableHeaderCell align="end">{t('common:fields.balance')}</TableHeaderCell>
+              </tr>
+            </TableHead>
+            <TableBody>
+              {visible.map((row) => {
+                const sharePct = openTotal ? Math.round((row.balanceDue / openTotal) * 100) : null;
+
+                return (
+                  <TableRow key={row.partyId} className="cursor-pointer" onClick={() => onSelectParty?.(row.partyId)}>
+                    <TableCell className="min-w-[140px]">
+                      {/* row handles click; button gives keyboard access */}
+                      <button
+                        type="button"
+                        title={row.name}
+                        className="block max-w-[160px] cursor-pointer truncate rounded-sm font-medium text-ui-fg-base outline-none hover:underline focus-visible:shadow-borders-focus sm:max-w-[240px]"
+                      >
+                        {row.name}
+                      </button>
+                    </TableCell>
+                    <TableCell isNumeric className={OPTIONAL_COLUMN}>{row.openCount}</TableCell>
+                    <TableCell isNumeric className={OPTIONAL_COLUMN}>{sharePct !== null && sharePct > 0 ? `${sharePct}%` : '—'}</TableCell>
+                    <TableCell isNumeric className="font-medium text-ui-fg-base">
+                      {formatDisplayCurrency(row.balanceDue, currencyPrefix)}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </TableContainer>
+      )}
+    </Container>
   );
 }

@@ -68,7 +68,7 @@ export function ReportPartyOptions({ fields, values, onChange }: Props) {
               </label>
             ) : null
           )}
-          <p className="col-span-full text-xs text-zinc-700 dark:text-zinc-300">
+          <p className="col-span-full text-xs text-ui-fg-subtle">
             {t('runner.variance.scope')}{' '}
             {fields.variant === 'customers_variance' && t('runner.variance.summary')}
             {fields.variant === 'customers_variance_recovery' && t('runner.variance.recovery')}
@@ -94,7 +94,7 @@ export function ReportPartyOptions({ fields, values, onChange }: Props) {
           {t('runner.includePdc')}
         </label>
       )}
-      {values.includePdc && <p className="col-span-full text-xs text-zinc-700 dark:text-zinc-300">{t('runner.pdcHint')}</p>}
+      {values.includePdc && <p className="col-span-full text-xs text-ui-fg-subtle">{t('runner.pdcHint')}</p>}
     </>
   );
 }

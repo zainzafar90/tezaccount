@@ -3,26 +3,26 @@ import { useLocale } from '../../app/locale-context';
 import { useActiveBranch } from '../../app/use-active-branch';
 import { useMediaQuery, WORKSTATION_MEDIA_QUERY } from '../../app/use-media-query';
 import { useActiveBankAccounts } from '../accounting/accounts.queries';
-import { workspaceScope } from '../auth/auth.api';
+import { hasSessionPermission, workspaceScope } from '../auth/auth.api';
 import { useSessionQuery } from '../auth/auth.queries';
 import type { KhataOverviewResponse } from '../khata/khata.types';
-import type { SearchPartyHit } from '../masters/masters-search.api';
 import { usePriceListOptions } from '../inventory/price-lists.queries';
-import { isWalkInCustomerName } from '../sales/default-settlement';
 import { useSmartSettings } from '../settings/smart-settings.queries';
 import type { PosReceiptDto } from './pos.api';
 import { PosCartPanel } from './pos-cart-panel';
 import { loadPosCart, newSaleDraft, type PosCheckoutDraft } from './pos-cart-storage';
 import { computePosCartTotals } from './pos-cart-totals';
 import { PosCatalogPanel } from './pos-catalog-panel';
+import { usePosEntryMode } from './pos-entry-mode';
 import { PosPageHeader } from './pos-header-badges';
 import { PosHandheldView } from './pos-handheld-view';
 import { PosQueueAttention } from './pos-queue-attention';
 import { POS_WORKSTATION_GRID_CLS } from './pos-workstation-grid';
+import { PosRapidEntryPanel } from './pos-rapid-entry-panel';
 import { PosReceiptDialog, type PosReceiptMode } from './pos-receipt-dialog';
 import { usePosCart } from './use-pos-cart';
 import { usePosCheckout } from './use-pos-checkout';
-import { usePosCustomerDraft } from './use-pos-customer-draft';
+import { customerChangePatch, usePosCustomerDraft } from './use-pos-customer-draft';
 import { usePosCustomerPrices } from './use-pos-customer-prices';
 import { usePosOfflineSync } from './use-pos-offline-sync';
 import { usePosShortcuts, type PosCatalogKeyboardHandle } from './use-pos-shortcuts';
@@ -57,6 +57,9 @@ export function PosPage({ data }: PosPageProps) {
   });
   const { cart, cartQtyById } = posCart;
   const isWorkstation = useMediaQuery(WORKSTATION_MEDIA_QUERY);
+  const [entryMode, setEntryMode] = usePosEntryMode();
+  const isRapidEntry = isWorkstation && entryMode === 'rapid';
+  const canOverridePrice = hasSessionPermission(session, 'price_override', 'approve');
 
   const isOffline = !offline.isOnline;
   const allowPosCreditSales = smartQuery.data?.preferences.allowPosCreditSales !== false;
@@ -72,7 +75,6 @@ export function PosPage({ data }: PosPageProps) {
   const { subtotal: cartSubtotal, discount: cartDiscount, total: cartTotal, quote } = computePosCartTotals(
     pricedCart, draft.discountType, draft.discountValue, draft.taxRatePct, priceListId
   );
-  const hasQueueAttention = offline.items.length > 0 || offline.legacyItems.length > 0;
 
   /* Phones would pop the on-screen keyboard */
   function focusSearch() {
@@ -104,6 +106,7 @@ export function PosPage({ data }: PosPageProps) {
     initialClientOfflineId: restored.clientOfflineId, initialSubmitted: restored.submitted,
     cart, cartTotal, draft, activeBankCode, postingBranchId, overrideCreditLimit, isNamedCustomer, isOffline,
     onEnqueueOffline: offline.enqueue, onReceipt: showSaleReceipt, onResetCart: () => resetFields(newSaleDraft),
+    holdCheckout: () => catalogNavRef.current?.holdCheckout?.() === true,
   });
 
   function patchDraft(patch: Partial<PosCheckoutDraft>) {
@@ -144,20 +147,9 @@ export function PosPage({ data }: PosPageProps) {
     onCheckout: () => !posCheckout.isBusy && void posCheckout.checkout(),
   });
 
-  function handleCustomerChange(val: string, hit?: SearchPartyHit) {
-    const nextName = hit?.businessName ?? '';
-    const nextIsNamed = Boolean(val) && Boolean(nextName) && !isWalkInCustomerName(nextName);
-
-    patchDraft({
-      customerId: val, customerName: nextName, customerCreditLimit: hit?.creditLimit ?? 0,
-      saleType: nextIsNamed ? draftState.saleType : 'paid',
-      tendered: nextIsNamed && draftState.saleType === 'credit' ? draftState.tendered : '',
-    });
-  }
-
   const cartPanel = (
     <PosCartPanel
-      layout={isWorkstation ? 'workstation' : 'handheld'}
+      layout={isWorkstation ? 'workstation' : 'handheld'} showLines={!isRapidEntry}
       pricingState={pricingState} cart={pricedCart} cartSubtotal={cartSubtotal} cartDiscount={cartDiscount} cartTotal={cartTotal}
       draft={draft} activeBankCode={activeBankCode} bankAccounts={bankAccounts}
       priceLists={priceLists} activePriceListName={priceListName} allowPosCreditSales={allowPosCreditSales}
@@ -165,7 +157,7 @@ export function PosPage({ data }: PosPageProps) {
       blockZeroCreditLimit={blockZeroCreditLimit} overrideCreditLimit={overrideCreditLimit}
       hasPendingRetry={posCheckout.hasPendingRetry} pendingRetryIsCredit={posCheckout.pendingRetryIsCredit}
       isBusy={posCheckout.isBusy} tenderInputRef={tenderInputRef}
-      onCustomerChange={handleCustomerChange} onPatchDraft={patchDraft} onOverrideCreditLimitChange={setOverrideCreditLimit}
+      onCustomerChange={(val, hit) => patchDraft(customerChangePatch(draftState, val, hit))} onPatchDraft={patchDraft} onOverrideCreditLimitChange={setOverrideCreditLimit}
       onChangeQty={posCart.changeQty} onRemoveItem={posCart.remove} onCartEmptied={focusSearch} onCheckout={() => void posCheckout.checkout()}
     />
   );
@@ -173,28 +165,33 @@ export function PosPage({ data }: PosPageProps) {
   return (
     <div className={isWorkstation ? 'flex min-h-0 flex-1 flex-col gap-3' : 'flex flex-col gap-3'}>
       <PosPageHeader
-        showShortcuts={isWorkstation}
+        showShortcuts={isWorkstation} entryMode={entryMode} onEntryModeChange={setEntryMode}
         taxRatePct={draft.taxRatePct} isOffline={isOffline} cartCount={cart.length} offlineCount={offline.items.length}
         isBusy={posCheckout.isBusy} isSyncing={offline.isSyncing} canReprint={Boolean(lastReceipt) && receiptMode === null}
         onReprint={() => setReceiptMode('reprint')}
         onTaxRateChange={(v) => patchDraft({ taxRatePct: v })} onClearCart={handleClearCart} onSync={() => void offline.sync()}
       />
 
-      {hasQueueAttention && (
-        <div className="max-h-32 shrink-0 overflow-y-auto">
-          <PosQueueAttention
-            items={offline.items} legacyItems={offline.legacyItems}
-            onReview={offline.review} onDiscard={offline.remove} onAdoptLegacy={offline.adoptLegacy} onDiscardLegacy={offline.discardLegacy}
-          />
-        </div>
-      )}
+      <PosQueueAttention
+        items={offline.items} legacyItems={offline.legacyItems}
+        onReview={offline.review} onDiscard={offline.remove} onAdoptLegacy={offline.adoptLegacy} onDiscardLegacy={offline.discardLegacy}
+      />
 
       {isWorkstation ? (
         <div className={POS_WORKSTATION_GRID_CLS}>
-          <PosCatalogPanel
-            cartQtyById={cartQtyById} currencyPrefix={currencyPrefix} searchInputRef={searchInputRef}
-            catalogNavRef={catalogNavRef} saleEpoch={posCart.saleEpoch} onAdd={posCart.add} onAdjustLastQty={posCart.adjustLastQty}
-          />
+          {isRapidEntry ? (
+            <PosRapidEntryPanel
+              lines={pricedCart} currencyPrefix={currencyPrefix} canOverridePrice={canOverridePrice} isLocked={posCheckout.hasPendingRetry}
+              isOffline={isOffline} saleEpoch={posCart.saleEpoch} searchInputRef={searchInputRef} catalogNavRef={catalogNavRef}
+              onAdd={posCart.add} onSetQty={posCart.setQty} onSetRate={posCart.setRate} onRemove={posCart.remove}
+              onAdjustLastQty={posCart.adjustLastQty}
+            />
+          ) : (
+            <PosCatalogPanel
+              cartQtyById={cartQtyById} currencyPrefix={currencyPrefix} searchInputRef={searchInputRef}
+              catalogNavRef={catalogNavRef} saleEpoch={posCart.saleEpoch} onAdd={posCart.add} onAdjustLastQty={posCart.adjustLastQty}
+            />
+          )}
           {cartPanel}
         </div>
       ) : (

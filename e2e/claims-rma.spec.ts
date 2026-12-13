@@ -16,6 +16,7 @@ test.describe('Warranty Claims, Quarantine Stock & Supplier RMA', () => {
   const supplierName = `E2E Warranty Supplier ${suffix}`;
   const productName = `E2E Warranty Display ${suffix}`;
   let customerId = '';
+  let productId = '';
 
   test.beforeAll(async ({ request }) => {
     await enableModulesForE2e(request);
@@ -62,7 +63,7 @@ test.describe('Warranty Claims, Quarantine Stock & Supplier RMA', () => {
     });
 
     expect(prodRes.status()).toBe(201);
-    const productId = ((await prodRes.json()) as { product: { id: string } }).product.id;
+    productId = ((await prodRes.json()) as { product: { id: string } }).product.id;
 
     const billRes = await request.post('/api/purchases/bills', {
       headers: { 'Idempotency-Key': `e2e-clm-vi-${suffix}` },
@@ -112,11 +113,27 @@ test.describe('Warranty Claims, Quarantine Stock & Supplier RMA', () => {
     await expect(page.getByText(/Logged warranty claim:/i)).toBeVisible({ timeout: 15_000 });
 
     await assertE2eTenantInvariants(request, 'e2e-claims-rma-open');
-    await page.goto('/inventory/warranty');
+    await page.goto('/sales/returns');
+    await page.getByRole('tab', { name: 'Warranty Claims' }).click();
+    await expect(page).toHaveURL(/view=claims/);
+
+    const claimRow = page.getByRole('row').filter({ hasText: productName });
+
+    await expect(claimRow).toContainText(customerName);
+    await expect(claimRow).toContainText(/CLM-/);
+    await expect(claimRow).toContainText('Open');
+    await page.getByRole('tab', { name: /^Open/ }).click();
+    await expect(page).toHaveURL(/cstatus=open/);
+    await expect(claimRow).toBeVisible();
+    await claimRow.getByRole('button', { name: 'Actions' }).click();
+    await page.getByRole('menuitem', { name: 'View Supplier RMA' }).click();
+    await expect(page).toHaveURL(/\/inventory\/warranty\?cq=CLM-/);
     await expect(page.getByRole('heading', { name: 'Stock Warranty & Supplier Claims' })).toBeVisible();
 
     const claimCard = page.getByRole('group', { name: /^CLM-/ }).filter({ hasText: productName });
 
+    await expect(claimCard).toHaveAttribute('aria-current', 'true');
+    await expect(claimCard).toBeInViewport();
     await expect(claimCard).toContainText('Keep original receipt');
     await claimCard.getByRole('textbox', { name: 'Notes', exact: true }).fill('Replacement received');
     await claimCard.getByRole('button', { name: 'Supplier Replaced Stock' }).click();
@@ -126,7 +143,46 @@ test.describe('Warranty Claims, Quarantine Stock & Supplier RMA', () => {
     await expect(claimCard).toContainText('Replacement received');
     await expect(claimCard).toContainText('Supplier replacement');
 
+    await page.goto('/sales/returns?view=claims&cstatus=open');
+    await expect(claimRow).toHaveCount(0);
+    await page.getByRole('tab', { name: /^Settled/ }).click();
+    await expect(claimRow).toContainText('Settled');
+
     guard.assertClean();
     await assertE2eTenantInvariants(request, 'e2e-claims-rma-settled');
+  });
+
+  test('posting a Claim from the Returns drawer opens Warranty Claims with the new row highlighted', async ({ page, request }) => {
+    const guard = attachBrowserErrorGuards(page);
+    const invRes = await request.post('/api/sales/invoices', {
+      headers: { 'Idempotency-Key': `e2e-clm-hl-${suffix}` },
+      data: { customerId, invoiceDate: pktToday(), lines: [{ productId, qty: 1, unitPriceMajor: '3500', taxRatePct: 0 }] },
+    });
+
+    expect(invRes.status()).toBe(201);
+    const { invoiceNumber } = (await invRes.json()) as { invoiceNumber: string };
+
+    await page.goto('/sales/returns');
+    await page.getByRole('button', { name: 'Return / Claim' }).click();
+
+    const drawer = page.getByRole('dialog', { name: /Quick Return/ });
+
+    await drawer.getByLabel('Find Item / Invoice / Doc No.').fill(invoiceNumber);
+    await drawer.locator('button[aria-pressed]').filter({ hasText: invoiceNumber }).click();
+    await drawer.getByRole('button', { name: /Warranty Claim \(Defective\)/ }).click();
+    await drawer.getByLabel(/Reason \/ Notes/).fill('Dead on arrival');
+    await drawer.getByRole('button', { name: 'Post Warranty Claim' }).click();
+    await expect(drawer).toHaveCount(0);
+
+    const claimRow = page.getByRole('row').filter({ hasText: invoiceNumber });
+
+    await expect(page).toHaveURL(/view=claims/);
+    await expect(page.getByRole('tab', { name: 'Warranty Claims' })).toHaveAttribute('aria-selected', 'true');
+    await expect(claimRow).toHaveAttribute('data-selected', 'true');
+    await expect(claimRow).toBeInViewport();
+    await expect(page).not.toHaveURL(/highlight=/, { timeout: 15_000 });
+    await expect(claimRow).not.toHaveAttribute('data-selected', 'true');
+    guard.assertClean();
+    await assertE2eTenantInvariants(request, 'e2e-claims-rma-highlight');
   });
 });

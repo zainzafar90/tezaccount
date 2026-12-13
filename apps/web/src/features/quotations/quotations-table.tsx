@@ -1,13 +1,18 @@
-import { QuotationBillingButton } from './quotation-billing-dialog';
-import { Pencil, Printer } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { NavigateFn } from '../../app/nav-items';
 import { DocumentReviewButton } from '../governance/document-review';
-import { Button } from '../../components/ui/button';
+import { Badge } from '../../components/ui/badge';
 import { DateText } from '../../components/ui/date-text';
 import { Money } from '../../components/ui/money';
+import { RowActionMenu } from '../../components/ui/row-action-menu';
 import { SortableHeader, type SortDir } from '../../components/ui/sortable-header';
-import { QuotationStatusMenu } from './quotation-status-menu';
+import { StatusBadge } from '../../components/ui/status-badge';
+import {
+  Table, TableActionsCell, TableActionsHeaderCell, TableBody, TableCell, TableEmptyRow, TableHead, TableRow,
+} from '../../components/ui/table';
+import { TableContainer } from '../../components/ui/table-container';
+import { useQuotationBillingAccess } from './quotation-billing-dialog';
+import { quotationRowActions } from './quotation-row-actions';
 import type { QuotationListRow } from './quotations.api';
 
 export interface QuotationsTableProps {
@@ -20,97 +25,92 @@ export interface QuotationsTableProps {
   onNavigate: NavigateFn;
   onApprove: (row: QuotationListRow) => void;
   onAction: (row: QuotationListRow, action: 'reject' | 'reopen' | 'convert') => void;
+  onBilling: (row: QuotationListRow) => void;
   onPrintQuote: (quoteId: string) => void;
   onPrintInvoice: (invoiceId: string) => void;
 }
 
+const HEADER = 'h-10 px-4 first:ps-6';
+
 export function QuotationsTable({
-  rows, currencyPrefix, sortBy, sortDir, onSort, busy, onNavigate, onApprove, onAction, onPrintQuote, onPrintInvoice,
+  rows, currencyPrefix, sortBy, sortDir, onSort, busy, onNavigate, onApprove, onAction, onBilling, onPrintQuote, onPrintInvoice,
 }: QuotationsTableProps) {
   const { t } = useTranslation(['sales', 'common']);
+  const { canRequest } = useQuotationBillingAccess();
   const sort = { activeSortBy: sortBy, activeSortDir: sortDir, onSort };
 
+  function openQuote(row: QuotationListRow) {
+    onNavigate('sales-quotation-workbench', { quoteId: row.id });
+  }
+
   return (
-    <div className="overflow-x-auto rounded-xl border border-zinc-950/10 bg-white dark:border-white/10 dark:bg-zinc-900/60">
-      <table className="w-full text-start text-xs">
-        <thead>
-          <tr className="border-b border-zinc-950/10 bg-zinc-50/70 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:border-white/10 dark:bg-white/[3%] dark:text-zinc-400">
-            <SortableHeader {...sort} label={t('common:fields.date')} sortKey="date" />
-            <SortableHeader {...sort} label={t('quotations.columns.quotationNo')} sortKey="number" />
-            <SortableHeader {...sort} label={t('quotations.columns.docNo')} sortKey="reference" />
-            <SortableHeader {...sort} label={t('common:fields.customer')} sortKey="customer" />
-            <SortableHeader {...sort} label={t('lines.columns.qty')} sortKey="qty" align="end" />
-            <SortableHeader {...sort} label={t('common:fields.total')} sortKey="total" align="end" />
-            <SortableHeader {...sort} label={t('common:fields.status')} sortKey="status" />
-            <th className="px-4 py-3 text-end">{t('common:fields.actions')}</th>
+    <TableContainer flush>
+      <Table>
+        <TableHead>
+          <tr>
+            <SortableHeader {...sort} className={HEADER + ' w-32'} label={t('common:fields.date')} sortKey="date" />
+            <SortableHeader {...sort} className={HEADER + ' w-44'} label={t('quotations.columns.quotationNo')} sortKey="number" />
+            <SortableHeader {...sort} className={HEADER + ' w-36'} label={t('quotations.columns.docNo')} sortKey="reference" />
+            <SortableHeader {...sort} className={HEADER + ' min-w-48'} label={t('common:fields.customer')} sortKey="customer" />
+            <SortableHeader {...sort} className={HEADER + ' w-24'} label={t('lines.columns.qty')} sortKey="qty" align="end" />
+            <SortableHeader {...sort} className={HEADER + ' w-40'} label={t('common:fields.total')} sortKey="total" align="end" />
+            <SortableHeader {...sort} className={HEADER + ' w-44'} label={t('common:fields.status')} sortKey="status" />
+            <TableActionsHeaderCell />
           </tr>
-        </thead>
-        <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
-          {rows.length === 0 ? (
-            <tr>
-              <td colSpan={8} className="px-4 py-10 text-center text-xs text-zinc-500 dark:text-zinc-400">
-                {t('pipeline.noQuotations')}
-              </td>
-            </tr>
-          ) : (
-            rows.map((row) => (
-              <tr key={row.id} className="hover:bg-zinc-950/[2%] dark:hover:bg-white/[2%]">
-                <td className="px-4 py-3 whitespace-nowrap text-zinc-600 dark:text-zinc-300">
-                  <DateText value={row.docDate} />
-                </td>
-                <td className="px-3 py-3 font-mono-num font-semibold text-zinc-950 dark:text-white">
-                  <button
-                    type="button"
-                    onClick={() => onNavigate('sales-quotation-workbench', { quoteId: row.id })}
-                    className="cursor-pointer hover:text-emerald-600 dark:hover:text-emerald-400"
-                  >
-                    {row.docNumber}
-                  </button>
-                </td>
-                <td className="max-w-[140px] truncate px-3 py-3 text-zinc-600 dark:text-zinc-300" title={row.reference}>
-                  {row.reference || '—'}
-                </td>
-                <td className="px-4 py-3 font-medium text-zinc-900 dark:text-zinc-100">
-                  <span>{row.customerName}</span>
-                  {row.customerAccountNo && (
-                    <span className="ms-1.5 text-[11px] text-zinc-400">{row.customerAccountNo}</span>
-                  )}
-                </td>
-                <td className="font-mono-num px-3 py-3 text-end text-zinc-700 dark:text-zinc-300">{row.totalQty}</td>
-                <td className="px-4 py-3 text-end"><Money amount={row.total} prefix={currencyPrefix} /></td>
-                <td className="px-4 py-3">
-                  <QuotationStatusMenu
-                    row={row}
-                    busy={busy}
-                    onApprove={() => onApprove(row)}
-                    onConvert={() => onAction(row, 'convert')}
-                    onReject={() => onAction(row, 'reject')}
-                    onReopen={() => onAction(row, 'reopen')}
-                    onPrintInvoice={onPrintInvoice}
-                  />
-                </td>
-                <td className="px-4 py-3 text-end">
-                  <div className="inline-flex items-center gap-1.5">
-                    {row.billingState && (
-                      <span className="text-xs text-amber-800 dark:text-amber-200">
-                        {row.billingState === 'pending' ? t('billing.pending') : t('billing.authorized')}
-                      </span>
-                    )}
-                    {(row.status === 'in_progress' || row.status === 'accepted') && <QuotationBillingButton quote={row} />}
-                    <DocumentReviewButton id={row.id} status={row.status} type="SQ" />
-                    <Button size="xs" variant="outline" onClick={() => onNavigate('sales-quotation-workbench', { quoteId: row.id })}>
-                      <Pencil className="size-3" /> {row.status === 'in_progress' ? t('common:actions.edit') : t('quotations.actions.view')}
-                    </Button>
-                    <Button size="xs" variant="outline" onClick={() => onPrintQuote(row.id)}>
-                      <Printer className="size-3" /> {t('common:actions.print')}
-                    </Button>
-                  </div>
-                </td>
-              </tr>
-            ))
-          )}
-        </tbody>
-      </table>
-    </div>
+        </TableHead>
+        <TableBody>
+          {rows.length === 0 && <TableEmptyRow colSpan={8}>{t('pipeline.noQuotations')}</TableEmptyRow>}
+          {rows.map((row) => (
+            <TableRow key={row.id}>
+              <TableCell className="font-mono-num"><DateText value={row.docDate} /></TableCell>
+              <TableCell>
+                <button
+                  type="button"
+                  onClick={() => openQuote(row)}
+                  className="cursor-pointer font-mono-num font-medium text-ui-fg-base hover:text-ui-fg-interactive hover:underline"
+                >
+                  {row.docNumber}
+                </button>
+              </TableCell>
+              <TableCell>
+                <span className="block max-w-36 truncate" title={row.reference}>{row.reference || '—'}</span>
+              </TableCell>
+              <TableCell>
+                <p className="max-w-48 truncate font-medium text-ui-fg-base" title={row.customerName}>{row.customerName}</p>
+                {row.customerAccountNo && <p className="font-mono-num text-xs text-ui-fg-muted">{row.customerAccountNo}</p>}
+              </TableCell>
+              <TableCell isNumeric>{row.totalQty}</TableCell>
+              <TableCell isNumeric><Money amount={row.total} prefix={currencyPrefix} /></TableCell>
+              <TableCell>
+                <StatusBadge status={row.status} />
+                {row.billingState && (
+                  <div><Badge color="amber">{row.billingState === 'pending' ? t('billing.pending') : t('billing.authorized')}</Badge></div>
+                )}
+                {row.status === 'invoiced' && row.convertedInvoiceNumber && (
+                  <p className="ps-3.5 font-mono-num text-xs text-ui-fg-muted">{row.convertedInvoiceNumber}</p>
+                )}
+                <div className="mt-1 empty:hidden"><DocumentReviewButton id={row.id} status={row.status} type="SQ" /></div>
+              </TableCell>
+              <TableActionsCell>
+                <RowActionMenu
+                  groups={quotationRowActions(row, {
+                    busy,
+                    canRequestBilling: canRequest,
+                    onOpen: () => openQuote(row),
+                    onPrint: () => onPrintQuote(row.id),
+                    onPrintInvoice,
+                    onApprove: () => onApprove(row),
+                    onConvert: () => onAction(row, 'convert'),
+                    onBilling: () => onBilling(row),
+                    onReject: () => onAction(row, 'reject'),
+                    onReopen: () => onAction(row, 'reopen'),
+                  }, t)}
+                />
+              </TableActionsCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </TableContainer>
   );
 }

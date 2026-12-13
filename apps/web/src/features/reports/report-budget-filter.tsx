@@ -38,7 +38,7 @@ export function ReportBudgetFilter({ variant, values, onChange }: BudgetProps) {
           label={t('columns.budget_name')} value={values.budgetIds} onChange={budgetIds => onChange({ budgetIds })}
           allLabel={t('runner.firstBudget')} options={options}
         />
-        <p className="text-sm text-zinc-600 dark:text-zinc-300">{t('runner.compareProjects', { limit: MAX_PROJECT_BUDGETS })}</p>
+        <p className="text-sm text-ui-fg-subtle">{t('runner.compareProjects', { limit: MAX_PROJECT_BUDGETS })}</p>
       </div>
     );
   }
@@ -49,7 +49,7 @@ export function ReportBudgetFilter({ variant, values, onChange }: BudgetProps) {
         label={t('columns.budget_name')} value={values.budgetId ?? ''} onChange={budgetId => onChange({ budgetId })} searchable
         options={[{ value: '', label: t('runner.firstBudget') }, ...options]}
       />
-      <p className="self-end text-sm text-zinc-600 dark:text-zinc-300">
+      <p className="self-end text-sm text-ui-fg-subtle">
         {t('runner.actualPeriod')} {byProject && t('runner.projectBudget')} {plannedOnly && t('runner.plannedOnly')}
       </p>
     </div>

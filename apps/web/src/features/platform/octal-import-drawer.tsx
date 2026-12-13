@@ -79,29 +79,29 @@ export function OctalImportDrawer({ isSubmitting, lastResult, onRunImport }: Oct
     <div className="space-y-4">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div>
-          <label className="text-xs font-medium text-zinc-600 dark:text-zinc-300">{t('octal.datasetType')}</label>
+          <label className="text-xs font-medium text-ui-fg-subtle">{t('octal.datasetType')}</label>
           <Select value={entityType} onChange={handleEntityChange} options={datasetOptions} />
         </div>
         {needsDate && (
           <div>
-            <label className="text-xs font-medium text-zinc-600 dark:text-zinc-300">{t('octal.cutoverDate')}</label>
+            <label className="text-xs font-medium text-ui-fg-subtle">{t('octal.cutoverDate')}</label>
             <Input type="date" value={entryDate} onChange={(e) => setEntryDate(e.target.value)} className="mt-1" />
           </div>
         )}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed border-zinc-950/15 bg-zinc-50 px-3 py-2.5 dark:border-white/15 dark:bg-white/[3%]">
-        <div className="text-xs text-zinc-600 dark:text-zinc-300">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed border-ui-border-strong bg-ui-bg-subtle px-3 py-2.5">
+        <div className="text-xs text-ui-fg-subtle">
           {fileName ? t('octal.loadedFile', { name: fileName }) : t('octal.uploadHint')}
         </div>
-        <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-zinc-950/15 bg-white px-2.5 py-1 text-xs font-semibold text-zinc-900 hover:bg-zinc-50 dark:border-white/15 dark:bg-zinc-900 dark:text-white">
+        <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-ui-border-strong bg-ui-bg-base px-2.5 py-1 text-xs font-semibold text-ui-fg-base hover:bg-ui-bg-base-hover">
           <Upload className="size-3.5" /> {t('octal.chooseFile')}
           <input type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => handleFileUpload(e.target.files?.[0] ?? null)} />
         </label>
       </div>
 
       <div>
-        <label className="text-xs font-medium text-zinc-600 dark:text-zinc-300">{t('octal.csvContent')}</label>
+        <label className="text-xs font-medium text-ui-fg-subtle">{t('octal.csvContent')}</label>
         <textarea
           rows={6}
           value={csvText}
@@ -110,13 +110,13 @@ export function OctalImportDrawer({ isSubmitting, lastResult, onRunImport }: Oct
             setCsvText(e.target.value);
             resetKey();
           }}
-          className="font-mono-num mt-1 w-full rounded-lg border border-zinc-950/15 bg-white p-2.5 text-xs text-zinc-950 placeholder:text-zinc-400 dark:border-white/15 dark:bg-zinc-900 dark:text-white"
+          className="font-mono-num mt-1 w-full rounded-lg border border-ui-border-strong bg-ui-bg-base p-2.5 text-xs text-ui-fg-base placeholder:text-ui-fg-muted"
         />
       </div>
 
       {lastResult && (
-        <div className="rounded-lg border border-zinc-950/10 bg-zinc-50 p-3 text-xs dark:border-white/10 dark:bg-white/[4%]">
-          <p className="font-semibold text-zinc-950 dark:text-white">
+        <div className="rounded-lg border border-ui-border-base bg-ui-bg-subtle p-3 text-xs">
+          <p className="font-semibold text-ui-fg-base">
             {t(lastResult.dryRun ? 'octal.summary.dryRun' : 'octal.summary.import', {
               imported: lastResult.importedRows,
               count: lastResult.totalRows,
@@ -126,7 +126,7 @@ export function OctalImportDrawer({ isSubmitting, lastResult, onRunImport }: Oct
           {lastResult.errors.length > 0 && (
             <div className="mt-2 max-h-36 overflow-y-auto rounded border border-rose-500/20 bg-rose-500/5 p-2">
               {lastResult.errors.slice(0, 30).map((err) => (
-                <p key={`${err.row}-${err.reason}`} className="text-[11px] text-rose-700 dark:text-rose-300">
+                <p key={`${err.row}-${err.reason}`} className="text-xs text-rose-700 dark:text-rose-300">
                   {t('octal.rowError', { row: err.row, reason: err.reason })}
                 </p>
               ))}

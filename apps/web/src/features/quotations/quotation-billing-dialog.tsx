@@ -12,12 +12,12 @@ import { useQuotationBilling } from './quotation-billing.queries';
 import { BillingRequestForm, BillingReview } from './quotation-increase-form';
 import { QuotationPolicyForm } from './quotation-policy-form';
 
-interface Target {
+export interface QuotationBillingTarget {
   id: string;
   docNumber: string;
 }
 
-function BillingDialog({ quote, close }: { quote?: Target; close: () => void }) {
+export function QuotationBillingDialog({ quote, close }: { quote?: QuotationBillingTarget; close: () => void }) {
   const { t } = useTranslation('sales');
   const { query, mutation } = useQuotationBilling(quote?.id);
   const submitting = useRef(false);
@@ -65,23 +65,30 @@ function BillingDialog({ quote, close }: { quote?: Target; close: () => void }) 
   );
 }
 
-export function QuotationBillingButton({ quote }: { quote?: Target }) {
+export function useQuotationBillingAccess() {
+  const { data: session } = useSessionQuery();
+
+  return {
+    canRequest: hasSessionPermission(session, 'sales_quotations', 'modify') || hasSessionPermission(session, 'sales_quotations', 'approve'),
+    canManage: Boolean(session?.isOrgAdmin || session?.actorRole === 'owner'),
+  };
+}
+
+export function QuotationBillingButton() {
   const { t } = useTranslation('sales');
   const [open, setOpen] = useState(false);
-  const { data: session } = useSessionQuery();
-  const canRequest = hasSessionPermission(session, 'sales_quotations', 'modify') || hasSessionPermission(session, 'sales_quotations', 'approve');
-  const admin = session?.isOrgAdmin || session?.actorRole === 'owner';
+  const { canManage } = useQuotationBillingAccess();
 
-  if (quote ? !canRequest : !admin) {
+  if (!canManage) {
     return null;
   }
 
   return (
     <>
-      <Button size={quote ? 'xs' : 'sm'} variant="outline" onClick={() => setOpen(true)}>
-        {quote ? t('billing.title') : t('billing.policy')}
+      <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+        {t('billing.policy')}
       </Button>
-      {open && <BillingDialog quote={quote} close={() => setOpen(false)} />}
+      {open && <QuotationBillingDialog close={() => setOpen(false)} />}
     </>
   );
 }

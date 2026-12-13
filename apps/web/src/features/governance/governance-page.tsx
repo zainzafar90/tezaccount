@@ -4,12 +4,17 @@ import { useTranslation } from 'react-i18next';
 import type { NavigateFn } from '../../app/nav-items';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
+import { cn } from '../../components/ui/cn';
+import { Container, ContainerHeader, ContainerSection } from '../../components/ui/container';
 import { PageSkeleton } from '../../components/ui/page-skeleton';
-import { SectionHeader } from '../../components/ui/section-header';
+import { QueryErrorState } from '../../components/ui/query-error-state';
 import { GovernanceOpsPanels } from './governance-ops-panels';
 import { useTasksWorkspace } from './governance.queries';
 
 type TaskTab = 'tasks' | 'approvals';
+
+const TAB_CLASSES =
+  'inline-flex shrink-0 cursor-pointer items-center whitespace-nowrap rounded-full border border-transparent px-2.5 py-1 text-sm font-medium outline-none transition-colors hover:text-ui-fg-base focus-visible:shadow-borders-focus';
 
 export interface GovernancePageProps {
   onNavigate?: NavigateFn;
@@ -25,67 +30,54 @@ export function GovernancePage({ onNavigate }: GovernancePageProps) {
   }
 
   if (query.isError || !query.data) {
-    return (
-      <div className="rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-700 dark:text-rose-300">
-        {t('loadFailed')}
-      </div>
-    );
+    return <QueryErrorState title={t('loadFailed')} error={query.error} onRetry={() => void query.refetch()} />;
   }
 
   const data = query.data;
   const openCount = data.tasks.filter((tk) => tk.status !== 'done').length;
   const pendingApprovals = data.approvals.filter((a) => a.status === 'pending').length;
+  const tabs: Array<{ key: TaskTab; label: string }> = [
+    { key: 'tasks', label: t('tabs.tasks', { count: data.tasks.length }) },
+    { key: 'approvals', label: t('tabs.approvals', { count: pendingApprovals }) },
+  ];
 
   return (
-    <div className="space-y-6">
-      <SectionHeader
-        title={t('title')}
-        subtitle={t('subtitle')}
-        badge={
-          <Badge color="emerald">
-            <CheckSquare className="size-3.5" /> {t('openTasks', { count: openCount })}
-          </Badge>
-        }
-        actions={
-          onNavigate ? (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => onNavigate('settings', { settingsTab: 'users-roles' })}
-            >
+    <div className="space-y-3">
+      <Container>
+        <ContainerHeader
+          level="h1"
+          title={t('title')}
+          subtitle={t('subtitle')}
+          badge={(
+            <Badge color="emerald">
+              <CheckSquare className="size-3.5" /> {t('openTasks', { count: openCount })}
+            </Badge>
+          )}
+          actions={onNavigate && (
+            <Button size="sm" variant="outline" onClick={() => onNavigate('settings', { settingsTab: 'users-roles' })}>
               <ShieldCheck className="size-4" />
               <span>{t('manageUsers')}</span>
             </Button>
-          ) : undefined
-        }
-      />
-
-      <div className="flex flex-wrap gap-1 rounded-xl border border-zinc-950/10 bg-zinc-50 p-1 dark:border-white/10 dark:bg-white/5">
-        <button
-          type="button"
-          onClick={() => setSubTab('tasks')}
-          className={
-            subTab === 'tasks'
-              ? 'cursor-pointer rounded-lg bg-zinc-950 px-3 py-1.5 text-xs font-semibold text-white dark:bg-white dark:text-zinc-950'
-              : 'cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold text-zinc-600 hover:text-zinc-950 dark:text-zinc-300 dark:hover:text-white'
-          }
-        >
-          {t('tabs.tasks', { count: data.tasks.length })}
-        </button>
-        <button
-          type="button"
-          onClick={() => setSubTab('approvals')}
-          className={
-            subTab === 'approvals'
-              ? 'cursor-pointer rounded-lg bg-zinc-950 px-3 py-1.5 text-xs font-semibold text-white dark:bg-white dark:text-zinc-950'
-              : 'cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold text-zinc-600 hover:text-zinc-950 dark:text-zinc-300 dark:hover:text-white'
-          }
-        >
-          {t('tabs.approvals', { count: pendingApprovals })}
-        </button>
-      </div>
-
-      <GovernanceOpsPanels subTab={subTab} data={data} />
+          )}
+        />
+        <ContainerSection>
+          <div role="tablist" className="flex items-center gap-1 overflow-x-auto py-0.5">
+            {tabs.map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                role="tab"
+                aria-selected={subTab === tab.key}
+                onClick={() => setSubTab(tab.key)}
+                className={cn(TAB_CLASSES, subTab === tab.key ? 'bg-ui-bg-base text-ui-fg-base shadow-elevation-card-rest' : 'text-ui-fg-subtle')}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        </ContainerSection>
+        <GovernanceOpsPanels subTab={subTab} data={data} />
+      </Container>
     </div>
   );
 }

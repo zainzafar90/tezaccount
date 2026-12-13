@@ -119,7 +119,7 @@
       "descriptionPlaceholder": "Optional tier notes",
       "submit": "Create Price List"
     },
-    "empty": "No price lists yet. Create your first wholesale rate sheet above.",
+    "empty": "No price lists yet. Create your first wholesale rate sheet below.",
     "selectPrompt": "Select or create a price list to manage product custom rates and assigned wholesale customers.",
     "searchLists": "Search price lists",
     "searchCustomers": "Search customers by name or account",
@@ -207,7 +207,8 @@
         "value": "Value"
       },
       "totalOnHand": "{{units}} units on hand across {{count}} matching locations",
-      "transfersTotal": "{{count}} transfers · {{amount}}"
+      "transfersTotal": "{{count}} transfers · {{amount}}",
+      "transfersTitle": "Stock Transfers"
     },
     "barcodes": {
       "empty": "No active stock lots available for barcode labels.",
@@ -224,7 +225,6 @@
     "labelCount_other": "{{count}} labels"
   },
   "adjustments": {
-    "history": "Stock Adjustments History ({{count}})",
     "empty": "No stock adjustments posted yet.",
     "stockIn": "Stock In",
     "stockOut": "Stock Out",
@@ -232,7 +232,8 @@
     "columns": {
       "ref": "Ref",
       "date": "Date",
-      "itemType": "Item / Type",
+      "type": "Type",
+      "item": "Item",
       "value": "Value"
     },
     "packSizes": "Product Pack Sizes ({{count}})",

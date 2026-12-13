@@ -1,6 +1,17 @@
+import { cn } from '../../components/ui/cn';
+
 export type WorkforceTabKey = 'employees' | 'targets' | 'recurring';
 
 export const WORKFORCE_TAB_KEYS: readonly WorkforceTabKey[] = ['employees', 'targets', 'recurring'];
+
+export const PILL_TAB_LIST = 'flex items-center gap-1 overflow-x-auto py-0.5';
+
+export function pillTabClasses(active: boolean): string {
+  return cn(
+    'inline-flex shrink-0 cursor-pointer items-center whitespace-nowrap rounded-full border border-transparent px-2.5 py-1 text-sm font-medium outline-none transition-colors hover:text-ui-fg-base focus-visible:shadow-borders-focus',
+    active ? 'bg-ui-bg-base text-ui-fg-base shadow-elevation-card-rest' : 'text-ui-fg-subtle'
+  );
+}
 
 export interface WorkforceTabsProps {
   active: WorkforceTabKey;
@@ -11,7 +22,7 @@ export interface WorkforceTabsProps {
 
 export function WorkforceTabs({ active, labels, onChange, tabs = WORKFORCE_TAB_KEYS }: WorkforceTabsProps) {
   return (
-    <div role="tablist" className="flex gap-1 overflow-x-auto border-b border-zinc-200 dark:border-zinc-800">
+    <div role="tablist" className={PILL_TAB_LIST}>
       {tabs.map((key) => (
         <button
           key={key}
@@ -19,11 +30,7 @@ export function WorkforceTabs({ active, labels, onChange, tabs = WORKFORCE_TAB_K
           role="tab"
           aria-selected={key === active}
           onClick={() => onChange(key)}
-          className={`-mb-px shrink-0 border-b-2 px-3 py-2 text-sm font-medium ${
-            key === active
-              ? 'border-zinc-900 text-zinc-950 dark:border-white dark:text-white'
-              : 'border-transparent text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200'
-          }`}
+          className={pillTabClasses(key === active)}
         >
           {labels[key]}
         </button>

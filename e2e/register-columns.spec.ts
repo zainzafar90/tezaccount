@@ -97,7 +97,7 @@ test('Supplier Payments and combined registers retain independent layouts and de
   await save.click();
   await expect(header('Vendor')).toBeVisible();
   await expect(header('WHT')).toHaveCount(0);
-  await expect(page.getByText('No supplier payments recorded yet.')).toHaveAttribute('colspan', '6');
+  await expect(page.getByRole('cell', { name: 'No supplier payments recorded yet.' })).toHaveAttribute('colspan', '6');
   await open.click();
   const other = await context.newPage();
   const second = controls(other);

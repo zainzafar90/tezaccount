@@ -8,8 +8,9 @@ import { useLocale } from '../../app/locale-context';
 import { useCanDeliver } from '../../app/review-mode';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
+import { cn } from '../../components/ui/cn';
+import { Container, ContainerHeader, ContainerSection } from '../../components/ui/container';
 import { PageSkeleton } from '../../components/ui/page-skeleton';
-import { SectionHeader } from '../../components/ui/section-header';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
 import { hasSessionPermission } from '../auth/auth.api';
 import { useSessionQuery } from '../auth/auth.queries';
@@ -58,86 +59,88 @@ export function PlatformPage() {
   }
 
   if (query.isError || !query.data) {
-    return <div className="rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-700">{t('page.loadFailed')}</div>;
+    return (
+      <Container>
+        <ContainerSection role="alert" className="text-sm text-ui-fg-error">{t('page.loadFailed')}</ContainerSection>
+      </Container>
+    );
   }
 
   const d = query.data;
 
   return (
-    <div className="space-y-6">
-      <SectionHeader
-        title={t('page.title')}
-        subtitle={t('page.subtitle')}
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            {canReadOrders && (
-              <Button size="xs" variant="outline" onClick={() => setDrawer('shopify')}>
-                <ShoppingBag className="size-3.5" /> {t('website.orders')}
+    <div className="flex flex-col gap-y-2">
+      <Container>
+        <ContainerHeader
+          title={t('page.title')}
+          subtitle={t('page.subtitle')}
+          actions={
+            <>
+              {canReadOrders && (
+                <Button size="sm" onClick={() => setDrawer('shopify')}>
+                  <ShoppingBag className="size-3.5" /> {t('website.orders')}
+                </Button>
+              )}
+              {canConfigure && (
+                <Button size="sm" onClick={() => setDrawer('messaging')}>
+                  {t('messaging.title')}
+                </Button>
+              )}
+              {canReadSms && (
+                <Button size="sm" onClick={() => setDrawer('sms')}>
+                  <MessageSquareText className="size-3.5" /> {t('smsLog.title')}
+                </Button>
+              )}
+              {canDeliver && (
+                <Button size="sm" onClick={() => setDrawer('integration')}>
+                  <Plug className="size-3.5" /> {t('page.connectors')}
+                </Button>
+              )}
+              <Button size="sm" variant="primary" onClick={() => setDrawer('import')}>
+                <Upload className="size-3.5" /> {t('page.importer')}
               </Button>
-            )}
-            {canConfigure && (
-              <Button size="xs" variant="outline" onClick={() => setDrawer('messaging')}>
-                {t('messaging.title')}
-              </Button>
-            )}
-            {canReadSms && (
-              <Button size="xs" variant="outline" onClick={() => setDrawer('sms')}>
-                <MessageSquareText className="size-3.5" /> {t('smsLog.title')}
-              </Button>
-            )}
-            {canDeliver && (
-              <Button size="xs" variant="outline" onClick={() => setDrawer('integration')}>
-                <Plug className="size-3.5" /> {t('page.connectors')}
-              </Button>
-            )}
-            <Button size="xs" variant="primary" onClick={() => setDrawer('import')}>
-              <Upload className="size-3.5" /> {t('page.importer')}
-            </Button>
-          </div>
-        }
-      />
+            </>
+          }
+        />
+      </Container>
 
-      <div className="rounded-xl border border-zinc-950/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900/60">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 className="text-sm font-semibold text-zinc-950 dark:text-white">{t('plan.title')}</h3>
-            <p className="text-xs text-zinc-500">{t('plan.hint')}</p>
-          </div>
-          <Badge color="emerald">{d.subscription.planName}</Badge>
-        </div>
+      <Container>
+        <ContainerHeader title={t('plan.title')} subtitle={t('plan.hint')} badge={<Badge color="emerald">{d.subscription.planName}</Badge>} />
 
-        <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-5">
+        <ContainerSection className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-5">
           {d.plans.map((plan) => {
             const isActive = plan.code === d.subscription.planCode;
 
             return (
               <div
                 key={plan.code}
-                className={`rounded-lg border p-3 text-xs ${isActive ? 'border-emerald-500 bg-emerald-500/5' : 'border-zinc-950/10 dark:border-white/10'}`}
+                className={cn('flex flex-col rounded-lg p-3 text-sm', isActive ? 'bg-ui-bg-highlight shadow-borders-interactive-with-active' : 'shadow-borders-base')}
               >
-                <p className="font-semibold text-zinc-950 dark:text-white">{plan.name}</p>
-                <p className="font-mono-num mt-1 text-zinc-600 dark:text-zinc-300">
+                <p className="font-medium text-ui-fg-base">{plan.name}</p>
+                <p className="font-mono-num mt-1 text-ui-fg-subtle">
                   {plan.monthlyPrice === 0 ? t('plan.custom') : t('plan.perMonth', { price: formatDisplayCurrency(plan.monthlyPrice, currencyPrefix) })}
                 </p>
-                <p className="mt-0.5 text-[11px] text-zinc-500">{t('plan.limits', {
+                <p className="mt-0.5 text-xs text-ui-fg-subtle">{t('plan.limits', {
                   users: t('plan.users', { count: plan.maxUsers }),
                   locations: t('plan.locations', { count: plan.maxLocations }),
                 })}</p>
-                <Button
-                  size="xs"
-                  variant={isActive ? 'dark' : 'outline'}
-                  disabled={isActive || muts.updatePlan.isPending}
-                  className="mt-2 w-full"
-                  onClick={() => muts.updatePlan.mutate({ planCode: plan.code, billingCycle: 'monthly' })}
-                >
-                  {isActive ? t('plan.current') : t('plan.switch')}
-                </Button>
+                <div className="mt-auto pt-3">
+                  <Button
+                    size="xs"
+                    variant={isActive ? 'dark' : 'outline'}
+                    disabled={isActive || muts.updatePlan.isPending}
+                    className="w-full"
+                    onClick={() => muts.updatePlan.mutate({ planCode: plan.code, billingCycle: 'monthly' })}
+                  >
+                    {isActive ? t('plan.current') : t('plan.switch')}
+                  </Button>
+                </div>
               </div>
             );
           })}
-        </div>
+        </ContainerSection>
 
-        <div className="mt-4 flex flex-wrap gap-2">
+        <ContainerSection className="flex flex-wrap gap-2">
           {ADDON_LIST.filter(addon => canDeliver || addon.key === 'addon_analytical').map((addon) => {
             const enabled = d.subscription.enabledAddons.includes(addon.key);
 
@@ -145,15 +148,21 @@ export function PlatformPage() {
               <button
                 key={addon.key}
                 type="button"
+                aria-pressed={enabled}
                 onClick={() => muts.toggleAddon.mutate({ addonKey: addon.key, enabled: !enabled })}
-                className={`cursor-pointer rounded-lg border px-2.5 py-1.5 text-xs font-medium ${enabled ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : 'border-zinc-950/10 text-zinc-600 dark:border-white/10 dark:text-zinc-300'}`}
+                className={cn(
+                  'cursor-pointer rounded-md border px-2.5 py-1.5 text-sm font-medium transition-colors',
+                  enabled
+                    ? 'border-ui-tag-green-border bg-ui-tag-green-bg text-ui-tag-green-text'
+                    : 'border-ui-border-base text-ui-fg-subtle hover:bg-ui-bg-base-hover hover:text-ui-fg-base'
+                )}
               >
                 {enabled ? '✓ ' : '+ '}{t(addon.labelKey)}
               </button>
             );
           })}
-        </div>
-      </div>
+        </ContainerSection>
+      </Container>
 
       <PlatformOverviewCards data={d} currencyPrefix={currencyPrefix} onOpenShopify={canReadOrders ? () => setDrawer('shopify') : undefined} />
       {canReadOrders && drawer === 'shopify' && <ShopifyOrders onClose={() => setDrawer('none')} />}

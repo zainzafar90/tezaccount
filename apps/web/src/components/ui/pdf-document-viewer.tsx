@@ -179,13 +179,13 @@ export function PdfDocumentViewer({
       </div>
 
       {state.status === 'loading' && (
-        <div className={`flex ${heightClass} items-center justify-center rounded-xl border border-zinc-950/10 bg-zinc-50 text-sm text-zinc-500 dark:border-white/10 dark:bg-zinc-950/60 dark:text-zinc-400`}>
+        <div className={`flex ${heightClass} items-center justify-center rounded-lg border border-ui-border-base bg-ui-bg-subtle text-sm text-ui-fg-muted`}>
           {t('pdf.generating')}
         </div>
       )}
 
       {state.status === 'error' && (
-        <div className="flex items-center justify-between rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-700 dark:text-rose-300">
+        <div className="flex items-center justify-between rounded-lg border border-ui-tag-red-border bg-ui-tag-red-bg p-4 text-sm text-ui-tag-red-text">
           <span>{describePdfError(state.error, t)}</span>
           <Button type="button" size="xs" variant="outline" onClick={() => setReloadNonce((n) => n + 1)}>
             <RefreshCw className="size-3.5" />
@@ -195,7 +195,7 @@ export function PdfDocumentViewer({
       )}
 
       {state.status === 'ready' && !canPreview && (
-        <p className="rounded-xl border border-zinc-950/10 p-4 text-sm text-zinc-600 dark:border-white/10 dark:text-zinc-300">
+        <p className="rounded-lg border border-ui-border-base p-4 text-sm text-ui-fg-subtle">
           {t('pdf.noPreview')}
         </p>
       )}
@@ -203,7 +203,7 @@ export function PdfDocumentViewer({
         <iframe
           src={state.blobUrl}
           title={`${filename}.pdf`}
-          className={`${heightClass} w-full rounded-xl border border-zinc-950/10 bg-white dark:border-white/10`}
+          className={`${heightClass} w-full rounded-lg border border-ui-border-base bg-white`}
         />
       )}
     </div>

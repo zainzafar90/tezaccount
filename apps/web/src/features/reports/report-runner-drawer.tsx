@@ -162,7 +162,7 @@ export function ReportRunnerDrawer({ engine, initialPreset }: ReportRunnerDrawer
         {(fields.includePdc || fields.excludeZero) && <ReportPartyOptions fields={fields} values={values} onChange={update} />}
         {fields.comparative && (
           <>
-            <p className="col-span-full text-xs text-zinc-600 dark:text-zinc-300">{t('runner.comparisonHint')}</p>
+            <p className="col-span-full text-xs text-ui-fg-subtle">{t('runner.comparisonHint')}</p>
             <Input type="date" label={t('runner.compareFrom')} value={values.compareFromDate ?? ''} onChange={e => update({ compareFromDate: e.target.value })} />
             <Input type="date" label={t('runner.compareTo')} value={values.compareToDate ?? ''} onChange={e => update({ compareToDate: e.target.value })} />
           </>
@@ -186,7 +186,7 @@ export function ReportRunnerDrawer({ engine, initialPreset }: ReportRunnerDrawer
       <div className="flex flex-wrap items-center gap-3">
         {engine.supportsCashBasis && (
           <div className="flex items-center gap-1.5">
-            <span className="text-xs font-medium text-zinc-500">{t('runner.basis')}</span>
+            <span className="text-xs font-medium text-ui-fg-muted">{t('runner.basis')}</span>
             <Button size="xs" variant={basis === 'accrual' ? 'dark' : 'outline'} onClick={() => setBasis('accrual')}>{t('runner.accrual')}</Button>
             <Button size="xs" variant={basis === 'cash' ? 'dark' : 'outline'} onClick={() => setBasis('cash')}>{t('runner.cash')}</Button>
           </div>

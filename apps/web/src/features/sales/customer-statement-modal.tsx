@@ -73,7 +73,7 @@ function CustomerStatementBody({ customerId }: { customerId: string }) {
       <div className="flex shrink-0 flex-wrap items-end justify-between gap-3">
         <button
           type="button" aria-expanded={datesExpanded} onClick={() => setDatesExpanded(!datesExpanded)}
-          className="flex min-h-12 w-full items-center gap-2 rounded-lg border border-zinc-950/15 px-3 text-base sm:text-sm lg:hidden dark:border-white/15"
+          className="flex min-h-12 w-full items-center gap-2 rounded-lg border border-ui-border-strong px-3 text-base sm:text-sm lg:hidden"
         >
           <CalendarDays className="size-4 shrink-0" />
           {fromDate || toDate
@@ -146,12 +146,12 @@ function CustomerStatementBody({ customerId }: { customerId: string }) {
       ) : (
         <>
           {query.isError && (
-            <div className="flex items-center justify-between rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-700 dark:text-rose-300">
+            <div className="flex items-center justify-between rounded-lg border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-700 dark:text-rose-300">
               <span>{t('statement.loadFailed', { message: apiErrorMessage(query.error) })}</span>
               <Button size="xs" variant="outline" onClick={() => void query.refetch()}>{t('common:actions.retry')}</Button>
             </div>
           )}
-          {query.isPending && <div className="py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">{t('statement.loading')}</div>}
+          {query.isPending && <div className="py-10 text-center text-sm text-ui-fg-muted">{t('statement.loading')}</div>}
           {data && <CustomerStatementLedger data={data} currencyPrefix={currencyPrefix} />}
         </>
       )}

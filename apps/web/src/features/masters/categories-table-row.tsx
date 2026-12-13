@@ -102,14 +102,14 @@ export function CategoriesTableRow({
                 type="button"
                 aria-label={isExpanded ? t('masters:categories.collapse') : t('masters:categories.expand')}
                 onClick={onToggleExpand}
-                className="inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded text-zinc-500 hover:bg-zinc-950/5 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-white/10 dark:hover:text-white"
+                className="inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded text-ui-fg-muted hover:bg-ui-bg-base-hover hover:text-ui-fg-base"
               >
                 {isExpanded ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5 rtl:rotate-180" />}
               </button>
             ) : (
               <span className="inline-block size-5 shrink-0" />
             )}
-            <span className={cn('truncate text-sm font-medium text-zinc-950 dark:text-white', !isActive && 'text-zinc-400 line-through dark:text-zinc-500')}>
+            <span className={cn('truncate text-sm font-medium text-ui-fg-base', !isActive && 'text-ui-fg-muted line-through')}>
               {category.name}
             </span>
             <StatusBadge status={category.status} />
@@ -127,7 +127,7 @@ export function CategoriesTableRow({
             {countLabel}
           </button>
         ) : (
-          <span className="font-mono-num text-xs text-zinc-500 dark:text-zinc-400">{countLabel}</span>
+          <span className="font-mono-num text-xs text-ui-fg-muted">{countLabel}</span>
         )}
 
         <div className="inline-flex items-center gap-1">

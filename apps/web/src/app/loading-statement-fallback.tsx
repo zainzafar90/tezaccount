@@ -4,7 +4,7 @@ export function LoadingStatementFallback() {
   const { t } = useTranslation('nav');
 
   return (
-    <div className="flex min-h-dvh items-center justify-center text-sm text-zinc-500">
+    <div className="flex min-h-dvh items-center justify-center text-sm text-ui-fg-muted">
       {t('shell.loadingStatement')}
     </div>
   );

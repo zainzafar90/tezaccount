@@ -1,4 +1,4 @@
-import { QuotationBillingButton } from './quotation-billing-dialog';
+import { QuotationBillingButton, QuotationBillingDialog, type QuotationBillingTarget } from './quotation-billing-dialog';
 import { useEffect, useState } from 'react';
 import { FilePlus2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -8,10 +8,10 @@ import { todayPktIsoDate } from '../../app/format-date';
 import { useLocale } from '../../app/locale-context';
 import type { NavActionValue, NavigateFn } from '../../app/nav-items';
 import { Button } from '../../components/ui/button';
+import { Container, ContainerHeader, ContainerSection } from '../../components/ui/container';
 import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { PaginationBar } from '../../components/ui/pagination-bar';
 import { QueryErrorState } from '../../components/ui/query-error-state';
-import { SectionHeader } from '../../components/ui/section-header';
 import { InvoicePrintModal, type PrintTemplateKind } from '../sales/invoice-print-modal';
 import { useSmartSettings } from '../settings/smart-settings.queries';
 import { QuotationPrintModal } from './quotation-print-modal';
@@ -33,6 +33,7 @@ export function QuotationsPage({ onNavigate, initialAction, onConsumeAction }: Q
   const filters = useQuotationFilters();
   const [printQuoteId, setPrintQuoteId] = useState<string | null>(null);
   const [printInvoiceId, setPrintInvoiceId] = useState<string | null>(null);
+  const [billingQuote, setBillingQuote] = useState<QuotationBillingTarget | null>(null);
 
   useEffect(() => {
     if (initialAction === 'new') {
@@ -94,39 +95,44 @@ export function QuotationsPage({ onNavigate, initialAction, onConsumeAction }: Q
   const busy = approveMut.isPending || actionMut.isPending;
 
   return (
-    <div className="space-y-5">
-      <SectionHeader
-        title={t('pipeline.quotations')}
-        subtitle={t('pipeline.quotationCount', { count: total })}
-        actions={(
-          <div className="flex flex-wrap gap-2">
-            <QuotationBillingButton />
-            <Button size="sm"  variant="primary" onClick={() => onNavigate('sales-quotation-workbench', { quoteDocType: 'SQ' })}>
-              <FilePlus2 className="size-3.5" /> {t('pipeline.newQuotation')}
-            </Button>
-          </div>
-        )}
-      />
+    <div className="space-y-4">
+      <Container>
+        <ContainerHeader
+          level="h1"
+          title={t('pipeline.quotations')}
+          subtitle={t('pipeline.quotationCount', { count: total })}
+          actions={(
+            <>
+              <QuotationBillingButton />
+              <Button size="sm" variant="primary" onClick={() => onNavigate('sales-quotation-workbench', { quoteDocType: 'SQ' })}>
+                <FilePlus2 className="size-3.5" /> {t('pipeline.newQuotation')}
+              </Button>
+            </>
+          )}
+        />
+        <ContainerSection>
+          <QuotationsFilters filters={filters} />
+        </ContainerSection>
+        <QuotationsTable
+          rows={rows}
+          sortBy={filters.sortBy}
+          sortDir={filters.sortDir}
+          onSort={filters.handleSort}
+          currencyPrefix={currencyPrefix}
+          busy={busy}
+          onNavigate={onNavigate}
+          onApprove={(row) => void handleQuickApprove(row)}
+          onAction={(row, action) => void handleAction(row, action)}
+          onBilling={setBillingQuote}
+          onPrintQuote={setPrintQuoteId}
+          onPrintInvoice={setPrintInvoiceId}
+        />
+        <PaginationBar flush page={filters.page} pageSize={filters.pageSize} total={total} onPageChange={filters.setPage} />
+      </Container>
 
-      <QuotationsFilters filters={filters} />
-
-      <QuotationsTable
-        rows={rows}
-        sortBy={filters.sortBy}
-        sortDir={filters.sortDir}
-        onSort={filters.handleSort}
-        currencyPrefix={currencyPrefix}
-        busy={busy}
-        onNavigate={onNavigate}
-        onApprove={(row) => void handleQuickApprove(row)}
-        onAction={(row, action) => void handleAction(row, action)}
-        onPrintQuote={setPrintQuoteId}
-        onPrintInvoice={setPrintInvoiceId}
-      />
-
-      <PaginationBar page={filters.page} pageSize={filters.pageSize} total={total} onPageChange={filters.setPage} />
       <QuotationPrintModal quoteId={printQuoteId} onClose={() => setPrintQuoteId(null)} />
       <InvoicePrintModal invoiceId={printInvoiceId} initialTemplate={defaultInvTpl} onClose={() => setPrintInvoiceId(null)} />
+      {billingQuote && <QuotationBillingDialog quote={billingQuote} close={() => setBillingQuote(null)} />}
     </div>
   );
 }

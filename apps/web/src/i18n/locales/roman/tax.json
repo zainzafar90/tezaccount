@@ -50,7 +50,10 @@
     "period": "Tax ka mahina",
     "pickMonth": "Annex dekhne ke liye tax ka mahina chunein.",
     "notRegistered": "Registered nahi. Annex export ke liye Settings mein NTN ya STRN daalein.",
-    "missingHs": "MAUJOOD NAHI"
+    "missingHs": "MAUJOOD NAHI",
+    "title": "FBR IRIS Annex Returns",
+    "empty": "Is tax mahine ki koi annex entry nahi.",
+    "loading": "Annex load ho raha hai..."
   },
   "drawer": {
     "rateTitle": "Regional Tax Rate Configure karein",

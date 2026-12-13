@@ -119,7 +119,7 @@
       "descriptionPlaceholder": "Tier ke baare mein notes (zaroori nahi)",
       "submit": "Price List Banayein"
     },
-    "empty": "Abhi koi price list nahi hai. Upar apni pehli wholesale rate sheet banayein.",
+    "empty": "Abhi koi price list nahi hai. Neeche apni pehli wholesale rate sheet banayein.",
     "selectPrompt": "Product ke custom rates aur assign kiye gaye wholesale customers manage karne ke liye price list select karein ya nayi banayein.",
     "searchLists": "Price list talash karein",
     "searchCustomers": "Naam ya account se customer talash karein",
@@ -207,7 +207,8 @@
         "value": "Qeemat"
       },
       "totalOnHand": "{{count}} locations mein {{units}} units maujood",
-      "transfersTotal": "{{count}} transfers · {{amount}}"
+      "transfersTotal": "{{count}} transfers · {{amount}}",
+      "transfersTitle": "Stock Transfers"
     },
     "barcodes": {
       "empty": "Barcode labels ke liye koi active stock lot maujood nahi.",
@@ -224,7 +225,6 @@
     "labelCount_other": "{{count}} labels"
   },
   "adjustments": {
-    "history": "Stock Adjustments Ki History ({{count}})",
     "empty": "Abhi tak koi stock adjustment post nahi hui.",
     "stockIn": "Stock In",
     "stockOut": "Stock Out",
@@ -232,7 +232,8 @@
     "columns": {
       "ref": "Ref",
       "date": "Tareekh",
-      "itemType": "Item / Qisam",
+      "type": "Qisam",
+      "item": "Item",
       "value": "Qeemat"
     },
     "packSizes": "Product Pack Sizes ({{count}})",

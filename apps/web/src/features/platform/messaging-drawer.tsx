@@ -59,7 +59,7 @@ export function MessagingDrawer({ onClose }: { onClose: () => void }) {
             ))}
           </div>
           {['credits', 'history', 'admin'].includes(tab) && (
-            <div className="grid grid-cols-2 gap-1 rounded-xl bg-zinc-500/10 p-1">
+            <div className="grid grid-cols-2 gap-1 rounded-lg bg-ui-bg-subtle p-1">
               {(['sms', 'whatsapp'] as const).map(value => (
                 <Button size="sm" key={value} variant={channel === value ? 'outline' : 'ghost'}
                   aria-pressed={channel === value} onClick={() => setChannel(value)}>
@@ -78,7 +78,7 @@ export function MessagingDrawer({ onClose }: { onClose: () => void }) {
           {stale && <p role="alert">{t('messaging.stale')}</p>}
           {draft && !valid && <p role="alert">{t('messaging.invalid')}</p>}
           {draft && (
-            <div className="flex flex-wrap justify-end gap-2 border-t border-zinc-500/20 pt-3">
+            <div className="flex flex-wrap justify-end gap-2 border-t border-ui-border-base pt-3">
               <Button size="sm" onClick={() => setDraft(undefined)}>{t('messaging.discard')}</Button>
               <Button size="sm" variant="primary" disabled={!valid || !!stale} onClick={() => update.mutate(draft)}>
                 {t('messaging.save')}

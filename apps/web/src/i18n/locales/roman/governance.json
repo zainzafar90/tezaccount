@@ -36,12 +36,11 @@
     "empty": "Abhi koi task nahi. Upar apna pehla dukaan ka follow-up ya filing reminder shamil karein.",
     "start": "Shuru karein",
     "markDone": "Mukammal karein",
-    "deleteAria": "{{title}} delete karein"
+    "delete": "Delete karein"
   },
   "approvals": {
     "item": "Cheez",
     "requestedBy": "Darkhwast Kunindah",
-    "decision": "Faisla",
     "empty": "Abhi koi manzoori pending nahi.",
     "notePlaceholder": "Ikhtiyari note...",
     "approve": "Manzoor karein",
@@ -59,6 +58,11 @@
     "toast": {
       "approved": "Darkhwast manzoor ho gayi",
       "rejected": "Darkhwast mustarad ho gayi"
+    },
+    "dialog": {
+      "approveTitle": "Darkhwast Manzoor karein",
+      "rejectTitle": "Darkhwast Mustarad karein",
+      "note": "Note"
     }
   }
 }

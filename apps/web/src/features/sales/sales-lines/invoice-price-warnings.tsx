@@ -16,7 +16,7 @@ export function InvoicePriceWarnings({ line, canViewCost }: InvoicePriceWarnings
     const price = formatMinor(minorStringToBigInt(required), '').trim();
 
     return (
-      <p role="alert" className="mt-1 text-[11px] font-medium text-rose-700 dark:text-rose-400">
+      <p role="alert" className="mt-1 text-[11px] font-medium text-ui-fg-error">
         {t('lines.requiredPrice', { price })}
       </p>
     );
@@ -27,7 +27,7 @@ export function InvoicePriceWarnings({ line, canViewCost }: InvoicePriceWarnings
   }
 
   return (
-    <p role="status" className="mt-1 flex items-center gap-1 text-[11px] font-medium text-amber-700 dark:text-amber-400">
+    <p role="status" className="mt-1 flex items-center gap-1 text-[11px] font-medium text-ui-tag-orange-text">
       <AlertTriangle className="size-3 shrink-0" /> {t('lines.belowPurchaseCost')}
     </p>
   );

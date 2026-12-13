@@ -8,8 +8,10 @@
     "booksBalanced": "Books Balanced",
     "ledgerTab": "Ledger & Trial Balance",
     "coaTab": "Chart of Accounts",
+    "viewsAria": "Ledger views",
     "accrual": "Accrual",
     "cash": "Cash",
+    "basisAria": "Accounting basis",
     "fromAria": "Ledger from date",
     "fromPlaceholder": "From date",
     "toAria": "Ledger to date",
@@ -39,6 +41,7 @@
   },
   "clearing": {
     "title": "Inter-Division Clearing Log ({{count}})",
+    "empty": "No inter-division clearings yet.",
     "reasons": {
       "voidReversal": "Void reversal",
       "sharedTillSupplierPayout": "Shared till supplier payout",
@@ -55,8 +58,8 @@
   "coa": {
     "loadFailed": "Failed to load Chart of Accounts: {{message}}",
     "loading": "Loading Chart of Accounts...",
-    "searchAria": "Search chart of accounts",
     "searchPlaceholder": "Search code or name...",
+    "categoriesAria": "Account categories",
     "newAccount": "New Account",
     "empty": "No accounts match your filter.",
     "columns": {
@@ -77,12 +80,12 @@
     "sharedTillOwes": "Shared Till Owes Division"
   },
   "journal": {
-    "registerTitle": "Posted Journal Entries (Click View to Inspect Lines)",
+    "registerTitle": "Posted Journal Entries",
     "entryNo": "Entry #",
+    "empty": "No journal entries match your filters.",
     "view": "View",
     "reverse": "Reverse",
     "reverseTitle": "Reverse Journal — {{voucherNo}}",
-    "reverseTitleBare": "Reverse Journal",
     "reverseSubtitle": "Creates an opposite balancing entry so your audit trail stays intact.",
     "reversalDate": "Reversal Date",
     "reason": "Reason for Reversal",
@@ -121,6 +124,7 @@
   },
   "activity": {
     "title": "Account Activity (Latest Ledger Entries)",
+    "empty": "No ledger lines for this period.",
     "voucher": "Voucher"
   },
   "profitLoss": {

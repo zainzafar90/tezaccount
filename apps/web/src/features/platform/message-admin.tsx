@@ -52,7 +52,7 @@ export function MessageAdmin({ center, channel }: AdminProps) {
             onChange={e => edit({ rolloverMonths: Number(e.target.value) })} />
         </div>
         {terms.packages.map((pack, i) => (
-          <div key={i} className="grid gap-2 rounded-lg border border-zinc-500/20 p-3 sm:grid-cols-2">
+          <div key={i} className="grid gap-2 rounded-lg border border-ui-border-base p-3 sm:grid-cols-2">
             <Input label={t('messaging.code')} value={pack.code} onChange={e => editPack(i, { code: e.target.value })} />
             <Input label={t('messaging.units')} type="number" min={1} value={pack.credits}
               onChange={e => editPack(i, { credits: Number(e.target.value) })} />
@@ -138,7 +138,7 @@ function GrantCredits({ channel, center }: AdminProps) {
   }
 
   return (
-    <fieldset className="grid min-w-0 gap-3 border-t border-zinc-500/20 pt-3 sm:grid-cols-2" disabled={save.isPending}>
+    <fieldset className="grid min-w-0 gap-3 border-t border-ui-border-base pt-3 sm:grid-cols-2" disabled={save.isPending}>
       <legend>{t('messaging.reconcile')}</legend>
       <Select label={t('messaging.kind')} value={kind} onChange={value => edit({ kind: value, reference: '' })} options={[
         { value: 'promotion', label: t('messaging.promotion') }, { value: 'adjustment', label: t('messaging.adjustment') },

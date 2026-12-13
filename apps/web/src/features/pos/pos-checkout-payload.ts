@@ -76,7 +76,10 @@ export function buildPosCheckoutPayload(
     clientOfflineId,
     ...(acceptedQuote ? { acceptedQuote } : {}),
     ...(capturedOffline && !isCredit ? { capturedOffline: true as const } : {}),
-    lines: cart.map((c) => ({ productId: c.productId, qty: c.qty, taxRatePct: draft.taxRatePct })),
+    lines: cart.map((c) => ({
+      productId: c.productId, qty: c.qty, taxRatePct: draft.taxRatePct,
+      ...(c.rateOverrideMinor !== undefined ? { unitPriceMinor: c.rateOverrideMinor } : {}),
+    })),
   };
 }
 

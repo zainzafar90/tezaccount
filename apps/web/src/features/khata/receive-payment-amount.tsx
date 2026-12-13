@@ -33,33 +33,31 @@ export function ReceivePaymentAmount({
 
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap items-end gap-2">
-        <div className="min-w-36 flex-1">
-          <Input label={t('receive.amount')} inputMode="decimal" isMono placeholder="0.00" value={amount} onChange={(e) => onAmount(e.target.value)} />
-        </div>
+      <div className={showPaymentDate ? 'grid grid-cols-2 gap-3 sm:grid-cols-[minmax(0,1fr)_11rem]' : undefined}>
+        <Input label={t('receive.amount')} inputMode="decimal" isMono placeholder="0.00" value={amount} onChange={(e) => onAmount(e.target.value)} />
         {showPaymentDate && (
-          <div className="w-40">
-            <Input
-              type="date"
-              label={t('receive.paymentDate')}
-              value={paymentDate}
-              max={maxDate || undefined}
-              required
-              onChange={(e) => onPaymentDate(e.target.value)}
-            />
-          </div>
+          <Input
+            type="date"
+            label={t('receive.paymentDate')}
+            value={paymentDate}
+            max={maxDate || undefined}
+            required
+            onChange={(e) => onPaymentDate(e.target.value)}
+          />
         )}
-        <Button type="button" variant="outline" disabled={fullMinor <= 0n} onClick={onFull}>
-          {t('receive.fullBalance')}
-          {fullMinor > 0n && <span className="font-mono-num ms-1.5 text-zinc-500">{formatDisplayCurrency(minorToNumber(fullMinor), '')}</span>}
-        </Button>
       </div>
 
-      {creditMinor > 0n && (
-        <p className="font-mono-num text-xs text-zinc-500 dark:text-zinc-400">
-          {t('receive.includesCredit', { amount: formatDisplayCurrency(minorToNumber(creditMinor), currencyPrefix) })}
-        </p>
-      )}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <Button type="button" size="xs" variant="outline" disabled={fullMinor <= 0n} onClick={onFull}>
+          {t('receive.fullBalance')}
+          {fullMinor > 0n && <span className="font-mono-num text-ui-fg-muted">{formatDisplayCurrency(minorToNumber(fullMinor), '')}</span>}
+        </Button>
+        {creditMinor > 0n && (
+          <p className="font-mono-num text-xs text-ui-fg-muted">
+            {t('receive.includesCredit', { amount: formatDisplayCurrency(minorToNumber(creditMinor), currencyPrefix) })}
+          </p>
+        )}
+      </div>
     </div>
   );
 }

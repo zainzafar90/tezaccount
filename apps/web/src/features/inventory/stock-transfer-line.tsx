@@ -37,7 +37,7 @@ export function StockTransferLine({ line, data, fromId, toId, canRemove, onChang
   );
 
   return (
-    <div className="space-y-1.5 rounded-lg border border-zinc-950/10 p-3 dark:border-white/10">
+    <div className="space-y-1.5 rounded-lg border border-ui-border-base p-3">
       <div className="grid grid-cols-[1fr_6rem_auto] items-end gap-2">
         <Select
           searchable
@@ -68,7 +68,7 @@ export function StockTransferLine({ line, data, fromId, toId, canRemove, onChang
       <Input label={t('history.serial')} value={line.serialNumber ?? ''} maxLength={120}
         onChange={e => onChange({ ...line, serialNumber: e.target.value })} />
       {showPreview && (
-        <p className="font-mono-num text-xs text-zinc-600 dark:text-zinc-300">
+        <p className="font-mono-num text-xs text-ui-fg-subtle">
           {t('drawers.transfer.preview', {
             fromBefore: preview.fromBefore,
             fromAfter: preview.fromAfter,

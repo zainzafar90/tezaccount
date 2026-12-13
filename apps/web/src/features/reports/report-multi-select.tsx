@@ -8,7 +8,7 @@ export function ReportMultiSelect({ label, value, ...props }: Props) {
 
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
-      <span className="text-sm/6 font-medium text-zinc-950 sm:text-xs/5 dark:text-white">{label}</span>
+      <span className="text-sm/6 font-medium text-ui-fg-base sm:text-xs/5">{label}</span>
       <MultiSelect
         {...props} ariaLabel={label} value={value ?? []}
         countLabel={count => t('runner.chosenCount', { count })} clearLabel={t('common:actions.clear')}

@@ -53,13 +53,13 @@ export function CategorySplitPreview({ suggestions, onClose }: CategorySplitPrev
   }
 
   return (
-    <div className="space-y-3 rounded-xl border border-emerald-600/25 bg-emerald-50/40 p-3.5 dark:border-emerald-500/30 dark:bg-emerald-950/20">
+    <div className="space-y-3 rounded-lg border border-ui-tag-green-border bg-ui-tag-green-bg p-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-xs font-semibold text-zinc-900 dark:text-white">
+        <div className="flex items-center gap-2 text-xs font-semibold text-ui-fg-base">
           <GitBranch className="size-3.5 text-emerald-600 dark:text-emerald-400" />
           <span>{t('masters:categories.splitTitle', { count: suggestions.length })}</span>
         </div>
-        <div className="flex items-center gap-2 text-[11px]">
+        <div className="flex items-center gap-2 text-xs">
           <button
             type="button"
             onClick={() => setSelectedIds(new Set(suggestions.map((s) => s.categoryId)))}
@@ -70,16 +70,16 @@ export function CategorySplitPreview({ suggestions, onClose }: CategorySplitPrev
           <button
             type="button"
             onClick={() => setSelectedIds(new Set())}
-            className="cursor-pointer font-medium text-zinc-500 hover:underline dark:text-zinc-400"
+            className="cursor-pointer font-medium text-ui-fg-muted hover:underline"
           >
             {t('common:actions.clear')}
           </button>
         </div>
       </div>
 
-      <p className="text-[11px] text-zinc-600 dark:text-zinc-400">{t('masters:categories.splitHint')}</p>
+      <p className="text-xs text-ui-fg-subtle">{t('masters:categories.splitHint')}</p>
 
-      <ul className="max-h-56 divide-y divide-zinc-950/5 overflow-y-auto rounded-lg border border-zinc-950/10 bg-white dark:divide-white/5 dark:border-white/10 dark:bg-zinc-900/70">
+      <ul className="max-h-56 divide-y divide-ui-border-base overflow-y-auto rounded-lg border border-ui-border-base bg-ui-bg-base">
         {suggestions.map((s) => (
           <li key={s.categoryId} className="px-3 py-2 text-xs">
             <label className="flex cursor-pointer items-center gap-2.5">
@@ -89,9 +89,9 @@ export function CategorySplitPreview({ suggestions, onClose }: CategorySplitPrev
                 onChange={() => toggle(s.categoryId)}
                 className="size-3.5 accent-emerald-600"
               />
-              <span className="truncate text-zinc-500 line-through dark:text-zinc-400">{s.originalName}</span>
-              <span className="text-zinc-400">→</span>
-              <span className="truncate font-medium text-zinc-950 dark:text-white">{s.previewPath}</span>
+              <span className="truncate text-ui-fg-muted line-through">{s.originalName}</span>
+              <span className="text-ui-fg-muted">→</span>
+              <span className="truncate font-medium text-ui-fg-base">{s.previewPath}</span>
             </label>
           </li>
         ))}

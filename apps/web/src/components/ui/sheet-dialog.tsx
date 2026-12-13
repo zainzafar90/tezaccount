@@ -37,7 +37,7 @@ export function SheetDialog({
     <Dialog open={isOpen} onClose={onClose} className="relative z-50">
       <DialogBackdrop
         transition
-        className="fixed inset-0 bg-zinc-950/40 backdrop-blur-[1px] transition-opacity duration-200 ease-out data-closed:opacity-0 dark:bg-black/65"
+        className="fixed inset-0 bg-ui-bg-overlay transition-opacity duration-200 ease-out data-closed:opacity-0"
       />
 
       <div className="fixed inset-0 z-10 overflow-hidden">
@@ -45,27 +45,27 @@ export function SheetDialog({
           <DialogPanel
             transition={layout !== 'page'}
             className={cn(
-              'flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl ring-1 ring-zinc-950/10 transition-[transform,opacity] duration-200 [transition-timing-function:var(--ease-drawer)] data-closed:translate-y-full data-closed:opacity-0 sm:max-h-[90dvh] sm:rounded-2xl sm:data-closed:translate-y-0 sm:data-closed:scale-95 dark:bg-zinc-900 dark:ring-white/10',
+              'flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-xl bg-ui-bg-base shadow-elevation-modal transition-[transform,opacity] duration-200 [transition-timing-function:var(--ease-drawer)] data-closed:translate-y-full data-closed:opacity-0 sm:max-h-[90dvh] sm:rounded-lg sm:data-closed:translate-y-0 sm:data-closed:scale-95',
               layout === 'page' && 'h-[92dvh]',
               SIZE_CLASSES[size]
             )}
           >
-            <div className="shrink-0 border-b border-zinc-950/10 bg-white px-5 pt-4 pb-3.5 sm:px-6 sm:pt-5 dark:border-white/10 dark:bg-zinc-900">
-              <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-zinc-300 sm:hidden dark:bg-zinc-700" />
+            <div className="shrink-0 border-b border-ui-border-base bg-ui-bg-base px-5 pt-4 pb-3.5 sm:px-6 sm:py-4">
+              <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-ui-border-strong sm:hidden" />
               <div className="flex items-start justify-between gap-4">
                 <div className="min-w-0">
-                  <DialogTitle className="text-lg/6 font-semibold text-zinc-950 dark:text-white">
+                  <DialogTitle className="text-base/6 font-medium text-ui-fg-base">
                     {title}
                   </DialogTitle>
                   {subtitle && (
-                    <p className="mt-0.5 text-sm/5 text-zinc-500 dark:text-zinc-400">{subtitle}</p>
+                    <p className="mt-0.5 text-sm text-ui-fg-subtle">{subtitle}</p>
                   )}
                 </div>
                 <button
                   type="button"
                   onClick={onClose}
                   aria-label={t('sheet.closeDialog')}
-                  className="relative -me-1 rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-950/5 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/10 dark:hover:text-white"
+                  className="relative -me-1 rounded-md p-1.5 text-ui-fg-muted outline-none hover:bg-ui-bg-base-hover hover:text-ui-fg-base focus-visible:shadow-borders-focus"
                 >
                   <span className="absolute top-1/2 left-1/2 size-12 -translate-x-1/2 -translate-y-1/2 pointer-fine:hidden" />
                   <X className="size-5 sm:size-4" />

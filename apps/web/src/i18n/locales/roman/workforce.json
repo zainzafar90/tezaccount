@@ -38,9 +38,6 @@
     "schedulePaused": "Schedule roka gaya",
     "scheduleResumed": "Schedule dobara shuru"
   },
-  "status": {
-    "paused": "Ruka hua"
-  },
   "templateTypesShort": {
     "EP": "Kharch",
     "ER": "Raseed",
@@ -113,8 +110,6 @@
     }
   },
   "salespersons": {
-    "title_one": "Salespersons aur Commission Rates ({{count}})",
-    "title_other": "Salespersons aur Commission Rates ({{count}})",
     "commissionPct": "Commission %",
     "empty": "Abhi tak koi salesperson register nahi hua.",
     "archive": "Archive karein",
@@ -134,7 +129,9 @@
     "empty": "Abhi tak koi sales target set nahi kiya gaya.",
     "voucher": "Voucher",
     "commission": "Commission",
-    "pay": "Ada karein"
+    "pay": "Ada karein",
+    "accrued": "Jama shuda",
+    "payoutsTitle": "Commission Adaigiyan"
   },
   "activity": {
     "title": "Reh gayi entries",

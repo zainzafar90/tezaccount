@@ -7,8 +7,8 @@ test('Purchases restores matched totals, filters and active register across relo
   const search = page.getByPlaceholder(/Search bill #/i);
   const status = page.getByLabel('Status', { exact: true });
   const mode = page.getByRole('button', { name: 'Payment Method', exact: true });
-  const billSummary = page.getByRole('heading', { name: 'Supplier Bills', exact: true }).locator('..').locator('p');
-  const paymentSummary = page.getByRole('heading', { name: 'Supplier Payments', exact: true }).locator('..').locator('p');
+  const billSummary = page.getByRole('heading', { name: 'Supplier Bills', exact: true }).locator('../..').locator('p');
+  const paymentSummary = page.getByRole('heading', { name: 'Supplier Payments', exact: true }).locator('../..').locator('p');
 
   await enableModulesForE2e(request);
   await page.goto('/purchases/bills?fromDate=2026-01-01&toDate=2026-12-31&page=1&sortBy=total');

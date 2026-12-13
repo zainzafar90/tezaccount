@@ -98,7 +98,6 @@
     "filterAll": "All Cheques ({{count}})",
     "filterReceived": "Received from Customers",
     "filterIssued": "Issued to Suppliers",
-    "typeCheque": "Type & Cheque #",
     "party": "Party",
     "depositDate": "Deposit Date",
     "empty": "No post-dated cheques yet. Click \"Add Cheque\" to track upcoming customer or supplier cheques.",

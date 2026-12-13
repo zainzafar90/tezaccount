@@ -58,6 +58,11 @@ async function ensurePosCatalogDepth(request: APIRequestContext, targetCount: nu
 }
 
 test.describe('POS workstation layout', () => {
+  /* These flows drive the product grid */
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('tezaccount_pos_entry_mode', 'catalog'));
+  });
+
   test.beforeAll(async ({ request }) => {
     await enableModulesForE2e(request);
     await ensurePosCatalogDepth(request, 24);

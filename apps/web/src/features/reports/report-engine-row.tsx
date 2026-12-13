@@ -12,62 +12,61 @@ export interface ReportEngineRowProps {
   onToggleStar: (reportKey: string) => void;
 }
 
+const CHIP_BUTTON = 'flex h-full cursor-pointer items-center rounded-md outline-none focus-visible:shadow-borders-focus';
+
 export function ReportEngineRow({ engine, favouriteSet, onRunEngine, onToggleStar }: ReportEngineRowProps) {
   const { t } = useTranslation('reports');
   const labels = useReportLabels();
+  const requires = t('engineRow.requires', { plan: labels.planLabel(engine.planRequired) });
 
   return (
-    <div className="p-4 hover:bg-zinc-950/[2%] dark:hover:bg-white/[2%]">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
+    <div className="px-4 py-4 sm:px-6">
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="font-semibold text-zinc-950 dark:text-white">{labels.engineName(engine)}</h3>
+            <h3 className="text-sm font-medium text-ui-fg-base">{labels.engineName(engine)}</h3>
             <Badge color="zinc" className="font-mono-num">
               {t('engineRow.presets', { count: engine.presetCount })}
             </Badge>
             {engine.supportsCashBasis && <Badge color="sky">{t('engineRow.accrualCash')}</Badge>}
           </div>
-          <p className="mt-1 text-sm/6 text-zinc-500 sm:text-xs/5 dark:text-zinc-400">{labels.engineDescription(engine)}</p>
+          <p className="mt-1 text-sm text-ui-fg-subtle">{labels.engineDescription(engine)}</p>
         </div>
-        <div className="flex items-center gap-2">
-          {engine.entitled ? (
-            <Button size="xs" variant="outline" onClick={() => onRunEngine(engine)}>
-              <Play className="size-3" /> {t('engineRow.run')}
-            </Button>
-          ) : (
-            <Badge color="amber">
-              <Lock className="size-3" /> {t('engineRow.requires', { plan: labels.planLabel(engine.planRequired) })}
-            </Badge>
-          )}
-        </div>
+        {engine.entitled ? (
+          <Button size="xs" variant="outline" onClick={() => onRunEngine(engine)}>
+            <Play className="size-3" /> {t('engineRow.run')}
+          </Button>
+        ) : (
+          <Badge color="amber">
+            <Lock className="size-3" /> {requires}
+          </Badge>
+        )}
       </div>
 
-      <div className="mt-2.5 flex flex-wrap gap-1.5">
+      <div className="mt-3 flex flex-wrap gap-1.5">
         {engine.samplePresets.map((preset) => {
           const reportKey = `${engine.id}:${preset}`;
           const isStarred = favouriteSet.has(reportKey);
+          const presetLabel = labels.presetLabel(engine.id, preset);
 
           return (
-            <div
-              key={preset}
-              className="inline-flex items-center overflow-hidden rounded-md border border-zinc-950/10 bg-zinc-50 dark:border-white/10 dark:bg-white/5"
-            >
+            <div key={preset} className="inline-flex h-7 items-center rounded-md bg-ui-bg-component shadow-borders-base">
               <button
                 type="button"
                 onClick={() => onToggleStar(reportKey)}
-                aria-label={t('engineRow.toggleFavourite', { preset: labels.presetLabel(engine.id, preset) })}
-                className="cursor-pointer px-1.5 py-1 text-zinc-400 hover:text-amber-500"
+                aria-label={t('engineRow.toggleFavourite', { preset: presetLabel })}
+                className={`${CHIP_BUTTON} ps-2 pe-1 text-ui-fg-muted hover:text-amber-500`}
               >
                 <Star className={isStarred ? 'size-3 fill-amber-400 text-amber-500' : 'size-3'} />
               </button>
               <button
                 type="button"
                 disabled={!engine.entitled}
-                title={engine.entitled ? undefined : t('engineRow.requires', { plan: labels.planLabel(engine.planRequired) })}
+                title={engine.entitled ? undefined : requires}
                 onClick={() => onRunEngine(engine, preset)}
-                className="cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 py-0.5 pe-2 text-xs text-zinc-700 hover:text-zinc-950 dark:text-zinc-300 dark:hover:text-white"
+                className={`${CHIP_BUTTON} ps-1 pe-2 text-xs text-ui-fg-subtle hover:text-ui-fg-base disabled:cursor-not-allowed disabled:text-ui-fg-disabled`}
               >
-                {labels.presetLabel(engine.id, preset)}
+                {presetLabel}
               </button>
             </div>
           );

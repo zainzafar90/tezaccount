@@ -1,16 +1,15 @@
 import { useEffect, useState } from 'react';
-import { ArrowRightLeft, Boxes, PackagePlus, Printer, SlidersHorizontal, Warehouse } from 'lucide-react';
+import { History, Store } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import type { ParseKeys } from 'i18next';
 import { useUrlParam } from '../../app/url-state';
 import { StockHistoryPanel } from './stock-history-panel';
 import { ShopifyStockDialog } from './shopify-stock-dialog';
 import { useShopifyStockAccess } from './use-shopify-stock-access';
 import { useLocale } from '../../app/locale-context';
 import type { NavActionValue } from '../../app/nav-items';
-import { ActionMenu } from '../../components/ui/action-menu';
 import { Button } from '../../components/ui/button';
+import { ContainerSection } from '../../components/ui/container';
 import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { QueryErrorState } from '../../components/ui/query-error-state';
 import { VoucherPdfModal } from '../../components/ui/voucher-pdf-modal';
@@ -23,11 +22,11 @@ import { InventoryExtrasPanels } from './inventory-extras-panels';
 import { StockAdjustmentDrawer, type InventoryExtraDrawerKind } from './stock-adjustment-drawer';
 import { StockTransferDrawer } from './stock-transfer-drawer';
 import { WarehouseActionDrawer, type WarehouseDrawerKind } from './warehouse-action-drawer';
+import { WarehousesPageHeader, type WarehousesViewTab } from './warehouses-page-header';
+import { TransfersTable } from './transfers-table';
 import { WarehousesLocationsPanel } from './warehouses-locations-panel';
 import { useLabelsPage, useStockAdjustments, useWarehouseMutations, useWarehousesOverview } from './warehouses.queries';
 import { apiErrorMessage } from '../../app/api-error-message';
-
-export type WarehousesViewTab = 'warehouses' | 'adjustments' | 'barcodes';
 
 export interface WarehousesPageProps {
   initialTab?: WarehousesViewTab;
@@ -37,17 +36,6 @@ export interface WarehousesPageProps {
 }
 
 const COUNT_ONLY = { limit: 1, offset: 0 };
-
-const VIEW_TITLES: Record<WarehousesViewTab, ParseKeys<'inventory'>> = {
-  warehouses: 'warehouses.titles.warehouses',
-  adjustments: 'warehouses.titles.adjustments',
-  barcodes: 'warehouses.titles.barcodes',
-};
-const PRIMARY_LABELS: Record<WarehousesViewTab, ParseKeys<'inventory'>> = {
-  warehouses: 'warehouses.primary.warehouses',
-  adjustments: 'warehouses.primary.adjustments',
-  barcodes: 'warehouses.primary.barcodes',
-};
 
 export function WarehousesPage({
   initialTab = 'warehouses',
@@ -128,73 +116,69 @@ export function WarehousesPage({
     }
   }
 
+  const header = (
+    <WarehousesPageHeader
+      tab={tab}
+      subtitle={t('warehouses.summary', {
+        locations: t('warehouses.locationCount', { count: data.warehouses.length }),
+        adjustments: t('warehouses.adjustmentCount', { count: adjCount.data?.totalAdjustments ?? 0 }),
+        labels: t('warehouses.labelCount', { count: labelTotal }),
+      })}
+      primaryDisabled={tab === 'barcodes' && (!canPrint || labelTotal === 0)}
+      onPrimary={handlePrimaryAction}
+      onTransfer={() => setTransferOpen(true)}
+      onExtra={setExtraKind}
+      onDrawer={setDrawerKind}
+    />
+  );
+  const locationTools = (
+    <>
+      <Button size="sm" variant="outline" aria-expanded={history === '1'} onClick={() => setHistory(history === '1' ? '' : '1')}>
+        <History className="size-4" /> {t('history.title')}
+      </Button>
+      {canCompare && (
+        <Button size="sm" aria-haspopup="dialog" onClick={() => setComparison('1')}>
+          <Store className="size-4" /> {t('shopify.title')}
+        </Button>
+      )}
+    </>
+  );
+  const barcodePicker = (
+    <>
+      {settings.data && (
+        <BarcodeTemplatePicker templates={templates} selected={barcodeTemplate} onSelect={setBarcodeTemplate}
+          canEdit={canEdit && Boolean(settings.data) && !settings.isPlaceholderData} />
+      )}
+      {settings.isError && (
+        <ContainerSection>
+          <QueryErrorState title={t('barcodeTemplate.loadFailed')} error={settings.error} onRetry={() => void settings.refetch()} />
+        </ContainerSection>
+      )}
+    </>
+  );
+
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight text-zinc-950 dark:text-white">{t(VIEW_TITLES[tab])}</h1>
-          <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
-            {t('warehouses.summary', {
-              locations: t('warehouses.locationCount', { count: data.warehouses.length }),
-              adjustments: t('warehouses.adjustmentCount', { count: adjCount.data?.totalAdjustments ?? 0 }),
-              labels: t('warehouses.labelCount', { count: labelTotal }),
-            })}
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <ActionMenu
-            label={t('warehouses.more')}
-            items={[
-              { label: t('warehouses.menu.stockAdjustment'), icon: <SlidersHorizontal className="size-3.5 text-zinc-400" />, onClick: () => setExtraKind('adjustment') },
-              { label: t('warehouses.menu.transferStock'), icon: <ArrowRightLeft className="size-3.5 text-zinc-400" />, onClick: () => setTransferOpen(true) },
-              { label: t('warehouses.menu.newWarehouse'), icon: <Warehouse className="size-3.5 text-zinc-400" />, onClick: () => setDrawerKind('warehouse') },
-              { label: t('warehouses.menu.packSize'), icon: <Boxes className="size-3.5 text-zinc-400" />, onClick: () => setExtraKind('product_uom') },
-              { label: t('warehouses.menu.addUom'), icon: <PackagePlus className="size-3.5 text-zinc-400" />, onClick: () => setDrawerKind('uom') },
-            ]}
-          />
-          <Button size="sm" variant="primary" onClick={handlePrimaryAction} disabled={tab === 'barcodes' && (!canPrint || labelTotal === 0)}>
-            {tab === 'barcodes' ? <Printer className="size-3.5" /> : <SlidersHorizontal className="size-3.5" />}
-            <span>{t(PRIMARY_LABELS[tab])}</span>
-          </Button>
-        </div>
-      </div>
-
-      {tab === 'warehouses' && (
-        <div className="flex flex-wrap gap-2">
-          <Button size="sm" variant="outline" aria-expanded={history === '1'} onClick={() => setHistory(history === '1' ? '' : '1')}>
-            {t('history.title')}
-          </Button>
-          {canCompare && (
-            <Button size="sm" aria-haspopup="dialog" onClick={() => setComparison('1')}>{t('shopify.title')}</Button>
-          )}
-        </div>
-      )}
-      {tab === 'warehouses' && canCompare && comparison === '1' && (
-        <ShopifyStockDialog warehouses={data.warehouses} onClose={() => setComparison('')} />
-      )}
-      {tab === 'warehouses' && history === '1' && <StockHistoryPanel warehouses={data.warehouses} />}
+    <div className="space-y-3">
       {tab === 'warehouses' && (
         <WarehousesLocationsPanel
-          currencyPrefix={currencyPrefix}
+          header={header}
+          tools={locationTools}
           isUpdating={updateWarehouse.isPending}
           onSetDefault={(id) => void handleSetDefault(id)}
           onToggleStatus={(id, status) => void handleToggleWarehouse(id, status)}
         />
       )}
+      {tab === 'warehouses' && canCompare && comparison === '1' && (
+        <ShopifyStockDialog warehouses={data.warehouses} onClose={() => setComparison('')} />
+      )}
+      {tab === 'warehouses' && history === '1' && <StockHistoryPanel warehouses={data.warehouses} />}
+      {tab === 'warehouses' && <TransfersTable currencyPrefix={currencyPrefix} />}
 
       {tab === 'adjustments' && (
-        <InventoryExtrasPanels productUoms={data.productUoms} currencyPrefix={currencyPrefix} />
+        <InventoryExtrasPanels header={header} productUoms={data.productUoms} currencyPrefix={currencyPrefix} />
       )}
 
-      {tab === 'barcodes' && settings.data && (
-        <BarcodeTemplatePicker templates={templates} selected={barcodeTemplate} onSelect={setBarcodeTemplate}
-          canEdit={canEdit && Boolean(settings.data) && !settings.isPlaceholderData} />
-      )}
-      {tab === 'barcodes' && settings.isError && (
-        <QueryErrorState title={t('barcodeTemplate.loadFailed')} error={settings.error} onRetry={() => void settings.refetch()} />
-      )}
-      {tab === 'barcodes' && <BarcodeLabelsPanel currencyPrefix={currencyPrefix} />}
+      {tab === 'barcodes' && <BarcodeLabelsPanel header={header} picker={barcodePicker} currencyPrefix={currencyPrefix} />}
 
       {isTransferOpen && <StockTransferDrawer isOpen onClose={() => setTransferOpen(false)} />}
       <WarehouseActionDrawer kind={drawerKind} onClose={() => setDrawerKind(null)} />

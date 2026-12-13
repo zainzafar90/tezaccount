@@ -5,6 +5,7 @@ import type { ParseKeys } from 'i18next';
 import { toast } from 'sonner';
 import { ActionMenu } from '../../components/ui/action-menu';
 import { Button } from '../../components/ui/button';
+import { Container, ContainerHeader, ContainerSection } from '../../components/ui/container';
 import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { RecurringDrawer } from './recurring-drawer';
 import { useUrlParam } from '../../app/url-state';
@@ -18,6 +19,7 @@ import { WorkforceDrawer, type WorkforceDrawerKind } from './workforce-drawer';
 import { useRecurringOverview, useWorkforceOverview, useWorkforceRecurringMutations } from './workforce-recurring.queries';
 import { WorkforceTargetsPanel } from './workforce-targets-panel';
 import { apiErrorMessage } from '../../app/api-error-message';
+import { CommissionPayoutsCard } from './commission-payouts-card';
 
 export type WorkforceTab = 'employees' | 'targets' | 'recurring';
 
@@ -66,7 +68,7 @@ export function WorkforceRecurringPage({ initialTab = 'employees' }: WorkforceRe
   };
 
   if (session && !tabs.length) {
-    return <p role="status" className="p-4 text-sm text-zinc-500">{t('noAccess')}</p>;
+    return <p role="status" className="p-4 text-sm text-ui-fg-muted">{t('noAccess')}</p>;
   }
 
   if (active.isError) {
@@ -125,34 +127,38 @@ export function WorkforceRecurringPage({ initialTab = 'employees' }: WorkforceRe
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight text-zinc-950 dark:text-white">{t(TAB_TITLES[tab])}</h1>
-          <p className="mt-0.5 text-xs text-zinc-600 dark:text-zinc-300">{summary.join(' · ')}</p>
-        </div>
-        <div className="flex items-center gap-2">
-          {items.length > 0 && <ActionMenu label={t('menu.more')} items={items} />}
-          {create[tab] && (
-            <Button size="sm" variant="primary" onClick={handlePrimaryAction}>
-              <Plus className="size-3.5" /> {t(PRIMARY_LABELS[tab])}
-            </Button>
+    <div className="space-y-3">
+      <Container>
+        <ContainerHeader
+          level="h1"
+          title={t(TAB_TITLES[tab])}
+          subtitle={summary.join(' · ')}
+          actions={(
+            <>
+              {items.length > 0 && <ActionMenu label={t('menu.more')} items={items} />}
+              {create[tab] && (
+                <Button size="sm" variant="primary" onClick={handlePrimaryAction}>
+                  <Plus className="size-3.5" /> {t(PRIMARY_LABELS[tab])}
+                </Button>
+              )}
+            </>
           )}
-        </div>
-      </div>
-
-      <WorkforceTabs
-        tabs={tabs} active={tab}
-        labels={{ employees: t('tabNav.employees'), targets: t('tabNav.targets'), recurring: t('tabNav.recurring') }}
-        onChange={setTab}
-      />
-
-      {tab === 'employees' && wf && show.employees && <SalespersonsTable employees={wf.employees} />}
-      {tab === 'targets' && wf && show.targets && (
-        <WorkforceTargetsPanel targets={wf.targets} payouts={wf.payouts} onPayCommission={(id) => void handlePayCommission(id)} />
-      )}
-      {tab === 'recurring' && rec && show.recurring && (
-        <RecurringEntries data={rec} refreshing={recQuery.isFetching} onRefresh={() => void recQuery.refetch()} />
+        />
+        <ContainerSection>
+          <WorkforceTabs
+            tabs={tabs} active={tab}
+            labels={{ employees: t('tabNav.employees'), targets: t('tabNav.targets'), recurring: t('tabNav.recurring') }}
+            onChange={setTab}
+          />
+        </ContainerSection>
+        {tab === 'employees' && wf && show.employees && <SalespersonsTable employees={wf.employees} />}
+        {tab === 'targets' && wf && show.targets && <WorkforceTargetsPanel targets={wf.targets} />}
+        {tab === 'recurring' && rec && show.recurring && (
+          <RecurringEntries data={rec} refreshing={recQuery.isFetching} onRefresh={() => void recQuery.refetch()} />
+        )}
+      </Container>
+      {tab === 'targets' && wf && show.targets && wf.payouts.length > 0 && (
+        <CommissionPayoutsCard payouts={wf.payouts} onPayCommission={(id) => void handlePayCommission(id)} />
       )}
       {wf && <WorkforceDrawer kind={wfKind} data={wf} onClose={() => setWfKind(null)} />}
       {rec && create.recurring && <RecurringDrawer isOpen={recurOpen} data={rec} onClose={() => setRecurOpen(false)} />}

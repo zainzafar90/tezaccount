@@ -120,18 +120,18 @@ export function FxMonthEndDrawer({
             </div>
 
             <div className="space-y-2">
-              <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">{t('party.open')}</p>
+              <p className="text-sm font-medium text-ui-fg-base">{t('party.open')}</p>
               {exposuresQuery.isPending && (
-                <p className="text-xs text-zinc-500">{t('party.scanning')}</p>
+                <p className="text-xs text-ui-fg-muted">{t('party.scanning')}</p>
               )}
               {exposuresQuery.isError && <p role="alert">{apiErrorMessage(exposuresQuery.error)}</p>}
               {exposuresQuery.isSuccess && exposures.length === 0 && (
-                <p className="rounded-lg border border-zinc-950/10 bg-zinc-50 p-3 text-xs text-zinc-500 dark:border-white/10 dark:bg-white/5">
+                <p className="rounded-lg border border-ui-border-base bg-ui-bg-subtle p-3 text-xs text-ui-fg-muted">
                   {t('party.empty')}
                 </p>
               )}
               {!exposuresQuery.isPending && exposures.length > 0 && (
-                <div className="divide-y divide-zinc-950/5 rounded-xl border border-zinc-950/10 text-xs dark:divide-white/5 dark:border-white/10">
+                <div className="divide-y divide-ui-border-base rounded-lg border border-ui-border-base text-xs">
                   {exposures.map((exp) => {
                     let badgeColor: 'emerald' | 'sky' | 'amber' = 'amber';
                     let badgeLabel = 'AP';
@@ -149,16 +149,16 @@ export function FxMonthEndDrawer({
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5">
                             <Badge color={badgeColor}>{badgeLabel}</Badge>
-                            <span className="truncate font-semibold text-zinc-900 dark:text-white">
+                            <span className="truncate font-semibold text-ui-fg-base">
                               {exp.partyName ? `${exp.partyName} (${exp.accountCode})` : `${exp.accountCode} ${exp.accountName}`}
                             </span>
                           </div>
                         </div>
                         <div className="shrink-0 text-end font-mono-num">
-                          <p className="font-semibold text-zinc-900 dark:text-white">
+                          <p className="font-semibold text-ui-fg-base">
                             {formatDisplayCurrency(exp.foreignBalance, exp.currencyCode)}
                           </p>
-                          <p className="text-[11px] text-zinc-500">{t('party.book')} {formatDisplayCurrency(exp.historicalBase, currencyPrefix)}</p>
+                          <p className="text-xs text-ui-fg-muted">{t('party.book')} {formatDisplayCurrency(exp.historicalBase, currencyPrefix)}</p>
                         </div>
                       </div>
                     );

@@ -12,11 +12,14 @@ function isPartialProd(r: BillProdRow): boolean {
   return !(r.productId && Number(r.qty) > 0 && Number(r.unitCost) > 0);
 }
 
+function hasAnyExp(r: BillExpRow): boolean {
+  return Boolean(r.accountCode || r.description.trim() || r.amount.trim() || r.assetCode?.trim());
+}
+
 function isPartialExp(r: BillExpRow): boolean {
   const role = r.lineRole ?? 'expense';
-  const hasAny = Boolean(r.accountCode || r.description.trim() || r.amount.trim() || r.assetCode?.trim());
 
-  if (!hasAny) {
+  if (!hasAnyExp(r)) {
     return false;
   }
 
@@ -43,4 +46,12 @@ function isPartialExp(r: BillExpRow): boolean {
 
 export function hasPartialBillRows(prods: BillProdRow[], exps: BillExpRow[]): boolean {
   return prods.some(isPartialProd) || exps.some(isPartialExp);
+}
+
+export function isBillProdRowComplete(r: BillProdRow): boolean {
+  return Boolean(r.productId) && !isPartialProd(r);
+}
+
+export function isBillExpRowComplete(r: BillExpRow): boolean {
+  return hasAnyExp(r) && !isPartialExp(r);
 }

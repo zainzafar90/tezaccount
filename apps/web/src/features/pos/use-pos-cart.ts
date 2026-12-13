@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import type { SearchProductHit } from '../masters/masters-search.api';
-import { addCartLine, changeCartLineQty, removeCartLine } from './pos-cart-lines';
+import { addCartLine, changeCartLineQty, removeCartLine, setCartLineQty, setCartLineRate } from './pos-cart-lines';
 import type { PosCartLine } from './pos-cart-panel';
 
 export interface PosCartOptions {
@@ -40,6 +40,25 @@ export function usePosCart(initial: PosCartLine[], { isLocked, onChange }: PosCa
     }
   }
 
+  function setQty(productId: string, qty: number) {
+    if (isLocked()) {
+      return;
+    }
+
+    lastAddedIdRef.current = productId;
+    onChange();
+    setCart((prev) => setCartLineQty(prev, productId, qty));
+  }
+
+  function setRate(productId: string, rateOverrideMinor: string | undefined) {
+    if (isLocked()) {
+      return;
+    }
+
+    onChange();
+    setCart((prev) => setCartLineRate(prev, productId, rateOverrideMinor));
+  }
+
   function remove(productId: string) {
     onChange();
     setCart((prev) => removeCartLine(prev, productId));
@@ -52,5 +71,5 @@ export function usePosCart(initial: PosCartLine[], { isLocked, onChange }: PosCa
     setCart([]);
   }
 
-  return { cart, saleEpoch, cartQtyById, add, changeQty, adjustLastQty, remove, reset };
+  return { cart, saleEpoch, cartQtyById, add, changeQty, setQty, setRate, adjustLastQty, remove, reset };
 }

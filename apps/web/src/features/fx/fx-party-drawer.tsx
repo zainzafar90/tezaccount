@@ -96,7 +96,7 @@ export function FxPartyDrawer({ today, partyType, onClose }: Props) {
       isOpen onClose={dismiss} size="xl"
       title={partyType === 'supplier' ? t('party.supplier') : t('party.customer')} subtitle={t('party.scope')}
     >
-      <div className="space-y-4 text-zinc-800 dark:text-zinc-200">
+      <div className="space-y-4 text-ui-fg-subtle">
         {preview.data ? (
           <>
             <div className="flex flex-wrap justify-between gap-2 text-sm">
@@ -144,7 +144,7 @@ export function FxPartyDrawer({ today, partyType, onClose }: Props) {
               {options.size > 0 && (
                 <div className="space-y-2">
                   <Input label={t('party.search', { selected: selected.length })} value={search} onChange={e => setSearch(e.target.value)} />
-                  <div className="max-h-52 divide-y divide-zinc-200 overflow-y-auto rounded-xl border border-zinc-200 dark:divide-white/10 dark:border-white/10">
+                  <div className="max-h-52 divide-y divide-ui-border-base overflow-y-auto rounded-lg border border-ui-border-base">
                     {!matches.length && <p className="p-3 text-sm">{t('party.noMatch')}</p>}
                     {matches.map(([id, { name, rows }]) => (
                       <label key={id} className="flex cursor-pointer items-center gap-3 p-3 text-sm">

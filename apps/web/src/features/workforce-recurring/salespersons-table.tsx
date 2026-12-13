@@ -1,17 +1,24 @@
 import { useState, type FormEvent } from 'react';
-import { Pencil } from 'lucide-react';
+import { Archive, ArchiveRestore, Pencil } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
+import { PaginationBar } from '../../components/ui/pagination-bar';
+import { RowActionMenu } from '../../components/ui/row-action-menu';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
 import { StatusBadge } from '../../components/ui/status-badge';
+import {
+  Table, TableActionsCell, TableActionsHeaderCell, TableBody, TableCell, TableEmptyRow, TableHead, TableHeaderCell, TableRow,
+} from '../../components/ui/table';
 import { TableContainer } from '../../components/ui/table-container';
 import type { WorkforceOverviewDto } from './workforce-recurring.api';
 import { useWorkforceRecurringMutations } from './workforce-recurring.queries';
 import { apiErrorMessage } from '../../app/api-error-message';
 
 type EmployeeDto = WorkforceOverviewDto['employees'][number];
+
+const PAGE_SIZE = 25;
 
 export interface SalespersonsTableProps {
   employees: EmployeeDto[];
@@ -24,6 +31,10 @@ export function SalespersonsTable({ employees }: SalespersonsTableProps) {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [commissionPct, setCommissionPct] = useState('0');
+  const [page, setPage] = useState(0);
+  const pageCount = Math.max(1, Math.ceil(employees.length / PAGE_SIZE));
+  const safePage = Math.min(page, pageCount - 1);
+  const pageRows = employees.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE);
 
   function openEdit(emp: EmployeeDto) {
     setEditing(emp);
@@ -67,49 +78,47 @@ export function SalespersonsTable({ employees }: SalespersonsTableProps) {
   }
 
   return (
-    <div className="space-y-2">
-      <h3 className="text-sm font-semibold text-zinc-950 dark:text-white">
-        {t('salespersons.title', { count: employees.length })}
-      </h3>
-      <TableContainer>
-        <table className="min-w-full divide-y divide-zinc-950/10 text-xs dark:divide-white/10">
-          <thead className="bg-zinc-50 uppercase text-zinc-500 dark:bg-white/5 dark:text-zinc-400">
+    <>
+      <TableContainer flush>
+        <Table>
+          <TableHead>
             <tr>
-              <th className="px-3 py-2 text-start">{t('common:fields.code')}</th>
-              <th className="px-3 py-2 text-start">{t('common:fields.name')}</th>
-              <th className="px-3 py-2 text-start">{t('common:fields.phone')}</th>
-              <th className="px-3 py-2 text-end">{t('salespersons.commissionPct')}</th>
-              <th className="px-3 py-2 text-start">{t('common:fields.status')}</th>
-              <th className="px-3 py-2 text-end">{t('common:fields.actions')}</th>
+              <TableHeaderCell className="w-28">{t('common:fields.code')}</TableHeaderCell>
+              <TableHeaderCell className="min-w-48">{t('common:fields.name')}</TableHeaderCell>
+              <TableHeaderCell className="w-40 min-w-36">{t('common:fields.phone')}</TableHeaderCell>
+              <TableHeaderCell align="end" className="w-32">{t('salespersons.commissionPct')}</TableHeaderCell>
+              <TableHeaderCell className="w-32">{t('common:fields.status')}</TableHeaderCell>
+              <TableActionsHeaderCell />
             </tr>
-          </thead>
-          <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
-            {employees.length === 0 ? (
-              <tr><td colSpan={6} className="px-3 py-5 text-center text-zinc-500">{t('salespersons.empty')}</td></tr>
-            ) : (
-              employees.map((emp) => (
-                <tr key={emp.id}>
-                  <td className="px-3 py-2 font-mono-num text-zinc-500">{emp.code}</td>
-                  <td className="px-3 py-2 font-semibold">{emp.name}</td>
-                  <td className="px-3 py-2 text-zinc-500">{emp.phone ?? '—'}</td>
-                  <td className="px-3 py-2 text-end font-mono-num">{emp.commissionRatePct}%</td>
-                  <td className="px-3 py-2"><StatusBadge status={emp.status} /></td>
-                  <td className="px-3 py-2 text-end">
-                    <div className="inline-flex items-center gap-1.5">
-                      <Button size="xs" variant="outline" onClick={() => openEdit(emp)}>
-                        <Pencil className="size-3" /> {t('common:actions.edit')}
-                      </Button>
-                      <Button size="xs" variant="outline" disabled={updateEmployee.isPending} onClick={() => void handleToggle(emp)}>
-                        {emp.status === 'active' ? t('salespersons.archive') : t('salespersons.activate')}
-                      </Button>
-                    </div>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
+          </TableHead>
+          <TableBody>
+            {pageRows.length === 0 && <TableEmptyRow colSpan={6}>{t('salespersons.empty')}</TableEmptyRow>}
+            {pageRows.map((emp) => (
+              <TableRow key={emp.id}>
+                <TableCell className="font-mono-num">{emp.code}</TableCell>
+                <TableCell className="max-w-64 truncate font-medium text-ui-fg-base" title={emp.name}>{emp.name}</TableCell>
+                <TableCell>{emp.phone ?? '—'}</TableCell>
+                <TableCell isNumeric>{emp.commissionRatePct}%</TableCell>
+                <TableCell><StatusBadge status={emp.status} /></TableCell>
+                <TableActionsCell>
+                  <RowActionMenu
+                    groups={[
+                      [{ label: t('common:actions.edit'), icon: <Pencil />, onClick: () => openEdit(emp) }],
+                      [{
+                        label: emp.status === 'active' ? t('salespersons.archive') : t('salespersons.activate'),
+                        icon: emp.status === 'active' ? <Archive /> : <ArchiveRestore />,
+                        disabled: updateEmployee.isPending,
+                        onClick: () => void handleToggle(emp),
+                      }],
+                    ]}
+                  />
+                </TableActionsCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
       </TableContainer>
+      <PaginationBar flush page={safePage} pageSize={PAGE_SIZE} total={employees.length} onPageChange={setPage} />
 
       <SheetDialog isOpen={editing !== null} onClose={() => setEditing(null)} title={t('salespersons.editTitle')} size="md">
         <form onSubmit={(e) => void handleSave(e)} className="space-y-3">
@@ -122,6 +131,6 @@ export function SalespersonsTable({ employees }: SalespersonsTableProps) {
           </div>
         </form>
       </SheetDialog>
-    </div>
+    </>
   );
 }

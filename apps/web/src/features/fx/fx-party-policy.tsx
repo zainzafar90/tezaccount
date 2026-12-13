@@ -43,7 +43,7 @@ export function FxPartyPolicy({ mode, partyType, editable }: Props) {
 
   if (!editable || draft === undefined) {
     return (
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-zinc-100 px-3 py-2 text-xs dark:bg-white/5">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-ui-tag-neutral-bg px-3 py-2 text-xs">
         <span>{t('party.setting')} · <strong>{modeName}</strong></span>
         {editable && <Button size="xs" variant="outline" onClick={() => setDraft({ partyType, previousMode: mode, mode })}>{t('party.change')}</Button>}
       </div>
@@ -51,7 +51,7 @@ export function FxPartyPolicy({ mode, partyType, editable }: Props) {
   }
 
   return (
-    <form {...formProps} className="flex flex-wrap items-end gap-2 rounded-xl bg-zinc-100 p-3 dark:bg-white/5">
+    <form {...formProps} className="flex flex-wrap items-end gap-2 rounded-lg bg-ui-tag-neutral-bg p-3">
       <Select
         label={t('party.setting')} value={draft.mode} options={options} disabled={policy.isPending}
         onChange={value => setDraft({ ...draft, mode: fxPartyModeSchema.parse(value) })}

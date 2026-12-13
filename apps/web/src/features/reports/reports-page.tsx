@@ -4,14 +4,15 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { useUrlParam } from '../../app/url-state';
 import { Badge } from '../../components/ui/badge';
-import { Button } from '../../components/ui/button';
+import { Container, ContainerHeader, ContainerSection } from '../../components/ui/container';
 import { PageSkeleton } from '../../components/ui/page-skeleton';
-import { SectionHeader } from '../../components/ui/section-header';
+import { QueryErrorState } from '../../components/ui/query-error-state';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
 import { useSmartSettings, useToggleFavouriteReportMutation } from '../settings/smart-settings.queries';
 import { ReportEngineRow } from './report-engine-row';
 import { useReportLabels } from './report-labels';
 import { ReportRunnerDrawer } from './report-runner-drawer';
+import { ReportsCategoryFilter } from './reports-category-filter';
 import { ReportsFavouritesGrid } from './reports-favourites-grid';
 import { ReportsToolbar } from './reports-toolbar';
 import { useReportsCatalog } from './reports.queries';
@@ -29,7 +30,7 @@ const REPORT_LINK_MAP: Record<string, { engineId: string; preset: string }> = {
 };
 
 export function ReportsPage({ initialReportId }: ReportsPageProps) {
-  const { t } = useTranslation(['reports', 'common']);
+  const { t } = useTranslation('reports');
   const labels = useReportLabels();
   const reportsQuery = useReportsCatalog();
   const smartQuery = useSmartSettings();
@@ -60,6 +61,7 @@ export function ReportsPage({ initialReportId }: ReportsPageProps) {
       setOpenedReportId(initialReportId);
     }
   }, [initialReportId, openedReportId, engines]);
+
   const engineIds = useMemo(() => new Set(engines.map((e) => e.id)), [engines]);
   const favKeys = useMemo(
     () => (smartQuery.data?.favouriteReports ?? []).filter((k) => engineIds.has(k.split(':')[0] ?? '')),
@@ -107,10 +109,10 @@ export function ReportsPage({ initialReportId }: ReportsPageProps) {
 
   if (reportsQuery.isError && !reportsQuery.data) {
     return (
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-700 dark:text-rose-300">
-        <span>{t('loadFailed', { message: apiErrorMessage(reportsQuery.error) })}</span>
-        <Button size="xs" variant="outline" onClick={() => void reportsQuery.refetch()}>{t('common:actions.retry')}</Button>
-      </div>
+      <QueryErrorState
+        title={t('loadFailed', { message: apiErrorMessage(reportsQuery.error) })}
+        onRetry={() => void reportsQuery.refetch()}
+      />
     );
   }
 
@@ -119,58 +121,52 @@ export function ReportsPage({ initialReportId }: ReportsPageProps) {
   }
 
   return (
-    <div className="space-y-5">
-      <SectionHeader
-        title={t('title')}
-        subtitle={t('subtitle', {
-          presets: t('presetCount', { count: reportsQuery.data.totalPresets }),
-          engines: t('engineCount', { count: reportsQuery.data.totalEngines }),
-        })}
-        actions={
-          <Badge color="emerald">
-            <CheckCircle2 className="size-3.5" /> {t('plan', { plan: labels.planLabel(reportsQuery.data.planCode) })}
-          </Badge>
-        }
-      />
-
-      {locked && (
-        <p role="status" className="text-sm text-amber-700 dark:text-amber-300">
-          {labels.engineName(locked)} · {t('engineRow.requires', { plan: labels.planLabel(locked.planRequired) })}
-        </p>
-      )}
-      <ReportsToolbar
-        activeTab={activeTab}
-        favouriteCount={favKeys.length}
-        searchQuery={searchQuery}
-        onChangeTab={setActiveTab}
-        onChangeSearch={setSearchQuery}
-      />
-
-      {activeTab === 'favourites' ? (
-        <ReportsFavouritesGrid
-          favouriteKeys={favKeys}
-          engines={engines}
-          onRun={(engine, preset) => setActiveRunner({ engine, preset })}
-          onToggleStar={(k) => void handleToggleStar(k)}
+    <>
+      <Container>
+        <ContainerHeader
+          level="h1"
+          title={t('title')}
+          subtitle={t('subtitle', {
+            presets: t('presetCount', { count: reportsQuery.data.totalPresets }),
+            engines: t('engineCount', { count: reportsQuery.data.totalEngines }),
+          })}
+          actions={
+            <Badge color="emerald">
+              <CheckCircle2 className="size-3.5" /> {t('plan', { plan: labels.planLabel(reportsQuery.data.planCode) })}
+            </Badge>
+          }
         />
-      ) : (
-        <>
-          <div className="flex flex-wrap gap-1.5">
-            {categories.map((category) => (
-              <Button
-                key={category}
-                size="xs"
-                variant={selectedCategory === category ? 'dark' : 'outline'}
-                onClick={() => setSelectedCategory(category)}
-                className="shrink-0"
-              >
-                {category === 'all' ? t('common:choices.all') : labels.categoryLabel(category)}
-              </Button>
-            ))}
-          </div>
-          <div className="divide-y divide-zinc-950/5 overflow-hidden rounded-xl border border-zinc-950/10 bg-white dark:divide-white/5 dark:border-white/10 dark:bg-zinc-900/60">
+
+        {locked && (
+          <ContainerSection role="status" className="text-sm text-ui-tag-orange-text">
+            {labels.engineName(locked)} · {t('engineRow.requires', { plan: labels.planLabel(locked.planRequired) })}
+          </ContainerSection>
+        )}
+
+        <ContainerSection className="space-y-3">
+          <ReportsToolbar
+            activeTab={activeTab}
+            favouriteCount={favKeys.length}
+            searchQuery={searchQuery}
+            onChangeTab={setActiveTab}
+            onChangeSearch={setSearchQuery}
+          />
+          {activeTab !== 'favourites' && (
+            <ReportsCategoryFilter categories={categories} selected={selectedCategory} onSelect={setSelectedCategory} />
+          )}
+        </ContainerSection>
+
+        {activeTab === 'favourites' ? (
+          <ReportsFavouritesGrid
+            favouriteKeys={favKeys}
+            engines={engines}
+            onRun={(engine, preset) => setActiveRunner({ engine, preset })}
+            onToggleStar={(k) => void handleToggleStar(k)}
+          />
+        ) : (
+          <div className="divide-y divide-ui-border-base">
             {!filteredEngines.length && (
-              <p role="status" className="p-5 text-sm text-zinc-500">{t('toolbar.noMatch')}</p>
+              <p role="status" className="px-6 py-10 text-center text-sm text-ui-fg-muted">{t('toolbar.noMatch')}</p>
             )}
             {filteredEngines.map((engine) => (
               <ReportEngineRow
@@ -182,12 +178,12 @@ export function ReportsPage({ initialReportId }: ReportsPageProps) {
               />
             ))}
           </div>
-        </>
-      )}
+        )}
+      </Container>
 
-        <SheetDialog isOpen={Boolean(activeRunner)} onClose={() => setActiveRunner(null)} size="2xl" title={activeRunner ? labels.engineName(activeRunner.engine) : t('runner.run')}>
-          {activeRunner && <ReportRunnerDrawer key={`${activeRunner.engine.id}:${activeRunner.preset}`} engine={activeRunner.engine} initialPreset={activeRunner.preset} />}
-        </SheetDialog>
-    </div>
+      <SheetDialog isOpen={Boolean(activeRunner)} onClose={() => setActiveRunner(null)} size="full" title={activeRunner ? labels.engineName(activeRunner.engine) : t('runner.run')}>
+        {activeRunner && <ReportRunnerDrawer key={`${activeRunner.engine.id}:${activeRunner.preset}`} engine={activeRunner.engine} initialPreset={activeRunner.preset} />}
+      </SheetDialog>
+    </>
   );
 }

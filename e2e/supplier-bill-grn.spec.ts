@@ -45,7 +45,8 @@ for (const phone of [false, true]) {
       const { billNumber, id } = await createStockBill(request);
       const endpoint = '/api/purchases/bills/' + id + '/goods-receipt/pdf';
       const title = 'Goods Receipt Note · Supplier Bill ' + billNumber;
-      const button = page.getByRole('button', { name: title });
+      const trigger = page.getByRole('row').filter({ hasText: billNumber }).getByRole('button', { name: 'Actions' });
+      const item = page.getByRole('menuitem', { name: 'Goods Receipt Note', exact: true });
       const dialog = page.getByRole('dialog');
       const download = dialog.getByRole('button', { name: 'Download PDF' });
       const writes: string[] = [];
@@ -56,17 +57,26 @@ for (const phone of [false, true]) {
         }
       });
       await page.goto('/purchases/bills?q=' + encodeURIComponent(billNumber));
-      await expect(button).toBeVisible();
-      await button.evaluate(node => node.scrollIntoView({ block: 'center', inline: 'nearest' }));
-      await expect(button).toBeInViewport({ ratio: 1 });
+      await expect(trigger).toBeVisible();
+      await trigger.evaluate(node => node.scrollIntoView({ block: 'center', inline: 'nearest' }));
+      await expect(trigger).toBeInViewport({ ratio: 1 });
       await page.screenshot({ path: info.outputPath(device + '-bill.png'), animations: 'disabled' });
       const ready = page.waitForResponse(res => res.url().endsWith(endpoint) && res.status() === 200);
 
       if (phone) {
-        await button.tap();
+        await trigger.tap();
+        await item.tap();
       } else {
         await page.route('**' + endpoint, route => route.fulfill({ status: 404 }), { times: 1 });
-        await button.press('Enter');
+        await trigger.press('Enter');
+        await expect(page.getByRole('menu')).toBeVisible();
+
+        for (let step = 0; step < 6 && (await item.getAttribute('data-focus')) === null; step++) {
+          await page.keyboard.press('ArrowDown');
+        }
+
+        await expect(item).toHaveAttribute('data-focus', '');
+        await page.keyboard.press('Enter');
         await expect(dialog).toContainText('PDF generation failed (404)');
         await expect(download).toBeDisabled();
         await dialog.getByRole('button', { name: 'Retry' }).click();
@@ -89,7 +99,7 @@ for (const phone of [false, true]) {
       await saved.saveAs(info.outputPath(device + '-grn.pdf'));
       await page.keyboard.press('Escape');
       await expect(dialog).toBeHidden();
-      await expect(button).toBeVisible();
+      await expect(trigger).toBeVisible();
       expect(writes).toEqual([]);
       guard.assertClean({ allowHttpStatuses: phone ? [] : [404] });
     });

@@ -50,17 +50,17 @@ export function SortableHeader({
   return (
     <th
       aria-sort={ariaSort}
-      className={`${className} ${align === 'end' ? 'text-end' : 'text-start'}`}
+      className={`${className} whitespace-nowrap ${align === 'end' ? 'text-end' : 'text-start'}`}
     >
       <button
         type="button"
         onClick={() => onSort(sortKey)}
-        className={`inline-flex cursor-pointer items-center gap-1 uppercase transition-colors hover:text-zinc-900 dark:hover:text-zinc-100 ${
+        className={`-mx-1 inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-sm px-1 outline-none transition-colors hover:text-ui-fg-base focus-visible:shadow-borders-focus ${
           align === 'end' ? 'flex-row-reverse' : ''
-        } ${isActive ? 'text-zinc-900 dark:text-white' : ''}`}
+        } ${isActive ? 'text-ui-fg-base' : ''}`}
       >
         <span>{label}</span>
-        <Icon className={`size-3 shrink-0 ${isActive ? 'text-emerald-600 dark:text-emerald-400' : 'opacity-45'}`} />
+        <Icon aria-hidden="true" className={`size-3.5 shrink-0 ${isActive ? 'text-ui-fg-interactive' : 'text-ui-fg-muted opacity-60'}`} />
       </button>
     </th>
   );

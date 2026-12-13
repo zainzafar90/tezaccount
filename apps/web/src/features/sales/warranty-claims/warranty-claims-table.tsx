@@ -1,0 +1,105 @@
+import { BookUser, PackageSearch } from 'lucide-react';
+import { useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
+import { DateText } from '../../../components/ui/date-text';
+import { Money } from '../../../components/ui/money';
+import { RowActionMenu } from '../../../components/ui/row-action-menu';
+import { StatusBadge } from '../../../components/ui/status-badge';
+import {
+  Table, TableActionsCell, TableActionsHeaderCell, TableBody, TableCell, TableEmptyRow, TableHead, TableHeaderCell, TableRow,
+} from '../../../components/ui/table';
+import { claimResolutionKey } from '../../khata/claim-resolution-key';
+import type { NavigateFn } from '../../../app/nav-params';
+import { customerLedgerUrl, isPlainLeftClick } from './claim-links';
+import type { ClaimListItem } from './claims-list.api';
+
+export interface WarrantyClaimsTableProps {
+  rows: ClaimListItem[];
+  highlightId: string;
+  currencyPrefix: string;
+  emptyLabel: string;
+  onNavigate: NavigateFn;
+}
+
+const COLUMN_COUNT = 9;
+
+function CustomerLink({ customer, onNavigate }: { customer: NonNullable<ClaimListItem['customer']>; onNavigate: NavigateFn }) {
+  const href = customerLedgerUrl(customer.id);
+
+  return (
+    <a
+      href={href}
+      title={customer.accountNo}
+      className="inline-block max-w-[160px] truncate align-middle font-medium text-ui-fg-interactive hover:underline"
+      onClick={(event) => {
+        if (isPlainLeftClick(event)) {
+          event.preventDefault();
+          onNavigate('khata', { party: customer.id });
+        }
+      }}
+    >
+      {customer.name}
+    </a>
+  );
+}
+
+export function WarrantyClaimsTable({ rows, highlightId, currencyPrefix, emptyLabel, onNavigate }: WarrantyClaimsTableProps) {
+  const { t } = useTranslation(['sales', 'common']);
+  const { t: tLedger } = useTranslation('ledger');
+  const scrollIntoView = useCallback((node: HTMLElement | null) => {
+    node?.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' });
+  }, []);
+
+  return (
+    <Table>
+      <TableHead>
+        <tr>
+          <TableHeaderCell>{t('warrantyClaims.columns.claim')}</TableHeaderCell>
+          <TableHeaderCell>{t('common:fields.customer')}</TableHeaderCell>
+          <TableHeaderCell>{t('warrantyClaims.columns.invoice')}</TableHeaderCell>
+          <TableHeaderCell>{t('common:fields.product')}</TableHeaderCell>
+          <TableHeaderCell align="end">{t('warrantyClaims.columns.qty')}</TableHeaderCell>
+          <TableHeaderCell>{t('warrantyClaims.columns.resolution')}</TableHeaderCell>
+          <TableHeaderCell align="end">{t('warrantyClaims.columns.approved')}</TableHeaderCell>
+          <TableHeaderCell>{t('common:fields.status')}</TableHeaderCell>
+          <TableActionsHeaderCell />
+        </tr>
+      </TableHead>
+      <TableBody>
+        {rows.length === 0 && <TableEmptyRow colSpan={COLUMN_COUNT}>{emptyLabel}</TableEmptyRow>}
+        {rows.map((claim) => {
+          const highlighted = claim.id === highlightId;
+          const { customer } = claim;
+
+          return (
+            <TableRow key={claim.id} isSelected={highlighted}>
+              <TableCell>
+                <p ref={highlighted ? scrollIntoView : undefined} className="font-mono-num font-medium text-ui-fg-base">{claim.claimNumber}</p>
+                <p className="text-xs text-ui-fg-muted"><DateText value={claim.claimDate} /></p>
+              </TableCell>
+              <TableCell>{customer ? <CustomerLink customer={customer} onNavigate={onNavigate} /> : '—'}</TableCell>
+              <TableCell className="font-mono-num">{claim.invoice?.number ?? '—'}</TableCell>
+              <TableCell>
+                <span title={claim.product.code} className="inline-block max-w-[160px] truncate align-middle text-ui-fg-base">{claim.product.name}</span>
+              </TableCell>
+              <TableCell isNumeric>{claim.qty.toLocaleString()}</TableCell>
+              <TableCell>{tLedger(claimResolutionKey(claim.resolution))}</TableCell>
+              <TableCell isNumeric><Money amount={claim.approvedAmount} prefix={currencyPrefix} className="text-ui-fg-base" /></TableCell>
+              <TableCell><StatusBadge status={claim.status} /></TableCell>
+              <TableActionsCell>
+                <RowActionMenu
+                  groups={[
+                    [
+                      customer && { label: t('warrantyClaims.actions.openLedger'), icon: <BookUser />, onClick: () => onNavigate('khata', { party: customer.id }) },
+                      claim.supplierRma.exists && { label: t('warrantyClaims.actions.viewRma'), icon: <PackageSearch />, onClick: () => onNavigate('warranty', { cq: claim.claimNumber }) },
+                    ],
+                  ]}
+                />
+              </TableActionsCell>
+            </TableRow>
+          );
+        })}
+      </TableBody>
+    </Table>
+  );
+}

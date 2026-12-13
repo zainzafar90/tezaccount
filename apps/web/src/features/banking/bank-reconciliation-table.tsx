@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { reconciliationMoney } from './reconciliation-amounts';
 import { formatDisplayDate } from '../../app/format-date';
 import { DateText, useDateFormat } from '../../components/ui/date-text';
+import { Table, TableBody, TableCell, TableEmptyRow, TableHead, TableHeaderCell, TableRow } from '../../components/ui/table';
 import { TableContainer } from '../../components/ui/table-container';
 import type { BankReconciliationWorkspaceDto } from './banking.types';
 import { bankVoucherLabel } from './banking-voucher-types';
@@ -30,62 +31,64 @@ export function BankReconciliationTable({
   const selectedSet = new Set(selectedIds);
 
   return (
-  <TableContainer>
-    <table className="min-w-full divide-y divide-zinc-950/10 text-xs dark:divide-white/10">
-      <thead className="bg-zinc-50 uppercase text-zinc-500 dark:bg-white/5 dark:text-zinc-400">
-        <tr>
-          <th className="w-10 px-3 py-2.5 text-center">
-            <input
-              type="checkbox"
-              disabled={!lines.length}
-              aria-label={t('banking:reconcile.allVisible')}
-              checked={lines.length > 0 && selectedIds.length === lines.length}
-              onChange={onToggleAll}
-              className="size-4 accent-emerald-600"
-            />
-          </th>
-          <th className="px-3 py-2.5 text-start">{t('common:fields.date')}</th>
-          <th className="px-3 py-2.5 text-start">{t('banking:columns.typeNumber')}</th>
-          <th className="px-3 py-2.5 text-start">{t('common:fields.description')}</th>
-          <th className="px-3 py-2.5 text-end">{t('banking:columns.moneyIn')}</th>
-          <th className="px-3 py-2.5 text-end">{t('banking:columns.moneyOut')}</th>
-        </tr>
-      </thead>
-      <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
-        {lines.length === 0 ? (
+    <TableContainer flush>
+      <Table>
+        <TableHead>
           <tr>
-            <td colSpan={6} className="px-4 py-8 text-center text-zinc-500">
-              {filtered ? t('banking:reconcile.noMatch') : t('banking:reconcile.allReconciled', { date: formatDisplayDate(statementDate, dateFormat) })}
-            </td>
+            <TableHeaderCell align="center" className="w-14">
+              <input
+                type="checkbox"
+                disabled={!lines.length}
+                aria-label={t('banking:reconcile.allVisible')}
+                checked={lines.length > 0 && selectedIds.length === lines.length}
+                onChange={onToggleAll}
+                className="size-4 cursor-pointer accent-emerald-600 align-middle"
+              />
+            </TableHeaderCell>
+            <TableHeaderCell className="w-32">{t('common:fields.date')}</TableHeaderCell>
+            <TableHeaderCell className="w-80">{t('banking:columns.typeNumber')}</TableHeaderCell>
+            <TableHeaderCell className="max-w-0 min-w-48">{t('common:fields.description')}</TableHeaderCell>
+            <TableHeaderCell align="end" className="w-40">{t('banking:columns.moneyIn')}</TableHeaderCell>
+            <TableHeaderCell align="end" className="w-44">{t('banking:columns.moneyOut')}</TableHeaderCell>
           </tr>
-        ) : (
-          lines.map((line) => (
-            <tr key={line.id} className="hover:bg-zinc-50 dark:hover:bg-white/5">
-              <td className="px-3 py-2 text-center">
+        </TableHead>
+        <TableBody>
+          {lines.length === 0 && (
+            <TableEmptyRow colSpan={6}>
+              {filtered ? t('banking:reconcile.noMatch') : t('banking:reconcile.allReconciled', { date: formatDisplayDate(statementDate, dateFormat) })}
+            </TableEmptyRow>
+          )}
+          {lines.map((line) => (
+            <TableRow key={line.id} isSelected={selectedSet.has(line.id)}>
+              <TableCell align="center" className="w-14">
                 <input
                   type="checkbox"
                   aria-label={line.voucherNo}
                   checked={selectedSet.has(line.id)}
                   onChange={() => onToggleLine(line.id)}
-                  className="size-4 accent-emerald-600"
+                  className="size-4 cursor-pointer accent-emerald-600 align-middle"
                 />
-              </td>
-              <td className="whitespace-nowrap px-3 py-2 font-mono-num text-zinc-500"><DateText value={line.entryDate} /></td>
-              <td className="px-3 py-2 font-medium text-zinc-900 dark:text-zinc-100">
-                {bankVoucherLabel((key) => t(`banking:${key}`), line.voucherType, line.typeLabel)} <span className="font-mono-num text-zinc-400">{line.voucherNo}</span>
-              </td>
-              <td className="max-w-xs truncate px-3 py-2 text-zinc-600 dark:text-zinc-300">{line.description}</td>
-              <td className="whitespace-nowrap px-3 py-2 text-end font-mono-num text-emerald-600">
+              </TableCell>
+              <TableCell className="w-32 font-mono-num whitespace-nowrap"><DateText value={line.entryDate} /></TableCell>
+              <TableCell className="w-80">
+                <div className="max-w-64 truncate" title={line.voucherNo}>
+                  <span className="font-medium text-ui-fg-base">{bankVoucherLabel((key) => t(`banking:${key}`), line.voucherType, line.typeLabel)}</span>
+                  <span className="ms-1.5 font-mono-num text-ui-fg-muted">{line.voucherNo}</span>
+                </div>
+              </TableCell>
+              <TableCell className="max-w-0 min-w-48">
+                <div className="truncate" title={line.description}>{line.description}</div>
+              </TableCell>
+              <TableCell isNumeric className={line.moneyIn > 0 ? 'w-40 text-emerald-600 dark:text-emerald-400' : 'w-40 text-ui-fg-muted'}>
                 {line.moneyIn > 0 ? reconciliationMoney(BigInt(line.moneyInMinor), currencyPrefix, digits) : '—'}
-              </td>
-              <td className="whitespace-nowrap px-3 py-2 text-end font-mono-num text-rose-600">
+              </TableCell>
+              <TableCell isNumeric className={line.moneyOut > 0 ? 'w-44 text-rose-600 dark:text-rose-400' : 'w-44 text-ui-fg-muted'}>
                 {line.moneyOut > 0 ? reconciliationMoney(BigInt(line.moneyOutMinor), currencyPrefix, digits) : '—'}
-              </td>
-            </tr>
-          ))
-        )}
-      </tbody>
-    </table>
-  </TableContainer>
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </TableContainer>
   );
 }

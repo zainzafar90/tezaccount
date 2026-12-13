@@ -1,14 +1,16 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BookMarked, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { requestJson } from '../../app/http-client';
-import { Badge } from '../../components/ui/badge';
+import { StatusDot } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
+import { ContainerSection } from '../../components/ui/container';
 import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
+import { Table, TableBody, TableCell, TableEmptyRow, TableHead, TableHeaderCell, TableRow } from '../../components/ui/table';
 import { TableContainer } from '../../components/ui/table-container';
 import { apiErrorMessage } from '../../app/api-error-message';
 
@@ -76,54 +78,48 @@ export function ChequeBooksPanel({ bankAccounts }: ChequeBooksPanelProps) {
   const books = query.data?.chequeBooks ?? [];
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <BookMarked className="size-4 text-zinc-500" />
-          <h3 className="text-sm font-semibold text-zinc-950 dark:text-white">
-            {t('banking:books.title', { count: books.length })}
-          </h3>
-        </div>
+    <>
+      <ContainerSection className="flex items-center justify-between gap-2 py-3">
+        <h2 className="text-sm font-medium text-ui-fg-base">{t('banking:books.title', { count: books.length })}</h2>
         <Button size="xs" variant="outline" onClick={() => setOpen(true)} disabled={bankAccounts.length === 0}>
           <Plus className="size-3.5" /> {t('banking:books.new')}
         </Button>
-      </div>
+      </ContainerSection>
 
-      <TableContainer>
-        <table className="min-w-full divide-y divide-zinc-950/10 text-xs dark:divide-white/10">
-          <thead className="bg-zinc-50 uppercase text-zinc-500 dark:bg-white/5 dark:text-zinc-400">
+      <TableContainer flush>
+        <Table>
+          <TableHead>
             <tr>
-              <th className="px-4 py-2.5 text-start">{t('banking:books.bank')}</th>
-              <th className="px-4 py-2.5 text-start">{t('banking:books.bookNo')}</th>
-              <th className="px-4 py-2.5 text-start">{t('banking:books.leafRange')}</th>
-              <th className="px-4 py-2.5 text-end">{t('banking:books.nextLeaf')}</th>
-              <th className="px-4 py-2.5 text-end">{t('banking:books.remaining')}</th>
+              <TableHeaderCell className="max-w-0 min-w-56">{t('banking:books.bank')}</TableHeaderCell>
+              <TableHeaderCell className="w-40">{t('banking:books.bookNo')}</TableHeaderCell>
+              <TableHeaderCell className="w-56">{t('banking:books.leafRange')}</TableHeaderCell>
+              <TableHeaderCell align="end" className="w-36">{t('banking:books.nextLeaf')}</TableHeaderCell>
+              <TableHeaderCell className="w-36">{t('banking:books.remaining')}</TableHeaderCell>
             </tr>
-          </thead>
-          <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
-            {books.length === 0 ? (
-              <tr>
-                <td colSpan={5} className="px-4 py-5 text-center text-zinc-500">
-                  {t('banking:books.empty')}
-                </td>
-              </tr>
-            ) : (
-              books.map((b) => (
-                <tr key={b.id}>
-                  <td className="px-4 py-2.5 font-medium">{b.bankCode} · {b.bankName}</td>
-                  <td className="px-4 py-2.5 font-mono-num">{b.bookNumber}</td>
-                  <td className="px-4 py-2.5 font-mono-num text-zinc-500">{b.prefix}{b.startNumber} – {b.prefix}{b.endNumber}</td>
-                  <td className="px-4 py-2.5 text-end font-mono-num">{b.prefix}{b.nextNumber}</td>
-                  <td className="px-4 py-2.5 text-end">
-                    <Badge color={b.remainingLeaves <= b.lowLeafAlert ? 'amber' : 'emerald'}>
-                      {t('banking:books.leaves', { count: b.remainingLeaves })}
-                    </Badge>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
+          </TableHead>
+          <TableBody>
+            {books.length === 0 && <TableEmptyRow colSpan={5}>{t('banking:books.empty')}</TableEmptyRow>}
+            {books.map((b) => (
+              <TableRow key={b.id}>
+                <TableCell className="max-w-0 min-w-56 font-medium text-ui-fg-base">
+                  <div className="truncate" title={b.bankName}>
+                    <span className="font-mono-num text-ui-fg-muted">{b.bankCode}</span> {b.bankName}
+                  </div>
+                </TableCell>
+                <TableCell className="w-40 font-mono-num">
+                  <div className="max-w-28 truncate" title={b.bookNumber}>{b.bookNumber}</div>
+                </TableCell>
+                <TableCell className="w-56 font-mono-num whitespace-nowrap">{b.prefix}{b.startNumber} – {b.prefix}{b.endNumber}</TableCell>
+                <TableCell isNumeric className="w-36">{b.prefix}{b.nextNumber}</TableCell>
+                <TableCell className="w-36">
+                  <StatusDot color={b.remainingLeaves <= b.lowLeafAlert ? 'amber' : 'emerald'}>
+                    {t('banking:books.leaves', { count: b.remainingLeaves })}
+                  </StatusDot>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
       </TableContainer>
 
       <SheetDialog isOpen={open} onClose={() => setOpen(false)} title={t('banking:books.dialogTitle')} size="md">
@@ -148,6 +144,6 @@ export function ChequeBooksPanel({ bankAccounts }: ChequeBooksPanelProps) {
           </div>
         </form>
       </SheetDialog>
-    </div>
+    </>
   );
 }

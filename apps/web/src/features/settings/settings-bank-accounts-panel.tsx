@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { ArrowRight, Landmark, Plus } from 'lucide-react';
+import { ArrowRight, Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import type { NavigateFn } from '../../app/nav-items';
 import { Button } from '../../components/ui/button';
+import { Container, ContainerHeader, ContainerSection } from '../../components/ui/container';
 import { AccountFormDrawer, type EditableAccountSeed } from '../accounting/account-form-drawer';
 import { BankAccountLedgerDrawer } from '../banking/bank-account-ledger-drawer';
 import { BankAccountsGrid } from '../banking/bank-accounts-grid';
@@ -24,14 +25,18 @@ export function SettingsBankAccountsPanel({ onNavigate }: SettingsBankAccountsPa
   const [ledgerBankId, setLedgerBankId] = useState<string | null>(null);
 
   if (bankingQuery.isPending && !bankingQuery.data) {
-    return <div className="py-10 text-center text-sm text-zinc-500">{t('bank.loading')}</div>;
+    return (
+      <Container>
+        <ContainerSection className="py-10 text-center text-sm text-ui-fg-muted">{t('bank.loading')}</ContainerSection>
+      </Container>
+    );
   }
 
   if (bankingQuery.isError || !bankingQuery.data) {
     return (
-      <div className="rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-700 dark:text-rose-300">
-        {t('bank.loadFailed')}
-      </div>
+      <Container>
+        <ContainerSection role="alert" className="text-sm text-ui-fg-error">{t('bank.loadFailed')}</ContainerSection>
+      </Container>
     );
   }
 
@@ -65,32 +70,29 @@ export function SettingsBankAccountsPanel({ onNavigate }: SettingsBankAccountsPa
   }
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-950/10 bg-white p-5 dark:border-white/10 dark:bg-zinc-900/60">
-        <div className="flex items-center gap-3">
-          <div className="flex size-10 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-            <Landmark className="size-5" />
-          </div>
-          <div>
-            <h2 className="text-sm font-semibold text-zinc-950 dark:text-white">
-              {t('bank.title', { count: data.bankAccounts.length })}
-            </h2>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400">
-              {t('bank.combined')} <strong className="font-mono-num text-zinc-900 dark:text-white">{formatDisplayCurrency(totalBalance, currencyPrefix)}</strong> · {t('bank.usedAcross')}
-            </p>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button size="sm" variant="outline" onClick={() => onNavigate('banking')}>
-            <span>{t('bank.openBanking')}</span>
-            <ArrowRight className="size-3.5 rtl:rotate-180" />
-          </Button>
-          <Button size="sm" onClick={openAddBank}>
-            <Plus className="size-4" />
-            <span>{t('bank.add')}</span>
-          </Button>
-        </div>
-      </div>
+    <div className="flex flex-col gap-y-2">
+      <Container>
+        <ContainerHeader
+          title={t('bank.title', { count: data.bankAccounts.length })}
+          subtitle={t('bank.usedAcross')}
+          actions={
+            <>
+              <Button size="sm" onClick={() => onNavigate('banking')}>
+                <span>{t('bank.openBanking')}</span>
+                <ArrowRight className="size-3.5 rtl:rotate-180" />
+              </Button>
+              <Button size="sm" onClick={openAddBank}>
+                <Plus className="size-4" />
+                <span>{t('bank.add')}</span>
+              </Button>
+            </>
+          }
+        />
+        <ContainerSection className="grid grid-cols-1 gap-1 text-sm sm:grid-cols-2 sm:items-center">
+          <span className="text-ui-fg-subtle">{t('bank.combined')}</span>
+          <span className="font-mono-num font-medium text-ui-fg-base sm:text-end">{formatDisplayCurrency(totalBalance, currencyPrefix)}</span>
+        </ContainerSection>
+      </Container>
 
       <BankAccountsGrid
         accounts={data.bankAccounts}

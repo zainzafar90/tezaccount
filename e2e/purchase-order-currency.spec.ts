@@ -28,8 +28,9 @@ for (const sample of [
     const row = page.getByRole('row').filter({ hasText: suffix });
 
     await expect(row.getByRole('cell', { name: display, exact: true })).toBeVisible();
-    await row.getByRole('button', { name: 'Convert to Bill' }).click();
-    await expect(page.getByLabel('Unit Cost', { exact: true })).toHaveValue(unitCostMajor);
+    await row.getByRole('button', { name: 'Actions' }).click();
+    await page.getByRole('menuitem', { name: 'Convert to Bill' }).click();
+    await expect(page.getByLabel('Unit cost', { exact: true })).toHaveValue(unitCostMajor);
     await expect(page.getByText('Bill Total: ' + display, { exact: true })).toBeVisible();
     await expect(page.getByText('≈ PKR ' + preview, { exact: true })).toBeVisible();
     await page.getByRole('radio', { name: 'Cash', exact: true }).click();

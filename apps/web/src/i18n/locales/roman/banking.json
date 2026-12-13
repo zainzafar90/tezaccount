@@ -98,7 +98,6 @@
     "filterAll": "Tamam Cheques ({{count}})",
     "filterReceived": "Customers Se Mile",
     "filterIssued": "Suppliers Ko Diye",
-    "typeCheque": "Qisam aur Cheque #",
     "party": "Party",
     "depositDate": "Jama Karwane Ki Tareekh",
     "empty": "Abhi tak koi post-dated cheque nahi. Customer ya supplier ke aane wale cheques track karne ke liye \"Cheque Shamil Karein\" dabayein.",

@@ -1,5 +1,4 @@
 import type { ParseKeys, TFunction } from 'i18next';
-import type { JournalStatus } from '@tezaccount/shared';
 
 type AccountingKey = ParseKeys<['accounting', 'common']>;
 export type AccountingTFunction = TFunction<['accounting', 'common']>;
@@ -25,13 +24,6 @@ const REASON_KEYS: Record<string, AccountingKey> = {
   late_claim_cross_offset: 'clearing.reasons.lateClaimCrossOffset',
 };
 
-const STATUS_KEYS: Record<JournalStatus, AccountingKey> = {
-  draft: 'common:status.draft',
-  pending_approval: 'common:status.pending_approval',
-  posted: 'common:status.posted',
-  reversed: 'common:status.reversed',
-};
-
 export function categoryLabel(t: AccountingTFunction, category: string): string {
   const key = CATEGORY_KEYS[category];
 
@@ -42,10 +34,4 @@ export function clearingReasonLabel(t: AccountingTFunction, reason: string): str
   const key = REASON_KEYS[reason];
 
   return key ? t(key) : reason.replace(/_/g, ' ');
-}
-
-export function journalStatusLabel(t: AccountingTFunction, status: string): string {
-  const key = STATUS_KEYS[status as JournalStatus] as AccountingKey | undefined;
-
-  return key ? t(key) : status;
 }

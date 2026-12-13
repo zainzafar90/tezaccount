@@ -14,7 +14,7 @@ export function OctalImportConfirm({ rowCount, totals, isSubmitting, onConfirm, 
 
   return (
     <div role="alertdialog" aria-label={t('octal.confirm.title')} className="space-y-3 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs">
-      <p className="font-semibold text-zinc-950 dark:text-white">
+      <p className="font-semibold text-ui-fg-base">
         {t(totals ? 'octal.confirm.messageTotals' : 'octal.confirm.message', { count: rowCount, totals })}
       </p>
       <div className="grid grid-cols-2 gap-2">

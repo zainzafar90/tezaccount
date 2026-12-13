@@ -1,9 +1,14 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SECTION_LABELS } from '../../app/section-labels';
+import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
+import { Container, ContainerHeader, ContainerSection } from '../../components/ui/container';
+import { FIELD_LABEL } from '../../components/ui/field-styles';
 import { MultiSelect, summarizeSelection } from '../../components/ui/multi-select';
 import { Select } from '../../components/ui/select';
+import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from '../../components/ui/table';
+import { TableContainer } from '../../components/ui/table-container';
 import { canViewPurchaseAmounts } from '../auth/auth.api';
 import { useSessionQuery } from '../auth/auth.queries';
 import { useColumnLayout } from './register-columns';
@@ -32,33 +37,36 @@ function RegisterSummary({ surface, title, fields, labels, visibility }: Registe
   }
 
   return (
-    <section aria-label={title} className="rounded-xl border border-zinc-950/10 bg-white dark:border-white/10 dark:bg-zinc-900">
-      <div className="flex flex-wrap items-center justify-between gap-2 p-3">
-        <h3 className="text-sm font-semibold text-zinc-950 dark:text-white">{title}</h3>
-        {editor}
-      </div>
-      <table className="w-full table-fixed text-start text-xs text-zinc-700 dark:text-zinc-300">
-        <thead className="bg-zinc-50 text-zinc-600 dark:bg-white/5 dark:text-zinc-300">
-          <tr>
-            <th className="px-3 py-2 text-start">{t('views.field')}</th>
-            <th className="px-2 py-2 text-start">{t('views.customLabel')}</th>
-            <th className="w-20 px-3 py-2 text-end">{t('views.customWidth')}</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-zinc-950/5 dark:divide-white/10">
-          {rows.map(({ key, label }) => (
-            <tr key={key}>
-              <th className="wrap-anywhere px-3 py-2 text-start font-medium">
-                {label}
-                {settings[key]?.hidden && <span className="ms-1 rounded bg-zinc-100 px-1 text-xs dark:bg-white/10">{t('views.hidden')}</span>}
-              </th>
-              <td className="wrap-anywhere px-2 py-2">{settings[key]?.label || '—'}</td>
-              <td className="px-3 py-2 text-end tabular-nums">{settings[key]?.width ?? t('views.auto')}</td>
+    <Container aria-label={title}>
+      <ContainerHeader title={title} actions={editor} />
+      <TableContainer flush>
+        <Table>
+          <TableHead>
+            <tr>
+              <TableHeaderCell className="min-w-44">{t('views.field')}</TableHeaderCell>
+              <TableHeaderCell className="min-w-40">{t('views.customLabel')}</TableHeaderCell>
+              <TableHeaderCell align="end" className="w-32">{t('views.customWidth')}</TableHeaderCell>
             </tr>
-          ))}
-        </tbody>
-      </table>
-    </section>
+          </TableHead>
+          <TableBody>
+            {rows.map(({ key, label }) => (
+              <TableRow key={key}>
+                <th scope="row" className="h-12 px-4 py-2 ps-6 text-start text-sm font-medium text-ui-fg-base">
+                  <span className="inline-flex items-center gap-2">
+                    {label}
+                    {settings[key]?.hidden && <Badge>{t('views.hidden')}</Badge>}
+                  </span>
+                </th>
+                <TableCell className="max-w-80 truncate" title={settings[key]?.label || undefined}>
+                  {settings[key]?.label || '—'}
+                </TableCell>
+                <TableCell isNumeric>{settings[key]?.width ?? t('views.auto')}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </TableContainer>
+    </Container>
   );
 }
 
@@ -96,31 +104,30 @@ export function RegisterColumnsPanel() {
   }
 
   return (
-    <div className="space-y-4">
-      <div>
-        <h2 className="text-lg font-semibold tracking-tight text-zinc-950 dark:text-white">{t('settings:hub.tabs.columns')}</h2>
-        <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-300">{t('views.local')}</p>
-      </div>
-      <div className="grid items-end gap-2 sm:grid-cols-[repeat(3,minmax(0,1fr))_auto]">
-        <Select label={t('views.visibility')} value={visibility} onChange={setVisibility} clearable={false}
-          ariaLabel={t('views.visibility') + ' ' + visibilityLabel} options={visibilityOptions} />
-        <div className="min-w-0 space-y-1.5">
-          <p className="text-sm/6 font-medium text-zinc-950 sm:text-xs/5 dark:text-zinc-200">{t('views.modules')}</p>
-          <MultiSelect ariaLabel={t('views.modules') + ' ' + registerLabel} allLabel={t('views.allModules')} value={selected} options={allowed}
-            countLabel={countLabel} clearLabel={clearLabel} onChange={setModules} />
-        </div>
-        <div className="min-w-0 space-y-1.5">
-          <p className="text-sm/6 font-medium text-zinc-950 sm:text-xs/5 dark:text-zinc-200">{t('views.fields')}</p>
-          <MultiSelect ariaLabel={t('views.fields') + ' ' + fieldLabel} allLabel={t('views.allFields')} value={labels}
-            options={fieldOptions} countLabel={countLabel} clearLabel={clearLabel} onChange={setFields} />
-        </div>
-        <Button variant="ghost" size="sm" onClick={reset}>{clearLabel}</Button>
-      </div>
-      <div className="space-y-3">
+    <div className="flex flex-col gap-y-2">
+      <Container>
+        <ContainerHeader title={t('settings:hub.tabs.columns')} subtitle={t('views.local')} />
+        <ContainerSection className="grid items-end gap-3 sm:grid-cols-[repeat(3,minmax(0,1fr))_auto]">
+          <Select label={t('views.visibility')} value={visibility} onChange={setVisibility} clearable={false}
+            ariaLabel={t('views.visibility') + ' ' + visibilityLabel} options={visibilityOptions} />
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <p className={FIELD_LABEL}>{t('views.modules')}</p>
+            <MultiSelect ariaLabel={t('views.modules') + ' ' + registerLabel} allLabel={t('views.allModules')} value={selected} options={allowed}
+              countLabel={countLabel} clearLabel={clearLabel} onChange={setModules} />
+          </div>
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <p className={FIELD_LABEL}>{t('views.fields')}</p>
+            <MultiSelect ariaLabel={t('views.fields') + ' ' + fieldLabel} allLabel={t('views.allFields')} value={labels}
+              options={fieldOptions} countLabel={countLabel} clearLabel={clearLabel} onChange={setFields} />
+          </div>
+          <Button variant="ghost" size="sm" onClick={reset}>{clearLabel}</Button>
+        </ContainerSection>
+      </Container>
+      <div className="flex flex-col gap-y-2">
         {registers.map(({ value, label, fields }) => (
           <RegisterSummary key={value} surface={value} fields={fields} title={label} labels={labels} visibility={visibility} />
         ))}
-        <p role="status" className="hidden py-8 text-center text-sm text-zinc-600 only:block dark:text-zinc-300">{t('views.noMatches')}</p>
+        <p role="status" className="hidden rounded-lg bg-ui-bg-base px-6 py-10 text-center text-sm text-ui-fg-muted shadow-elevation-card-rest only:block">{t('views.noMatches')}</p>
       </div>
     </div>
   );

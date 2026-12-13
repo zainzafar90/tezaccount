@@ -1,5 +1,6 @@
 import { PAYMENT_MODES } from '@tezaccount/shared';
 import { ArrowDown, ArrowUp, Search, X } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AsyncMultiSelect } from '../../components/ui/async-multi-select';
 import { Button } from '../../components/ui/button';
@@ -13,9 +14,10 @@ import type { useSalesRegisterFilters } from './use-sales-register-filters';
 interface SalesRegisterFiltersProps {
   filters: ReturnType<typeof useSalesRegisterFilters>;
   bankAccounts?: SalesReceiptsRegisterResponse['bankAccounts'];
+  trailing?: ReactNode;
 }
 
-export function SalesRegisterFilters({ filters, bankAccounts = [] }: SalesRegisterFiltersProps) {
+export function SalesRegisterFilters({ filters, bankAccounts = [], trailing }: SalesRegisterFiltersProps) {
   const { t } = useTranslation(['sales', 'common']);
   const { params, kind, sortBy, sortDir, handleSort } = filters;
   const receipts = kind === 'receipts';
@@ -85,13 +87,13 @@ export function SalesRegisterFilters({ filters, bankAccounts = [] }: SalesRegist
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative min-w-[200px] flex-1">
-          <Search className="pointer-events-none absolute start-3 top-2.5 size-4 text-zinc-400" />
+          <Search className="pointer-events-none absolute start-3 top-2.5 size-4 text-ui-fg-muted" />
           <Input
             value={filters.search} onChange={e => filters.setSearch(e.target.value)} maxLength={120}
             placeholder={t(orders ? 'pipeline.searchOrders' : searchKey)} hasLeadingIcon
           />
         </div>
-        <div className="w-56">
+        <div className="w-full sm:w-56">
           <AsyncMultiSelect
             ariaLabel={t('invoices.filters.customerPlaceholder')}
             entityType="customers"
@@ -104,10 +106,10 @@ export function SalesRegisterFilters({ filters, bankAccounts = [] }: SalesRegist
             onChange={filters.onCustomersChange}
           />
         </div>
-        <div className="w-36">
+        <div className="w-[calc(50%-0.25rem)] sm:w-36">
           <DatePicker value={params.dateFrom ?? ''} placeholder={t('invoices.filters.dateFrom')} ariaLabel={t('invoices.filters.dateFrom')} onChange={filters.setFrom} />
         </div>
-        <div className="w-36">
+        <div className="w-[calc(50%-0.25rem)] sm:w-36">
           <DatePicker value={params.dateTo ?? ''} placeholder={t('invoices.filters.dateTo')} ariaLabel={t('invoices.filters.dateTo')} onChange={filters.setTo} />
         </div>
         {filters.controls}
@@ -158,6 +160,7 @@ export function SalesRegisterFilters({ filters, bankAccounts = [] }: SalesRegist
             <Direction className="size-4" />
           </Button>
         </div>
+        {trailing}
       </div>
     </div>
   );

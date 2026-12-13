@@ -76,7 +76,8 @@
     "tabs": {
       "orders": "Purchase Orders ({{total}})",
       "bills": "Bills ({{total}})",
-      "payments": "Payments ({{total}})"
+      "payments": "Payments ({{total}})",
+      "label": "Purchase registers"
     }
   },
   "bills": {
@@ -94,8 +95,7 @@
     "columns": {
       "number": "Order #",
       "orderDate": "Order Date",
-      "orderedBilled": "Ordered / Received / Billed",
-      "action": "Action"
+      "orderedBilled": "Ordered / Received / Billed"
     },
     "empty": "No purchase orders created yet."
   },
@@ -119,6 +119,7 @@
     "subtitle_one": "{{count}} supplier · Net Payables: {{amount}}",
     "subtitle_other": "{{count}} suppliers · Net Payables: {{amount}}",
     "searchPlaceholder": "Search supplier name, A/C #, or phone...",
+    "empty": "No suppliers match these filters.",
     "columns": {
       "accountNo": "A/C #",
       "payableBalance": "Payable Balance"
@@ -131,11 +132,14 @@
     "orderDate": "Order Date",
     "expectedDelivery": "Expected Delivery",
     "memoPlaceholder": "Optional memo...",
-    "orderLines": "Order Lines",
+    "orderLines": "Order lines",
     "productAria": "PO Product {{number}}",
-    "unitCost": "Unit Cost",
+    "unitCost": "Unit cost",
     "validation": "Select a supplier and at least one product line with positive qty & cost",
-    "created": "Created Purchase Order {{number}}"
+    "created": "Created Purchase Order {{number}}",
+    "qtyAria": "PO qty {{number}}",
+    "unitCostAria": "PO unit cost {{number}}",
+    "removeLine": "Remove PO line {{number}}"
   },
   "newBill": {
     "title": "New Supplier Bill",
@@ -167,21 +171,24 @@
     "addProduct": "Add Product",
     "searchProduct": "Search SKU or product...",
     "qty": "Qty",
-    "unitCost": "Unit Cost",
+    "unitCost": "Unit cost",
     "batch": "Batch #",
     "auto": "Auto",
-    "expiryOptional": "Expiry (Opt)",
-    "warrantyDays": "Warr(d)",
-    "taxPct": "Tax%",
+    "expiryOptional": "Expiry (optional)",
+    "warrantyDays": "Warranty (days)",
+    "taxPct": "Tax %",
     "expensesTitle": "Expenses Details (Freight, Utilities & Direct Overheads)",
     "addExpense": "Add Expense Line",
     "expenseHint": "Optional — click Add Expense Line to post freight, rent, or overhead directly on this bill.",
-    "expenseAccount": "Expense Account",
+    "expenseAccount": "Expense account",
     "searchExpenseAccount": "Search expense account...",
     "descriptionPlaceholder": "e.g. Air Freight / Electricity",
     "totals": "Products: {{products}} · Expenses: {{expenses}}",
     "billTotal": "Bill Total: {{total}}",
-    "addProductInline": "+ Add Product"
+    "addProductInline": "+ Add Product",
+    "lineType": "Line type",
+    "removeProduct": "Remove product line {{n}}",
+    "removeExpense": "Remove expense line {{n}}"
   },
   "billDrawer": {
     "title": "Record Supplier Bill (VI)",

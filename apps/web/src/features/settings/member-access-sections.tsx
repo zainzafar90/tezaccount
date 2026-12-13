@@ -23,8 +23,8 @@ export function MemberLockSection(props: MemberLockSectionProps) {
   };
 
   return (
-    <div className="space-y-3 rounded-xl border border-zinc-950/10 bg-zinc-50 p-3.5 dark:border-white/10 dark:bg-white/5">
-      <p className="text-xs font-semibold text-zinc-900 dark:text-white">{t('member.lock.title')}</p>
+    <div className="space-y-3 rounded-lg border border-ui-border-base bg-ui-bg-subtle p-3.5">
+      <p className="text-xs font-semibold text-ui-fg-base">{t('member.lock.title')}</p>
       <Select
         label={t('member.lock.rule')}
         value={props.lockMode}
@@ -35,7 +35,7 @@ export function MemberLockSection(props: MemberLockSectionProps) {
         ]}
         onChange={(val) => props.onLockMode(val as MemberLockMode)}
       />
-      <p className="text-xs text-zinc-600 dark:text-zinc-300">{descriptions[props.lockMode]}</p>
+      <p className="text-xs text-ui-fg-subtle">{descriptions[props.lockMode]}</p>
       {props.lockMode === 'fixed_date' && (
         <Input id="mem-lock-date" type="date" label={t('member.lock.dateLabel')} value={props.fixedLockDate} onChange={(e) => props.onFixedLockDate(e.target.value)} required />
       )}
@@ -66,13 +66,13 @@ export function MemberControlsSection({ items, showActive, isActive, onActive }:
   const { t } = useTranslation('settings');
 
   return (
-    <div className="space-y-2.5 rounded-xl border border-zinc-950/10 p-3.5 dark:border-white/10">
-      <p className="text-xs font-semibold text-zinc-900 dark:text-white">{t('member.controls.title')}</p>
+    <div className="space-y-2.5 rounded-lg border border-ui-border-base p-3.5">
+      <p className="text-xs font-semibold text-ui-fg-base">{t('member.controls.title')}</p>
       {items.map((ctrl) => (
         <label key={ctrl.id} className="flex cursor-pointer items-start justify-between gap-3 py-1">
           <div>
-            <p className="text-xs font-medium text-zinc-900 dark:text-white">{t(`member.controls.${ctrl.id}.title`)}</p>
-            <p className="text-[11px] text-zinc-500 dark:text-zinc-400">{t(`member.controls.${ctrl.id}.desc`)}</p>
+            <p className="text-xs font-medium text-ui-fg-base">{t(`member.controls.${ctrl.id}.title`)}</p>
+            <p className="text-xs text-ui-fg-muted">{t(`member.controls.${ctrl.id}.desc`)}</p>
           </div>
           <input
             type="checkbox"
@@ -83,10 +83,10 @@ export function MemberControlsSection({ items, showActive, isActive, onActive }:
         </label>
       ))}
       {showActive && (
-        <label className="flex cursor-pointer items-start justify-between gap-3 border-t border-zinc-950/10 pt-2.5 dark:border-white/10">
+        <label className="flex cursor-pointer items-start justify-between gap-3 border-t border-ui-border-base pt-2.5">
           <div>
-            <p className="text-xs font-medium text-zinc-900 dark:text-white">{t('member.controls.active.title')}</p>
-            <p className="text-[11px] text-zinc-500 dark:text-zinc-400">{t('member.controls.active.desc')}</p>
+            <p className="text-xs font-medium text-ui-fg-base">{t('member.controls.active.title')}</p>
+            <p className="text-xs text-ui-fg-muted">{t('member.controls.active.desc')}</p>
           </div>
           <input
             type="checkbox"

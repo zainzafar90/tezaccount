@@ -76,7 +76,6 @@
     "priceTierAuto": "Auto (Customer / Default)",
     "priceTierStandard": "Standard (Retail)",
     "dueDateOptional": "Due Date (Optional)",
-
     "salesperson": "Salesperson",
     "invoiceNotes": "Invoice Notes",
     "notesPlaceholder": "Shown on printed invoice...",
@@ -92,7 +91,7 @@
     "hideAdvanced": "Hide Batch / Division",
     "addLine": "Add Line",
     "columns": {
-      "batchLot": "Batch / Lot",
+      "batchLot": "Batch / lot",
       "division": "Division",
       "qty": "Qty",
       "discPct": "Disc %",
@@ -111,11 +110,15 @@
     "autoFifo": "Auto FIFO",
     "defaultDivision": "Default",
     "auto": "Auto",
-    "removeLine": "Remove line",
+    "removeLine": "Remove line {{n}}",
     "rateHint": "Leave Rate blank to apply Wholesale Price List automatically.",
     "totalQty": "Total Qty: {{qty}}",
     "total": "Total: {{amount}}",
-    "addProductInline": "+ Add Product"
+    "addProductInline": "+ Add Product",
+    "qtyAria": "Qty line {{n}}",
+    "rateAria": "Rate line {{n}}",
+    "discountAria": "Discount line {{n}}",
+    "taxAria": "Tax line {{n}}"
   },
   "costInsight": {
     "buttonLabel": "View last purchase cost & avg cost",
@@ -265,9 +268,9 @@
     "empty": "No customer receipts found.",
     "advanceCredit": "Advance Credit",
     "advance": "Advance:",
-    "pdf": "PDF",
-    "apply": "Apply",
-    "refund": "Refund",
+    "pdf": "View PDF",
+    "apply": "Apply advance",
+    "refund": "Refund advance",
     "voidTitle": "Void Receipt {{voucherNo}}",
     "pdfTitle": "Receipt PDF",
     "pdfTitleWithNo": "Receipt PDF — {{voucherNo}}",
@@ -351,12 +354,16 @@
     "ordersTab": "Sales Orders ({{n}})",
     "noQuotations": "No quotations yet.",
     "noOrders": "No sales orders yet.",
-    "lineCount_one": "{{count}} line",
-    "lineCount_other": "{{count}} lines",
     "convertToOrder": "Convert to Order",
     "orderProgress": "Ordered {{ordered}} · Dispatched {{dispatched}} · Invoiced {{invoiced}}",
     "dispatch": "Dispatch",
     "dispatchNotes": "Goods Dispatch Notes",
+    "columns": {
+      "order": "Order",
+      "progress": "Progress",
+      "dispatchNote": "Dispatch Note",
+      "lines": "Lines"
+    },
     "toast": {
       "docSaved": "Sales document saved",
       "quoteConverted": "Quotation converted to Sales Order",
@@ -600,14 +607,14 @@
     "subtitle_other": "{{total}} customers · Net Balance: {{balance}}",
     "newCustomer": "New Customer",
     "searchPlaceholder": "Search customer name, A/C #, or phone...",
+    "empty": "No customers match these filters.",
     "columns": {
       "accountNo": "A/C #",
       "creditLimit": "Credit Limit"
     },
     "term_one": "Term: {{count}} day",
     "term_other": "Term: {{count}} days",
-    "statement": "Statement",
-    "receipt": "Receipt"
+    "statement": "Statement"
   },
   "register": {
     "overdue": "Overdue",
@@ -625,9 +632,13 @@
     "descending": "Sort descending"
   },
   "returnsPage": {
-    "subtitle_one": "{{total}} Credit Note",
-    "subtitle_other": "{{total}} Credit Notes",
-    "title": "Returns & Claims"
+    "title": "Returns & Claims",
+    "subtitle": "Credit notes for returned stock and warranty claims for defective items",
+    "viewLabel": "Returns view",
+    "views": {
+      "credits": "Credit Notes",
+      "claims": "Warranty Claims"
+    }
   },
   "settlement": {
     "label": "Payment",
@@ -646,5 +657,28 @@
     "new": "New",
     "invoiceTitle": "Invoice posted",
     "invoiceShare": "Invoice {{number}}"
+  },
+  "warrantyClaims": {
+    "loadFailed": "Could not load warranty claims",
+    "loading": "Loading warranty claims...",
+    "searchPlaceholder": "Search claims...",
+    "statusLabel": "Claim status",
+    "filters": {
+      "open": "Open",
+      "settled": "Settled",
+      "all": "All"
+    },
+    "empty": "No warranty claims match these filters.",
+    "columns": {
+      "claim": "Claim",
+      "invoice": "Invoice",
+      "qty": "Qty",
+      "resolution": "Resolution",
+      "approved": "Approved"
+    },
+    "actions": {
+      "openLedger": "Open customer ledger",
+      "viewRma": "View Supplier RMA"
+    }
   }
 }

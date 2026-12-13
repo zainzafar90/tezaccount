@@ -11,24 +11,31 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    'border-emerald-700/90 bg-emerald-600 text-white shadow-xs inset-shadow-2xs inset-shadow-white/15 hover:bg-emerald-500 dark:border-emerald-500/20 dark:bg-emerald-600 dark:hover:bg-emerald-500',
+    'bg-ui-button-accent text-ui-fg-on-color shadow-buttons-accent hover:bg-ui-button-accent-hover active:bg-ui-button-accent-pressed',
   dark:
-    'border-zinc-950/90 bg-zinc-900 text-white shadow-xs inset-shadow-2xs inset-shadow-white/15 hover:bg-zinc-800 dark:border-white/10 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200',
+    'bg-ui-button-inverted text-ui-fg-on-inverted shadow-buttons-inverted hover:bg-ui-button-inverted-hover active:bg-ui-button-inverted-pressed',
   outline:
-    'border-zinc-950/10 bg-white text-zinc-950 shadow-2xs hover:bg-zinc-950/[2.5%] dark:border-white/15 dark:bg-white/5 dark:text-white dark:hover:bg-white/10',
+    'bg-ui-button-neutral text-ui-fg-base shadow-buttons-neutral hover:bg-ui-button-neutral-hover active:bg-ui-button-neutral-pressed',
   danger:
-    'border-rose-700/90 bg-rose-600 text-white shadow-xs inset-shadow-2xs inset-shadow-white/15 hover:bg-rose-500 dark:border-rose-500/20',
+    'bg-ui-button-danger text-ui-fg-on-color shadow-buttons-danger hover:bg-ui-button-danger-hover active:bg-ui-button-danger-pressed',
   dangerOutline:
-    'border-rose-500/25 bg-white text-rose-700 shadow-2xs hover:bg-rose-500/10 dark:border-rose-400/25 dark:bg-rose-500/5 dark:text-rose-400 dark:hover:bg-rose-500/15',
+    'bg-ui-button-neutral text-ui-fg-error shadow-buttons-neutral hover:bg-ui-button-neutral-hover active:bg-ui-button-neutral-pressed',
   ghost:
-    'border-transparent bg-transparent text-zinc-600 hover:bg-zinc-950/5 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/10 dark:hover:text-white',
+    'bg-ui-button-transparent text-ui-fg-subtle hover:bg-ui-button-transparent-hover hover:text-ui-fg-base active:bg-ui-button-transparent-pressed',
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
-  xs: 'h-8 px-2.5 text-sm sm:h-7 sm:text-xs',
-  sm: 'h-9 px-3 text-sm sm:h-8 sm:text-xs',
-  md: 'h-11 px-3.5 text-base sm:h-9 sm:text-sm',
+  xs: 'h-8 gap-x-1 px-2 text-sm sm:h-7 sm:text-xs',
+  sm: 'h-9 gap-x-1.5 px-2.5 text-sm sm:h-8',
+  md: 'h-10 gap-x-1.5 px-3 text-sm sm:h-8',
 };
+
+export const BUTTON_BASE =
+  'relative isolate inline-flex shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-md font-medium outline-none transition-[background-color,box-shadow,color,transform] duration-150 ease-out active:scale-[0.98] focus-visible:shadow-borders-focus disabled:pointer-events-none disabled:bg-ui-bg-disabled disabled:text-ui-fg-disabled disabled:shadow-buttons-neutral';
+
+export function buttonClasses(variant: ButtonVariant = 'outline', size: ButtonSize = 'md'): string {
+  return cn(BUTTON_BASE, VARIANT_CLASSES[variant], SIZE_CLASSES[size]);
+}
 
 export function TouchTarget({ children }: { children: ReactNode }) {
   return (
@@ -51,16 +58,7 @@ export function Button({
   ...props
 }: ButtonProps) {
   return (
-    <button
-      type={type}
-      className={cn(
-        'relative isolate inline-flex cursor-pointer items-center justify-center gap-x-2 rounded-lg border font-semibold transition-[transform,background-color,border-color] duration-150 ease-out active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 disabled:pointer-events-none disabled:opacity-50',
-        VARIANT_CLASSES[variant],
-        SIZE_CLASSES[size],
-        className
-      )}
-      {...props}
-    >
+    <button type={type} className={cn(buttonClasses(variant, size), className)} {...props}>
       <TouchTarget>{children}</TouchTarget>
     </button>
   );

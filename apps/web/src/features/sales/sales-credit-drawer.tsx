@@ -120,7 +120,7 @@ export function SalesCreditDrawer({ invoiceId, onClose, onPosted }: SalesCreditD
         <QueryErrorState title={t('credit.loadFailed')} error={detailQuery.error} onRetry={() => void detailQuery.refetch()} />
       )}
       {detailQuery.isPending && !detail && (
-        <div className="py-8 text-center text-sm text-zinc-500">{t('credit.loading')}</div>
+        <div className="py-8 text-center text-sm text-ui-fg-muted">{t('credit.loading')}</div>
       )}
       {detail && (
         <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
@@ -137,9 +137,9 @@ export function SalesCreditDrawer({ invoiceId, onClose, onPosted }: SalesCreditD
             />
           </div>
 
-          <div className="divide-y divide-zinc-950/10 rounded-xl border border-zinc-950/10 dark:divide-white/10 dark:border-white/10">
+          <div className="divide-y divide-ui-border-base rounded-lg border border-ui-border-base">
             {returnableLines.length === 0 ? (
-              <p className="p-4 text-center text-xs text-zinc-500">{detail?.invoice.historical ? t('credit.historyRestricted') : t('credit.allCredited')}</p>
+              <p className="p-4 text-center text-xs text-ui-fg-muted">{detail?.invoice.historical ? t('credit.historyRestricted') : t('credit.allCredited')}</p>
             ) : (
               returnableLines.map((line) => {
                 const maxQty = Math.max(0, line.qty - line.creditedQty);
@@ -147,8 +147,8 @@ export function SalesCreditDrawer({ invoiceId, onClose, onPosted }: SalesCreditD
                 return (
                   <div key={line.id} className="flex flex-wrap items-center justify-between gap-3 p-3 text-xs">
                     <div className="min-w-0 flex-1">
-                      <p className="font-semibold text-zinc-950 dark:text-white">{line.productCode} · {line.productName}{line.serialNumber && ' · ' + line.serialNumber}</p>
-                      <p className="text-zinc-500">
+                      <p className="font-semibold text-ui-fg-base">{line.productCode} · {line.productName}{line.serialNumber && ' · ' + line.serialNumber}</p>
+                      <p className="text-ui-fg-muted">
                         {t('credit.lineSummary', { billed: line.qty, credited: line.creditedQty, rate: isolateLtr(formatDisplayCurrency(line.unitPrice, currencyPrefix)) })}
                       </p>
                     </div>

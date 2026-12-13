@@ -14,24 +14,30 @@ export interface DashboardSummaryCardsProps {
 
 interface SummaryCardProps {
   label: string;
-  tone: string;
+  negative?: boolean;
   onClick: () => void;
   children: ReactNode;
   footer?: string;
 }
 
-function SummaryCard({ label, tone, onClick, children, footer }: SummaryCardProps) {
+function SummaryCard({ label, negative = false, onClick, children, footer }: SummaryCardProps) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className="cursor-pointer rounded-xl border border-zinc-950/10 bg-white p-4 text-start transition-colors hover:bg-zinc-950/[2.5%] dark:border-white/10 dark:bg-zinc-900/60 dark:hover:bg-white/5"
+      className="flex min-w-0 cursor-pointer flex-col rounded-lg bg-ui-bg-base px-4 py-3 text-start shadow-elevation-card-rest outline-none transition-shadow hover:shadow-elevation-card-hover focus-visible:shadow-borders-focus sm:px-6 sm:py-4"
     >
-      <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">{label}</p>
-      <p className={cn('font-mono-num mt-1 text-xl font-semibold tabular-nums', tone)}>{children}</p>
-      {footer && <p className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">{footer}</p>}
+      <span className="text-sm text-ui-fg-subtle">{label}</span>
+      <span className={cn('font-mono-num mt-1 break-words text-base/6 font-medium sm:text-xl/7', negative ? 'text-ui-fg-error' : 'text-ui-fg-base')}>
+        {children}
+      </span>
+      {footer && <span className="mt-0.5 text-xs text-ui-fg-muted">{footer}</span>}
     </button>
   );
+}
+
+function isNegative(value: number | null) {
+  return value !== null && value < 0;
 }
 
 export function DashboardSummaryCards({ kpis, currencyPrefix, branchScoped = false, onOpen }: DashboardSummaryCardsProps) {
@@ -39,23 +45,23 @@ export function DashboardSummaryCards({ kpis, currencyPrefix, branchScoped = fal
   const allBranches = branchScoped ? undefined : t('cards.allBranches');
 
   return (
-    <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+    <div className={cn('grid grid-cols-2 gap-3', !branchScoped && 'xl:grid-cols-4')}>
       {!branchScoped && (
         <>
-          <SummaryCard label={t('cards.toReceive')} tone="text-emerald-600 dark:text-emerald-400" footer={allBranches} onClick={() => onOpen('khata')}>
+          <SummaryCard label={t('cards.toReceive')} negative={isNegative(kpis.receivablesOpen)} footer={allBranches} onClick={() => onOpen('khata')}>
             <DashboardMaskedMoney value={kpis.receivablesOpen} currencyPrefix={currencyPrefix} />
           </SummaryCard>
-          <SummaryCard label={t('cards.toPay')} tone="text-rose-600 dark:text-rose-400" footer={allBranches} onClick={() => onOpen('purchases')}>
+          <SummaryCard label={t('cards.toPay')} negative={isNegative(kpis.payablesOpenBills)} footer={allBranches} onClick={() => onOpen('purchases')}>
             <DashboardMaskedMoney value={kpis.payablesOpenBills} currencyPrefix={currencyPrefix} />
           </SummaryCard>
         </>
       )}
-      <SummaryCard label={t('cards.cashInHand')} tone="text-zinc-950 dark:text-white" footer={allBranches} onClick={() => onOpen('banking')}>
+      <SummaryCard label={t('cards.cashInHand')} negative={isNegative(kpis.cashInHand)} footer={allBranches} onClick={() => onOpen('banking')}>
         <DashboardMaskedMoney value={kpis.cashInHand} currencyPrefix={currencyPrefix} />
       </SummaryCard>
       <SummaryCard
         label={t('cards.todaySales')}
-        tone="text-zinc-950 dark:text-white"
+        negative={isNegative(kpis.todaySalesAmount)}
         footer={t('cards.salesCount', { count: kpis.todaySalesCount })}
         onClick={() => onOpen('sales-invoices')}
       >

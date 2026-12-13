@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SECTION_PATHS } from '../../app/section-paths';
 import { Button } from '../../components/ui/button';
+import { ContainerSection } from '../../components/ui/container';
 import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
@@ -73,7 +74,7 @@ function TemplateEditor({ rows: initialRows, onClose }: { rows: PrintTemplate[];
           options={types.map(value => ({ value, label: labels.types[value] }))}
           onChange={value => edit(value as PrintDocument)}
         />
-        <form className="space-y-3 rounded-xl border border-zinc-950/10 p-3 dark:border-white/10" onSubmit={submit}>
+        <form className="space-y-3 rounded-lg p-3 shadow-borders-base" onSubmit={submit}>
           <div className="grid gap-3 sm:grid-cols-2">
             <Input
               label={t('namedPrint.name')} value={name} maxLength={64} required
@@ -98,15 +99,15 @@ function TemplateEditor({ rows: initialRows, onClose }: { rows: PrintTemplate[];
             </div>
           </div>
         </form>
-        {matching.length === 0 && <p className="text-sm text-zinc-500 dark:text-zinc-400">{t('namedPrint.empty')}</p>}
-        <ul className="divide-y divide-zinc-950/10 dark:divide-white/10">
+        {matching.length === 0 && <p className="text-sm text-ui-fg-muted">{t('namedPrint.empty')}</p>}
+        <ul className="divide-y divide-ui-border-base">
           {matching.map(row => (
             <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
               <div className="min-w-0">
                 <p className="text-sm font-medium wrap-anywhere">{row.name}</p>
-                <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                <p className="text-xs text-ui-fg-muted">
                   {labels.styles[row.style]} · {row.active ? t('namedPrint.active') : t('namedPrint.archived')}
-                  {row.isDefault && <strong className="text-emerald-700 dark:text-emerald-300"> · {t('namedPrint.default')}</strong>}
+                  {row.isDefault && <strong className="font-medium text-ui-fg-interactive"> · {t('namedPrint.default')}</strong>}
                 </p>
               </div>
               <div className="flex gap-2">
@@ -139,14 +140,14 @@ export function NamedPrintTemplates({ templates }: { templates: PrintTemplate[] 
   }
 
   return (
-    <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-zinc-950/10 pt-4 dark:border-white/10">
+    <ContainerSection className="flex flex-wrap items-center gap-x-4 gap-y-2">
       <Button size="sm" onClick={() => setOpen(true)}>{t('namedPrint.title')}</Button>
       {hasSessionPermission(session, 'barcode_labels', 'view') && (
-        <a className="text-sm font-medium text-emerald-700 hover:underline dark:text-emerald-300" href={SECTION_PATHS['inventory-barcodes'] + '?barcodeEditor=1'}>
+        <a className="text-sm font-medium text-ui-fg-interactive hover:underline" href={SECTION_PATHS['inventory-barcodes'] + '?barcodeEditor=1'}>
           {t('namedPrint.barcodes')}
         </a>
       )}
       {open && <TemplateEditor rows={templates} onClose={() => setOpen(false)} />}
-    </div>
+    </ContainerSection>
   );
 }

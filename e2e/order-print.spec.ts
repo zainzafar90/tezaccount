@@ -74,7 +74,8 @@ test('save a print default, preview an order, and download the matching dispatch
     const entry = journals[0];
 
     await page.goto('/accounts/journals');
-    await page.getByRole('row').filter({ hasText: entry.voucherNo }).getByRole('button', { name: 'View', exact: true }).click();
+    await page.getByRole('row').filter({ hasText: entry.voucherNo }).getByRole('button', { name: 'Actions' }).click();
+    await page.getByRole('menuitem', { name: 'View', exact: true }).click();
     await preview(entry.voucherNo, 'accounting/journals/' + entry.id);
     guard.assertClean();
   } finally {

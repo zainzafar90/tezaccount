@@ -1,6 +1,9 @@
 import { useTranslation } from 'react-i18next';
+import type { ParseKeys } from 'i18next';
 import { Badge } from '../../components/ui/badge';
+import { Container, ContainerHeader } from '../../components/ui/container';
 import { DateText } from '../../components/ui/date-text';
+import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from '../../components/ui/table';
 import { TableContainer } from '../../components/ui/table-container';
 import type { ManufacturingOverviewDto } from './manufacturing.api';
 
@@ -9,51 +12,63 @@ export interface LandedCostsTableProps {
   cost: (amount: number) => string;
 }
 
+const BASIS_LABELS: Record<string, ParseKeys<'manufacturing'>> = {
+  by_value: 'landed.byValue',
+  by_qty: 'landed.byQty',
+  exact: 'landed.exact',
+};
+
 export function LandedCostsTable({ rows, cost }: LandedCostsTableProps) {
-  const { t } = useTranslation('manufacturing');
+  const { t } = useTranslation(['manufacturing', 'common']);
 
   if (rows.length === 0) {
     return null;
   }
 
   return (
-    <div className="space-y-2">
-      <h3 className="text-sm font-semibold">Landed Cost Capitalizations (LND)</h3>
-      <TableContainer>
-        <table className="min-w-full divide-y divide-zinc-950/10 text-xs dark:divide-white/10">
-          <thead className="bg-zinc-50 uppercase text-zinc-500 dark:bg-white/5">
+    <Container>
+      <ContainerHeader title={t('landed.register.heading')} />
+      <TableContainer flush>
+        <Table>
+          <TableHead>
             <tr>
-              <th className="px-3 py-2 text-start">Voucher / Shipment</th>
-              <th className="px-3 py-2 text-start">Reference</th>
-              <th className="px-3 py-2 text-start">Date</th>
-              <th className="px-3 py-2 text-start">Basis</th>
-              <th className="px-3 py-2 text-end">Capitalized</th>
-              <th className="px-3 py-2 text-end">COGS Catch-Up</th>
-              <th className="px-3 py-2 text-end">Total</th>
+              <TableHeaderCell className="min-w-44">{t('landed.register.voucher')}</TableHeaderCell>
+              <TableHeaderCell className="min-w-40">{t('landed.register.reference')}</TableHeaderCell>
+              <TableHeaderCell className="w-32">{t('common:fields.date')}</TableHeaderCell>
+              <TableHeaderCell className="min-w-44">{t('landed.basis')}</TableHeaderCell>
+              <TableHeaderCell align="end" className="w-36">{t('landed.register.capitalized')}</TableHeaderCell>
+              <TableHeaderCell align="end" className="w-36">{t('landed.register.cogsCatchup')}</TableHeaderCell>
+              <TableHeaderCell align="end" className="w-36">{t('landed.register.total')}</TableHeaderCell>
             </tr>
-          </thead>
-          <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
-            {rows.map((row) => (
-              <tr key={row.id}>
-                <td className="px-3 py-2 font-mono-num font-semibold">
-                  <div>{row.voucherNo}</div>
-                  {row.lcNumber && <div className="font-normal">{t('landed.lcNumber')} · {row.lcNumber}</div>}
-                  {row.shipmentRef && <div className="text-[10px] font-normal text-zinc-400">{row.shipmentRef}</div>}
-                </td>
-                <td className="px-3 py-2">{row.reference}</td>
-                <td className="px-3 py-2 font-mono-num text-zinc-500"><DateText value={row.date} /></td>
-                <td className="px-3 py-2">
-                  <Badge color="zinc">{row.allocationMethod}</Badge>
-                  <div className="mt-1 text-zinc-500 dark:text-zinc-400">{t('landed.layers', { count: row.layerCount })}</div>
-                </td>
-                <td className="px-3 py-2 text-end font-mono-num">{cost(row.capitalized)}</td>
-                <td className="px-3 py-2 text-end font-mono-num text-zinc-500">{cost(row.cogsCatchup)}</td>
-                <td className="px-3 py-2 text-end font-mono-num font-semibold">{cost(row.totalCharges)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+          </TableHead>
+          <TableBody>
+            {rows.map((row) => {
+              const basis = BASIS_LABELS[row.allocationMethod];
+
+              return (
+                <TableRow key={row.id}>
+                  <TableCell className="font-mono-num">
+                    <p className="font-medium text-ui-fg-base">{row.voucherNo}</p>
+                    {row.lcNumber && <p>{t('landed.lcNumber')} · {row.lcNumber}</p>}
+                    {row.shipmentRef && <p>{row.shipmentRef}</p>}
+                  </TableCell>
+                  <TableCell className="max-w-64">
+                    <span title={row.reference} className="block truncate">{row.reference}</span>
+                  </TableCell>
+                  <TableCell className="font-mono-num"><DateText value={row.date} /></TableCell>
+                  <TableCell>
+                    <Badge color="zinc">{basis ? t(basis) : row.allocationMethod}</Badge>
+                    <p className="mt-1">{t('landed.layers', { count: row.layerCount })}</p>
+                  </TableCell>
+                  <TableCell isNumeric className="text-ui-fg-base">{cost(row.capitalized)}</TableCell>
+                  <TableCell isNumeric>{cost(row.cogsCatchup)}</TableCell>
+                  <TableCell isNumeric className="font-medium text-ui-fg-base">{cost(row.totalCharges)}</TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
       </TableContainer>
-    </div>
+    </Container>
   );
 }

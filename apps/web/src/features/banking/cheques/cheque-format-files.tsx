@@ -54,7 +54,7 @@ export function ChequeFormatFiles({ saved, onImport, onDelete }: Props) {
 
   return (
     <div className="space-y-2">
-      <p className="text-xs text-zinc-600 dark:text-zinc-300">{t('printing.filesHint')}</p>
+      <p className="text-xs text-ui-fg-subtle">{t('printing.filesHint')}</p>
       <input type="file" hidden ref={picker} accept="application/json,.json"
         onChange={e => {
           const file = e.currentTarget.files?.[0];

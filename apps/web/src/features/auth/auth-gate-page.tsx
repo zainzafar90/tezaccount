@@ -61,15 +61,15 @@ export function AuthGatePage({ session }: AuthGatePageProps) {
   }
 
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-zinc-50 px-4 py-12 dark:bg-zinc-950">
-      <div className="w-full max-w-md rounded-2xl border border-zinc-950/10 bg-white p-6 shadow-xl dark:border-white/10 dark:bg-zinc-900">
+    <div className="flex min-h-dvh items-center justify-center bg-ui-bg-subtle px-4 py-12">
+      <div className="w-full max-w-md rounded-2xl border border-ui-border-base bg-ui-bg-base p-6 shadow-xl">
         <div className="flex items-center gap-3">
           <BrandMark className="size-10 shrink-0" />
           <div>
-            <h1 className="text-lg/6 font-semibold text-zinc-950 dark:text-white">
+            <h1 className="text-lg/6 font-semibold text-ui-fg-base">
               {needsOnboarding ? t('onboarding.title') : t('title')}
             </h1>
-            <p className="text-xs/5 text-zinc-500 dark:text-zinc-400">
+            <p className="text-xs/5 text-ui-fg-muted">
               {needsOnboarding
                 ? t('onboarding.signedInAs', { email: `\u2066${session?.user.email ?? ''}\u2069` })
                 : t('tagline')}
@@ -154,11 +154,11 @@ export function AuthGatePage({ session }: AuthGatePageProps) {
               {mode === 'sign-in' ? t('actions.signIn') : t('actions.createAccount')}
             </Button>
 
-            <div className="pt-2 text-center text-xs text-zinc-500 dark:text-zinc-400">
+            <div className="pt-2 text-center text-xs text-ui-fg-muted">
               <button
                 type="button"
                 onClick={() => setMode((prev) => (prev === 'sign-in' ? 'sign-up' : 'sign-in'))}
-                className="cursor-pointer font-medium text-zinc-900 underline underline-offset-4 dark:text-white"
+                className="cursor-pointer font-medium text-ui-fg-base underline underline-offset-4"
               >
                 {mode === 'sign-in' ? t('toggle.toSignUp') : t('toggle.toSignIn')}
               </button>

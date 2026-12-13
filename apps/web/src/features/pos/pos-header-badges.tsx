@@ -4,6 +4,8 @@ import { BranchPicker } from '../../app/branch-picker';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Select } from '../../components/ui/select';
+import type { PosEntryMode } from './pos-entry-mode';
+import { PosEntryModeSwitch } from './pos-entry-mode-switch';
 import { PosShortcutsPopover } from './pos-shortcuts-popover';
 
 export interface PosTaxSelectProps {
@@ -32,6 +34,8 @@ export function PosTaxSelect({ taxRatePct, onTaxRateChange }: PosTaxSelectProps)
 
 export interface PosPageHeaderProps {
   showShortcuts: boolean;
+  entryMode: PosEntryMode;
+  onEntryModeChange: (next: PosEntryMode) => void;
   taxRatePct: number;
   isOffline: boolean;
   cartCount: number;
@@ -47,6 +51,8 @@ export interface PosPageHeaderProps {
 
 export function PosPageHeader({
   showShortcuts,
+  entryMode,
+  onEntryModeChange,
   taxRatePct,
   isOffline,
   cartCount,
@@ -62,9 +68,9 @@ export function PosPageHeader({
   const { t } = useTranslation('pos');
 
   return (
-    <div className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-b border-zinc-950/5 pb-2.5 dark:border-white/10">
+    <div className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-b border-ui-border-base pb-2.5">
       <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-        <h1 className="text-base/6 font-semibold tracking-tight text-zinc-950 dark:text-white">
+        <h1 className="text-base/6 font-semibold tracking-tight text-ui-fg-base">
           {t('page.title')}
         </h1>
         <BranchPicker />
@@ -77,6 +83,7 @@ export function PosPageHeader({
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
+        {showShortcuts && <PosEntryModeSwitch value={entryMode} onChange={onEntryModeChange} />}
         <PosTaxSelect taxRatePct={taxRatePct} onTaxRateChange={onTaxRateChange} />
         {canReprint && (
           <Button size="sm" variant="outline" data-pos-reprint="true" onClick={onReprint}>

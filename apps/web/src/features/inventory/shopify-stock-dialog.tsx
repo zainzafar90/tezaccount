@@ -92,7 +92,7 @@ export function ShopifyStockDialog({ warehouses, onClose }: ShopifyStockDialogPr
           <Input type="file" accept=".csv,text/csv" label={t('shopify.file')} disabled={busy}
             className="min-w-0 text-sm file:me-3 file:cursor-pointer file:font-semibold file:text-emerald-700 dark:file:text-emerald-300"
             onChange={event => void readFile(event.currentTarget.files?.[0])} />
-          <p className="text-xs/5 text-zinc-600 dark:text-zinc-300">{t('shopify.format')}</p>
+          <p className="text-xs/5 text-ui-fg-subtle">{t('shopify.format')}</p>
           {error && <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">{t(error)}</p>}
           {snapshot?.basis === 'available' && <p className="text-sm text-amber-800 dark:text-amber-300">{t('shopify.availableWarning')}</p>}
           {snapshot && !locations.length && (
@@ -118,7 +118,7 @@ export function ShopifyStockDialog({ warehouses, onClose }: ShopifyStockDialogPr
         <div className="flex flex-wrap items-center gap-3">
           <Button variant="primary" disabled={!canCompare} onClick={compare}>{t('shopify.compare')}</Button>
           {busy && <p role="status" className="text-xs">{t('shopify.loading')}</p>}
-          {snapshot && rows && !busy && <p className="text-xs text-zinc-500">{t('shopify.excluded', { excluded, total: snapshot.total })}</p>}
+          {snapshot && rows && !busy && <p className="text-xs text-ui-fg-muted">{t('shopify.excluded', { excluded, total: snapshot.total })}</p>}
         </div>
         {submitted && query.isError && <QueryErrorState title={t('shopify.failed')} error={query.error} onRetry={compare} />}
         {snapshot && stock && results && <ShopifyStockResults availableOnly={snapshot.basis === 'available'} rows={results} capturedAt={stock.capturedAt} />}

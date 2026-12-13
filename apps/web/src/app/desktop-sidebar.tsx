@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
+import { Search, Settings } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { OrganizationSwitcher } from '../features/organizations/organization-switcher';
 import { Sidebar, SidebarBody, SidebarHeader, SidebarItem, SidebarSection } from '../components/ui/sidebar';
 import type { SmartModulesDto } from '../features/settings/smart-settings.api';
-import { useTranslation } from 'react-i18next';
 import { DesktopSidebarGroup } from './desktop-sidebar-group';
 import { DesktopSidebarFooter } from './desktop-sidebar-footer';
 import { railFade } from './sidebar-rail-fade';
@@ -20,6 +21,7 @@ export interface DesktopSidebarProps {
   atRiskLots: number;
   modules: SmartModulesDto;
   onSelectSection: (section: AppSection) => void;
+  onOpenCommandPalette: () => void;
   onOrgSwitched?: () => void;
   onSignOut?: () => void;
   isRail?: boolean;
@@ -44,6 +46,7 @@ export function DesktopSidebar({
   atRiskLots,
   modules,
   onSelectSection,
+  onOpenCommandPalette,
   onOrgSwitched,
   onSignOut,
   isRail = false,
@@ -63,6 +66,8 @@ export function DesktopSidebar({
   const highlightSection = resolveNavHighlightSection(activeSection);
   const visibleMenus = ERP_NAV_MENUS.filter((m) => !m.moduleKey || modules[m.moduleKey]);
   const fiscalKey = fiscalLabelKey(fiscalMode);
+  const searchLabel = t('topBar.search');
+  const settingsLabel = t('groups.settings');
 
   /* Rail has no room for sub-items */
   function toggleGroup(key: string) {
@@ -79,15 +84,18 @@ export function DesktopSidebar({
   return (
     <Sidebar>
       <SidebarHeader>
-        <OrganizationSwitcher
-          orgName={orgName}
-          subtitle={fiscalKey ? t(fiscalKey) : null}
-          iconOnly={isRail}
-          onSwitched={onOrgSwitched}
-        />
+        <OrganizationSwitcher orgName={orgName} subtitle={fiscalKey ? t(fiscalKey) : null} iconOnly={isRail} onSwitched={onOrgSwitched} />
       </SidebarHeader>
 
       <SidebarBody>
+        <SidebarSection>
+          <SidebarItem title={isRail ? searchLabel : undefined} onClick={onOpenCommandPalette}>
+            <Search className="size-4 shrink-0" />
+            <span className={railFade(isRail)}>{searchLabel}</span>
+            <kbd className={`ms-auto font-sans text-xs text-ui-fg-muted max-lg:hidden ${railFade(isRail)}`}>⌘K</kbd>
+          </SidebarItem>
+        </SidebarSection>
+
         <SidebarSection>
           {visibleMenus.map((menu) => {
             const Icon = menu.icon;
@@ -98,7 +106,8 @@ export function DesktopSidebar({
               return (
                 <div key={menu.key} onMouseEnter={() => prefetchSection(target)} onFocus={() => prefetchSection(target)}>
                   <SidebarItem
-                    isCurrent={highlightSection === target} title={isRail ? t(menu.labelKey) : undefined}
+                    isCurrent={highlightSection === target}
+                    title={isRail ? t(menu.labelKey) : undefined}
                     onClick={() => onSelectSection(target)}
                   >
                     <Icon className="size-4 shrink-0" />
@@ -125,11 +134,21 @@ export function DesktopSidebar({
             );
           })}
         </SidebarSection>
+
+        <div className="mt-auto" onMouseEnter={() => prefetchSection('settings')} onFocus={() => prefetchSection('settings')}>
+          <SidebarItem data-settings-entry="true" title={isRail ? settingsLabel : undefined} onClick={() => onSelectSection('settings')}>
+            <Settings className="size-4 shrink-0" />
+            <span className={railFade(isRail)}>{settingsLabel}</span>
+          </SidebarItem>
+        </div>
       </SidebarBody>
 
       <DesktopSidebarFooter
-        userEmail={userEmail} canSignOut={canSignOut} isRail={isRail}
-        onSignOut={onSignOut} onToggleRail={onToggleRail}
+        userEmail={userEmail}
+        canSignOut={canSignOut}
+        isRail={isRail}
+        onSignOut={onSignOut}
+        onToggleRail={onToggleRail}
       />
     </Sidebar>
   );

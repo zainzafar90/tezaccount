@@ -80,6 +80,7 @@ test.describe('Wave 4B: Dealer Price Tiers across Admin, Sales Invoice, and POS'
     await page.getByRole('button', { name: /Save Rates/i }).click();
     await expect(prodRow.getByRole('button', { name: new RegExp(`Remove custom rate for ${prodName}`, 'i') })).toBeVisible();
 
+    await page.evaluate(() => localStorage.setItem('tezaccount_pos_entry_mode', 'catalog'));
     await page.goto('/pos');
     await expect(page.getByPlaceholder(/Scan barcode or search stocked items/i)).toBeVisible();
     await page.getByPlaceholder(/Scan barcode or search stocked items/i).fill(prodCode);

@@ -55,7 +55,7 @@ export function InvoiceHeaderCard({
   ];
 
   return (
-    <div className="grid grid-cols-1 gap-4 rounded-xl border border-zinc-950/10 bg-white p-5 md:grid-cols-4 dark:border-white/10 dark:bg-zinc-900/60">
+    <div className="grid grid-cols-1 gap-4 rounded-lg bg-ui-bg-base shadow-elevation-card-rest p-5 md:grid-cols-4">
       <div className="md:col-span-2">
         <AsyncEntityCombobox<SearchPartyHit>
           label={t('common:fields.customer')}
@@ -72,7 +72,7 @@ export function InvoiceHeaderCard({
           <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
             {selectedCustomer.openBalance !== undefined && (
               <>
-                <span className="text-zinc-500">{t('header.balance')}</span>
+                <span className="text-ui-fg-muted">{t('header.balance')}</span>
                 <Money amount={selectedCustomer.openBalance} prefix={currencyPrefix} mode="party" />
               </>
             )}
@@ -92,7 +92,7 @@ export function InvoiceHeaderCard({
           type="button"
           onClick={onToggleMore}
           aria-expanded={moreOpen}
-          className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white"
+          className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-ui-fg-subtle hover:text-ui-fg-base"
         >
           {moreOpen ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4 rtl:rotate-180" />}
           {t('header.moreOptions')}
@@ -136,7 +136,7 @@ export function CreditLimitBanner({
   const { t } = useTranslation('sales');
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-800 dark:text-amber-300">
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-800 dark:text-amber-300">
       <div className="flex items-center gap-2">
         <AlertTriangle className="size-4 shrink-0" />
         <span>

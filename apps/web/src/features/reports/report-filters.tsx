@@ -141,7 +141,7 @@ export function ReportFilters({ fields, values, invalidRange, onChange }: Filter
 
         return enabled && (
           <div key={multiLabel} className="flex min-w-0 flex-col gap-1.5">
-            <span className="text-sm/6 font-medium text-zinc-950 sm:text-xs/5 dark:text-white">{multiLabel}</span>
+            <span className="text-sm/6 font-medium text-ui-fg-base sm:text-xs/5">{multiLabel}</span>
             <MultiSelect
               ariaLabel={multiLabel} value={(customer ? values.customerIds : values.supplierIds) ?? []}
               onChange={ids => onChange(customer ? { customerIds: ids } : { supplierIds: ids })}

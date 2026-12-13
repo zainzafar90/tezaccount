@@ -27,7 +27,7 @@ export function TradeRegisterFilters({ filters }: { filters: ReturnType<typeof u
     <div className="space-y-3">
       <div className="grid grid-cols-2 items-center gap-2 md:grid-cols-4 xl:grid-cols-6">
         <div className="relative col-span-2 min-w-0">
-          <Search className="pointer-events-none absolute start-3 top-2.5 size-4 text-zinc-400" />
+          <Search className="pointer-events-none absolute start-3 top-2.5 size-4 text-ui-fg-muted" />
           <Input value={filters.search} aria-label={search} placeholder={search} maxLength={120}
             hasLeadingIcon onChange={event => filters.setSearch(event.target.value)} />
         </div>

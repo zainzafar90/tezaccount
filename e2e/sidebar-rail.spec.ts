@@ -34,7 +34,7 @@ test.describe('Desktop sidebar icon rail', () => {
     await page.reload();
     await expect(rail).toHaveAttribute('data-sidebar-rail', 'collapsed');
     await page.getByRole('button', { name: 'Expand sidebar' }).click();
-    await expect.poll(async () => (await rail.boundingBox())?.width).toBe(256);
+    await expect.poll(async () => (await rail.boundingBox())?.width).toBe(220);
     await expect(page.getByRole('button', { name: 'Dark' })).toBeVisible();
     guard.assertClean();
   });

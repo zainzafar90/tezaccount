@@ -34,7 +34,7 @@ export function ReceiptRowsButton() {
 
   return (
     <>
-      <Button size="xs" onClick={() => setOpen(true)}>{t('rows.title')}</Button>
+      <Button size="sm" onClick={() => setOpen(true)}>{t('rows.title')}</Button>
       {open && <ReceiptRowsDialog onClose={() => setOpen(false)} />}
     </>
   );
@@ -100,7 +100,7 @@ function ReceiptRowsDialog({ onClose }: { onClose: () => void }) {
   if (post.data) {
     return (
       <SheetDialog isOpen title={t('rows.posted')} onClose={close}>
-        <ol className="divide-y divide-zinc-950/10 text-sm dark:divide-white/10">
+        <ol className="divide-y divide-ui-border-base text-sm">
           {post.data.receipts.map(row => (
             <li key={row.receiptId} className="flex flex-wrap justify-between gap-2 py-2">
               <span>{row.rowNo}. {rows[row.rowNo - 1]?.name}</span>
@@ -121,7 +121,7 @@ function ReceiptRowsDialog({ onClose }: { onClose: () => void }) {
           <Input label={t('common:fields.date')} type="date" value={paymentDate} max={todayPktIsoDate()} onChange={e => setPaymentDate(e.target.value)} />
         </div>
         {rows.map((row, i) => (
-          <div key={row.key} className="grid min-w-0 items-end gap-2 rounded-xl border border-zinc-950/10 p-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1.5fr_1fr_auto] dark:border-white/10">
+          <div key={row.key} className="grid min-w-0 items-end gap-2 rounded-lg border border-ui-border-base p-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1.5fr_1fr_auto]">
             <AsyncEntityCombobox<SearchPartyHit> label={t('common:fields.customer')} entityType="customers"
               value={row.customerId} placeholder={t('header.customerPlaceholder')} disabled={locked}
               mapOption={customer => ({ value: customer.id, label: customer.businessName, description: customer.accountNumber })}

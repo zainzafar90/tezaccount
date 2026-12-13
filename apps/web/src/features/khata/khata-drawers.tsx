@@ -63,7 +63,7 @@ export function KhataDrawers({
         onClose={onClose}
       >
         {isDetailLoading ? (
-          <p className="py-6 text-center text-sm text-zinc-500 dark:text-zinc-400">{t('drawer.loadingInvoices')}</p>
+          <p className="py-6 text-center text-sm text-ui-fg-muted">{t('drawer.loadingInvoices')}</p>
         ) : (
           <WarrantyClaimDrawer
             key={`claim-${customer.id}`}

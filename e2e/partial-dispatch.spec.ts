@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { assertE2eTenantInvariants, attachBrowserErrorGuards, enableModulesForE2e } from './e2e-helpers.js';
+import { clickRowAction, rowActionCount } from './row-action-helpers.js';
 
 for (const width of [375, 1440]) {
   const theme = width === 375 ? 'dark' : 'light';
@@ -39,14 +40,14 @@ for (const width of [375, 1440]) {
         customerId: customer.id, docType: 'SO', docDate: today, reference, lines: [{ productId: product.id, qty: 6 }],
       });
       await page.goto('/sales/orders?q=' + reference);
-      const dispatch = page.getByRole('button', { name: 'Dispatch', exact: true });
+      const dispatch = { click: () => clickRowAction(page, 'Dispatch'), press: () => clickRowAction(page, 'Dispatch', undefined, 'press') };
       const issue = page.getByRole('dialog', { name: 'Issue Goods Dispatch Note' });
       const qty = issue.getByLabel(/Dispatch quantity for line 1/);
       const confirm = issue.getByRole('button', { name: 'Confirm dispatch' });
-      const invoice = page.getByRole('button', { name: 'Invoice dispatched items', exact: true });
+      const invoice = { click: () => clickRowAction(page, 'Invoice dispatched items') };
       const review = page.getByRole('dialog', { name: 'Invoice dispatched items' });
 
-      await dispatch.press('Enter');
+      await dispatch.press();
       await expect(qty).toHaveValue('6');
 
       for (const value of ['', '0', '7', '0.00001', '4'.repeat(320)]) {
@@ -100,12 +101,12 @@ for (const width of [375, 1440]) {
       await expect(qty).toHaveValue('3');
       await confirm.click();
       await expect(page.getByText('Ordered 6 · Dispatched 6 · Invoiced 2')).toBeVisible();
-      await expect(dispatch).toHaveCount(0);
+      await expect.poll(() => rowActionCount(page, 'Dispatch')).toBe(0);
       await invoice.click();
       await review.getByRole('button', { name: 'Invoice all open notes' }).press('Enter');
       await expect(page.getByText('Ordered 6 · Dispatched 6 · Invoiced 6')).toBeVisible();
-      await expect(invoice).toHaveCount(0);
-      await expect(page.getByRole('button', { name: 'Void dispatch' })).toHaveCount(0);
+      await expect.poll(() => rowActionCount(page, 'Invoice dispatched items')).toBe(0);
+      await expect.poll(() => rowActionCount(page, 'Void dispatch')).toBe(0);
       expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true);
       await assertE2eTenantInvariants(request, 'partial dispatch ' + width);
       errors.assertClean();

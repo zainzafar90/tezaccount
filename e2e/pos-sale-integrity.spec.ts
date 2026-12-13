@@ -24,6 +24,11 @@ function countCheckouts(page: Page): { readonly count: number } {
 }
 
 test.describe('POS sale integrity', () => {
+  /* These flows drive the product grid */
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('tezaccount_pos_entry_mode', 'catalog'));
+  });
+
   test.beforeAll(async ({ request }) => {
     await enableModulesForE2e(request);
     const res = await request.post('/api/masters/categories', { data: { name: 'Chargers' } });

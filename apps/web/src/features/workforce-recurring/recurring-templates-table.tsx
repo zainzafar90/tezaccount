@@ -1,12 +1,19 @@
+import { useState } from 'react';
 import { Pause, Play } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { ParseKeys } from 'i18next';
-import { Badge } from '../../components/ui/badge';
-import { Button } from '../../components/ui/button';
+import { PaginationBar } from '../../components/ui/pagination-bar';
+import { RowActionMenu } from '../../components/ui/row-action-menu';
+import { StatusBadge } from '../../components/ui/status-badge';
+import {
+  Table, TableActionsCell, TableActionsHeaderCell, TableBody, TableCell, TableEmptyRow, TableHead, TableHeaderCell, TableRow,
+} from '../../components/ui/table';
 import { TableContainer } from '../../components/ui/table-container';
 import type { RecurringOverviewDto } from './workforce-recurring.api';
 
 type WorkforceKey = ParseKeys<'workforce'>;
+
+const PAGE_SIZE = 25;
 
 export const TPL_TYPE_KEYS: Record<string, WorkforceKey> = {
   EP: 'templateTypesShort.EP',
@@ -33,6 +40,10 @@ export interface RecurringTemplatesTableProps {
 
 export function RecurringTemplatesTable({ templates, today, runPending, togglePending, onRun, onToggle }: RecurringTemplatesTableProps) {
   const { t } = useTranslation(['workforce', 'common']);
+  const [page, setPage] = useState(0);
+  const pageCount = Math.max(1, Math.ceil(templates.length / PAGE_SIZE));
+  const safePage = Math.min(page, pageCount - 1);
+  const pageRows = templates.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE);
 
   function templateTypeLabel(type: string): string {
     const key = TPL_TYPE_KEYS[type];
@@ -46,57 +57,53 @@ export function RecurringTemplatesTable({ templates, today, runPending, togglePe
     return key ? t(key) : pattern;
   }
 
-  function statusLabel(status: string): string {
-    if (status === 'active') {
-      return t('common:status.active');
-    }
-
-    return status === 'paused' ? t('status.paused') : status;
-  }
-
   return (
-    <TableContainer>
-      <table className="min-w-full divide-y divide-zinc-950/10 text-xs dark:divide-white/10">
-        <thead className="bg-zinc-50 uppercase text-zinc-500 dark:bg-white/5">
-          <tr>
-            <th className="px-4 py-2.5 text-start">{t('recurringTable.schedule')}</th>
-            <th className="px-4 py-2.5 text-start">{t('recurringTable.nextRun')}</th>
-            <th className="px-4 py-2.5 text-start">{t('common:fields.status')}</th>
-            <th className="px-4 py-2.5 text-end">{t('common:fields.actions')}</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
-          {templates.length === 0 ? (
-            <tr><td colSpan={4} className="px-4 py-6 text-center text-zinc-500">{t('recurringTable.empty')}</td></tr>
-          ) : (
-            templates.map((tpl) => (
-              <tr key={tpl.id}>
-                <td className="px-4 py-2.5">
-                  <p className="font-semibold text-zinc-900 dark:text-white">{tpl.name}</p>
-                  <p className="text-[11px] text-zinc-500">{templateTypeLabel(tpl.templateType)} · {patternLabel(tpl.pattern)}</p>
-                </td>
-                <td className="px-4 py-2.5 font-mono-num">{tpl.nextRunDate ?? '—'}</td>
-                <td className="px-4 py-2.5"><Badge color={tpl.status === 'active' ? 'emerald' : 'zinc'}>{statusLabel(tpl.status)}</Badge></td>
-                <td className="px-4 py-2.5 text-end">
-                  <div className="inline-flex items-center gap-1">
-                    {onRun && tpl.status === 'active' && tpl.nextRunDate && tpl.nextRunDate <= today && (
-                      <Button size="xs" variant="outline" disabled={runPending} onClick={() => onRun(tpl.id)}>
-                        <Play className="size-3" /> {t('recurringTable.run')}
-                      </Button>
-                    )}
-                    {onToggle && (tpl.status === 'active' || tpl.status === 'paused') && (
-                      <Button size="xs" variant="ghost" disabled={togglePending} onClick={() => onToggle(tpl.id, tpl.status)}>
-                        {tpl.status === 'active' ? <Pause className="size-3" /> : <Play className="size-3" />}
-                        <span>{tpl.status === 'active' ? t('recurringTable.pause') : t('recurringTable.resume')}</span>
-                      </Button>
-                    )}
-                  </div>
-                </td>
-              </tr>
-            ))
-          )}
-        </tbody>
-      </table>
-    </TableContainer>
+    <>
+      <TableContainer flush>
+        <Table>
+          <TableHead>
+            <tr>
+              <TableHeaderCell className="min-w-56">{t('recurringTable.schedule')}</TableHeaderCell>
+              <TableHeaderCell className="w-36">{t('recurringTable.nextRun')}</TableHeaderCell>
+              <TableHeaderCell className="w-32">{t('common:fields.status')}</TableHeaderCell>
+              <TableActionsHeaderCell />
+            </tr>
+          </TableHead>
+          <TableBody>
+            {pageRows.length === 0 && <TableEmptyRow colSpan={4}>{t('recurringTable.empty')}</TableEmptyRow>}
+            {pageRows.map((tpl) => {
+              const due = Boolean(onRun && tpl.status === 'active' && tpl.nextRunDate && tpl.nextRunDate <= today);
+              const toggleable = Boolean(onToggle && (tpl.status === 'active' || tpl.status === 'paused'));
+              const active = tpl.status === 'active';
+
+              return (
+                <TableRow key={tpl.id}>
+                  <TableCell className="max-w-80">
+                    <p className="truncate font-medium text-ui-fg-base" title={tpl.name}>{tpl.name}</p>
+                    <p className="truncate text-xs text-ui-fg-muted">{templateTypeLabel(tpl.templateType)} · {patternLabel(tpl.pattern)}</p>
+                  </TableCell>
+                  <TableCell className="font-mono-num">{tpl.nextRunDate ?? '—'}</TableCell>
+                  <TableCell><StatusBadge status={tpl.status} /></TableCell>
+                  <TableActionsCell>
+                    <RowActionMenu
+                      groups={[
+                        [due && { label: t('recurringTable.run'), icon: <Play />, disabled: runPending, onClick: () => onRun?.(tpl.id) }],
+                        [toggleable && {
+                          label: active ? t('recurringTable.pause') : t('recurringTable.resume'),
+                          icon: active ? <Pause /> : <Play />,
+                          disabled: togglePending,
+                          onClick: () => onToggle?.(tpl.id, tpl.status),
+                        }],
+                      ]}
+                    />
+                  </TableActionsCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+      </TableContainer>
+      <PaginationBar flush page={safePage} pageSize={PAGE_SIZE} total={templates.length} onPageChange={setPage} />
+    </>
   );
 }

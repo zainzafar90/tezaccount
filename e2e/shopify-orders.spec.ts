@@ -101,7 +101,7 @@ for (const width of [1440, 375]) {
     expect(new Set(calls)).toEqual(new Set(['GET /api/platform/shopify-orders']));
     await dialog.getByRole('link', { name: 'SO-WEB-1839' }).click();
     await expect(page).toHaveURL(/sales\/orders\?q=SO-WEB-1839/);
-    await expect(page.getByText(/^SO-WEB-1839 ·/)).toBeVisible();
+    await expect(page.getByRole('row').filter({ hasText: 'SO-WEB-1839' })).toHaveCount(1);
     guard.assertClean();
   });
 }

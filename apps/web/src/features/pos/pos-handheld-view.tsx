@@ -103,7 +103,7 @@ export function PosHandheldView(props: PosHandheldViewProps) {
 
   return (
     <div data-pos-handheld="true" className="flex flex-col gap-3">
-      <div className="sticky top-[57px] z-20 -mx-4 bg-white/95 px-4 py-2 backdrop-blur sm:-mx-6 sm:px-6 dark:bg-zinc-900/95">
+      <div className="sticky top-[53px] z-20 -mx-3 bg-ui-bg-subtle/95 px-3 py-2 backdrop-blur">
         <div className="relative">
           <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-zinc-400" />
           <input
@@ -116,7 +116,7 @@ export function PosHandheldView(props: PosHandheldViewProps) {
             value={search}
             onKeyDown={handleKeyDown}
             onChange={(e) => setSearch(e.target.value)}
-            className="h-11 w-full rounded-xl border border-zinc-950/15 bg-white ps-9 pe-10 text-base text-zinc-950 outline-none placeholder:text-zinc-400 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/25 dark:border-white/15 dark:bg-zinc-900 dark:text-white [&::-webkit-search-cancel-button]:hidden"
+            className="h-11 w-full rounded-lg border border-ui-border-strong bg-ui-bg-base ps-9 pe-10 text-base text-ui-fg-base outline-none placeholder:text-zinc-400 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/25 [&::-webkit-search-cancel-button]:hidden"
           />
           {search && (
             <button
@@ -126,7 +126,7 @@ export function PosHandheldView(props: PosHandheldViewProps) {
                 setSearch('');
                 searchInputRef.current?.focus();
               }}
-              className="absolute end-1 top-1/2 flex size-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-zinc-500"
+              className="absolute end-1 top-1/2 flex size-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-ui-fg-muted"
             >
               <X className="size-4" />
             </button>

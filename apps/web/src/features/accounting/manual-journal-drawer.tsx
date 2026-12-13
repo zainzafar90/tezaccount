@@ -147,7 +147,7 @@ export function ManualJournalDrawer({ isOpen, register, onClose }: ManualJournal
           ))}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-950/10 bg-zinc-50 px-3.5 py-2.5 text-xs dark:border-white/10 dark:bg-white/5">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-ui-border-base bg-ui-bg-subtle px-3.5 py-2.5 text-xs">
           <Button type="button" size="xs" variant="outline" onClick={addLine}>
             <Plus className="size-3.5" /> {t('manual.addLine')}
           </Button>

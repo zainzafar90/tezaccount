@@ -43,7 +43,7 @@ export function NewSupplierBillHeaderFields(props: NewSupplierBillHeaderFieldsPr
   const { t } = useTranslation(['purchases', 'common']);
 
   return (
-    <div className="grid grid-cols-1 gap-4 rounded-xl border border-zinc-950/10 bg-white p-5 md:grid-cols-3 dark:border-white/10 dark:bg-zinc-900/60">
+    <div className="grid grid-cols-1 gap-4 rounded-lg bg-ui-bg-base shadow-elevation-card-rest p-5 md:grid-cols-3">
       <Combobox
         label={t('common:fields.supplier')}
         value={props.supplierId}
@@ -80,7 +80,7 @@ export function NewSupplierBillHeaderFields(props: NewSupplierBillHeaderFieldsPr
           type="button"
           onClick={props.onToggleMore}
           aria-expanded={props.moreOpen}
-          className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white"
+          className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-ui-fg-subtle hover:text-ui-fg-base"
         >
           {props.moreOpen ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4 rtl:rotate-180" />}
           {t('newBill.moreOptions')}

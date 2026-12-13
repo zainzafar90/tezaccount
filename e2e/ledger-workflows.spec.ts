@@ -113,10 +113,7 @@ test.describe('Customer & Supplier Ledger naming, current-month default, and pay
     await page.goto(`/khata?party=${encodeURIComponent(customerId)}`);
     await expect(page.getByRole('heading', { name: 'Customer Ledger', exact: true })).toBeVisible();
 
-    const historyCard = page
-      .locator('section > div')
-      .filter({ has: page.getByRole('heading', { name: /^Account history/ }) })
-      .first();
+    const historyCard = page.getByRole('region', { name: 'Account history', exact: true });
 
     const currDateDisplay = pktDisplayDate(thisMonth, '03');
     const prevDateDisplay = pktDisplayDate(prevMonth, '15');
@@ -188,7 +185,8 @@ test.describe('Customer & Supplier Ledger naming, current-month default, and pay
     await page.goto('/purchases/suppliers');
     await expect(page.getByRole('heading', { name: 'Supplier Ledger', exact: true })).toBeVisible();
     await page.getByPlaceholder(/Search supplier/i).fill(supplierName);
-    await page.getByRole('button', { name: 'Statement' }).first().click();
+    await page.getByRole('row').filter({ hasText: supplierName }).getByRole('button', { name: 'Actions' }).first().click();
+    await page.getByRole('menuitem', { name: 'Statement' }).click();
     const supDialog = page.getByRole('dialog');
 
     await expect(supDialog.getByText('Balance Brought Forward')).toBeVisible();

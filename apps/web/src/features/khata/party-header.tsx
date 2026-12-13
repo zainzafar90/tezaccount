@@ -6,6 +6,7 @@ import { formatDisplayCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import { ActionMenu } from '../../components/ui/action-menu';
 import { Button } from '../../components/ui/button';
+import { Container, ContainerSection } from '../../components/ui/container';
 import { canRemind } from './khata-reminder';
 import type { CustomerKhataView } from './khata.types';
 import { ReminderSheet } from './reminder-sheet';
@@ -34,54 +35,52 @@ export function PartyHeader({
   const [isReminderOpen, setIsReminderOpen] = useState(false);
 
   return (
-    <div className="rounded-xl border border-zinc-950/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900/60">
-      <div className="mb-3 flex items-center justify-between lg:hidden">
+    <Container>
+      <ContainerSection className="space-y-3">
         <button
           type="button"
           onClick={onBackMobile}
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-zinc-600 dark:text-zinc-300"
+          className="inline-flex items-center gap-1.5 rounded-md text-sm font-medium text-ui-fg-subtle outline-none hover:text-ui-fg-base focus-visible:shadow-borders-focus lg:hidden"
         >
           <ArrowLeft className="size-4 rtl:rotate-180" />
           {t('backToParties')}
         </button>
-      </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-baseline gap-2">
-            <h2 className="text-lg font-semibold text-zinc-950 dark:text-white">
-              {customer.businessName}
-            </h2>
-            <span className="font-mono-num text-xs text-zinc-500">{customer.accountNumber}</span>
+        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-baseline gap-x-2">
+              <h2 className="text-lg/7 font-medium text-ui-fg-base">{customer.businessName}</h2>
+              <span className="font-mono-num text-sm text-ui-fg-muted">{customer.accountNumber}</span>
+            </div>
+            <p className="mt-0.5 text-sm text-ui-fg-subtle">
+              {t('header.billedPaid', {
+                phone: customer.phone,
+                billed: formatDisplayCurrency(customer.totalBilled, currencyPrefix),
+                paid: formatDisplayCurrency(customer.totalCollected, currencyPrefix),
+              })}
+            </p>
           </div>
-          <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
-            {t('header.billedPaid', {
-              phone: customer.phone,
-              billed: formatDisplayCurrency(customer.totalBilled, currencyPrefix),
-              paid: formatDisplayCurrency(customer.totalCollected, currencyPrefix),
-            })}
-          </p>
-        </div>
 
-        <div className="text-end">
-          <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">{t('openLedgerBalance')}</p>
-          <p className="font-mono-num text-xl font-semibold text-emerald-600 dark:text-emerald-400">
-            {formatDisplayCurrency(customer.openReceivable, currencyPrefix)}
-          </p>
+          <div className="sm:text-end">
+            <p className="text-sm text-ui-fg-subtle">{t('openLedgerBalance')}</p>
+            <p className="font-mono-num text-xl/7 font-medium text-emerald-700 dark:text-emerald-400">
+              {formatDisplayCurrency(customer.openReceivable, currencyPrefix)}
+            </p>
+          </div>
         </div>
-      </div>
+      </ContainerSection>
 
-      <div className="mt-3.5 flex flex-wrap items-center gap-2 border-t border-zinc-950/5 pt-3.5 dark:border-white/5">
-        <Button size="sm" variant="primary" disabled={review} onClick={() => onOpenDrawer('tranche')} className="hidden lg:inline-flex">
+      <ContainerSection className="flex flex-wrap items-center gap-2 py-3">
+        <Button size="sm" variant="primary" disabled={review} onClick={() => onOpenDrawer('tranche')} className="max-lg:hidden">
           <ArrowDownLeft className="size-3.5" />
           {t('gotPayment')}
         </Button>
-        <Button size="sm" variant="dark" disabled={review} onClick={() => onOpenDrawer('sale')} className="hidden lg:inline-flex">
+        <Button size="sm" variant="dark" disabled={review} onClick={() => onOpenDrawer('sale')} className="max-lg:hidden">
           <Plus className="size-3.5" />
           {t('newBill')}
         </Button>
         <Button size="sm" variant="outline" disabled={!canDeliver || !canRemind(customer.openReceivable)} onClick={() => setIsReminderOpen(true)}>
-          <MessageCircle className="size-3.5 text-emerald-500" />
+          <MessageCircle className="size-3.5 text-emerald-600 dark:text-emerald-400" />
           {t('whatsAppReminder')}
         </Button>
         <Button size="sm" variant="outline" onClick={onOpenStatement}>
@@ -89,23 +88,25 @@ export function PartyHeader({
           {t('monthlyLedger')}
         </Button>
 
-        {!review && <div className="ms-auto">
-          <ActionMenu
-            label={t('header.more')}
-            items={[
-              { label: t('logClaim'), icon: <ShieldAlert className="size-3.5 text-rose-500" />, onClick: () => onOpenDrawer('claim') },
-              ...canDeliver ? [{
-                label: t('liveStatementLink'), icon: <ExternalLink className="size-3.5 text-zinc-400" />, onClick: () => onOpenDrawer('share'),
-              }] : [],
-            ]}
-          />
-        </div>}
-      </div>
+        {!review && (
+          <div className="sm:ms-auto">
+            <ActionMenu
+              label={t('header.more')}
+              items={[
+                { label: t('logClaim'), icon: <ShieldAlert className="size-3.5 text-ui-fg-error" />, onClick: () => onOpenDrawer('claim') },
+                ...canDeliver ? [{
+                  label: t('liveStatementLink'), icon: <ExternalLink className="size-3.5 text-ui-fg-muted" />, onClick: () => onOpenDrawer('share'),
+                }] : [],
+              ]}
+            />
+          </div>
+        )}
+      </ContainerSection>
       <ReminderSheet
         open={canDeliver && isReminderOpen}
         input={{ name: customer.businessName, org: orgName, netBalance: customer.openReceivable, phone: customer.phone }}
         onClose={() => setIsReminderOpen(false)}
       />
-    </div>
+    </Container>
   );
 }

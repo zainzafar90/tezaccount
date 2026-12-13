@@ -5,7 +5,7 @@ import { useUrlPagedList } from '../../app/use-url-paged-list';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { PageSkeleton } from '../../components/ui/page-skeleton';
-import { SectionHeader } from '../../components/ui/section-header';
+import { Container, ContainerHeader } from '../../components/ui/container';
 import { LotWarrantyTable } from './lot-warranty-table';
 import { QuarantineStockTable } from './quarantine-stock-table';
 import { useSettleQuarantineLot, useSettleSupplierRma, useShelfWarranty } from './shelf-warranty.queries';
@@ -25,7 +25,7 @@ export function ShelfWarrantyPage({ today }: ShelfWarrantyPageProps) {
 
   if (shelfQuery.isError && !shelfQuery.data) {
     return (
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-700 dark:text-rose-300">
+      <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-ui-tag-red-border bg-ui-tag-red-bg p-4 text-sm text-ui-tag-red-text">
         <span>{t('page.loadFailed', { message: apiErrorMessage(shelfQuery.error) })}</span>
         <Button size="xs" variant="outline" onClick={() => void shelfQuery.refetch()}>
           {t('common:actions.retry')}
@@ -45,29 +45,31 @@ export function ShelfWarrantyPage({ today }: ShelfWarrantyPageProps) {
   const quarantineQty = quarantineLots.reduce((sum, lot) => sum + lot.qtyRemaining, 0);
 
   return (
-    <div className="space-y-6">
-      <SectionHeader
-        title={t('page.title')}
-        subtitle={t('page.subtitle')}
-        actions={
-          <>
-            <Badge color="rose">
-              <AlertTriangle className="size-3.5" />
-              {t('page.badges.expired', { count: expiredCount })}
-            </Badge>
-            <Badge color="amber">
-              <Clock className="size-3.5" />
-              {t('page.badges.critical', { count: criticalCount })}
-            </Badge>
-            <Badge color="zinc">
-              <PackageX className="size-3.5" />
-              {t('page.badges.quarantine', { count: quarantineQty })}
-            </Badge>
-          </>
-        }
-      />
-
-      <LotWarrantyTable lots={sellableLots} />
+    <div className="space-y-3">
+      <Container>
+        <ContainerHeader
+          level="h1"
+          title={t('page.title')}
+          subtitle={t('page.subtitle')}
+          actions={(
+            <>
+              <Badge color="rose">
+                <AlertTriangle className="size-3.5" />
+                {t('page.badges.expired', { count: expiredCount })}
+              </Badge>
+              <Badge color="amber">
+                <Clock className="size-3.5" />
+                {t('page.badges.critical', { count: criticalCount })}
+              </Badge>
+              <Badge color="zinc">
+                <PackageX className="size-3.5" />
+                {t('page.badges.quarantine', { count: quarantineQty })}
+              </Badge>
+            </>
+          )}
+        />
+        <LotWarrantyTable lots={sellableLots} />
+      </Container>
 
       <QuarantineStockTable
         lots={quarantineLots}

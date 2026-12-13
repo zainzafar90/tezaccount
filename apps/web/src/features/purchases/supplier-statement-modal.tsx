@@ -8,7 +8,7 @@ import { currentMonthPeriod, isoYearMonth, monthDateRange } from '../../app/form
 import { requestJson } from '../../app/http-client';
 import { useLocale } from '../../app/locale-context';
 import { buildWhatsAppShareUrl } from '../../app/whatsapp-share';
-import { Button } from '../../components/ui/button';
+import { Button, buttonClasses } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { PdfDocumentViewer } from '../../components/ui/pdf-document-viewer';
 import { QueryErrorState } from '../../components/ui/query-error-state';
@@ -105,9 +105,15 @@ function SupplierStatementContent({ supplierId, onClose }: { supplierId: string;
       <div className="flex min-h-0 flex-1 flex-col gap-4">
         <div className="flex shrink-0 flex-wrap items-end justify-between gap-3">
           <div className="flex flex-wrap items-end gap-2">
-            <Input type="month" label={t('sales:statement.monthLabel')} value={monthValue} onChange={(e) => applyMonth(e.target.value)} className="w-40" />
-            <Input type="date" label={t('common:fields.from')} value={fromDate} onChange={(e) => setBound(setFromDate, e.target.value)} className="w-36" />
-            <Input type="date" label={t('common:fields.to')} value={toDate} onChange={(e) => setBound(setToDate, e.target.value)} className="w-36" />
+            <div className="w-full sm:w-40">
+              <Input type="month" label={t('sales:statement.monthLabel')} value={monthValue} onChange={(e) => applyMonth(e.target.value)} className="w-full" />
+            </div>
+            <div className="w-[calc(50%-0.25rem)] sm:w-36">
+              <Input type="date" label={t('common:fields.from')} value={fromDate} onChange={(e) => setBound(setFromDate, e.target.value)} className="w-full" />
+            </div>
+            <div className="w-[calc(50%-0.25rem)] sm:w-36">
+              <Input type="date" label={t('common:fields.to')} value={toDate} onChange={(e) => setBound(setToDate, e.target.value)} className="w-full" />
+            </div>
             <div className="flex flex-wrap items-center gap-1.5 pb-0.5">
               <Button size="xs" variant={monthValue === thisMonth ? 'dark' : 'outline'} onClick={() => applyMonth(thisMonth)}>{t('sales:statement.thisMonth')}</Button>
               <Button size="xs" variant={monthValue === lastMonth ? 'dark' : 'outline'} onClick={() => applyMonth(lastMonth)}>{t('sales:statement.lastMonth')}</Button>
@@ -122,8 +128,8 @@ function SupplierStatementContent({ supplierId, onClose }: { supplierId: string;
               <FileText className="size-3.5" /> {t('actions.officialPdf')}
             </Button>
             {waUrl && (
-              <a href={waUrl} target="_blank" rel="noreferrer">
-                <Button size="xs" variant="outline"><MessageCircle className="size-3.5 text-emerald-600" /> {t('actions.whatsapp')}</Button>
+              <a href={waUrl} target="_blank" rel="noreferrer" className={buttonClasses('outline', 'xs')}>
+                <MessageCircle className="size-3.5 text-emerald-600 dark:text-emerald-400" /> {t('actions.whatsapp')}
               </a>
             )}
           </div>
@@ -134,12 +140,12 @@ function SupplierStatementContent({ supplierId, onClose }: { supplierId: string;
         )}
 
         {!toDate && data?.openByCurrency && data.openByCurrency.some((b) => b.currencyCode !== 'PKR') && (
-          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-sky-500/20 bg-sky-500/5 px-3.5 py-2 text-xs">
-            <span className="font-semibold text-zinc-700 dark:text-zinc-200">{t('statement.currentOpenByCurrency')}</span>
+          <div className="flex flex-wrap items-center gap-2 rounded-lg bg-ui-bg-subtle px-3.5 py-2 text-sm shadow-borders-base">
+            <span className="font-medium text-ui-fg-subtle">{t('statement.currentOpenByCurrency')}</span>
             {data.openByCurrency.map((b) => (
-              <span key={b.currencyCode} className="inline-flex items-center gap-1 rounded-md bg-white px-2 py-0.5 font-mono-num text-[11px] font-semibold text-zinc-900 shadow-xs dark:bg-zinc-900 dark:text-zinc-100">
+              <span key={b.currencyCode} className="inline-flex items-center gap-1 rounded-md bg-ui-bg-base px-2 py-0.5 font-mono-num text-xs font-medium text-ui-fg-base shadow-borders-base">
                 <span>{formatDisplayCurrency(b.remainingTxn, b.currencyCode)}</span>
-                {b.currencyCode !== 'PKR' && <span className="font-normal text-zinc-400">({formatDisplayCurrency(b.remainingBase, currencyPrefix)})</span>}
+                {b.currencyCode !== 'PKR' && <span className="font-normal text-ui-fg-muted">({formatDisplayCurrency(b.remainingBase, currencyPrefix)})</span>}
               </span>
             ))}
           </div>

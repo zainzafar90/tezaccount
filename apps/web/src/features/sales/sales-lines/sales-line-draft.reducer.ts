@@ -24,6 +24,10 @@ export function createEmptySalesLine(seed?: string): SalesDraftLine {
   };
 }
 
+export function isSalesLineComplete(line: Pick<SalesDraftLine, 'productId' | 'qty'>): boolean {
+  return Boolean(line.productId) && Number(line.qty) > 0;
+}
+
 export function computeSalesDraftTotals(
   lines: readonly SalesDraftLine[],
   selectedProducts: ReadonlyMap<string, Pick<SearchProductHit, 'salePrice'>>,

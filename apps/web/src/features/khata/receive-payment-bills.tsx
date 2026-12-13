@@ -4,6 +4,7 @@ import { formatDisplayCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import { Button } from '../../components/ui/button';
 import { DateText } from '../../components/ui/date-text';
+import { FIELD_CLASSES } from '../../components/ui/field-styles';
 import type { InvoiceView } from './khata.types';
 import { sumOpenMinor } from './receive-payment-plan';
 
@@ -23,12 +24,12 @@ export function ReceivePaymentBills({ invoices, picks, onChange }: ReceivePaymen
 
   return (
     <div className="space-y-1.5">
-      <p className="text-xs font-medium text-zinc-700 dark:text-zinc-300">{t('receive.pickBills')}</p>
-      <ul className="divide-y divide-zinc-950/5 rounded-lg border border-zinc-950/10 dark:divide-white/5 dark:border-white/10">
+      <p className="text-sm font-medium text-ui-fg-base">{t('receive.pickBills')}</p>
+      <ul className="divide-y divide-ui-border-base rounded-lg bg-ui-bg-base shadow-borders-base">
         {invoices.map((inv) => (
-          <li key={inv.id} className="flex flex-wrap items-center gap-2 px-3 py-2 text-xs">
-            <span className="font-mono-num font-semibold">{inv.invoiceNumber}</span>
-            <DateText value={inv.invoiceDate} />
+          <li key={inv.id} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
+            <span className="font-mono-num font-medium text-ui-fg-base">{inv.invoiceNumber}</span>
+            <DateText value={inv.invoiceDate} className="text-ui-fg-muted" />
             <span className="font-mono-num ms-auto">{formatDisplayCurrency(inv.balanceDue, currencyPrefix)}</span>
             <input
               inputMode="decimal"
@@ -36,7 +37,7 @@ export function ReceivePaymentBills({ invoices, picks, onChange }: ReceivePaymen
               value={picks[inv.id] ?? ''}
               placeholder="0.00"
               onChange={(e) => onChange(inv.id, e.target.value)}
-              className="font-mono-num w-28 rounded-md border border-zinc-950/15 bg-white px-2 py-1 text-end dark:border-white/15 dark:bg-zinc-900"
+              className={`font-mono-num h-7 w-28 px-2 text-end placeholder:text-ui-fg-muted ${FIELD_CLASSES}`}
             />
             <Button type="button" size="xs" variant="outline" onClick={() => onChange(inv.id, minorToDecimalString(sumOpenMinor([inv])))}>
               {t('receive.billFull')}

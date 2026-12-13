@@ -1,59 +1,56 @@
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { Badge } from '../../components/ui/badge';
+import { Container, ContainerHeader } from '../../components/ui/container';
+import { Table, TableBody, TableCell, TableEmptyRow, TableHead, TableHeaderCell, TableRow } from '../../components/ui/table';
 import { TableContainer } from '../../components/ui/table-container';
 import { StockAdjustmentsTable } from './stock-adjustments-table';
 import type { WarehousesOverviewDto } from './warehouses.api';
 
 export interface InventoryExtrasPanelsProps {
+  header: ReactNode;
   productUoms: WarehousesOverviewDto['productUoms'];
   currencyPrefix: string;
 }
 
-export function InventoryExtrasPanels({ productUoms, currencyPrefix }: InventoryExtrasPanelsProps) {
+export function InventoryExtrasPanels({ header, productUoms, currencyPrefix }: InventoryExtrasPanelsProps) {
   const { t } = useTranslation(['inventory', 'common']);
 
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-      <StockAdjustmentsTable currencyPrefix={currencyPrefix} />
+    <>
+      <StockAdjustmentsTable header={header} currencyPrefix={currencyPrefix} />
 
-      <div className="space-y-2">
-        <h3 className="text-sm font-semibold text-zinc-950 dark:text-white">
-          {t('adjustments.packSizes', { count: productUoms.length })}
-        </h3>
-        <TableContainer>
-          <table className="min-w-full divide-y divide-zinc-950/10 text-xs dark:divide-white/10">
-            <thead className="bg-zinc-50 uppercase text-zinc-500 dark:bg-white/5 dark:text-zinc-400">
+      <Container>
+        <ContainerHeader title={t('adjustments.packSizes', { count: productUoms.length })} />
+        <TableContainer flush>
+          <Table>
+            <TableHead>
               <tr>
-                <th className="px-3 py-2 text-start">{t('adjustments.packColumns.product')}</th>
-                <th className="px-3 py-2 text-start">{t('adjustments.packColumns.packUnit')}</th>
-                <th className="px-3 py-2 text-end">{t('adjustments.packColumns.unitsPerPack')}</th>
-                <th className="px-3 py-2 text-end">{t('adjustments.packColumns.packPrice')}</th>
+                <TableHeaderCell className="min-w-56">{t('adjustments.packColumns.product')}</TableHeaderCell>
+                <TableHeaderCell className="w-32">{t('adjustments.packColumns.packUnit')}</TableHeaderCell>
+                <TableHeaderCell align="end" className="w-32">{t('adjustments.packColumns.unitsPerPack')}</TableHeaderCell>
+                <TableHeaderCell align="end" className="w-36">{t('adjustments.packColumns.packPrice')}</TableHeaderCell>
               </tr>
-            </thead>
-            <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
-              {productUoms.length === 0 ? (
-                <tr>
-                  <td colSpan={4} className="px-3 py-5 text-center text-zinc-500">
-                    {t('adjustments.packEmpty')}
-                  </td>
-                </tr>
-              ) : (
-                productUoms.map((pu) => (
-                  <tr key={pu.id}>
-                    <td className="px-3 py-2 font-medium text-zinc-900 dark:text-white">{pu.productName}</td>
-                    <td className="px-3 py-2"><Badge color="zinc">{pu.uomCode}</Badge></td>
-                    <td className="px-3 py-2 text-end font-mono-num">{pu.conversionFactor}</td>
-                    <td className="px-3 py-2 text-end font-mono-num">
-                      {pu.salePrice !== null ? formatDisplayCurrency(pu.salePrice, currencyPrefix) : t('adjustments.packAuto')}
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+            </TableHead>
+            <TableBody>
+              {productUoms.length === 0 && <TableEmptyRow colSpan={4}>{t('adjustments.packEmpty')}</TableEmptyRow>}
+              {productUoms.map((pu) => (
+                <TableRow key={pu.id}>
+                  <TableCell className="max-w-80">
+                    <span title={pu.productName} className="block truncate font-medium text-ui-fg-base">{pu.productName}</span>
+                  </TableCell>
+                  <TableCell><Badge color="zinc">{pu.uomCode}</Badge></TableCell>
+                  <TableCell isNumeric>{pu.conversionFactor}</TableCell>
+                  <TableCell isNumeric className="text-ui-fg-base">
+                    {pu.salePrice !== null ? formatDisplayCurrency(pu.salePrice, currencyPrefix) : t('adjustments.packAuto')}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         </TableContainer>
-      </div>
-    </div>
+      </Container>
+    </>
   );
 }

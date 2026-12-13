@@ -1,7 +1,7 @@
 import { Copy, ExternalLink } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { Button } from '../../components/ui/button';
+import { Button, buttonClasses } from '../../components/ui/button';
 
 export interface LiveKhataSharePanelProps {
   liveKhataToken: string;
@@ -20,10 +20,10 @@ export function LiveKhataSharePanel({ liveKhataToken, onClose }: LiveKhataShareP
 
   return (
     <div className="space-y-4">
-      <p className="text-sm/6 text-zinc-600 dark:text-zinc-300">
+      <p className="text-sm/6 text-ui-fg-subtle">
         {t('share.description')}
       </p>
-      <div className="rounded-lg border border-zinc-950/10 bg-zinc-50 px-3.5 py-2.5 font-mono-num text-xs break-all text-zinc-900 dark:border-white/10 dark:bg-white/5 dark:text-zinc-100">
+      <div className="rounded-lg bg-ui-bg-subtle px-3.5 py-2.5 font-mono-num text-sm break-all text-ui-fg-base shadow-borders-base">
         {fullUrl}
       </div>
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
@@ -38,7 +38,7 @@ export function LiveKhataSharePanel({ liveKhataToken, onClose }: LiveKhataShareP
           href={sharePath}
           target="_blank"
           rel="noreferrer"
-          className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-500 sm:py-2"
+          className={buttonClasses('primary', 'md')}
         >
           <ExternalLink className="size-4" />
           {t('share.openStatement')}

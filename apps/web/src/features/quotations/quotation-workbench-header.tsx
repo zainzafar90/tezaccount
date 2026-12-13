@@ -42,7 +42,7 @@ export function QuotationWorkbenchHeader({
   const { t } = useTranslation(['sales', 'common']);
 
   return (
-    <div className="grid grid-cols-1 gap-4 rounded-xl border border-zinc-950/10 bg-white p-5 md:grid-cols-4 dark:border-white/10 dark:bg-zinc-900/60">
+    <div className="grid grid-cols-1 gap-4 rounded-lg bg-ui-bg-base shadow-elevation-card-rest p-5 md:grid-cols-4">
       <div className="md:col-span-2">
         <AsyncEntityCombobox<SearchPartyHit>
           label={t('common:fields.customer')}
@@ -63,7 +63,7 @@ export function QuotationWorkbenchHeader({
           <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
             {selectedCustomerSummary.openBalance !== undefined && (
               <>
-                <span className="text-zinc-500">{t('header.balance')}</span>
+                <span className="text-ui-fg-muted">{t('header.balance')}</span>
                 <Money amount={selectedCustomerSummary.openBalance} prefix={currencyPrefix} mode="party" />
               </>
             )}

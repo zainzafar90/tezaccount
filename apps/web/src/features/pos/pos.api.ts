@@ -20,6 +20,7 @@ export interface PosCheckoutPayload {
     productId: string;
     qty: number;
     unitPriceMajor?: string;
+    unitPriceMinor?: string;
     taxRatePct: number;
   }>;
 }

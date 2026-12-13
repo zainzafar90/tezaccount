@@ -49,10 +49,10 @@ export function GoodsReceiptDrawer({ order, canReceive, canBill, canVoid, canPri
 
   return (
     <SheetDialog isOpen title={t('goods.title')} subtitle={order.poNumber + ' · ' + order.supplierName} size="xl" onClose={onClose}>
-      <div className="space-y-4 text-sm text-zinc-950 dark:text-zinc-100">
+      <div className="space-y-4 text-sm text-ui-fg-base">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap gap-2 font-medium">
-            <span className="rounded-md bg-zinc-100 px-3 py-2 dark:bg-white/5">{t('goods.pending', { qty: pending })}</span>
+            <span className="rounded-md bg-ui-tag-neutral-bg px-3 py-2">{t('goods.pending', { qty: pending })}</span>
             <span className="rounded-md bg-emerald-50 px-3 py-2 text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300">
               {t('goods.unbilled', { qty: unbilled })}
             </span>
@@ -66,7 +66,7 @@ export function GoodsReceiptDrawer({ order, canReceive, canBill, canVoid, canPri
         {receipts.isPending && <p role="status">{t('page.loading')}</p>}
         {!form && receipts.data?.notes.length === 0 && <p>{t('goods.empty')}</p>}
         {!form && receipts.data?.notes.map(note => (
-          <section key={note.id} className="space-y-3 rounded-lg border border-zinc-950/10 p-4 dark:border-white/10">
+          <section key={note.id} className="space-y-3 rounded-lg border border-ui-border-base p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
                 <strong className="font-mono-num">{note.number}</strong>
@@ -86,14 +86,14 @@ export function GoodsReceiptDrawer({ order, canReceive, canBill, canVoid, canPri
                 )}
               </div>
             </div>
-            {note.notes && <p className="break-words text-zinc-500 dark:text-zinc-400">{note.notes}</p>}
+            {note.notes && <p className="break-words text-ui-fg-muted">{note.notes}</p>}
             {note.lines.map(line => (
-              <div key={line.id} className="space-y-1 border-t border-zinc-950/10 pt-3 dark:border-white/10">
+              <div key={line.id} className="space-y-1 border-t border-ui-border-base pt-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="break-all">{order.lines.find(l => l.id === line.orderLineId)?.productName} · {line.lotCode} {line.serialNumber}</span>
                   <strong className="font-mono-num">{t('goods.progress', { received: line.qty, billed: line.qtyBilled })}</strong>
                 </div>
-                {line.bills.map(b => <p key={b.number} className="text-xs text-zinc-500 dark:text-zinc-400">
+                {line.bills.map(b => <p key={b.number} className="text-xs text-ui-fg-muted">
                   {b.number} · {b.qty} <StatusBadge status={b.status} />
                 </p>)}
               </div>

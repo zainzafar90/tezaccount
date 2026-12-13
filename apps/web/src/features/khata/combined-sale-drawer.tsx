@@ -152,7 +152,7 @@ export function CombinedSaleDrawer({
               />
               <InvoicePriceWarnings line={prevLine} canViewCost={Boolean(sessionQuery.data?.canViewCost)} />
               {!line.unitPriceMajor && prevLine?.priceSource === 'price_list' && (
-                <p className="px-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+                <p className="px-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">
                   {t('sale.priceListApplied', { rate: formatDisplayCurrency(prevLine.unitPrice, currencyPrefix) })}
                 </p>
               )}
@@ -163,7 +163,7 @@ export function CombinedSaleDrawer({
 
       <InvoicePreviewFeedback state={previewQuery} />
       {preview?.creditLimitExceeded && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
           <span className="inline-flex items-center gap-1.5">
             <AlertTriangle className="size-3.5 shrink-0" />
             {t('sale.creditLimitExceeded', { limit: formatDisplayCurrency(preview.creditLimit, currencyPrefix) })}
@@ -191,7 +191,7 @@ export function CombinedSaleDrawer({
         </button>
 
         <div className="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row sm:items-center">
-          <span className="font-mono-num text-center text-base font-semibold text-zinc-950 sm:me-2 sm:text-sm dark:text-white">
+          <span className="font-mono-num text-center text-base font-semibold text-ui-fg-base sm:me-2 sm:text-sm">
             {t('sale.total', { amount: preview ? formatDisplayCurrency(preview.total, currencyPrefix) : '—' })}
           </span>
           <Button variant="outline" onClick={onCancel}>{t('common:actions.cancel')}</Button>

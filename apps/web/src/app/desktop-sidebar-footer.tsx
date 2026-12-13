@@ -32,7 +32,7 @@ function RailToggle({ isRail, onToggleRail }: RailToggleProps) {
       onClick={onToggleRail}
       aria-label={label}
       title={label}
-      className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-zinc-500 hover:bg-zinc-950/5 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/10 dark:hover:text-white"
+      className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-ui-fg-muted outline-none hover:bg-ui-bg-subtle-hover hover:text-ui-fg-base focus-visible:shadow-borders-focus"
     >
       {isRail ? <PanelLeftOpen className="size-4 rtl:-scale-x-100" /> : <PanelLeftClose className="size-4 rtl:-scale-x-100" />}
     </button>
@@ -46,7 +46,7 @@ export function DesktopSidebarFooter({ userEmail, canSignOut, isRail, onSignOut,
 
   if (isRail) {
     return (
-      <SidebarFooter className="px-4">
+      <SidebarFooter className="items-center px-2">
         <RailToggle isRail onToggleRail={onToggleRail} />
       </SidebarFooter>
     );
@@ -55,24 +55,24 @@ export function DesktopSidebarFooter({ userEmail, canSignOut, isRail, onSignOut,
   return (
     <SidebarFooter>
       {canSignOut && onSignOut && (
-        <div className="mb-2 flex items-center justify-between gap-2 rounded-lg border border-zinc-950/10 px-2.5 py-1.5 text-xs dark:border-white/10">
-          <span dir="ltr" className="truncate text-zinc-600 dark:text-zinc-300">{userEmail}</span>
+        <div className="mb-2 flex h-8 items-center justify-between gap-2 rounded-md px-2 text-sm">
+          <span dir="ltr" className="truncate font-medium text-ui-fg-subtle">{userEmail}</span>
           <button
             type="button"
             onClick={onSignOut}
             aria-label={t('shell.signOut')}
-            className="cursor-pointer rounded p-1 text-zinc-500 hover:bg-zinc-950/5 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/10 dark:hover:text-white"
+            className="cursor-pointer rounded-md p-1 text-ui-fg-muted outline-none hover:bg-ui-bg-subtle-hover hover:text-ui-fg-base focus-visible:shadow-borders-focus"
           >
             <LogOut className="size-3.5" />
           </button>
         </div>
       )}
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1.5">
         <button
           type="button"
           onClick={cycleLocale}
           aria-label={t('shell.switchLanguage', { current: shortLabel })}
-          className="flex h-8 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-zinc-950/10 bg-white px-2.5 text-xs font-semibold text-zinc-900 shadow-2xs hover:bg-zinc-50 dark:border-white/10 dark:bg-white/5 dark:text-white dark:hover:bg-white/10"
+          className="flex h-7 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-md bg-ui-button-neutral px-2 text-xs font-medium text-ui-fg-base shadow-buttons-neutral outline-none hover:bg-ui-button-neutral-hover focus-visible:shadow-borders-focus"
         >
           <Languages className="size-3.5 shrink-0" />
           <span>{shortLabel}</span>
@@ -81,7 +81,7 @@ export function DesktopSidebarFooter({ userEmail, canSignOut, isRail, onSignOut,
           type="button"
           onClick={toggleTheme}
           aria-label={t('shell.toggleTheme')}
-          className="flex h-8 w-20 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-zinc-950/10 bg-white px-2.5 text-xs font-semibold text-zinc-900 shadow-2xs hover:bg-zinc-50 dark:border-white/10 dark:bg-white/5 dark:text-white dark:hover:bg-white/10"
+          className="flex h-7 w-[4.5rem] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-md bg-ui-button-neutral px-2 text-xs font-medium text-ui-fg-base shadow-buttons-neutral outline-none hover:bg-ui-button-neutral-hover focus-visible:shadow-borders-focus"
         >
           {isDark ? <Sun className="size-3.5 shrink-0" /> : <Moon className="size-3.5 shrink-0" />}
           <span>{isDark ? t('shell.themeLight') : t('shell.themeDark')}</span>

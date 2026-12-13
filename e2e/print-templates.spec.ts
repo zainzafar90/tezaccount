@@ -54,7 +54,8 @@ test('name, edit, choose and archive an 80 mm Supplier Bill template without rep
   };
   const preview = async () => {
     await page.goto('/purchases/bills?q=' + bill.billNumber);
-    await page.getByRole('row').filter({ hasText: bill.billNumber }).getByRole('button', { name: 'PDF', exact: true }).click();
+    await page.getByRole('row').filter({ hasText: bill.billNumber }).getByRole('button', { name: 'Actions' }).click();
+    await page.getByRole('menuitem', { name: 'PDF', exact: true }).click();
     await expect(dialog.getByRole('button', { name: 'Download PDF' })).toBeEnabled();
 
     if (await page.evaluate(() => navigator.pdfViewerEnabled === false)) {
@@ -132,7 +133,8 @@ test.describe('Invoice print styles on a phone', () => {
       const row = page.getByRole('row').filter({ hasText: invoice.invoiceNumber });
       const dialog = page.getByRole('dialog');
 
-      await row.getByRole('button', { name: 'Print', exact: true }).tap();
+      await row.getByRole('button', { name: 'Actions' }).tap();
+      await page.getByRole('menuitem', { name: 'Print', exact: true }).tap();
       await expect(dialog.getByRole('button', { name: 'Print template' })).toContainText('Bilingual');
       await expect(dialog.getByRole('button', { name: 'Download PDF' })).toBeEnabled();
       await page.screenshot({ path: info.outputPath('templates-phone.png'), animations: 'disabled' });

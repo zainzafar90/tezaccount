@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
+import { Container, ContainerHeader, ContainerSection } from '../../components/ui/container';
 import type { AccountingBasis, AccountingStatementsResponse } from './accounting.types';
 
 export interface ProfitLossPanelProps {
@@ -13,42 +14,40 @@ export function ProfitLossPanel({ basis, profitAndLoss }: ProfitLossPanelProps) 
   const { currencyPrefix } = useLocale();
 
   return (
-    <div className="rounded-xl border border-zinc-950/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900/60">
-      <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-        {t('profitLoss.title', { basis: t(`page.${basis}`) })}
-      </h3>
-      <div className="mt-3 space-y-2 text-sm">
-        <div className="flex justify-between">
-          <span className="text-zinc-500 dark:text-zinc-400">{t('profitLoss.netRevenue')}</span>
-          <span className="font-mono-num font-semibold text-zinc-950 dark:text-white">
+    <Container>
+      <ContainerHeader title={t('profitLoss.title', { basis: t(`page.${basis}`) })} />
+      <ContainerSection className="space-y-2 text-sm">
+        <div className="flex justify-between gap-4">
+          <span className="text-ui-fg-subtle">{t('profitLoss.netRevenue')}</span>
+          <span className="font-mono-num font-medium text-ui-fg-base">
             {formatDisplayCurrency(profitAndLoss.revenue, currencyPrefix)}
           </span>
         </div>
-        <div className="flex justify-between">
-          <span className="text-zinc-500 dark:text-zinc-400">{t('profitLoss.cogs')}</span>
+        <div className="flex justify-between gap-4">
+          <span className="text-ui-fg-subtle">{t('profitLoss.cogs')}</span>
           <span className="font-mono-num text-rose-600 dark:text-rose-400">
             {formatDisplayCurrency(-profitAndLoss.costOfSales, currencyPrefix)}
           </span>
         </div>
-        <div className="flex justify-between border-t border-zinc-950/10 pt-2 font-semibold dark:border-white/10">
-          <span className="text-zinc-950 dark:text-white">{t('profitLoss.grossProfit')}</span>
+        <div className="flex justify-between gap-4 border-t border-ui-border-base pt-2 font-medium">
+          <span className="text-ui-fg-base">{t('profitLoss.grossProfit')}</span>
           <span className="font-mono-num text-emerald-600 dark:text-emerald-400">
             {formatDisplayCurrency(profitAndLoss.grossProfit, currencyPrefix)}
           </span>
         </div>
-        <div className="flex justify-between text-xs">
-          <span className="text-zinc-500 dark:text-zinc-400">{t('profitLoss.opex')}</span>
-          <span className="font-mono-num text-zinc-700 dark:text-zinc-300">
+        <div className="flex justify-between gap-4">
+          <span className="text-ui-fg-subtle">{t('profitLoss.opex')}</span>
+          <span className="font-mono-num text-ui-fg-subtle">
             {formatDisplayCurrency(-profitAndLoss.operatingExpenses, currencyPrefix)}
           </span>
         </div>
-        <div className="flex justify-between border-t-2 border-zinc-950 pt-2.5 text-base font-semibold dark:border-white/30">
-          <span className="text-zinc-950 dark:text-white">{t('profitLoss.netProfit')}</span>
+        <div className="flex justify-between gap-4 border-t border-ui-border-strong pt-2.5 text-base font-medium">
+          <span className="text-ui-fg-base">{t('profitLoss.netProfit')}</span>
           <span className="font-mono-num text-emerald-600 dark:text-emerald-400">
             {formatDisplayCurrency(profitAndLoss.netProfit, currencyPrefix)}
           </span>
         </div>
-      </div>
-    </div>
+      </ContainerSection>
+    </Container>
   );
 }

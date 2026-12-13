@@ -10,7 +10,7 @@ export function DashboardMaskedMoney({ value, currencyPrefix }: DashboardMaskedM
   const { t } = useTranslation('dashboard');
 
   if (value === null) {
-    return <span className="text-xs font-normal text-zinc-500 dark:text-zinc-400">{t('hiddenForRole')}</span>;
+    return <span className="text-sm font-normal text-ui-fg-muted">{t('hiddenForRole')}</span>;
   }
 
   return <>{formatDisplayCurrency(value, currencyPrefix)}</>;

@@ -1,29 +1,26 @@
 import { Search, X } from 'lucide-react';
-import type { ParseKeys } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { AsyncMultiSelect } from '../../components/ui/async-multi-select';
 import { Button } from '../../components/ui/button';
 import { DatePicker } from '../../components/ui/date-picker';
 import { Input } from '../../components/ui/input';
+import { SegmentedButtons } from '../masters/directory-filters';
 import type { useQuotationFilters } from './use-quotation-filters';
 
-type SalesKey = ParseKeys<'sales'>;
 type QuotationStatusFilter = 'all' | 'pending_approval' | 'awaiting_acceptance' | 'accepted' | 'review_rejected' | 'customer_declined' | 'in_progress' | 'invoiced' | 'ordered' | 'rejected';
 
-const STATUS_PILLS: ReadonlyArray<readonly [QuotationStatusFilter, SalesKey]> = [
-  ['all', 'quotations.filters.all'],
-  ['in_progress', 'quotations.filters.inProgress'],
-  ['invoiced', 'quotations.filters.invoiced'],
-  ['ordered', 'quotations.filters.ordered'],
-  ['rejected', 'quotations.filters.rejected'],
+const STATUS_ORDER: readonly QuotationStatusFilter[] = [
+  'all', 'in_progress', 'pending_approval', 'awaiting_acceptance', 'accepted', 'review_rejected', 'customer_declined', 'invoiced', 'ordered', 'rejected',
 ];
 
 export function QuotationsFilters({ filters }: { filters: ReturnType<typeof useQuotationFilters> }) {
   const { t } = useTranslation('sales');
   const { t: common } = useTranslation('common');
-  const reviews = {
+  const labels: Record<QuotationStatusFilter, string> = {
     pending_approval: common('status.pending_approval'), awaiting_acceptance: common('status.awaiting_acceptance'),
     review_rejected: common('status.review_rejected'), customer_declined: common('status.customer_declined'), accepted: common('status.accepted'),
+    all: t('quotations.filters.all'), in_progress: t('quotations.filters.inProgress'), invoiced: t('quotations.filters.invoiced'),
+    ordered: t('quotations.filters.ordered'), rejected: t('quotations.filters.rejected'),
   };
   const { dateFrom, dateTo, status } = filters.params;
   const mobileLabel = t('quotations.filters.mobile');
@@ -33,7 +30,7 @@ export function QuotationsFilters({ filters }: { filters: ReturnType<typeof useQ
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative min-w-[200px] flex-1">
-          <Search className="pointer-events-none absolute start-3 top-2.5 size-4 text-zinc-400" />
+          <Search className="pointer-events-none absolute start-3 top-2.5 size-4 text-ui-fg-muted" />
           <Input
             aria-label={searchLabel} placeholder={searchLabel} maxLength={120} hasLeadingIcon
             value={filters.search} onChange={(e) => filters.setSearch(e.target.value)}
@@ -70,19 +67,17 @@ export function QuotationsFilters({ filters }: { filters: ReturnType<typeof useQ
         )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-1.5">
-        {(['pending_approval', 'awaiting_acceptance', 'accepted', 'review_rejected', 'customer_declined'] as const).map(id => (
-          <Button key={id} size="xs" variant={status === id ? 'dark' : 'outline'} aria-pressed={status === id} onClick={() => filters.setStatus(id)}>
-            {reviews[id]}
-          </Button>
-        ))}
-        {STATUS_PILLS.map(([id, labelKey]) => (
-          <Button key={id} size="xs" variant={status === id ? 'dark' : 'outline'} aria-pressed={status === id} onClick={() => filters.setStatus(id)}>
-            {t(labelKey)}
-          </Button>
-        ))}
-        <Button size="xs" variant="ghost" onClick={() => filters.selectMonth(0)}>{t('statement.thisMonth')}</Button>
-        <Button size="xs" variant="ghost" onClick={() => filters.selectMonth(-1)}>{t('statement.lastMonth')}</Button>
+      <div className="flex flex-wrap items-center gap-2">
+        <SegmentedButtons
+          label={common('fields.status')}
+          value={status}
+          options={STATUS_ORDER.map(id => ({ id, label: labels[id] }))}
+          onChange={filters.setStatus}
+        />
+        <div className="flex items-center gap-1">
+          <Button size="xs" variant="ghost" onClick={() => filters.selectMonth(0)}>{t('statement.thisMonth')}</Button>
+          <Button size="xs" variant="ghost" onClick={() => filters.selectMonth(-1)}>{t('statement.lastMonth')}</Button>
+        </div>
       </div>
     </div>
   );

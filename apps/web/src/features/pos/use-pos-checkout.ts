@@ -38,6 +38,7 @@ export interface UsePosCheckoutParams {
   onEnqueueOffline: (order: QueuedPosOrder) => void;
   onReceipt: (receipt: PosReceiptDto) => void;
   onResetCart: () => void;
+  holdCheckout?: () => boolean;
 }
 
 export function usePosCheckout(params: UsePosCheckoutParams) {
@@ -76,6 +77,12 @@ export function usePosCheckout(params: UsePosCheckoutParams) {
 
     if (!isActiveWorkspace(params.orgId)) {
       return blocked(t('page.toast.queueUnavailable'));
+    }
+
+    if (!pendingPayload && params.holdCheckout?.()) {
+      finish('blocked');
+
+      return;
     }
 
     if (params.cart.length === 0 && !submittedRef.current) {

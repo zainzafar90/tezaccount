@@ -64,28 +64,56 @@ export function useDirectoryPagePending(
   return pending;
 }
 
+export interface SegmentedOption<T extends string> {
+  id: T;
+  label: string;
+}
+
+export interface SegmentedButtonsProps<T extends string> {
+  label: string;
+  value: T;
+  options: Array<SegmentedOption<T>>;
+  className?: string;
+  onChange: (next: T) => void;
+}
+
+export function SegmentedButtons<T extends string>({ label, value, options, className, onChange }: SegmentedButtonsProps<T>) {
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      className={cn('inline-flex max-w-full shrink-0 overflow-x-auto rounded-lg bg-ui-bg-subtle p-0.5 shadow-borders-base', className)}
+    >
+      {options.map((opt) => (
+        <button
+          key={opt.id}
+          type="button"
+          aria-pressed={value === opt.id}
+          onClick={() => onChange(opt.id)}
+          className={cn(
+            'h-7 shrink-0 cursor-pointer whitespace-nowrap rounded-md px-2.5 text-sm font-medium outline-none transition-colors focus-visible:shadow-borders-focus',
+            value === opt.id
+              ? 'bg-ui-bg-base text-ui-fg-base shadow-elevation-card-rest'
+              : 'text-ui-fg-subtle hover:text-ui-fg-base'
+          )}
+        >
+          {opt.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function DirectoryStatus({ status, onChange }: { status: MasterStatusFilter; onChange: (next: MasterStatusFilter) => void }) {
   const { t } = useTranslation('masters');
 
   return (
-    <div role="group" aria-label={t('page.statusFilterAria')} className="inline-flex rounded-lg border border-zinc-950/10 bg-zinc-100 p-0.5 dark:border-white/10 dark:bg-white/5">
-      {STATUS_FILTER_OPTIONS.map((opt) => (
-        <button
-          key={opt.id}
-          type="button"
-          aria-pressed={status === opt.id}
-          onClick={() => onChange(opt.id)}
-          className={cn(
-            'cursor-pointer rounded-md px-2.5 py-1 text-xs font-semibold transition-colors',
-            status === opt.id
-              ? 'bg-white text-zinc-950 shadow-xs dark:bg-zinc-800 dark:text-white'
-              : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white'
-          )}
-        >
-          {t(opt.labelKey)}
-        </button>
-      ))}
-    </div>
+    <SegmentedButtons
+      label={t('page.statusFilterAria')}
+      value={status}
+      options={STATUS_FILTER_OPTIONS.map((opt) => ({ id: opt.id, label: t(opt.labelKey) }))}
+      onChange={onChange}
+    />
   );
 }
 
@@ -93,7 +121,7 @@ export function PartyFilters({ filters, placeholder, balance = true }: { filters
   return (
     <div className="flex flex-wrap items-center gap-2">
       <div className="relative w-full sm:max-w-sm">
-        <Search className="pointer-events-none absolute start-3 top-2.5 size-4 text-zinc-400" />
+        <Search className="pointer-events-none absolute start-3 top-2.5 size-4 text-ui-fg-muted" />
         <Input value={filters.list.search} maxLength={120} onChange={(e) => filters.list.setSearch(e.target.value)} placeholder={placeholder} hasLeadingIcon />
       </div>
       <DirectoryStatus status={filters.status} onChange={filters.updateStatus} />
@@ -109,7 +137,7 @@ export function PartyContact({ party }: { party: DirectoryContact }) {
     <div>
       {party.contactName && <p>{party.contactName}</p>}
       <p dir="ltr">{phone || '—'}</p>
-      {party.email && <p className="text-[11px] text-zinc-500">{party.email}</p>}
+      {party.email && <p className="text-xs text-ui-fg-muted">{party.email}</p>}
     </div>
   );
 }

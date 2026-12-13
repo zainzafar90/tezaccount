@@ -2,6 +2,7 @@ import { Printer } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../../components/ui/button';
+import type { RowAction } from '../../components/ui/row-action-menu';
 import { VoucherPdfModal } from '../../components/ui/voucher-pdf-modal';
 import { hasSessionPermission } from '../auth/auth.api';
 import { useSessionQuery } from '../auth/auth.queries';
@@ -16,8 +17,20 @@ export function useMasterCardPrint() {
   const labels = usePrintTemplateLabels();
   const [card, setCard] = useState<{ entity: keyof typeof types; id: string; code: string }>();
 
+  function canPrint(entity: ApiEntity): entity is keyof typeof types {
+    return entity !== 'business-units' && hasSessionPermission(session, entity, 'view');
+  }
+
+  function action(entity: ApiEntity, id: string, code: string): RowAction | null {
+    if (!canPrint(entity)) {
+      return null;
+    }
+
+    return { label: t('printCard'), icon: <Printer />, onClick: () => setCard({ entity, id, code }) };
+  }
+
   function button(entity: ApiEntity, id: string, code: string) {
-    if (entity === 'business-units' || !hasSessionPermission(session, entity, 'view')) {
+    if (!canPrint(entity)) {
       return null;
     }
 
@@ -42,5 +55,5 @@ export function useMasterCardPrint() {
     />
   );
 
-  return { button, preview };
+  return { action, button, preview };
 }

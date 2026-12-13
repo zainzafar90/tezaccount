@@ -36,10 +36,10 @@ export function describeMoneyDisplay(amount: number, prefix: string, mode: Money
 }
 
 const TONE_CLASSES: Record<MoneyTone, string> = {
-  neutral: 'text-zinc-600 dark:text-zinc-400',
-  positive: 'text-emerald-700 dark:text-emerald-400',
-  negative: 'text-rose-600 dark:text-rose-400',
-  credit: 'text-sky-700 dark:text-sky-400',
+  neutral: 'text-ui-fg-subtle',
+  positive: 'text-ui-tag-green-text',
+  negative: 'text-ui-fg-error',
+  credit: 'text-ui-tag-blue-text',
 };
 
 export interface MoneyProps {

@@ -10,7 +10,7 @@ export function InvoicePreviewFeedback({ state }: { state: PreviewState }) {
   }
 
   if (state.status === 'loading') {
-    return <p role="status" className="text-xs text-zinc-500 dark:text-zinc-400">{t('newInvoice.updatingTotal')}</p>;
+    return <p role="status" className="text-xs text-ui-fg-muted">{t('newInvoice.updatingTotal')}</p>;
   }
 
   return null;

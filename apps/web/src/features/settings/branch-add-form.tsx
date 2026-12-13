@@ -33,7 +33,7 @@ export function BranchAddForm() {
   }
 
   return (
-    <form onSubmit={(e) => void handleSubmit(e)} className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-6">
+    <form onSubmit={(e) => void handleSubmit(e)} className="grid grid-cols-1 gap-3 sm:grid-cols-6">
       <div className="sm:col-span-2">
         <Input label={t('common:fields.code')} value={code} onChange={(e) => setCode(e.target.value)} placeholder="HRL" required />
       </div>
@@ -47,14 +47,14 @@ export function BranchAddForm() {
         <Input label={t('branches.address')} value={address} onChange={(e) => setAddress(e.target.value)} />
       </div>
       <div className="flex flex-wrap items-center gap-3 sm:col-span-6">
-        <label className="flex cursor-pointer items-center gap-1.5 text-xs text-zinc-700 dark:text-zinc-300">
+        <label className="flex cursor-pointer items-center gap-2 text-sm text-ui-fg-base">
           <input type="checkbox" checked={isDefault} onChange={(e) => setIsDefault(e.target.checked)} className="size-4 accent-emerald-600" />
           <span>{t('business.default')}</span>
         </label>
-        <Button type="submit" size="sm" variant="outline" disabled={createMut.isPending}>
+        <Button type="submit" size="sm" disabled={createMut.isPending}>
           <Plus className="size-3.5" /> {t('branches.add')}
         </Button>
-        <span className="text-xs text-zinc-500">{t('branches.stockNote')}</span>
+        <span className="text-sm text-ui-fg-subtle">{t('branches.stockNote')}</span>
       </div>
     </form>
   );

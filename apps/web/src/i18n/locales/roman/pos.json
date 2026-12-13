@@ -30,6 +30,33 @@
     "clearSearch": "Talaash saaf karein",
     "handheldSearchPlaceholder": "Items talaash ya scan karein"
   },
+  "rapid": {
+    "modeLabel": "Entry ka tareeqa",
+    "modeRapid": "Rapid Entry",
+    "modeCatalog": "Catalog",
+    "heading": "Rapid Entry",
+    "colItem": "Item",
+    "colQty": "Tadaad",
+    "colRate": "Rate",
+    "colAmount": "Raqam",
+    "searchLabel": "Item talaash",
+    "searchPlaceholder": "Barcode scan karein ya item talaash karein...",
+    "qtyFor": "{{name}} ki tadaad",
+    "rateFor": "{{name}} ka rate",
+    "removeLine": "{{name}} hata dein",
+    "manualRate": "Apna rate · list {{rate}}",
+    "service": "Service",
+    "searching": "Talaash ho rahi hai...",
+    "noMatches": "\"{{query}}\" se milta koi qabil-e-farokht item nahi",
+    "typeToSearch": "Naam ya code likhein, ya agla barcode scan karein",
+    "hint": "Enter shamil kare · Tab agla khana · Esc saaf kare",
+    "subtotal": "Subtotal",
+    "issue": {
+      "search": "Sale mukammal karne se pehle item talaash mukammal ya saaf karein.",
+      "qty": "Sale mukammal karne se pehle 1 se 999 tak poori tadaad likhein.",
+      "rate": "Sale mukammal karne se pehle zero se zyada rate likhein, zyada se zyada 2 decimal."
+    }
+  },
   "attention": {
     "reviewPrices": "Qeemat dekhein",
     "confirmPrices": "Pehla total {{before}}. Naya total {{after}}.\n{{changes}}\nNayi qeemat manzoor kar ke sale bhejein?",
@@ -94,6 +121,7 @@
     "search": "Search / barcode par jayein",
     "multiply": "Tadaad ke saath scan (3*code)",
     "browseAdd": "Item chunein aur shamil karein",
+    "nextField": "Agla khana / line shamil",
     "adjustQty": "Aakhri item ki tadaad badlein",
     "tender": "Wasool shuda raqam",
     "customer": "Customer chunein",

@@ -30,6 +30,33 @@
     "clearSearch": "Clear search",
     "handheldSearchPlaceholder": "Search or scan items"
   },
+  "rapid": {
+    "modeLabel": "Entry mode",
+    "modeRapid": "Rapid Entry",
+    "modeCatalog": "Catalog",
+    "heading": "Rapid Entry",
+    "colItem": "Item",
+    "colQty": "Qty",
+    "colRate": "Rate",
+    "colAmount": "Amount",
+    "searchLabel": "Product search",
+    "searchPlaceholder": "Scan barcode or search items...",
+    "qtyFor": "Qty for {{name}}",
+    "rateFor": "Rate for {{name}}",
+    "removeLine": "Remove {{name}}",
+    "manualRate": "Manual rate · list {{rate}}",
+    "service": "Service",
+    "searching": "Searching...",
+    "noMatches": "No sellable items match \"{{query}}\"",
+    "typeToSearch": "Type a name or code, or scan the next barcode",
+    "hint": "Enter adds · Tab next field · Esc clears",
+    "subtotal": "Subtotal",
+    "issue": {
+      "search": "Finish or clear the product search before completing the sale.",
+      "qty": "Enter a whole quantity from 1 to 999 before completing the sale.",
+      "rate": "Enter a rate above zero with at most 2 decimals before completing the sale."
+    }
+  },
   "attention": {
     "reviewPrices": "Review prices",
     "confirmPrices": "Queued total {{before}}. New total {{after}}.\n{{changes}}\nAccept the new prices and submit this sale?",
@@ -94,6 +121,7 @@
     "search": "Focus search / barcode",
     "multiply": "Multiply quantity",
     "browseAdd": "Browse & add item",
+    "nextField": "Next field / add line",
     "adjustQty": "Adjust last item qty",
     "tender": "Amount received",
     "customer": "Pick customer",

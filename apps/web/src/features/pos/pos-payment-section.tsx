@@ -25,7 +25,7 @@ export function PosCustomerCreditBadge({ openBalance, creditLimit, currencyPrefi
   return (
     <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px]">
       {openBalance !== undefined && (
-        <span className="inline-flex items-center gap-1 text-zinc-500 dark:text-zinc-400">
+        <span className="inline-flex items-center gap-1 text-ui-fg-muted">
           <span>{t('cart.balance')}</span>
           <Money amount={openBalance} prefix={currencyPrefix} mode="party" />
         </span>
@@ -144,7 +144,7 @@ export function PosPaymentSection({
       )}
 
       {allowPosCreditSales && isOffline && isNamedCustomer && !isCredit && (
-        <p className="text-[11px] text-zinc-500 dark:text-zinc-400">{t('cart.creditOfflineHint')}</p>
+        <p className="text-[11px] text-ui-fg-muted">{t('cart.creditOfflineHint')}</p>
       )}
 
       {isOffline && isCredit && (

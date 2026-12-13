@@ -1,8 +1,9 @@
 import { prorateReturnMinor } from '@tezaccount/accounting-core';
-import { minorToNumber, toMinor, type SalesCreditRefundMode } from '@tezaccount/shared';
+import { isWalkInCustomerName, minorToNumber, toMinor, type SalesCreditRefundMode } from '@tezaccount/shared';
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency, isolateLtr } from '../../../app/format-currency';
 import { Select } from '../../../components/ui/select';
+import type { ReturnableLineDto } from './quick-return.api';
 
 function toScaledQty(qty: number): bigint {
   return toMinor(qty, 4);
@@ -38,6 +39,17 @@ export function estimateSingleLineReturnSurplus(params: {
   const surplusMinor = estMinor > remMinor ? estMinor - remMinor : 0n;
 
   return { estCredit: minorToNumber(estMinor), surplus: minorToNumber(surplusMinor) };
+}
+
+export function resolveLineRefundMode(
+  line: ReturnableLineDto,
+  qty: number,
+  selectedMode: SalesCreditRefundMode
+): SalesCreditRefundMode | undefined {
+  const unitRemaining = line.unitSliceRemaining ?? line.invoiceBalanceDue;
+  const { surplus } = estimateSingleLineReturnSurplus({ ...line, qty, unitRemaining });
+
+  return resolveDrawerRefundMode(surplus, isWalkInCustomerName(line.customerName), selectedMode);
 }
 
 export function estimateCreditReturnSurplus(params: {
@@ -110,12 +122,12 @@ export function ReturnRefundPicker({
 
   return (
     <div className="space-y-2.5 rounded-lg border border-sky-500/25 bg-sky-500/[6%] p-3">
-      <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+      <p className="text-xs font-semibold text-ui-fg-base">
         {t('quickReturn.refund.heading', { amount: formattedSurplus })}
       </p>
 
       {isWalkIn ? (
-        <p className="text-[11px] text-zinc-600 dark:text-zinc-300">
+        <p className="text-[11px] text-ui-fg-subtle">
           {t('quickReturn.refund.walkInCashOnly')}
         </p>
       ) : (
@@ -129,8 +141,8 @@ export function ReturnRefundPicker({
                 : 'border-zinc-950/10 bg-white dark:border-white/10 dark:bg-zinc-950/60'
             }`}
           >
-            <p className="text-xs font-semibold text-zinc-950 dark:text-white">{t('quickReturn.refund.cashTitle')}</p>
-            <p className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">{t('quickReturn.refund.cashHint')}</p>
+            <p className="text-xs font-semibold text-ui-fg-base">{t('quickReturn.refund.cashTitle')}</p>
+            <p className="mt-0.5 text-[11px] text-ui-fg-muted">{t('quickReturn.refund.cashHint')}</p>
           </button>
 
           <button
@@ -142,8 +154,8 @@ export function ReturnRefundPicker({
                 : 'border-zinc-950/10 bg-white dark:border-white/10 dark:bg-zinc-950/60'
             }`}
           >
-            <p className="text-xs font-semibold text-zinc-950 dark:text-white">{t('quickReturn.refund.creditTitle')}</p>
-            <p className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">{t('quickReturn.refund.creditHint')}</p>
+            <p className="text-xs font-semibold text-ui-fg-base">{t('quickReturn.refund.creditTitle')}</p>
+            <p className="mt-0.5 text-[11px] text-ui-fg-muted">{t('quickReturn.refund.creditHint')}</p>
           </button>
         </div>
       )}

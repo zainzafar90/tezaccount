@@ -31,9 +31,9 @@ export function QuotationPolicyForm({ policy, busy, save }: Props) {
 
   return (
     <div className="space-y-5">
-      <p className="text-sm text-zinc-600 dark:text-zinc-300">{t('billing.policyHelp')}</p>
+      <p className="text-sm text-ui-fg-subtle">{t('billing.policyHelp')}</p>
       {positions.map(key => (
-        <div key={key} className="grid gap-3 rounded-xl border border-zinc-200 p-4 sm:grid-cols-[3fr_2fr] dark:border-zinc-700">
+        <div key={key} className="grid gap-3 rounded-lg border border-ui-border-base p-4 sm:grid-cols-[3fr_2fr]">
           <Select
             label={key === 'quantity' ? t('billing.quantityRule') : t('billing.priceRule')}
             options={options} value={modes[key]}

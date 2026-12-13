@@ -7,7 +7,7 @@ export function addCartLine(cart: PosCartLine[], prod: SearchProductHit, qty: nu
 
   if (idx < 0) {
     return [...cart, {
-      productId: prod.id, name: prod.name, unitPrice: prod.salePrice, qty: step,
+      productId: prod.id, name: prod.name, code: prod.code, unitPrice: prod.salePrice, qty: step,
       unitPriceMinor: prod.salePriceMinor, defaultDiscountBps: prod.itemDiscountBps,
     }];
   }
@@ -19,6 +19,22 @@ export function changeCartLineQty(cart: PosCartLine[], productId: string, delta:
   return cart
     .map((line) => (line.productId === productId ? { ...line, qty: line.qty + delta } : line))
     .filter((line) => line.qty > 0);
+}
+
+export function setCartLineQty(cart: PosCartLine[], productId: string, qty: number): PosCartLine[] {
+  return cart.map((line) => (line.productId === productId && qty >= 1 ? { ...line, qty } : line));
+}
+
+export function setCartLineRate(cart: PosCartLine[], productId: string, rateOverrideMinor: string | undefined): PosCartLine[] {
+  return cart.map((line) => {
+    if (line.productId !== productId) {
+      return line;
+    }
+
+    const { rateOverrideMinor: _previous, ...rest } = line;
+
+    return rateOverrideMinor === undefined ? rest : { ...rest, rateOverrideMinor };
+  });
 }
 
 export function removeCartLine(cart: PosCartLine[], productId: string): PosCartLine[] {

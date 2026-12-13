@@ -43,7 +43,7 @@ export function IntegrationDrawer({ isSubmitting, onSaveIntegration }: Integrati
             </a>
           )}
           <div>
-            <label className="text-xs font-medium text-zinc-600 dark:text-zinc-300">{t('integration.provider')}</label>
+            <label className="text-xs font-medium text-ui-fg-subtle">{t('integration.provider')}</label>
             <Select
               value={provider}
               onChange={(val) => {
@@ -63,11 +63,11 @@ export function IntegrationDrawer({ isSubmitting, onSaveIntegration }: Integrati
           {offline && <p className="text-sm">{t('messaging.notice')}</p>}
           <fieldset className="space-y-3" disabled={offline}>
           <div>
-            <label className="text-xs font-medium text-zinc-600 dark:text-zinc-300">{t('integration.displayName')}</label>
+            <label className="text-xs font-medium text-ui-fg-subtle">{t('integration.displayName')}</label>
             <Input value={displayName} onChange={(e) => setDisplayName(e.target.value)} className="mt-1" />
           </div>
           <div>
-            <label className="text-xs font-medium text-zinc-600 dark:text-zinc-300">{t('integration.secret')}</label>
+            <label className="text-xs font-medium text-ui-fg-subtle">{t('integration.secret')}</label>
             <Input type="password" value={webhookSecret} onChange={(e) => setWebhookSecret(e.target.value)} placeholder={t('integration.secretPlaceholder')} className="mt-1" />
           </div>
           <Button
@@ -91,7 +91,7 @@ export function IntegrationDrawer({ isSubmitting, onSaveIntegration }: Integrati
       ) : (
         <div className="space-y-3">
           <div>
-            <label className="text-xs font-medium text-zinc-600 dark:text-zinc-300">{t('integration.channel')}</label>
+            <label className="text-xs font-medium text-ui-fg-subtle">{t('integration.channel')}</label>
             <Select
               value={channel}
               onChange={(v) => setChannel(v as 'whatsapp' | 'email' | 'sms')}
@@ -104,12 +104,12 @@ export function IntegrationDrawer({ isSubmitting, onSaveIntegration }: Integrati
           </div>
           <p className="text-sm">{t('messaging.notice')}</p>
           <div>
-            <label className="text-xs font-medium text-zinc-600 dark:text-zinc-300">{t('integration.message')}</label>
+            <label className="text-xs font-medium text-ui-fg-subtle">{t('integration.message')}</label>
             <textarea aria-label={t('integration.message')}
               rows={3}
               value={body}
               onChange={(e) => setBody(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-zinc-950/15 bg-white p-2.5 text-xs dark:border-white/15 dark:bg-zinc-900"
+              className="mt-1 w-full rounded-lg border border-ui-border-strong bg-ui-bg-base p-2.5 text-xs"
             />
           </div>
           <Button
@@ -121,7 +121,7 @@ export function IntegrationDrawer({ isSubmitting, onSaveIntegration }: Integrati
           >
             {t('integration.dispatch')}
           </Button>
-          {preview && <p dir="auto" className="whitespace-pre-wrap break-words rounded-lg bg-zinc-500/10 p-4 text-sm">{body}</p>}
+          {preview && <p dir="auto" className="whitespace-pre-wrap break-words rounded-lg bg-ui-bg-subtle p-4 text-sm">{body}</p>}
         </div>
       )}
     </div>

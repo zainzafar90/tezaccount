@@ -65,7 +65,7 @@ export function Calendar({
           type="button"
           aria-label={t('calendar.previousMonth')}
           onClick={() => stepMonth(-1)}
-          className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-zinc-950/10 bg-white text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-950 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:bg-white/10 dark:hover:text-white"
+          className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-ui-border-base bg-ui-bg-base text-ui-fg-subtle transition-colors hover:bg-ui-bg-base-hover hover:text-ui-fg-base"
         >
           <ChevronLeft className="size-3.5 rtl:rotate-180" />
         </button>
@@ -95,7 +95,7 @@ export function Calendar({
           type="button"
           aria-label={t('calendar.nextMonth')}
           onClick={() => stepMonth(1)}
-          className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-zinc-950/10 bg-white text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-950 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:bg-white/10 dark:hover:text-white"
+          className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-ui-border-base bg-ui-bg-base text-ui-fg-subtle transition-colors hover:bg-ui-bg-base-hover hover:text-ui-fg-base"
         >
           <ChevronRight className="size-3.5 rtl:rotate-180" />
         </button>
@@ -129,22 +129,22 @@ export function Calendar({
           nav: 'hidden',
           month_grid: 'w-full border-collapse',
           weekdays: 'grid grid-cols-7 mb-1',
-          weekday: 'flex h-7 items-center justify-center text-[11px] font-medium text-zinc-500 dark:text-zinc-400',
+          weekday: 'flex h-7 items-center justify-center text-[11px] font-medium text-ui-fg-muted',
           weeks: 'flex flex-col gap-0.5',
           week: 'grid grid-cols-7',
           day: 'flex items-center justify-center p-0',
           day_button:
-            'font-mono-num inline-flex size-8 cursor-pointer items-center justify-center rounded-lg text-xs font-medium text-zinc-900 transition-colors hover:bg-zinc-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 dark:text-zinc-100 dark:hover:bg-white/10',
+            'font-mono-num inline-flex size-8 cursor-pointer items-center justify-center rounded-lg text-xs font-medium text-ui-fg-base transition-colors hover:bg-ui-bg-base-hover focus:outline-none focus-visible:shadow-borders-focus',
           today:
-            '[&>button]:bg-emerald-500/12 [&>button]:font-semibold [&>button]:text-emerald-700 [&>button]:ring-1 [&>button]:ring-inset [&>button]:ring-emerald-500/30 dark:[&>button]:text-emerald-300',
+            '[&>button]:bg-ui-tag-green-bg [&>button]:font-semibold [&>button]:text-ui-tag-green-text [&>button]:ring-1 [&>button]:ring-inset [&>button]:ring-ui-tag-green-border',
           selected:
-            '[&>button]:!bg-zinc-950 [&>button]:!text-white [&>button]:!ring-0 [&>button]:hover:!bg-zinc-800 dark:[&>button]:!bg-white dark:[&>button]:!text-zinc-950 dark:[&>button]:hover:!bg-zinc-200',
-          outside: '[&>button]:text-zinc-400 [&>button]:opacity-45 dark:[&>button]:text-zinc-600',
+            '[&>button]:!bg-ui-button-inverted [&>button]:!text-ui-fg-on-inverted [&>button]:!ring-0 [&>button]:hover:!bg-ui-button-inverted-hover',
+          outside: '[&>button]:text-ui-fg-muted [&>button]:opacity-45',
           disabled: '[&>button]:pointer-events-none [&>button]:opacity-30',
         }}
       />
 
-      <div className="mt-2.5 flex items-center justify-between border-t border-zinc-950/10 pt-2 dark:border-white/10">
+      <div className="mt-2.5 flex items-center justify-between border-t border-ui-border-base pt-2">
         <button
           type="button"
           disabled={todayDisabled}
@@ -152,7 +152,7 @@ export function Calendar({
             setMonth(todayDate);
             onSelect(todayDate);
           }}
-          className="cursor-pointer rounded-md px-2 py-1 text-xs font-medium text-emerald-700 transition-colors hover:bg-emerald-500/10 disabled:cursor-not-allowed disabled:opacity-40 dark:text-emerald-400"
+          className="cursor-pointer rounded-md px-2 py-1 text-xs font-medium text-ui-fg-interactive transition-colors hover:bg-ui-bg-base-hover disabled:cursor-not-allowed disabled:opacity-40"
         >
           {t('calendar.today', { day: toIsoDate(todayDate).slice(8, 10), month: toIsoDate(todayDate).slice(5, 7) })}
         </button>
@@ -160,7 +160,7 @@ export function Calendar({
           <button
             type="button"
             onClick={() => onSelect(undefined)}
-            className="cursor-pointer rounded-md px-2 py-1 text-xs font-medium text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-white/10 dark:hover:text-white"
+            className="cursor-pointer rounded-md px-2 py-1 text-xs font-medium text-ui-fg-muted transition-colors hover:bg-ui-bg-base-hover hover:text-ui-fg-base"
           >
             {t('common:actions.clear')}
           </button>

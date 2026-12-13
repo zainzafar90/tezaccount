@@ -74,15 +74,15 @@ export function SmsLog({ onClose }: { onClose: () => void }) {
         {query.isError && <QueryErrorState title={t('smsLog.error')} error={query.error} onRetry={() => void query.refetch()} />}
         {!busy && !query.isError && query.data && (
           <>
-            <p role="status" className="text-sm text-zinc-600 dark:text-zinc-300">{t('smsLog.total', { total: query.data.total })}</p>
-            <ul className="divide-y divide-zinc-950/10 dark:divide-white/10">
+            <p role="status" className="text-sm text-ui-fg-subtle">{t('smsLog.total', { total: query.data.total })}</p>
+            <ul className="divide-y divide-ui-border-base">
               {query.data.rows.map(row => (
                 <li key={row.id} className="grid gap-2 py-3 text-sm sm:grid-cols-2">
                   <div className="flex items-center gap-2">
                     <strong dir="ltr" className="font-mono-num wrap-anywhere">{row.recipient}</strong>
                     <Badge color={row.status === 'failed' ? 'rose' : 'zinc'}>{labels.get(row.status) ?? row.status}</Badge>
                   </div>
-                  <div className="space-y-1 text-xs text-zinc-600 sm:text-end dark:text-zinc-300">
+                  <div className="space-y-1 text-xs text-ui-fg-subtle sm:text-end">
                     <p>{t('smsLog.created')} <time dateTime={row.createdAt}>{formatKarachiTimestamp(row.createdAt)}</time></p>
                     {row.sentAt && <p>{t('smsLog.sent')} <time dateTime={row.sentAt}>{formatKarachiTimestamp(row.sentAt)}</time></p>}
                   </div>

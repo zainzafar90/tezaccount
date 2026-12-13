@@ -17,8 +17,8 @@ export interface PosCartDiscountProps {
 
 const FLAT_INPUT_RE = /^\d*(\.\d{0,2})?$/;
 
-const ACTIVE_PILL_CLS = 'inline-flex h-6 min-w-7 cursor-pointer items-center justify-center rounded-md bg-zinc-950 px-2 text-[11px] font-semibold text-white transition-colors hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200';
-const IDLE_PILL_CLS = 'inline-flex h-6 min-w-7 cursor-pointer items-center justify-center rounded-md px-2 text-[11px] font-semibold text-zinc-600 transition-colors hover:bg-zinc-200/70 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/10 dark:hover:text-white';
+const ACTIVE_PILL_CLS = 'inline-flex h-6 min-w-7 cursor-pointer items-center justify-center rounded-md bg-ui-button-inverted px-2 text-[11px] font-semibold text-ui-fg-on-inverted transition-colors hover:bg-ui-button-inverted-hover';
+const IDLE_PILL_CLS = 'inline-flex h-6 min-w-7 cursor-pointer items-center justify-center rounded-md px-2 text-[11px] font-semibold text-ui-fg-subtle transition-colors hover:bg-ui-bg-base-hover hover:text-ui-fg-base';
 
 function acceptDiscountInput(type: 'amount' | 'pct', value: string, apply: (val: string) => void): void {
   if (type === 'pct' || FLAT_INPUT_RE.test(value)) {
@@ -41,13 +41,13 @@ export function PosCartDiscount({
   const { t } = useTranslation('pos');
 
   return (
-    <div className="space-y-1.5 border-t border-zinc-950/10 pt-2.5 dark:border-white/10">
+    <div className="space-y-1.5 border-t border-ui-border-base pt-2.5 first:border-t-0 first:pt-0">
       <div className="flex items-center justify-between gap-2">
-        <span className="shrink-0 whitespace-nowrap text-xs font-medium text-zinc-600 dark:text-zinc-300">
+        <span className="shrink-0 whitespace-nowrap text-xs font-medium text-ui-fg-subtle">
           {t('cart.discount')}
         </span>
         <div className="flex shrink-0 items-center gap-1.5">
-          <div className="inline-flex rounded-lg border border-zinc-950/10 bg-zinc-50 p-0.5 dark:border-white/10 dark:bg-white/5">
+          <div className="inline-flex rounded-lg border border-ui-border-base bg-ui-bg-subtle p-0.5">
             <button
               type="button"
               onClick={() => onTypeChange('amount')}
@@ -87,7 +87,7 @@ export function PosCartDiscount({
       </div>
 
       {cartDiscount > 0 && (
-        <div className="flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
+        <div className="flex items-center justify-between text-xs text-ui-fg-muted">
           <span>{t('cart.subtotalDiscount', { subtotal: formatDisplayCurrency(cartSubtotal, currencyPrefix) })}</span>
           <span className="font-mono-num text-emerald-700 dark:text-emerald-400" dir="ltr">
             -{formatDisplayCurrency(cartDiscount, currencyPrefix)}

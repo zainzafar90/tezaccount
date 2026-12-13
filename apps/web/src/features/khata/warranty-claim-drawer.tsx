@@ -101,7 +101,7 @@ export function WarrantyClaimDrawer({ customerId, invoices, today, isSubmitting,
 
   if (!firstInvoice || !firstLine) {
     return (
-      <div className="space-y-3 py-4 text-center text-sm text-zinc-500 dark:text-zinc-400">
+      <div className="space-y-3 py-4 text-center text-sm text-ui-fg-muted">
         <p>{t('claim.noInvoices')}</p>
         <p className="text-xs">{t('claim.noInvoicesHint')}</p>
       </div>
@@ -171,8 +171,8 @@ export function WarrantyClaimDrawer({ customerId, invoices, today, isSubmitting,
       </div>
 
       {targetLine && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-950/10 bg-zinc-50 px-3.5 py-2.5 text-xs dark:border-white/10 dark:bg-white/[4%]">
-          <span className="text-zinc-600 dark:text-zinc-300">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-ui-border-base bg-ui-bg-subtle px-3.5 py-2.5 text-xs">
+          <span className="text-ui-fg-subtle">
             <Trans
               t={t}
               i18nKey="claim.lotInfo"

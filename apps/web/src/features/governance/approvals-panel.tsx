@@ -1,19 +1,32 @@
 import { documentReviewTypes, isDocumentReview, type ReviewTarget } from '@tezaccount/shared';
 import { useState } from 'react';
-import { Check, X } from 'lucide-react';
+import { Check, FileSearch, X } from 'lucide-react';
 import type { ParseKeys } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { Badge } from '../../components/ui/badge';
-import { Button } from '../../components/ui/button';
+import { StatusDot, type BadgeColor } from '../../components/ui/badge';
+import { PaginationBar } from '../../components/ui/pagination-bar';
+import { RowActionMenu } from '../../components/ui/row-action-menu';
+import {
+  Table, TableActionsCell, TableActionsHeaderCell, TableBody, TableCell, TableEmptyRow, TableHead, TableHeaderCell, TableRow,
+} from '../../components/ui/table';
 import { TableContainer } from '../../components/ui/table-container';
 import { useSessionQuery } from '../auth/auth.queries';
+import { ApprovalDecisionDialog, type ApprovalDecision } from './approval-decision-dialog';
 import type { GovernanceApprovalDto } from './governance.api';
-import { DocumentReviewButton } from './document-review';
+import { DocumentReviewDialog } from './document-review';
 import { useGovernanceMutations } from './governance.queries';
 import { apiErrorMessage } from '../../app/api-error-message';
 
 type ApprovalStatusKey = 'pending' | 'approved' | 'rejected';
+
+const PAGE_SIZE = 25;
+
+const APPROVAL_COLORS: Record<string, BadgeColor> = {
+  pending: 'amber',
+  approved: 'emerald',
+  rejected: 'rose',
+};
 
 export interface ApprovalsPanelProps {
   approvals: GovernanceApprovalDto[];
@@ -33,10 +46,16 @@ function reviewType(name: string): ReviewTarget['type'] {
 
 export function ApprovalsPanel({ approvals }: ApprovalsPanelProps) {
   const { t } = useTranslation(['governance', 'common']);
-  const [decisionNotes, setDecisionNotes] = useState<Record<string, string>>({});
+  const { t: tc } = useTranslation('common');
+  const [page, setPage] = useState(0);
+  const [reviewing, setReviewing] = useState<ReviewTarget | null>(null);
+  const [deciding, setDeciding] = useState<{ approval: GovernanceApprovalDto; decision: ApprovalDecision } | null>(null);
   const { decideApproval } = useGovernanceMutations();
   const session = useSessionQuery();
   const canDecide = session.data?.actorRole === 'owner' || session.data?.actorRole === 'manager';
+  const pageCount = Math.max(1, Math.ceil(approvals.length / PAGE_SIZE));
+  const safePage = Math.min(page, pageCount - 1);
+  const pageRows = approvals.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE);
 
   function entityLabel(raw: string): string {
     return t(`approvals.entities.${raw}` as ParseKeys<'governance'>, { defaultValue: formatEntity(raw) });
@@ -46,70 +65,73 @@ export function ApprovalsPanel({ approvals }: ApprovalsPanelProps) {
     return t(`approvals.status.${status as ApprovalStatusKey}`, { defaultValue: formatEntity(status) });
   }
 
-  async function decide(approvalId: string, decision: 'approved' | 'rejected') {
+  async function decide(approvalId: string, decision: ApprovalDecision, notes: string) {
     try {
-      await decideApproval.mutateAsync({ approvalId, decision, notes: decisionNotes[approvalId] });
+      await decideApproval.mutateAsync({ approvalId, decision, notes: notes.trim() || undefined });
       toast.success(decision === 'approved' ? t('approvals.toast.approved') : t('approvals.toast.rejected'));
+      setDeciding(null);
     } catch (error) {
       toast.error(apiErrorMessage(error));
     }
   }
 
   return (
-    <TableContainer>
-      <table className="min-w-full divide-y divide-zinc-950/10 text-xs dark:divide-white/10">
-        <thead className="bg-zinc-50 uppercase text-zinc-500 dark:bg-white/5 dark:text-zinc-400">
-          <tr>
-            <th className="px-4 py-2.5 text-start">{t('approvals.item')}</th>
-            <th className="px-4 py-2.5 text-start">{t('approvals.requestedBy')}</th>
-            <th className="px-4 py-2.5 text-start">{t('common:fields.notes')}</th>
-            <th className="px-4 py-2.5 text-start">{t('common:fields.status')}</th>
-            <th className="px-4 py-2.5 text-end">{t('approvals.decision')}</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
-          {approvals.length === 0 ? (
+    <>
+      <TableContainer flush>
+        <Table>
+          <TableHead>
             <tr>
-              <td colSpan={5} className="px-4 py-6 text-center text-zinc-500">
-                {t('approvals.empty')}
-              </td>
+              <TableHeaderCell className="w-56 min-w-48">{t('approvals.item')}</TableHeaderCell>
+              <TableHeaderCell className="w-48 min-w-40">{t('approvals.requestedBy')}</TableHeaderCell>
+              <TableHeaderCell className="min-w-48">{t('common:fields.notes')}</TableHeaderCell>
+              <TableHeaderCell className="w-40">{t('common:fields.status')}</TableHeaderCell>
+              <TableActionsHeaderCell />
             </tr>
-          ) : (
-            approvals.map((a) => (
-              <tr key={a.id}>
-                <td className="px-4 py-2.5 font-semibold text-zinc-900 dark:text-white">{entityLabel(a.entityType)}</td>
-                <td className="px-4 py-2.5">{a.requestedByName}</td>
-                <td className="px-4 py-2.5 text-zinc-500">{a.notes ?? '—'}</td>
-                <td className="px-4 py-2.5">
-                  <Badge color={a.status === 'approved' ? 'emerald' : 'amber'}>{statusLabel(a.status)}</Badge>
-                </td>
-                <td className="px-4 py-2.5 text-end">
-                  {a.status === 'pending' && isDocumentReview(a.entityType) && (
-                    <DocumentReviewButton type={reviewType(a.entityType)} id={a.entityId} status="pending_approval" />
-                  )}
-                  {a.status === 'pending' && !isDocumentReview(a.entityType) && canDecide && (
-                    <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
-                      <input
-                        value={decisionNotes[a.id] ?? ''}
-                        onChange={(e) => setDecisionNotes((prev) => ({ ...prev, [a.id]: e.target.value }))}
-                        placeholder={t('approvals.notePlaceholder')}
-                        className="w-36 rounded-md border border-zinc-950/10 bg-white px-2 py-1 text-xs dark:border-white/10 dark:bg-zinc-900"
-                      />
-                      <Button size="xs" onClick={() => void decide(a.id, 'approved')}>
-                        <Check className="size-3.5" /> {t('approvals.approve')}
-                      </Button>
-                      <Button size="xs" variant="outline" onClick={() => void decide(a.id, 'rejected')}>
-                        <X className="size-3.5" /> {t('approvals.reject')}
-                      </Button>
-                    </div>
-                  )}
-                  {a.status === 'pending' && !isDocumentReview(a.entityType) && !canDecide && <Badge color="zinc">{t('approvals.awaitingManager')}</Badge>}
-                </td>
-              </tr>
-            ))
-          )}
-        </tbody>
-      </table>
-    </TableContainer>
+          </TableHead>
+          <TableBody>
+            {pageRows.length === 0 && <TableEmptyRow colSpan={5}>{t('approvals.empty')}</TableEmptyRow>}
+            {pageRows.map((a) => {
+              const pending = a.status === 'pending';
+              const document = isDocumentReview(a.entityType);
+              const decidable = pending && !document && canDecide;
+
+              return (
+                <TableRow key={a.id}>
+                  <TableCell className="font-medium text-ui-fg-base">{entityLabel(a.entityType)}</TableCell>
+                  <TableCell className="max-w-48 truncate" title={a.requestedByName}>{a.requestedByName}</TableCell>
+                  <TableCell className="max-w-72 truncate" title={a.notes ?? undefined}>{a.notes ?? '—'}</TableCell>
+                  <TableCell>
+                    <StatusDot color={APPROVAL_COLORS[a.status] ?? 'amber'}>{statusLabel(a.status)}</StatusDot>
+                    {pending && !document && !canDecide && <p className="text-xs text-ui-fg-muted">{t('approvals.awaitingManager')}</p>}
+                  </TableCell>
+                  <TableActionsCell>
+                    <RowActionMenu
+                      groups={[
+                        [pending && document && {
+                          label: tc('review.title'), icon: <FileSearch />, onClick: () => setReviewing({ type: reviewType(a.entityType), id: a.entityId }),
+                        }],
+                        [decidable && { label: t('approvals.approve'), icon: <Check />, onClick: () => setDeciding({ approval: a, decision: 'approved' }) }],
+                        [decidable && { label: t('approvals.reject'), icon: <X />, danger: true, onClick: () => setDeciding({ approval: a, decision: 'rejected' }) }],
+                      ]}
+                    />
+                  </TableActionsCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+      </TableContainer>
+      <PaginationBar flush page={safePage} pageSize={PAGE_SIZE} total={approvals.length} onPageChange={setPage} />
+      {reviewing && <DocumentReviewDialog target={reviewing} onClose={() => setReviewing(null)} />}
+      {deciding && (
+        <ApprovalDecisionDialog
+          decision={deciding.decision}
+          itemLabel={entityLabel(deciding.approval.entityType)}
+          pending={decideApproval.isPending}
+          onConfirm={(notes) => void decide(deciding.approval.id, deciding.decision, notes)}
+          onClose={() => setDeciding(null)}
+        />
+      )}
+    </>
   );
 }

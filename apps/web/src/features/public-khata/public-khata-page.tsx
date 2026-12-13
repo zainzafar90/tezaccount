@@ -30,7 +30,7 @@ export function PublicKhataPage({ token }: PublicKhataPageProps) {
 
   if (khataQuery.isPending) {
     return (
-      <div className="flex min-h-dvh items-center justify-center bg-zinc-50 px-4 text-sm text-zinc-500 dark:bg-zinc-950 dark:text-zinc-400">
+      <div className="flex min-h-dvh items-center justify-center bg-ui-bg-subtle px-4 text-sm text-ui-fg-muted">
         {t('public.loading')}
       </div>
     );
@@ -40,12 +40,12 @@ export function PublicKhataPage({ token }: PublicKhataPageProps) {
     const isNotFound = khataQuery.error instanceof ApiHttpError && khataQuery.error.status === 404;
 
     return (
-      <div className="flex min-h-dvh items-center justify-center bg-zinc-50 px-4 dark:bg-zinc-950">
-        <div className="max-w-sm rounded-2xl border border-zinc-950/10 bg-white p-6 text-center shadow-sm dark:border-white/10 dark:bg-zinc-900">
-          <p className="text-base font-semibold text-zinc-950 dark:text-white">
+      <div className="flex min-h-dvh items-center justify-center bg-ui-bg-subtle px-4">
+        <div className="max-w-sm rounded-2xl border border-ui-border-base bg-ui-bg-base p-6 text-center shadow-sm">
+          <p className="text-base font-semibold text-ui-fg-base">
             {isNotFound ? t('public.notFoundTitle') : t('public.loadFailedTitle')}
           </p>
-          <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
+          <p className="mt-1 text-sm text-ui-fg-muted">
             {isNotFound
               ? t('public.notFoundBody')
               : (formatApiError(khataQuery.error, tCommon) ?? t('public.networkError'))}
@@ -65,19 +65,19 @@ export function PublicKhataPage({ token }: PublicKhataPageProps) {
   const { shopName, party } = khataQuery.data;
 
   return (
-    <div className="min-h-dvh bg-zinc-100 px-3 py-5 sm:px-6 sm:py-8 dark:bg-zinc-950">
-      <div className="mx-auto max-w-2xl space-y-5 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-zinc-950/5 sm:p-8 dark:bg-zinc-900 dark:ring-white/10">
+    <div className="min-h-dvh bg-ui-bg-subtle px-3 py-5 sm:px-6 sm:py-8">
+      <div className="mx-auto max-w-2xl space-y-5 rounded-2xl bg-ui-bg-base p-5 shadow-sm ring-1 ring-ui-border-base sm:p-8">
         <header className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <BrandMark className="size-8 shrink-0" />
-              <p className="truncate text-base font-semibold text-zinc-950 dark:text-white">{shopName}</p>
+              <p className="truncate text-base font-semibold text-ui-fg-base">{shopName}</p>
             </div>
             <div className="mt-1.5 flex items-center gap-2">
               <Badge color="emerald">
                 <ShieldCheck className="size-3.5" /> {t('public.verified')}
               </Badge>
-              <span className="text-xs text-zinc-500 dark:text-zinc-400">{party.accountNumber}</span>
+              <span className="text-xs text-ui-fg-muted">{party.accountNumber}</span>
             </div>
           </div>
 
@@ -88,7 +88,7 @@ export function PublicKhataPage({ token }: PublicKhataPageProps) {
             </Button>
             <a
               href={`/api/public/khata/${encodeURIComponent(token)}/export.csv`}
-              className="inline-flex h-7 items-center gap-1 rounded-lg border border-zinc-950/15 bg-white px-2.5 text-xs font-semibold text-zinc-900 hover:bg-zinc-50 dark:border-white/15 dark:bg-white/5 dark:text-white"
+              className="inline-flex h-7 items-center gap-1 rounded-md bg-ui-button-neutral px-2.5 text-xs font-medium text-ui-fg-base shadow-buttons-neutral hover:bg-ui-button-neutral-hover"
             >
               <Download className="size-3.5 shrink-0" /> CSV
             </a>
@@ -96,7 +96,7 @@ export function PublicKhataPage({ token }: PublicKhataPageProps) {
               href={`/api/public/khata/${encodeURIComponent(token)}/statement.pdf?download=1`}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex h-7 items-center gap-1 rounded-lg border border-zinc-950/15 bg-white px-2.5 text-xs font-semibold text-zinc-900 hover:bg-zinc-50 dark:border-white/15 dark:bg-white/5 dark:text-white"
+              className="inline-flex h-7 items-center gap-1 rounded-md bg-ui-button-neutral px-2.5 text-xs font-medium text-ui-fg-base shadow-buttons-neutral hover:bg-ui-button-neutral-hover"
             >
               <FileText className="size-3.5 shrink-0" /> PDF
             </a>
@@ -107,20 +107,20 @@ export function PublicKhataPage({ token }: PublicKhataPageProps) {
 
         <section className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+            <p className="text-xs font-medium uppercase tracking-wider text-ui-fg-muted">
               {t('public.customerAccount')}
             </p>
-            <h1 className="mt-0.5 text-xl font-semibold text-zinc-950 dark:text-white">{party.businessName}</h1>
-            <p dir="ltr" className="inline-block text-sm text-zinc-500 dark:text-zinc-400">
+            <h1 className="mt-0.5 text-xl font-semibold text-ui-fg-base">{party.businessName}</h1>
+            <p dir="ltr" className="inline-block text-sm text-ui-fg-muted">
               {party.phone}
             </p>
           </div>
 
           <div className="text-end">
-            <p className="flex h-6 items-center justify-end text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+            <p className="flex h-6 items-center justify-end text-xs font-medium uppercase tracking-wider text-ui-fg-muted">
               {t('openLedgerBalance')}
             </p>
-            <p className="font-mono-num flex h-10 items-center justify-end text-3xl font-semibold text-emerald-600 dark:text-emerald-400">
+            <p className="font-mono-num flex h-10 items-center justify-end text-3xl font-semibold text-ui-fg-base">
               {formatDisplayCurrency(party.openReceivable, currencyPrefix)}
             </p>
           </div>
@@ -131,13 +131,13 @@ export function PublicKhataPage({ token }: PublicKhataPageProps) {
             {party.openByUnit.map((unit) => (
               <div
                 key={unit.unitId}
-                className="rounded-xl border border-zinc-950/10 bg-zinc-50 px-3.5 py-2.5 dark:border-white/10 dark:bg-white/[4%]"
+                className="rounded-lg border border-ui-border-base bg-ui-bg-subtle px-3.5 py-2.5"
               >
-                <div className="flex items-center gap-2 text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                <div className="flex items-center gap-2 text-xs font-medium text-ui-fg-muted">
                   <span className="size-2 rounded-full" style={{ backgroundColor: unit.colorHex }} />
                   {unit.unitName}
                 </div>
-                <p className="font-mono-num mt-1 text-base font-semibold text-zinc-950 dark:text-white">
+                <p className="font-mono-num mt-1 text-base font-semibold text-ui-fg-base">
                   {formatDisplayCurrency(unit.remaining, currencyPrefix)}
                 </p>
               </div>
@@ -146,7 +146,7 @@ export function PublicKhataPage({ token }: PublicKhataPageProps) {
         )}
 
         <section className="space-y-3">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-ui-fg-muted">
             {t('combinedBillsTitle')}
           </h2>
           {party.invoices.map((inv) => (
@@ -155,25 +155,25 @@ export function PublicKhataPage({ token }: PublicKhataPageProps) {
         </section>
 
         <section className="space-y-2.5">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-ui-fg-muted">
             {t('trancheReceiptsTitle')} ({party.receipts.length})
           </h2>
           {party.receipts.length === 0 ? (
-            <p className="text-sm text-zinc-500 dark:text-zinc-400">{t('public.noPayments')}</p>
+            <p className="text-sm text-ui-fg-muted">{t('public.noPayments')}</p>
           ) : (
             party.receipts.map((rec) => (
               <div
                 key={rec.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-950/5 bg-zinc-50 px-3.5 py-2.5 text-xs dark:border-white/5 dark:bg-white/[4%]"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-ui-border-base bg-ui-bg-subtle px-3.5 py-2.5 text-xs"
               >
                 <div className="flex flex-wrap items-center gap-2">
-                  <span dir="ltr" className="font-mono-num font-semibold text-emerald-600 dark:text-emerald-400">
+                  <span dir="ltr" className="font-mono-num font-medium text-ui-fg-base">
                     {rec.voucherNo}
                   </span>
-                  <span dir="ltr" className="font-mono-num font-semibold text-emerald-600 dark:text-emerald-400">
+                  <span dir="ltr" className="font-mono-num font-medium text-ui-fg-base">
                     +{formatDisplayCurrency(rec.totalSettled, currencyPrefix)}
                   </span>
-                  <span dir="ltr" className="font-mono-num text-zinc-500 dark:text-zinc-400">
+                  <span dir="ltr" className="font-mono-num text-ui-fg-muted">
                     {formatDisplayDate(rec.paymentDate)}
                   </span>
                 </div>

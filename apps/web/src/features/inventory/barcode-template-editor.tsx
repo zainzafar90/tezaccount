@@ -34,7 +34,7 @@ function PagePreview({ template }: { template: BarcodeTemplate }) {
   }
 
   return (
-    <figure className="flex items-center gap-4 rounded-xl bg-zinc-100 p-3 dark:bg-zinc-800">
+    <figure className="flex items-center gap-4 rounded-lg bg-ui-tag-neutral-bg p-3">
       <svg aria-hidden="true" viewBox={`0 0 ${layout.pageWidth} ${layout.pageHeight}`} className="h-24 w-24 shrink-0">
         <rect width={layout.pageWidth} height={layout.pageHeight} fill="white" />
         {Array.from({ length: layout.perPage }, (_, i) => (
@@ -45,7 +45,7 @@ function PagePreview({ template }: { template: BarcodeTemplate }) {
       </svg>
       <figcaption className="text-sm">
         <p className="font-medium">{t('barcodeTemplate.positions', { total: layout.perPage })}</p>
-        <p className="font-mono-num text-xs text-zinc-600 dark:text-zinc-300">
+        <p className="font-mono-num text-xs text-ui-fg-subtle">
           {layout.pageWidth} × {layout.pageHeight} mm
         </p>
       </figcaption>

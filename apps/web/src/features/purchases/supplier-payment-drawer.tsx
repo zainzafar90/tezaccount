@@ -182,11 +182,11 @@ export function SupplierPaymentDrawer({ isOpen, data, initialSupplierId, onClose
           <Input id="vp-cash" label={isForeign ? `Cash / Bank Payout (${currencyCode})` : t('payment.cashBankPayout')} value={cashMajor} onChange={(e) => update({ cashMajor: e.target.value })} isMono required />
           <Input id="vp-wht" label={t('payment.taxWithheld')} value={whtMajor} onChange={(e) => update({ whtMajor: e.target.value })} isMono />
         </div>
-        <div className="flex items-center justify-between rounded-xl border border-zinc-950/10 bg-zinc-50 px-3.5 py-2.5 text-sm dark:border-white/10 dark:bg-white/5">
-          <span className="text-zinc-600 dark:text-zinc-300">{t('payment.formula')}</span>
+        <div className="flex items-center justify-between rounded-lg border border-ui-border-base bg-ui-bg-subtle px-3.5 py-2.5 text-sm">
+          <span className="text-ui-fg-subtle">{t('payment.formula')}</span>
           <div className="text-end">
-            <span className="font-mono-num font-semibold text-zinc-950 dark:text-white">{formatDisplayCurrency(totalSettled, displayPrefix)}</span>
-            {basePreview !== null && <p className="font-mono-num text-[11px] text-zinc-500">≈ {formatDisplayCurrency(basePreview, currencyPrefix)}</p>}
+            <span className="font-mono-num font-semibold text-ui-fg-base">{formatDisplayCurrency(totalSettled, displayPrefix)}</span>
+            {basePreview !== null && <p className="font-mono-num text-[11px] text-ui-fg-muted">≈ {formatDisplayCurrency(basePreview, currencyPrefix)}</p>}
           </div>
         </div>
         <div className="grid grid-cols-2 gap-3">

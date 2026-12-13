@@ -36,7 +36,7 @@ export function ReportMasterFields({ records = [], choicesByField, value, onChan
   }
 
   return (
-    <details className="col-span-full text-xs text-zinc-700 dark:text-zinc-200">
+    <details className="col-span-full text-xs text-ui-fg-subtle">
       <summary className="cursor-pointer font-medium">
         {t('masters:form.reportFields')} {value && `(${selected.flat().length})`}
       </summary>

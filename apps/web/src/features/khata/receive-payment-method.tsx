@@ -1,8 +1,9 @@
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import { Button } from '../../components/ui/button';
+import { FIELD_LABEL } from '../../components/ui/field-styles';
 import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
+import { SegmentedButtons } from '../masters/directory-filters';
 import type { ReceiptMethod } from './receive-payment-plan';
 import type { ReceiveFormValues } from './receive-payment-request';
 
@@ -26,25 +27,25 @@ export function ReceivePaymentMethod({ values, chequeDate, banks, onPatch }: Rec
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-end gap-2" role="group" aria-label={t('receive.into')}>
-        <span className="pb-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-300">{t('receive.into')}</span>
-        {METHODS.map((method) => (
-          <Button
-            key={method} type="button" size="xs" variant={values.method === method ? 'dark' : 'outline'}
-            aria-pressed={values.method === method} onClick={() => onPatch({ method })}
-          >
-            {METHOD_LABELS[method](t)}
-          </Button>
-        ))}
-        {values.method !== 'cash' && (
-          <div className="min-w-40 flex-1">
-            <Select
-              ariaLabel={t('receive.bankAccount')} value={values.bankCode} placeholder={t('receive.pickBank')}
-              options={banks.map((b) => ({ value: b.code, label: `${b.code} · ${b.name}` }))}
-              onChange={(bankCode) => onPatch({ bankCode })}
-            />
-          </div>
-        )}
+      <div className="space-y-2">
+        <p className={FIELD_LABEL}>{t('receive.into')}</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <SegmentedButtons
+            label={t('receive.into')}
+            value={values.method}
+            options={METHODS.map((method) => ({ id: method, label: METHOD_LABELS[method](t) }))}
+            onChange={(method) => onPatch({ method })}
+          />
+          {values.method !== 'cash' && (
+            <div className="min-w-48 flex-1">
+              <Select
+                ariaLabel={t('receive.bankAccount')} value={values.bankCode} placeholder={t('receive.pickBank')}
+                options={banks.map((b) => ({ value: b.code, label: `${b.code} · ${b.name}` }))}
+                onChange={(bankCode) => onPatch({ bankCode })}
+              />
+            </div>
+          )}
+        </div>
       </div>
 
       {isCheque && (

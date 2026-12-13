@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { isWalkInCustomerName, type SalesCreditRefundMode } from '@tezaccount/shared';
+import type { SalesCreditRefundMode } from '@tezaccount/shared';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '../../../app/api-error-message';
@@ -23,7 +23,7 @@ import {
   fetchReturnableLines, postQuickSalesReturn, postQuickWarrantyClaim, type ReturnableLineDto,
 } from './quick-return.api';
 import { QuickReturnForm } from './quick-return-form';
-import { estimateSingleLineReturnSurplus, resolveDrawerRefundMode } from './return-refund-picker';
+import { estimateSingleLineReturnSurplus, resolveLineRefundMode } from './return-refund-picker';
 import { ReturnableLineList } from './returnable-line-list';
 
 export interface QuickReturnDrawerProps {
@@ -33,9 +33,10 @@ export interface QuickReturnDrawerProps {
   initialLineId?: string;
   onClose: () => void;
   onPostedCredit?: (creditId: string) => void;
+  onPostedClaim?: (claimId: string) => void;
 }
 
-export function QuickReturnDrawer({ isOpen, initialCustomerId = '', initialInvoiceId = '', initialLineId, onClose, onPostedCredit }: QuickReturnDrawerProps) {
+export function QuickReturnDrawer({ isOpen, initialCustomerId = '', initialInvoiceId = '', initialLineId, onClose, onPostedCredit, onPostedClaim }: QuickReturnDrawerProps) {
   const { t } = useTranslation(['sales', 'common']);
   const { currencyPrefix } = useLocale();
   const qc = useQueryClient();
@@ -62,8 +63,7 @@ export function QuickReturnDrawer({ isOpen, initialCustomerId = '', initialInvoi
   const [overrideExpired, setOverrideExpired] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const idemRef = useRef(crypto.randomUUID());
-  const banksQuery = useActiveBankAccounts();
-  const bankAccounts = banksQuery.data?.accounts ?? [];
+  const bankAccounts = useActiveBankAccounts().data?.accounts ?? [];
 
   const debouncedQ = useDebouncedValue(search, 160);
   const enabled = isOpen && Boolean(customerId || invoiceFilterId || debouncedQ.trim().length >= 2);
@@ -109,9 +109,7 @@ export function QuickReturnDrawer({ isOpen, initialCustomerId = '', initialInvoi
 
     try {
       if (mode === 'return_good') {
-        const unitRem = selectedLine.unitSliceRemaining ?? selectedLine.invoiceBalanceDue;
-        const { surplus: surplusAmt } = estimateSingleLineReturnSurplus({ ...selectedLine, qty, unitRemaining: unitRem });
-        const effectiveRefund = resolveDrawerRefundMode(surplusAmt, isWalkInCustomerName(selectedLine.customerName), refundMode);
+        const effectiveRefund = resolveLineRefundMode(selectedLine, qty, refundMode);
         const res = await postQuickSalesReturn({
           invoiceId: selectedLine.invoiceId, creditDate: docDate, restockType: 'good_stock',
           refundMode: effectiveRefund,
@@ -142,6 +140,7 @@ export function QuickReturnDrawer({ isOpen, initialCustomerId = '', initialInvoi
         await Promise.all([invalidateLedgerQueries(qc), qc.invalidateQueries({ queryKey: ['returnable-lines'] })]);
         toast.success(t('quickReturn.toast.claimed', { claimNumber: res.claimNumber, invoice: selectedLine.invoiceNumber }));
         onClose();
+        onPostedClaim?.(res.claimId);
       }
     } catch (err) {
       toast.error(apiErrorMessage(err));
@@ -158,7 +157,7 @@ export function QuickReturnDrawer({ isOpen, initialCustomerId = '', initialInvoi
       <form {...formProps} className="space-y-4">
         {!initialLineId && <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300">{t('common:fields.customer')}</label>
+            <label className="mb-1.5 block text-xs font-medium text-ui-fg-subtle">{t('common:fields.customer')}</label>
             <AsyncEntityCombobox<SearchPartyHit>
               entityType="customers"
               value={customerId}
@@ -183,7 +182,7 @@ export function QuickReturnDrawer({ isOpen, initialCustomerId = '', initialInvoi
         </div>}
 
         {!enabled ? (
-          <p className="rounded-xl border border-dashed border-zinc-950/15 py-6 text-center text-xs text-zinc-500 dark:border-white/15 dark:text-zinc-400">
+          <p className="rounded-lg border border-dashed border-ui-border-strong py-6 text-center text-xs text-ui-fg-muted">
             {t('quickReturn.pickCustomerHint')}
           </p>
         ) : (

@@ -9,8 +9,17 @@ export interface PosCartTotals {
   total: number;
 }
 
+export function cartLineListRateMinor(line: PosCartLine): MinorUnits {
+  return line.unitPriceMinor === undefined ? toMinor(line.unitPrice) : minorStringToBigInt(line.unitPriceMinor);
+}
+
+/* Manual rate replaces price; discounts still apply */
+export function cartLineRateMinor(line: PosCartLine): MinorUnits {
+  return line.rateOverrideMinor === undefined ? cartLineListRateMinor(line) : minorStringToBigInt(line.rateOverrideMinor);
+}
+
 function linePricing(line: PosCartLine, taxBps: number, discount: { bps?: number; minor?: MinorUnits }) {
-  const unitPriceMinor = line.unitPriceMinor === undefined ? toMinor(line.unitPrice) : minorStringToBigInt(line.unitPriceMinor);
+  const unitPriceMinor = cartLineRateMinor(line);
   const amounts = calculateDocumentLine({
     qty: line.qty,
     unitPriceMinor,

@@ -127,7 +127,7 @@ for (const exact of [true, false]) {
       } else {
         expect(requests).toHaveLength(1);
         await expect(row).not.toContainText(lcNumber);
-        await expect(row).toContainText('by_qty');
+        await expect(row).toContainText('Pro-rata by Quantity');
       }
 
       guard.assertClean();

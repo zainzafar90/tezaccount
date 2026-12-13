@@ -125,7 +125,7 @@ export function BomAssemblyDrawer({
               <Input label={t('bom.overhead', { currency })} inputMode="decimal" isMono value={overheadMajor} onChange={e => setOverheadMajor(e.target.value)} required />
             </div>
             <Input label={t('bom.allowance')} type="number" min="0" max="99" step="0.01" value={allowance} onChange={e => setAllowance(e.target.value)} required />
-            <p className="text-sm text-zinc-600 dark:text-zinc-300">{t('bom.allowanceHelp')}</p>
+            <p className="text-sm text-ui-fg-subtle">{t('bom.allowanceHelp')}</p>
             <EditableLines
               lines={components} onChange={setComponents} newLine={newComponent}
               addLabel={t('bom.addComponent')} removeLabel={number => t('bom.removeComponent', { number })}
@@ -172,7 +172,7 @@ export function BomAssemblyDrawer({
               <Input label={t('bom.qtyToProduce')} type="number" min="0.0001" step="0.0001" value={qtyProduced} onChange={e => setQtyProduced(e.target.value)} required />
               <Input label={t('bom.actualWaste')} type="number" min="0" step="0.0001" value={wastage} onChange={e => setWastage(e.target.value)} required />
             </div>
-            <p className="text-sm text-zinc-600 dark:text-zinc-300">{t('bom.wasteHint', { pct: data.boms.find(b => b.id === recipe)?.expectedWastagePct ?? 0 })}</p>
+            <p className="text-sm text-ui-fg-subtle">{t('bom.wasteHint', { pct: data.boms.find(b => b.id === recipe)?.expectedWastagePct ?? 0 })}</p>
             <Input label={t('bom.lotCode')} maxLength={80} value={lotCode} onChange={e => setLotCode(e.target.value)} />
             <Input label={t('bom.notes')} maxLength={500} value={notes} onChange={e => setNotes(e.target.value)} />
           </>

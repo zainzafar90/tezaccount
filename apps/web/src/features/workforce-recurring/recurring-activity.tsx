@@ -4,8 +4,9 @@ import { useTranslation } from 'react-i18next';
 import { queryKeys } from '../../app/query-keys';
 import { useUrlParam } from '../../app/url-state';
 import { useUrlPagedList } from '../../app/use-url-paged-list';
-import { Badge } from '../../components/ui/badge';
+import { StatusDot } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
+import { ContainerSection } from '../../components/ui/container';
 import { Input } from '../../components/ui/input';
 import { PaginationBar } from '../../components/ui/pagination-bar';
 import { QueryErrorState } from '../../components/ui/query-error-state';
@@ -76,16 +77,20 @@ export function RecurringActivity({ data, history, refreshing, onRefresh, onRun 
 
   function controls() {
     if (history && runs.isError) {
-      return <QueryErrorState title={t('activity.failed')} error={runs.error} onRetry={() => void runs.refetch()} />;
+      return (
+        <ContainerSection>
+          <QueryErrorState title={t('activity.failed')} error={runs.error} onRetry={() => void runs.refetch()} />
+        </ContainerSection>
+      );
     }
 
     if (history && runs.isPending) {
-      return <p role="status" className="p-4 text-sm">{t('activity.loading')}</p>;
+      return <p role="status" className="px-6 py-10 text-center text-sm text-ui-fg-muted">{t('activity.loading')}</p>;
     }
 
     if (rows.length === 0) {
       return (
-        <div className="space-y-2 py-8 text-center text-sm text-zinc-600 dark:text-zinc-300">
+        <div className="space-y-2 px-6 py-10 text-center text-sm text-ui-fg-muted">
           <p>{t('activity.empty')}</p>
           {list.page > 0 && <Button size="sm" onClick={() => list.setPage(0)}>{t('activity.first')}</Button>}
         </div>
@@ -94,7 +99,7 @@ export function RecurringActivity({ data, history, refreshing, onRefresh, onRun 
 
     return (
       <>
-        <ul className="divide-y divide-zinc-950/10 overflow-hidden rounded-xl border border-zinc-950/10 bg-white dark:divide-white/10 dark:border-white/10 dark:bg-zinc-900">
+        <ul className="divide-y divide-ui-border-base">
           {rows.map(row => {
             const tpl = TPL_TYPE_KEYS[row.templateType];
             const pattern = PATTERN_KEYS[row.pattern];
@@ -102,11 +107,11 @@ export function RecurringActivity({ data, history, refreshing, onRefresh, onRun 
             const pending = 'next' in row;
 
             return (
-              <li key={id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 p-3 text-sm md:grid-cols-[minmax(0,1fr)_9rem_12rem_9rem] md:gap-4 md:p-4">
+              <li key={id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-4 py-3 text-sm transition-colors hover:bg-ui-bg-base-hover sm:px-6 md:grid-cols-[minmax(0,1fr)_9rem_12rem_9rem] md:gap-4">
                 <div className="min-w-0 wrap-anywhere">
-                  <p className="font-semibold text-zinc-950 dark:text-white">{row.templateName}</p>
-                  <p className="text-xs text-zinc-600 dark:text-zinc-300">{tpl ? t(tpl) : row.templateType} · {pattern ? t(pattern) : row.pattern}</p>
-                  <details className="mt-1 text-xs text-zinc-600 dark:text-zinc-300">
+                  <p className="font-medium text-ui-fg-base">{row.templateName}</p>
+                  <p className="text-xs text-ui-fg-subtle">{tpl ? t(tpl) : row.templateType} · {pattern ? t(pattern) : row.pattern}</p>
+                  <details className="mt-1 text-xs text-ui-fg-subtle">
                     <summary className="cursor-pointer">{t('activity.ids')}</summary>
                     <p>{t('activity.organization')} {session?.organization?.id}</p>
                     <p>{t('activity.scheduleId')} {row.templateId}</p>
@@ -115,9 +120,9 @@ export function RecurringActivity({ data, history, refreshing, onRefresh, onRun 
                 </div>
                 <div className="text-end md:text-start">
                   <p className="font-mono-num">{row.scheduledDate}</p>
-                  <Badge color={pending ? 'amber' : 'sky'}>{label(row)}</Badge>
+                  <StatusDot color={pending ? 'amber' : 'sky'}>{label(row)}</StatusDot>
                 </div>
-                <div className="min-w-0 wrap-anywhere text-xs text-zinc-600 dark:text-zinc-300">
+                <div className="min-w-0 wrap-anywhere text-xs text-ui-fg-subtle">
                   {pending && (row.processAsDraft ? t('activity.draft') : t('activity.post'))}
                   {!pending && row.executedAt && <time dateTime={row.executedAt}>{stamp.format(new Date(row.executedAt))} PKT</time>}
                 </div>
@@ -131,32 +136,34 @@ export function RecurringActivity({ data, history, refreshing, onRefresh, onRun 
             );
           })}
         </ul>
-        <PaginationBar total={total} pageSize={limit} page={list.page} onPageChange={list.setPage} />
+        <PaginationBar flush total={total} pageSize={limit} page={list.page} onPageChange={list.setPage} />
       </>
     );
   }
 
   return (
-    <section className="space-y-3">
-      <p className="text-xs text-zinc-600 dark:text-zinc-300">
-        {history ? t('activity.historyNote') : t('activity.dueNote', { date: data.today })}
-      </p>
-      {!history && data.moreDue && (
-        <p className="rounded-lg bg-amber-500/10 p-3 text-xs text-amber-900 dark:text-amber-200">{t('activity.capped', { limit: data.queueLimit })}</p>
-      )}
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 sm:grid-cols-[minmax(0,1fr)_12rem_auto]">
-        <Input type="search" className="col-span-2 sm:col-span-1" value={list.search} maxLength={160} aria-label={hint}
-          placeholder={hint} onChange={e => list.setSearch(e.target.value)} />
-        <Select ariaLabel={t('common:fields.status')} value={status} options={[{ value: '', label: t('activity.all') }, ...choices]}
-          onChange={value => {
-            setFilter(value);
-            list.setPage(0);
-          }} />
-        <Button disabled={!canRefresh} onClick={() => history ? void runs.refetch() : onRefresh()}>
-          <RefreshCw className="size-4" /> {t('activity.refresh')}
-        </Button>
-      </div>
+    <>
+      <ContainerSection className="space-y-3">
+        <p className="text-sm text-ui-fg-subtle">
+          {history ? t('activity.historyNote') : t('activity.dueNote', { date: data.today })}
+        </p>
+        {!history && data.moreDue && (
+          <p className="rounded-lg border border-ui-tag-orange-border bg-ui-tag-orange-bg p-3 text-sm text-ui-tag-orange-text">{t('activity.capped', { limit: data.queueLimit })}</p>
+        )}
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 sm:grid-cols-[minmax(0,1fr)_12rem_auto]">
+          <Input type="search" className="col-span-2 sm:col-span-1" value={list.search} maxLength={160} aria-label={hint}
+            placeholder={hint} onChange={e => list.setSearch(e.target.value)} />
+          <Select ariaLabel={t('common:fields.status')} value={status} options={[{ value: '', label: t('activity.all') }, ...choices]}
+            onChange={value => {
+              setFilter(value);
+              list.setPage(0);
+            }} />
+          <Button disabled={!canRefresh} onClick={() => history ? void runs.refetch() : onRefresh()}>
+            <RefreshCw className="size-4" /> {t('activity.refresh')}
+          </Button>
+        </div>
+      </ContainerSection>
       {controls()}
-    </section>
+    </>
   );
 }

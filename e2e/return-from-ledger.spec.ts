@@ -101,6 +101,19 @@ async function returnFromLedger({ page, request }: Pick<PlaywrightTestArgs, 'pag
     expect(await detail.json()).toMatchObject({ invoice: { balanceDue: expected } });
   }
 
+  await page.goto('/sales/returns?view=claims&cq=' + recent.invoiceNumber);
+  const claimRow = page.getByRole('row').filter({ hasText: 'Display ' + suffix });
+
+  await expect(page.getByRole('tab', { name: 'Warranty Claims' })).toHaveAttribute('aria-selected', 'true');
+  await expect(claimRow).toHaveCount(1);
+  await expect(claimRow).toContainText(recent.invoiceNumber);
+  await expect(claimRow).toContainText('Ledger Returns ' + suffix);
+  await expect(claimRow).toContainText('Invoice Credit');
+  await expect(claimRow).toContainText('900.00');
+  await page.goto('/sales/returns?view=claims&cstatus=open&cq=' + recent.invoiceNumber);
+  await expect(claimRow).toContainText('Open');
+  await page.goto('/khata?party=' + customer.id);
+
   if (page.viewportSize()?.width === 768) {
     const rename = await request.patch('/api/masters/products/' + display, { data: { name: 'Panel ' + suffix } });
 

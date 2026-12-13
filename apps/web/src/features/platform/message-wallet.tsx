@@ -31,7 +31,7 @@ export function MessageWalletPanel({ channel, center, preferences, onChange }: W
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-3 rounded-xl border border-zinc-500/20 bg-zinc-500/5 p-4 sm:grid-cols-2">
+      <div className="grid gap-3 rounded-lg border border-ui-border-base bg-ui-bg-subtle p-4 sm:grid-cols-2">
         <div>
           <p className="text-xs font-medium">{t('messaging.available')}</p>
           <strong className="font-mono-num text-2xl">{balance}</strong>
@@ -47,7 +47,7 @@ export function MessageWalletPanel({ channel, center, preferences, onChange }: W
         </div>
       </div>
       {!!expiring.length && (
-        <details className="rounded-lg border border-zinc-500/20 p-3 text-xs">
+        <details className="rounded-lg border border-ui-border-base p-3 text-xs">
           <summary>{t('messaging.expiry')}</summary>
           {expiring.map(row => <p className="mt-2" key={row.expiresOn}>{row.expiresOn} · {row.units}</p>)}
         </details>
@@ -71,8 +71,8 @@ export function MessageWalletPanel({ channel, center, preferences, onChange }: W
           {t('messaging.postpaid')}
         </label>
       )}
-      <p className="text-xs text-zinc-600 dark:text-zinc-300">{t('messaging.fundingHelp')}</p>
-      {packages.map(pack => <p className="break-words rounded-lg border border-zinc-500/20 p-3 text-xs" key={pack.value}>{pack.label}</p>)}
+      <p className="text-xs text-ui-fg-subtle">{t('messaging.fundingHelp')}</p>
+      {packages.map(pack => <p className="break-words rounded-lg border border-ui-border-base p-3 text-xs" key={pack.value}>{pack.label}</p>)}
     </div>
   );
 }
@@ -100,7 +100,7 @@ export function CreditActivity({ channel }: { channel: MessageChannel }) {
   return (
     <div className="space-y-2">
       {!query.data.rows.length && <p>{t('messaging.noHistory')}</p>}
-      <ul className="divide-y divide-zinc-500/20">
+      <ul className="divide-y divide-ui-border-base">
         {query.data.rows.map(row => (
           <li key={row.id} className="flex flex-wrap justify-between gap-2 py-3 text-xs">
             <div className="min-w-0">

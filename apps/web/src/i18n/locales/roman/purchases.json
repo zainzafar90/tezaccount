@@ -76,7 +76,8 @@
     "tabs": {
       "orders": "Purchase Orders ({{total}})",
       "bills": "Bills ({{total}})",
-      "payments": "Adaigiyan ({{total}})"
+      "payments": "Adaigiyan ({{total}})",
+      "label": "Kharidari registers"
     }
   },
   "bills": {
@@ -94,8 +95,7 @@
     "columns": {
       "number": "Order #",
       "orderDate": "Order ki Tareekh",
-      "orderedBilled": "Order / Wasool / Bill Shuda",
-      "action": "Amal"
+      "orderedBilled": "Order / Wasool / Bill Shuda"
     },
     "empty": "Abhi tak koi purchase order nahi bana."
   },
@@ -119,6 +119,7 @@
     "subtitle_one": "{{count}} supplier · Kul Payables: {{amount}}",
     "subtitle_other": "{{count}} suppliers · Kul Payables: {{amount}}",
     "searchPlaceholder": "Supplier ka naam, A/C # ya phone talaash karein...",
+    "empty": "In filters se koi supplier nahi mila.",
     "columns": {
       "accountNo": "A/C #",
       "payableBalance": "Payable Balance"
@@ -131,11 +132,14 @@
     "orderDate": "Order ki Tareekh",
     "expectedDelivery": "Mutawaqqa Delivery",
     "memoPlaceholder": "Ikhtiyari memo...",
-    "orderLines": "Order Lines",
+    "orderLines": "Order lines",
     "productAria": "PO Product {{number}}",
-    "unitCost": "Unit Cost",
+    "unitCost": "Unit cost",
     "validation": "Supplier aur kam az kam aik product line chunein jis mein qty aur cost musbat ho",
-    "created": "Purchase Order {{number}} ban gaya"
+    "created": "Purchase Order {{number}} ban gaya",
+    "qtyAria": "PO miqdaar {{number}}",
+    "unitCostAria": "PO unit cost {{number}}",
+    "removeLine": "PO line {{number}} hatayein"
   },
   "newBill": {
     "title": "Naya Supplier Bill",
@@ -167,21 +171,24 @@
     "addProduct": "Product Add Karein",
     "searchProduct": "SKU ya product talaash karein...",
     "qty": "Qty",
-    "unitCost": "Unit Cost",
+    "unitCost": "Unit cost",
     "batch": "Batch #",
     "auto": "Auto",
-    "expiryOptional": "Expiry (Ikh.)",
-    "warrantyDays": "Warr(din)",
-    "taxPct": "Tax%",
+    "expiryOptional": "Expiry (ikhtiyari)",
+    "warrantyDays": "Warranty (din)",
+    "taxPct": "Tax %",
     "expensesTitle": "Akhrajaat ki Tafseel (Freight, Utilities aur Seedhe Overheads)",
     "addExpense": "Expense Line Add Karein",
     "expenseHint": "Ikhtiyari — freight, kiraya ya overhead seedha is bill par post karne ke liye Expense Line Add Karein par click karein.",
-    "expenseAccount": "Expense Account",
+    "expenseAccount": "Expense account",
     "searchExpenseAccount": "Expense account talaash karein...",
     "descriptionPlaceholder": "misaal: Air Freight / Bijli",
     "totals": "Products: {{products}} · Akhrajaat: {{expenses}}",
     "billTotal": "Bill ka Total: {{total}}",
-    "addProductInline": "+ Product Shamil Karein"
+    "addProductInline": "+ Product Shamil Karein",
+    "lineType": "Line ki qisam",
+    "removeProduct": "Product line {{n}} hatayein",
+    "removeExpense": "Expense line {{n}} hatayein"
   },
   "billDrawer": {
     "title": "Supplier Bill Darj Karein (VI)",

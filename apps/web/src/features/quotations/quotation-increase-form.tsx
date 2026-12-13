@@ -37,7 +37,7 @@ export function BillingRequestForm({ data, busy, submit }: Props) {
 
   return (
     <div className="space-y-4">
-      <div className="text-sm text-zinc-600 dark:text-zinc-300">
+      <div className="text-sm text-ui-fg-subtle">
         {(['quantity', 'price'] as const).map(key => (
           <p key={key}>
             {key === 'quantity' ? t('billing.quantityRule') : t('billing.priceRule')} · {mode[policy[key].mode]} · {minorToDecimalString(BigInt(policy[key].toleranceBps))}%
@@ -45,9 +45,9 @@ export function BillingRequestForm({ data, busy, submit }: Props) {
         ))}
       </div>
       {lines.map((line, index) => (
-        <div key={line.lineId} className="space-y-2 rounded-xl border border-zinc-200 p-3 dark:border-zinc-700">
+        <div key={line.lineId} className="space-y-2 rounded-lg border border-ui-border-base p-3">
           <p className="text-sm font-medium wrap-anywhere">{index + 1}. {line.product} · {line.code}</p>
-          <p className="text-xs text-zinc-600 dark:text-zinc-300">{t('billing.original', { qty: line.qty, price: line.unitPrice })}</p>
+          <p className="text-xs text-ui-fg-subtle">{t('billing.original', { qty: line.qty, price: line.unitPrice })}</p>
           <div className="grid grid-cols-2 gap-3">
             <Input label={t('billing.qty')} inputMode="decimal" value={terms[index]?.qty ?? ''}
               onChange={e => change(line.lineId, 'qty', e.target.value)} />
@@ -92,7 +92,7 @@ export function BillingReview({ data, busy, submit }: Props) {
         const change = request.lines.find(item => item.lineId === line.lineId);
 
         return (
-          <div key={line.lineId} className="rounded-xl border border-zinc-200 p-3 text-sm dark:border-zinc-700">
+          <div key={line.lineId} className="rounded-lg border border-ui-border-base p-3 text-sm">
             <strong className="wrap-anywhere">{i + 1}. {line.product} · {line.code}</strong>
             <p>{t('billing.original', { qty: line.qty, price: line.unitPrice })}</p>
             <p>{t('billing.proposed', { qty: change?.qty, price: change?.unitPrice })}</p>

@@ -5,9 +5,9 @@ import { positiveMoneySchema } from '@tezaccount/shared';
 import { useUrlParam } from '../../app/url-state';
 import { useLocale } from '../../app/locale-context';
 import type { NavActionValue } from '../../app/nav-items';
+import { Container } from '../../components/ui/container';
 import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { QueryErrorState } from '../../components/ui/query-error-state';
-import { SectionHeader } from '../../components/ui/section-header';
 import { usePriceListPage, usePriceListPageBounds } from './use-price-list-page';
 import { PriceListCustomersCard } from './price-list-customers-card';
 import { PriceListHeaderCard } from './price-list-header-card';
@@ -45,7 +45,7 @@ export function PriceListsPage({ initialAction, actionSeq, onConsumeAction }: Pr
   const [newName, setNewName] = useState('');
   const [newDesc, setNewDesc] = useState('');
   const [drafts, setDrafts] = useState<Record<string, DraftRates>>({});
-  const formWrapRef = useRef<HTMLDivElement>(null);
+  const formWrapRef = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
     if (initialAction === 'new' && query.data) {
@@ -133,54 +133,48 @@ export function PriceListsPage({ initialAction, actionSeq, onConsumeAction }: Pr
   }
 
   return (
-    <div className="space-y-5">
-      <SectionHeader
-        title={t('priceLists.title')}
-        subtitle={t('priceLists.subtitle')}
+    <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-12">
+      <PriceListsSidebar
+        ref={formWrapRef}
+        priceLists={data.priceLists}
+        paging={paging}
+        total={data.total}
+        activeId={active?.id}
+        newName={newName}
+        newDesc={newDesc}
+        isCreating={createMut.isPending}
+        onNameChange={setNewName}
+        onDescChange={setNewDesc}
+        onCreate={(e) => void handleCreateList(e)}
+        onSelect={setSelectedId}
       />
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        <PriceListsSidebar
-          ref={formWrapRef}
-          priceLists={data.priceLists}
-          paging={paging}
-          total={data.total}
-          activeId={active?.id}
-          newName={newName}
-          newDesc={newDesc}
-          isCreating={createMut.isPending}
-          onNameChange={setNewName}
-          onDescChange={setNewDesc}
-          onCreate={(e) => void handleCreateList(e)}
-          onSelect={setSelectedId}
-        />
+      <div className="min-w-0 space-y-3 lg:col-span-8">
+        {!active && (
+          <Container>
+            <p className="px-6 py-10 text-center text-sm text-ui-fg-muted">{t('priceLists.selectPrompt')}</p>
+          </Container>
+        )}
+        {active && (
+          <>
+            <PriceListHeaderCard active={active} />
 
-        <div className="space-y-5 lg:col-span-8">
-          {!active ? (
-            <div className="rounded-xl border border-dashed border-zinc-950/15 p-8 text-center text-sm text-zinc-500 dark:border-white/15">
-              {t('priceLists.selectPrompt')}
-            </div>
-          ) : (
-            <>
-              <PriceListHeaderCard active={active} />
+            <PriceListRatesCard
+              active={active}
+              draftRates={draftRates}
+              currencyPrefix={currencyPrefix}
+              isSaving={ratesMut.isPending}
+              isRemoving={removeRateMut.isPending}
+              onChangeDraft={(pid, next) => setDrafts((prior) => ({
+                ...prior, [active.id]: { ...prior[active.id], [pid]: next },
+              }))}
+              onSave={() => void handleSaveRates()}
+              onRemoveRate={(pid) => void handleRemoveRate(pid)}
+            />
 
-              <PriceListRatesCard
-                active={active}
-                draftRates={draftRates}
-                currencyPrefix={currencyPrefix}
-                isSaving={ratesMut.isPending}
-                isRemoving={removeRateMut.isPending}
-                onChangeDraft={(pid, next) => setDrafts((prior) => ({
-                  ...prior, [active.id]: { ...prior[active.id], [pid]: next },
-                }))}
-                onSave={() => void handleSaveRates()}
-                onRemoveRate={(pid) => void handleRemoveRate(pid)}
-              />
-
-              <PriceListCustomersCard active={active} />
-            </>
-          )}
-        </div>
+            <PriceListCustomersCard active={active} />
+          </>
+        )}
       </div>
     </div>
   );

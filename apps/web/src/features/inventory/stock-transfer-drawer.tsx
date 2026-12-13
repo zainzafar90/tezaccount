@@ -95,7 +95,7 @@ export function StockTransferDrawer({ isOpen, initialProductId, onClose }: Stock
   return (
     <SheetDialog isOpen={isOpen} onClose={onClose} title={t('drawers.transfer.title')} subtitle={t('drawers.transfer.subtitle')}>
       {!data ? (
-        <p className="py-6 text-center text-sm text-zinc-500">{t('warehouses.loading')}</p>
+        <p className="py-6 text-center text-sm text-ui-fg-muted">{t('warehouses.loading')}</p>
       ) : (
         <form className="space-y-4" {...formProps}>
           <div className="grid grid-cols-2 gap-3">

@@ -97,7 +97,7 @@ export function SaleLineRow({
   }));
 
   return (
-    <div className="rounded-xl border border-zinc-950/10 bg-zinc-50 p-3 dark:border-white/10 dark:bg-white/[4%]">
+    <div className="rounded-lg border border-ui-border-base bg-ui-bg-subtle p-3">
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-12">
         <div className="sm:col-span-4">
           <AsyncEntityCombobox<SearchProductHit>

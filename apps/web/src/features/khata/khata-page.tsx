@@ -1,5 +1,5 @@
 import { useReviewMode } from '../../app/review-mode';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowDownLeft, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
@@ -8,11 +8,9 @@ import { useUrlParam } from '../../app/url-state';
 import { useDebouncedValue } from '../../app/use-debounced-value';
 import { Button } from '../../components/ui/button';
 import { cn } from '../../components/ui/cn';
-import { Input } from '../../components/ui/input';
-import { PaginationBar } from '../../components/ui/pagination-bar';
-import { Heading } from '../../components/ui/section-header';
+import { Container, ContainerHeader } from '../../components/ui/container';
 import { CustomerStatementModal } from '../sales/customer-statement-modal';
-import { InvoiceSliceCard } from './invoice-slice-card';
+import { InvoiceSlicesPanel } from './invoice-slices-panel';
 import { useKhataCustomerDetail, useKhataMutations, useKhataOverview } from './khata.queries';
 import type { KhataOverviewResponse } from './khata.types';
 import { KhataSummaryStrip } from './khata-summary-strip';
@@ -52,8 +50,6 @@ export function KhataPage({ data, initialAction, actionSeq, onConsumeAction }: K
   const isMobileDetailOpen = Boolean(validSelectedId && detailQuery.isSuccess);
   const [drawer, setDrawer] = useState<KhataDrawerKind>('none');
   const [statementCustomerId, setStatementCustomerId] = useState<string | null>(null);
-  const [invMonth, setInvMonth] = useState('');
-  const [invPage, setInvPage] = useState(0);
 
   useEffect(() => {
     setPage(0);
@@ -76,16 +72,6 @@ export function KhataPage({ data, initialAction, actionSeq, onConsumeAction }: K
 
   const summaryCustomer = validSelectedId ? pageCustomer : viewData.customers[0];
   const activeCustomer = detailQuery.data?.customer ?? summaryCustomer;
-  const filteredInvoices = useMemo(() => {
-    const all = [...(activeCustomer?.invoices ?? [])].reverse();
-
-    return invMonth ? all.filter((inv) => inv.invoiceDate.startsWith(invMonth)) : all;
-  }, [activeCustomer, invMonth]);
-  const pagedInvoices = filteredInvoices.slice(invPage * 15, (invPage + 1) * 15);
-
-  useEffect(() => {
-    setInvPage(0);
-  }, [activeCustomer?.id, invMonth]);
 
   function handleSelectCustomer(customerId: string) {
     setSelectedId(customerId);
@@ -93,30 +79,31 @@ export function KhataPage({ data, initialAction, actionSeq, onConsumeAction }: K
   }
 
   return (
-    <div className="space-y-6">
-      <div className={cn(isMobileDetailOpen && 'max-lg:hidden')}>
-        <Heading>{t('title')}</Heading>
-        <div className="mt-5">
-          <KhataSummaryStrip summary={viewData.summary} />
-        </div>
-      </div>
+    <div className="space-y-4">
+      <Container className={cn(isMobileDetailOpen && 'max-lg:hidden')}>
+        <ContainerHeader level="h1" title={t('title')} />
+        <KhataSummaryStrip summary={viewData.summary} />
+      </Container>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className={cn('space-y-3 lg:col-span-4', isMobileDetailOpen && 'max-lg:hidden')}>
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
+        <div className={cn('lg:col-span-4', isMobileDetailOpen && 'max-lg:hidden')}>
           <PartyList
             customers={viewData.customers}
             selectedId={activeCustomer?.id ?? ''}
             searchQuery={searchQuery}
             showZero={showZero}
+            page={page}
+            pageSize={PAGE_SIZE}
+            total={viewData.totalCustomers ?? viewData.customers.length}
             onSearchChange={setSearchQuery}
             onToggleZero={() => setShowZeroParam(showZero ? '' : '1')}
             onSelectCustomer={handleSelectCustomer}
+            onPageChange={setPage}
           />
-          <PaginationBar page={page} pageSize={PAGE_SIZE} total={viewData.totalCustomers ?? viewData.customers.length} onPageChange={setPage} />
         </div>
 
         {activeCustomer && (
-          <section className={cn('space-y-4 pb-16 lg:col-span-8 lg:pb-0', !isMobileDetailOpen && 'max-lg:hidden')}>
+          <div className={cn('space-y-4 pb-16 lg:col-span-8 lg:pb-0', !isMobileDetailOpen && 'max-lg:hidden')}>
             <PartyHeader
               customer={activeCustomer}
               orgName={viewData.org.name}
@@ -125,34 +112,10 @@ export function KhataPage({ data, initialAction, actionSeq, onConsumeAction }: K
               onOpenStatement={() => setStatementCustomerId(activeCustomer.id)}
             />
             <PartyTimeline customerId={activeCustomer.id} />
-            <div className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                  {t('combinedBillsTitle')} ({filteredInvoices.length})
-                </h3>
-                <div className="flex items-center gap-1.5">
-                  <Input
-                    type="month"
-                    aria-label={t('filterBillsByMonth')}
-                    value={invMonth}
-                    onChange={(e) => setInvMonth(e.target.value)}
-                    className="h-7 w-36 text-xs"
-                  />
-                  {invMonth && (
-                    <Button size="xs" variant="outline" onClick={() => setInvMonth('')}>
-                      {t('clearMonth')}
-                    </Button>
-                  )}
-                </div>
-              </div>
-              {pagedInvoices.map((invoice) => (
-                <InvoiceSliceCard key={invoice.id} invoice={invoice} businessUnits={viewData.businessUnits} />
-              ))}
-              <PaginationBar page={invPage} pageSize={15} total={filteredInvoices.length} onPageChange={setInvPage} />
-            </div>
+            <InvoiceSlicesPanel customerId={activeCustomer.id} invoices={activeCustomer.invoices} businessUnits={viewData.businessUnits} />
             <ReceiptsClaimsFeed receipts={activeCustomer.receipts} claims={activeCustomer.claims} />
 
-            {!review && <div className="fixed inset-x-0 bottom-14 z-20 border-t border-zinc-950/10 bg-white/95 px-4 py-2.5 backdrop-blur lg:hidden dark:border-white/10 dark:bg-zinc-900/95">
+            {!review && <div className="fixed inset-x-0 bottom-14 z-20 border-t border-ui-border-base bg-ui-bg-base/95 px-4 py-2.5 backdrop-blur lg:hidden">
               <div className="grid grid-cols-2 gap-2.5">
                 <Button variant="primary" onClick={() => setDrawer('tranche')} className="w-full">
                   <ArrowDownLeft className="size-4" />
@@ -164,7 +127,7 @@ export function KhataPage({ data, initialAction, actionSeq, onConsumeAction }: K
                 </Button>
               </div>
             </div>}
-          </section>
+          </div>
         )}
       </div>
 

@@ -1,5 +1,6 @@
 import { useId, type ChangeEvent, type InputHTMLAttributes, type Ref } from 'react';
 import { cn } from './cn';
+import { FIELD_CLASSES } from './field-styles';
 import { DatePicker } from './date-picker';
 import { MonthSelect } from './month-select';
 
@@ -83,7 +84,7 @@ export function Input({
       disabled={disabled}
       onChange={onChange}
       className={cn(
-        'block w-full appearance-none rounded-lg border border-zinc-950/10 bg-white py-2.5 text-base/6 text-zinc-950 shadow-2xs placeholder:text-zinc-400 hover:border-zinc-950/20 focus:border-zinc-950 focus:outline-none sm:py-1.5 sm:text-sm/6 dark:border-white/10 dark:bg-white/5 dark:text-white dark:placeholder:text-zinc-500 dark:hover:border-white/20 dark:focus:border-white/40',
+        'block h-10 w-full appearance-none text-base placeholder:text-ui-fg-muted sm:h-8 sm:text-sm', FIELD_CLASSES,
         hasLeadingIcon ? 'ps-9 pe-3.5 sm:ps-9 sm:pe-3' : 'px-3.5 sm:px-3',
         isMono && 'font-mono-num',
         className
@@ -100,7 +101,7 @@ export function Input({
     <div className="flex flex-col gap-1.5">
       <label
         htmlFor={inputId}
-        className="block text-sm/6 font-medium text-zinc-950 sm:text-xs/5 dark:text-zinc-200"
+        className="block text-sm font-medium text-ui-fg-base"
       >
         {label}
       </label>

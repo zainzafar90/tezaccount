@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { Languages, Moon, Sun } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Toaster } from 'sonner';
 import { QueryErrorState } from '../components/ui/query-error-state';
@@ -8,33 +7,36 @@ import { AuthGatePage } from '../features/auth/auth-gate-page';
 import { workspaceScope } from '../features/auth/auth.api';
 import { useSessionQuery, useSignOutMutation } from '../features/auth/auth.queries';
 import { useKhataOverview } from '../features/khata/khata.queries';
-import { OrganizationSwitcher } from '../features/organizations/organization-switcher';
 import { FALLBACK_SMART_SETTINGS } from '../features/settings/smart-settings.api';
 import { useSmartSettings } from '../features/settings/smart-settings.queries';
+import { AppMobileHeader } from './app-mobile-header';
 import { CommandPalette } from './command-palette';
 import { DesktopSidebar, fiscalLabelKey } from './desktop-sidebar';
-import { useLocale } from './locale-context';
 import { MobileBottomNav } from './mobile-bottom-nav';
 import type { AppSection, NavParams } from './nav-items';
 import { prefetchCoreSections } from './section-loaders';
 import { ActiveOrganization, ReviewBanner } from './review-mode';
 import { SectionErrorBoundary } from './section-error-boundary';
 import { SectionRouter } from './section-router';
+import { isSettingsSection } from './settings-nav';
+import { readSettingsReturnUrl } from './settings-return';
+import { SettingsSidebar } from './settings-sidebar';
 import { useShellSummary } from './shell-summary.queries';
 import { useTheme } from './theme-provider';
 import { TopBar } from './top-bar';
 import { useAppNavigation } from './url-state';
+import { usePaletteHotkey } from './use-palette-hotkey';
+import { useSettingsReturnMemory } from './use-settings-return-memory';
 
 const KHATA_DEPENDENT_SECTIONS = new Set<AppSection>(['khata', 'pos', 'warranty', 'accounting', 'accounting-coa']);
 
 export function AppShell() {
-  const { activeSection, displaySection, navParams, navSeq, isNavigating, navigate, clearAction } = useAppNavigation();
+  const { activeSection, displaySection, navParams, navSeq, isNavigating, navigate, navigateToUrl, clearAction } = useAppNavigation();
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [isPaletteOpen, setIsPaletteOpen] = useState(false);
 
   const { t } = useTranslation('nav');
-  const { shortLabel, cycleLocale } = useLocale();
-  const { isDark, toggleTheme } = useTheme();
+  const { isDark } = useTheme();
   const sessionQuery = useSessionQuery();
   const signOutMutation = useSignOutMutation();
   const reviewAsOf = sessionQuery.data?.organization?.reviewAsOf;
@@ -45,20 +47,8 @@ export function AppShell() {
   const shellSummary = useShellSummary(hasWorkspace);
   const smartQuery = useSmartSettings(hasWorkspace, orgId);
 
-  useEffect(() => {
-    function handleKeyDown(event: KeyboardEvent) {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
-        event.preventDefault();
-        setIsPaletteOpen((prev) => !prev);
-      } else if (event.key === 'Escape') {
-        setIsPaletteOpen(false);
-      }
-    }
-
-    window.addEventListener('keydown', handleKeyDown);
-
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  usePaletteHotkey(setIsPaletteOpen, setIsMobileSidebarOpen);
+  useSettingsReturnMemory(activeSection, navSeq);
 
   useEffect(() => {
     if (!hasWorkspace) {
@@ -91,14 +81,26 @@ export function AppShell() {
   const atRiskLots = shellSummary.data?.atRiskLots ?? 0;
   const modules = smartQuery.data?.modules ?? FALLBACK_SMART_SETTINGS.modules;
 
+  const isSettingsMode = isSettingsSection(displaySection);
+
   function handleNavigate(next: AppSection, params?: NavParams) {
     navigate(next, params);
     setIsMobileSidebarOpen(false);
   }
 
+  function openPalette() {
+    setIsMobileSidebarOpen(false);
+    setIsPaletteOpen(true);
+  }
+
+  function leaveSettings() {
+    navigateToUrl(readSettingsReturnUrl());
+    setIsMobileSidebarOpen(false);
+  }
+
   if (sessionQuery.isPending) {
     return (
-      <div className="flex min-h-dvh items-center justify-center text-sm text-zinc-500 dark:text-zinc-400">
+      <div className="flex min-h-dvh items-center justify-center bg-ui-bg-subtle text-sm text-ui-fg-muted">
         {t('shell.verifyingSession')}
       </div>
     );
@@ -121,38 +123,18 @@ export function AppShell() {
         fillViewport={isPos}
         isMobileSidebarOpen={isMobileSidebarOpen}
         onMobileSidebarChange={setIsMobileSidebarOpen}
-        mobileHeader={
-          <div className="flex items-center justify-between gap-2">
-            <div className="min-w-0 flex-1">
-              <OrganizationSwitcher
-                orgName={orgName}
-                subtitle={fiscalText}
-                compact
-                onSwitched={() => handleNavigate('dashboard')}
-              />
-            </div>
-            <div className="flex shrink-0 items-center gap-1.5">
-              <button
-                type="button"
-                onClick={cycleLocale}
-                aria-label={t('shell.switchLanguage', { current: shortLabel })}
-                className="inline-flex h-8 w-20 items-center justify-center gap-1 rounded-lg border border-zinc-950/10 bg-zinc-50 px-2 text-xs font-semibold text-zinc-900 dark:border-white/10 dark:bg-white/5 dark:text-white"
-              >
-                <Languages className="size-3.5 shrink-0" />
-                <span>{shortLabel}</span>
-              </button>
-              <button
-                type="button"
-                onClick={toggleTheme}
-                aria-label={t('shell.toggleTheme')}
-                className="inline-flex size-8 items-center justify-center rounded-lg border border-zinc-950/10 bg-zinc-50 text-zinc-700 dark:border-white/10 dark:bg-white/5 dark:text-zinc-200"
-              >
-                {isDark ? <Sun className="size-4" /> : <Moon className="size-4" />}
-              </button>
-            </div>
-          </div>
-        }
-        renderSidebar={(isRail, onToggleRail) => (
+        mobileHeader={<AppMobileHeader orgName={orgName} fiscalText={fiscalText} onSwitched={() => handleNavigate('dashboard')} />}
+        isRailAllowed={!isSettingsMode}
+        topBar={!isPos && <TopBar activeSection={displaySection} modules={modules} settingsTab={navParams.settingsTab} onNavigate={handleNavigate} />}
+        renderSidebar={(isRail, onToggleRail) => (isSettingsMode ? (
+          <SettingsSidebar
+            activeSection={displaySection}
+            settingsTab={navParams.settingsTab}
+            workforce={modules.workforce}
+            onBack={leaveSettings}
+            onNavigate={handleNavigate}
+          />
+        ) : (
           <DesktopSidebar
             orgName={orgName} fiscalMode={fiscalMode} isRail={isRail} onToggleRail={onToggleRail}
             userEmail={sessionQuery.data?.user.email}
@@ -161,10 +143,11 @@ export function AppShell() {
             atRiskLots={atRiskLots}
             modules={modules}
             onSelectSection={(sec) => handleNavigate(sec)}
+            onOpenCommandPalette={openPalette}
             onOrgSwitched={() => handleNavigate('dashboard')}
             onSignOut={() => void signOutMutation.mutateAsync()}
           />
-        )}
+        ))}
         mobileBottomNav={
           <MobileBottomNav
             activeSection={displaySection}
@@ -174,14 +157,9 @@ export function AppShell() {
           />
         }
       >
-        {!isPos && (
-          <TopBar activeSection={displaySection} modules={modules} onNavigate={handleNavigate}
-            onOpenCommandPalette={() => setIsPaletteOpen(true)} />
-        )}
-
         <ReviewBanner />
         {isNavigating && (
-          <div className="pointer-events-none fixed inset-x-0 top-0 z-50 h-0.5 animate-pulse bg-emerald-500" />
+          <div className="pointer-events-none fixed inset-x-0 top-0 z-50 h-0.5 animate-pulse bg-ui-bg-interactive" />
         )}
 
         {khataQuery.isError && (

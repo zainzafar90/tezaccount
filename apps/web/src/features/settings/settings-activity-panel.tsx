@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import { useUrlParam } from '../../app/url-state';
-import { History } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatKarachiTimestamp } from '../../app/format-date';
 import { usePageParam } from '../../app/use-page-param';
 import { Badge } from '../../components/ui/badge';
+import { Container, ContainerHeader, ContainerSection } from '../../components/ui/container';
 import { Input } from '../../components/ui/input';
 import { PaginationBar } from '../../components/ui/pagination-bar';
 import { AuditFilters, useAuditLabels } from '../governance/audit-filters';
 import { ReportDateRange } from '../reports/report-date-range';
+import { Table, TableBody, TableCell, TableEmptyRow, TableHead, TableHeaderCell, TableRow } from '../../components/ui/table';
 import { TableContainer } from '../../components/ui/table-container';
 import { useAuditLogs } from '../governance/governance.queries';
 
@@ -51,106 +52,87 @@ export function SettingsActivityPanel() {
   const invalidDate = fromDate && toDate && fromDate > toDate;
 
   return (
-    <div className="space-y-4">
-      <div className="rounded-xl border border-zinc-950/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900/60">
-        <div className="mb-3 flex items-center gap-2">
-          <History className="size-4 text-emerald-600 dark:text-emerald-400" />
-          <div>
-            <h2 className="text-sm font-semibold text-zinc-950 dark:text-white">{t('activity.title')}</h2>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400">
-              {t('activity.subtitle')}
-            </p>
-          </div>
-        </div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <ReportDateRange fromDate={fromDate || undefined} toDate={toDate || undefined} comparative={false} onChange={range => {
-            setFromDate(range.fromDate ?? '');
-            setToDate(range.toDate ?? '');
-          }} />
-          <Input id="audit-from" type="date" label={t('activity.fromDate')} value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
-          <Input id="audit-to" type="date" label={t('activity.toDate')} value={toDate} onChange={(e) => setToDate(e.target.value)} />
-          <AuditFilters values={{ auditEntityType: entityType, auditType: eventType, auditUserId }} onChange={patch => {
-            if (patch.auditEntityType !== undefined) {
-              setEntityType(patch.auditEntityType);
-            }
+    <Container>
+      <ContainerHeader title={t('activity.title')} subtitle={t('activity.subtitle')} />
+      <ContainerSection className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <ReportDateRange fromDate={fromDate || undefined} toDate={toDate || undefined} comparative={false} onChange={range => {
+          setFromDate(range.fromDate ?? '');
+          setToDate(range.toDate ?? '');
+        }} />
+        <Input id="audit-from" type="date" label={t('activity.fromDate')} value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
+        <Input id="audit-to" type="date" label={t('activity.toDate')} value={toDate} onChange={(e) => setToDate(e.target.value)} />
+        <AuditFilters values={{ auditEntityType: entityType, auditType: eventType, auditUserId }} onChange={patch => {
+          if (patch.auditEntityType !== undefined) {
+            setEntityType(patch.auditEntityType);
+          }
 
-            if (patch.auditType !== undefined) {
-              setEventType(patch.auditType);
-            }
+          if (patch.auditType !== undefined) {
+            setEventType(patch.auditType);
+          }
 
-            if (patch.auditUserId !== undefined) {
-              setUser(patch.auditUserId);
-            }
-          }} />
-        </div>
-      </div>
+          if (patch.auditUserId !== undefined) {
+            setUser(patch.auditUserId);
+          }
+        }} />
+      </ContainerSection>
 
-      {invalidDate && <p role="alert" className="text-sm text-rose-600">{t('reports:runner.invalidDate')}</p>}
-      {!invalidDate && (query.isError ? (
-        <div className="rounded-xl border border-amber-500/20 bg-amber-500/10 p-4 text-sm text-amber-800 dark:text-amber-200">
-          {t('activity.restricted')}
-        </div>
-      ) : (
-        <TableContainer>
-          <table className="min-w-full divide-y divide-zinc-950/10 text-xs dark:divide-white/10">
-            <thead className="bg-zinc-50 uppercase text-zinc-500 dark:bg-white/5 dark:text-zinc-400">
+      {invalidDate && <ContainerSection role="alert" className="text-sm text-ui-fg-error">{t('reports:runner.invalidDate')}</ContainerSection>}
+      {!invalidDate && query.isError && (
+        <ContainerSection role="alert" className="text-sm text-ui-fg-subtle">{t('activity.restricted')}</ContainerSection>
+      )}
+      {!invalidDate && !query.isError && (
+        <TableContainer flush>
+          <Table>
+            <TableHead>
               <tr>
-                <th className="px-4 py-2.5 text-start">{t('activity.columns.dateTime')}</th>
-                <th className="px-4 py-2.5 text-start">{t('activity.columns.user')}</th>
-                <th className="px-4 py-2.5 text-start">{t('activity.columns.action')}</th>
-                <th className="px-4 py-2.5 text-start">{t('activity.columns.record')}</th>
-                <th className="px-4 py-2.5 text-end">{t('activity.columns.details')}</th>
+                <TableHeaderCell className="w-44">{t('activity.columns.dateTime')}</TableHeaderCell>
+                <TableHeaderCell className="min-w-36">{t('activity.columns.user')}</TableHeaderCell>
+                <TableHeaderCell className="min-w-32">{t('activity.columns.action')}</TableHeaderCell>
+                <TableHeaderCell className="min-w-48">{t('activity.columns.record')}</TableHeaderCell>
+                <TableHeaderCell align="end" className="w-24">{t('activity.columns.details')}</TableHeaderCell>
               </tr>
-            </thead>
-            <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
-              {rows.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="px-4 py-6 text-center text-zinc-500">
-                    {query.isPending ? t('activity.loading') : t('activity.empty')}
-                  </td>
-                </tr>
-              ) : (
-                rows.map((row) => {
-                  const isOpen = expandedId === row.id;
-
-                  return (
-                    <tr key={row.id} className="align-top hover:bg-zinc-950/[2%] dark:hover:bg-white/[2%]">
-                      <td dir="ltr" className="px-4 py-2.5 text-start font-mono-num text-zinc-500">
-                        {formatKarachiTimestamp(row.createdAt)}
-                      </td>
-                      <td className="px-4 py-2.5 font-medium text-zinc-900 dark:text-white">{row.actorName}</td>
-                      <td className="px-4 py-2.5">
-                        <Badge color="zinc">{labels.event(row.eventType)}</Badge>
-                      </td>
-                      <td className="px-4 py-2.5 text-zinc-700 dark:text-zinc-300">
-                        {labels.entity(row.entityType)}
-                        {isOpen && row.diffJson && (
-                          <pre className="mt-2 max-w-md overflow-x-auto rounded-lg bg-zinc-100 p-2 font-mono-num text-[11px] text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
-                            {JSON.stringify(row.diffJson, null, 2)}
-                          </pre>
-                        )}
-                      </td>
-                      <td className="px-4 py-2.5 text-end">
-                        {row.diffJson && (
-                          <button
-                            type="button"
-                            onClick={() => setExpandedId(isOpen ? null : row.id)}
-                            className="cursor-pointer text-xs font-medium text-emerald-600 hover:underline dark:text-emerald-400"
-                          >
-                            {isOpen ? t('activity.hide') : t('activity.view')}
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })
+            </TableHead>
+            <TableBody>
+              {rows.length === 0 && (
+                <TableEmptyRow colSpan={5}>{query.isPending ? t('activity.loading') : t('activity.empty')}</TableEmptyRow>
               )}
-            </tbody>
-          </table>
-        </TableContainer>
-      ))}
+              {rows.map((row) => {
+                const isOpen = expandedId === row.id;
 
-      <PaginationBar page={page} pageSize={AUDIT_PAGE_SIZE} total={query.data?.total ?? 0} onPageChange={setPage} />
-    </div>
+                return (
+                  <TableRow key={row.id} className="align-top">
+                    <TableCell dir="ltr" className="font-mono-num whitespace-nowrap">{formatKarachiTimestamp(row.createdAt)}</TableCell>
+                    <TableCell className="font-medium text-ui-fg-base">{row.actorName}</TableCell>
+                    <TableCell><Badge>{labels.event(row.eventType)}</Badge></TableCell>
+                    <TableCell>
+                      {labels.entity(row.entityType)}
+                      {isOpen && row.diffJson && (
+                        <pre className="mt-2 max-w-md overflow-x-auto rounded-md bg-ui-bg-subtle p-2 font-mono-num text-xs text-ui-fg-subtle shadow-borders-base">
+                          {JSON.stringify(row.diffJson, null, 2)}
+                        </pre>
+                      )}
+                    </TableCell>
+                    <TableCell align="end">
+                      {row.diffJson && (
+                        <button
+                          type="button"
+                          aria-expanded={isOpen}
+                          onClick={() => setExpandedId(isOpen ? null : row.id)}
+                          className="cursor-pointer text-sm font-medium text-ui-fg-interactive hover:underline"
+                        >
+                          {isOpen ? t('activity.hide') : t('activity.view')}
+                        </button>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </TableContainer>
+      )}
+
+      <PaginationBar flush page={page} pageSize={AUDIT_PAGE_SIZE} total={query.data?.total ?? 0} onPageChange={setPage} />
+    </Container>
   );
 }

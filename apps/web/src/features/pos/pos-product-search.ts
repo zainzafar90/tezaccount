@@ -5,6 +5,11 @@ export interface PosSearchHit {
   matchedTerm: boolean;
 }
 
+/* Services carry no stock yet stay sellable */
+export function isPosSellable(prod: SearchProductHit): boolean {
+  return prod.productType === 'service' || prod.stockOnHand > 0;
+}
+
 export function findExactBarcodeHit(items: SearchProductHit[], term: string): SearchProductHit | undefined {
   const needle = term.trim().toLowerCase();
 
@@ -63,7 +68,7 @@ export function searchCachedProducts(lists: SearchProductHit[][], term: string, 
   for (const prod of lists.flat()) {
     const haystack = `${prod.name} ${prod.code} ${prod.sku ?? ''}`.toLowerCase();
 
-    if (!seen.has(prod.id) && prod.stockOnHand > 0 && haystack.includes(needle)) {
+    if (!seen.has(prod.id) && isPosSellable(prod) && haystack.includes(needle)) {
       seen.set(prod.id, prod);
     }
   }

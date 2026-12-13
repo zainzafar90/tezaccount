@@ -122,6 +122,14 @@
     "targetLayerPlaceholder": "Product ya lot talaash karein...",
     "layerOption": "{{product}} · {{lot}} (Baaqi {{remaining}}/{{received}})",
     "basis": "Taqseem Ki Buniyad",
+    "register": {
+      "heading": "Landed Cost Capitalizations (LND)",
+      "voucher": "Voucher / Shipment",
+      "reference": "Reference",
+      "capitalized": "Capitalized",
+      "cogsCatchup": "COGS Catch-Up",
+      "total": "Kul"
+    },
     "byValue": "Layer Value Ke Hisaab Se",
     "byQty": "Miqdaar Ke Hisaab Se",
     "lcNumber": "LC Number",

@@ -42,7 +42,7 @@ export function BankFilters({ grouped, values, options, onChange }: Props) {
           ]}
         />
       )}
-      <label className="flex items-center gap-2 text-sm dark:text-white">
+      <label className="flex items-center gap-2 text-sm text-ui-fg-base">
         <input type="checkbox" checked={Boolean(values.includePending)} className="size-4 accent-emerald-600"
           onChange={e => onChange({ includePending: e.target.checked })} />
         {t('runner.includePending')}

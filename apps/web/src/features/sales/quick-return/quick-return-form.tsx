@@ -54,32 +54,32 @@ export function QuickReturnForm({
   const money = (minor: bigint) => isolateLtr(formatDisplayCurrency(minorToNumber(minor), currencyPrefix));
 
   return (
-    <div className="space-y-4 rounded-xl border border-zinc-950/10 bg-zinc-50/70 p-4 dark:border-white/10 dark:bg-white/[3%]">
+    <div className="space-y-4 rounded-lg border border-ui-border-base bg-ui-bg-subtle p-4">
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <button
           type="button" disabled={!allowCredit}
           onClick={() => onChangeMode('return_good')}
-          className={`cursor-pointer rounded-xl border p-3 text-start transition disabled:cursor-not-allowed disabled:opacity-50 ${
+          className={`cursor-pointer rounded-lg border p-3 text-start transition disabled:cursor-not-allowed disabled:opacity-50 ${
             mode === 'return_good'
               ? 'border-emerald-600 bg-emerald-500/10 dark:border-emerald-500'
               : 'border-zinc-950/10 bg-white dark:border-white/10 dark:bg-zinc-950/60'
           }`}
         >
-          <p className="text-base sm:text-xs font-semibold text-zinc-950 dark:text-white">{t('quickReturn.modes.returnGoodTitle')}</p>
-          <p className="mt-0.5 text-base sm:text-[11px] text-zinc-500 dark:text-zinc-400">{t('quickReturn.modes.returnGoodHint')}</p>
+          <p className="text-base sm:text-xs font-semibold text-ui-fg-base">{t('quickReturn.modes.returnGoodTitle')}</p>
+          <p className="mt-0.5 text-base sm:text-[11px] text-ui-fg-muted">{t('quickReturn.modes.returnGoodHint')}</p>
         </button>
 
         <button
           type="button" disabled={!allowClaim}
           onClick={() => onChangeMode('warranty_claim')}
-          className={`cursor-pointer rounded-xl border p-3 text-start transition disabled:cursor-not-allowed disabled:opacity-50 ${
+          className={`cursor-pointer rounded-lg border p-3 text-start transition disabled:cursor-not-allowed disabled:opacity-50 ${
             mode === 'warranty_claim'
               ? 'border-amber-500 bg-amber-500/10 dark:border-amber-400'
               : 'border-zinc-950/10 bg-white dark:border-white/10 dark:bg-zinc-950/60'
           }`}
         >
-          <p className="text-base sm:text-xs font-semibold text-zinc-950 dark:text-white">{t('quickReturn.modes.warrantyTitle')}</p>
-          <p className="mt-0.5 text-base sm:text-[11px] text-zinc-500 dark:text-zinc-400">{t('quickReturn.modes.warrantyHint')}</p>
+          <p className="text-base sm:text-xs font-semibold text-ui-fg-base">{t('quickReturn.modes.warrantyTitle')}</p>
+          <p className="mt-0.5 text-base sm:text-[11px] text-ui-fg-muted">{t('quickReturn.modes.warrantyHint')}</p>
         </button>
       </div>
 
@@ -115,7 +115,7 @@ export function QuickReturnForm({
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div>
           <div className="mb-1 flex items-center justify-between gap-2">
-            <span className="text-base sm:text-xs font-medium text-zinc-700 dark:text-zinc-300">{t('lines.columns.qty')}</span>
+            <span className="text-base sm:text-xs font-medium text-ui-fg-subtle">{t('lines.columns.qty')}</span>
             <div className="flex items-center gap-1">
               {line.returnableQty > 1 && (
                 <Button type="button" size="xs" variant="ghost" onClick={() => onChangeQty('1')}>1</Button>

@@ -111,19 +111,19 @@ export function BankingEntryFields({ mode, data, form, onChange }: BankingEntryF
                 isMono
               />
               {transferBasePreview !== null && (
-                <p className="font-mono-num text-[11px] text-emerald-700 dark:text-emerald-400">
+                <p className="font-mono-num text-xs text-emerald-700 dark:text-emerald-400">
                   PKR equivalent: {formatDisplayCurrency(transferBasePreview, 'PKR')}
                 </p>
               )}
             </div>
           )}
           {isSameForeignTransfer && (
-            <p className="rounded-lg bg-zinc-50 px-3 py-2 text-[11px] text-zinc-600 dark:bg-white/5 dark:text-zinc-300">
+            <p className="rounded-lg bg-ui-bg-subtle px-3 py-2 text-xs text-ui-fg-subtle">
               Moves {foreignCcy} at the source bank&apos;s moving-average PKR carrying rate.
             </p>
           )}
           {isDualForeignTransfer && (
-            <p className="rounded-lg bg-rose-50 px-3 py-2 text-[11px] text-rose-700 dark:bg-rose-500/10 dark:text-rose-300">
+            <p className="rounded-lg bg-ui-tag-red-bg px-3 py-2 text-xs text-ui-tag-red-text">
               Direct transfers between {fromCcy} and {toCcy} are not supported — route through a PKR bank account.
             </p>
           )}

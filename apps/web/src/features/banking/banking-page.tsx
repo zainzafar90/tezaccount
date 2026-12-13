@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '../../app/locale-context';
 import type { NavActionValue } from '../../app/nav-items';
+import { Container, ContainerHeader } from '../../components/ui/container';
 import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { QueryErrorState } from '../../components/ui/query-error-state';
 import { AccountFormDrawer, type EditableAccountSeed } from '../accounting/account-form-drawer';
@@ -38,6 +39,7 @@ export function BankingPage({
   const [editingBank, setEditingBank] = useState<EditableAccountSeed | null>(null);
   const [ledgerBankId, setLedgerBankId] = useState<string | null>(null);
   const [reconcileBankId, setReconcileBankId] = useState<string | undefined>(initialBankAccountId);
+  const [activityPage, setActivityPage] = useState(0);
 
   const { currencyPrefix } = useLocale();
   const { t } = useTranslation('banking');
@@ -47,6 +49,7 @@ export function BankingPage({
   useEffect(() => {
     if (initialTab && VALID_VIEWS.has(initialTab)) {
       setView(initialTab as BankingViewMode);
+      setActivityPage(0);
     }
 
     if (initialBankAccountId) {
@@ -95,6 +98,11 @@ export function BankingPage({
     }
   }
 
+  function showView(next: BankingViewMode) {
+    setView(next);
+    setActivityPage(0);
+  }
+
   function openNewBank() {
     setEditingBank(null);
     setAccountDrawerOpen(true);
@@ -107,22 +115,36 @@ export function BankingPage({
 
   function handleReconcileAccount(acct: (typeof data.bankAccounts)[number]) {
     setReconcileBankId(acct.id);
-    setView('reconcile');
+    showView('reconcile');
   }
 
+  const activityTable = (
+    <BankActivityTable
+      rows={visibleRows}
+      currencyPrefix={currencyPrefix}
+      page={activityPage}
+      onPageChange={setActivityPage}
+    />
+  );
+
   return (
-    <div className="space-y-4">
-      <BankingPageHeader
-        view={view}
-        data={data}
-        onOpenDrawer={setDrawerMode}
-        onNewBank={openNewBank}
-        onPrimary={handlePrimaryAction}
-        onChangeView={setView}
-      />
+    <div className="space-y-3">
+      <Container>
+        <BankingPageHeader
+          view={view}
+          data={data}
+          onOpenDrawer={setDrawerMode}
+          onNewBank={openNewBank}
+          onPrimary={handlePrimaryAction}
+          onChangeView={showView}
+        />
+        {typeFilter && activityTable}
+        {view === 'cheques' && <BankingPdcPanel pdcs={data.pdcs} today={data.today} currencyPrefix={currencyPrefix} />}
+        {view === 'books' && <ChequeBooksPanel bankAccounts={data.bankAccounts} />}
+      </Container>
 
       {view === 'accounts' && (
-        <div className="space-y-5">
+        <>
           <BankAccountsGrid
             accounts={data.bankAccounts}
             currencyPrefix={currencyPrefix}
@@ -130,19 +152,16 @@ export function BankingPage({
             onViewLedger={(acct) => setLedgerBankId(acct.id)}
             onReconcile={handleReconcileAccount}
           />
-          <BankActivityTable rows={allRows} currencyPrefix={currencyPrefix} />
-        </div>
+          <Container>
+            <ContainerHeader title={t('activity.title')} />
+            {activityTable}
+          </Container>
+        </>
       )}
 
-      {(view === 'payments' || view === 'receipts' || view === 'transfers' || view === 'contra') && (
-        <BankActivityTable rows={visibleRows} currencyPrefix={currencyPrefix} />
-      )}
-
-      {view === 'cheques' && <BankingPdcPanel pdcs={data.pdcs} today={data.today} currencyPrefix={currencyPrefix} />}
       {view === 'reconcile' && (
         <BankReconciliationPanel bankAccounts={data.bankAccounts} initialBankId={reconcileBankId} today={data.today} currencyPrefix={currencyPrefix} />
       )}
-      {view === 'books' && <ChequeBooksPanel bankAccounts={data.bankAccounts} />}
 
       {drawerMode && <BankingActionDrawer isOpen mode={drawerMode} data={data} onClose={() => setDrawerMode(null)} />}
       <BankAccountLedgerDrawer bankAccountId={ledgerBankId} currencyPrefix={currencyPrefix} onClose={() => setLedgerBankId(null)} />

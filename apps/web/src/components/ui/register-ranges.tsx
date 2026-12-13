@@ -82,15 +82,15 @@ function RangeControls({ values, amount, balance, documents, onApply }: RangeCon
   return (
     <Popover>
       <PopoverButton
-        className="inline-flex min-h-9 cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg border border-zinc-300 bg-white px-3 text-sm font-medium text-zinc-800 hover:bg-zinc-50 dark:border-white/15 dark:bg-zinc-900 dark:text-white"
+        className="inline-flex min-h-9 cursor-pointer items-center gap-2 whitespace-nowrap rounded-md bg-ui-button-neutral px-3 text-sm font-medium text-ui-fg-base shadow-buttons-neutral transition-colors hover:bg-ui-button-neutral-hover sm:min-h-8"
         onClick={() => setInvalid(!validListRanges(values))}
       >
         <SlidersHorizontal className="size-4" />{t(documents ? 'ranges.advanced' : 'ranges.title')}
-        {active > 0 && <span className="rounded bg-emerald-700 px-1.5 text-xs text-white">{active}</span>}
+        {active > 0 && <span className="rounded bg-ui-bg-interactive px-1.5 text-xs text-ui-fg-on-color">{active}</span>}
       </PopoverButton>
       <PopoverPanel
         anchor={{ to: 'bottom end', gap: 6, padding: 12 }}
-        className="z-[80] w-96 max-w-[calc(100vw-2rem)] rounded-xl bg-white shadow-xl ring-1 ring-zinc-950/10 dark:bg-zinc-900 dark:ring-white/15"
+        className="z-[80] w-96 max-w-[calc(100vw-2rem)] rounded-lg bg-ui-bg-base shadow-xl ring-1 ring-ui-border-base"
       >
         {({ close }) => (
           <form className="space-y-4 p-4" onSubmit={event => submit(event, close)}>
@@ -115,7 +115,7 @@ function RangeControls({ values, amount, balance, documents, onApply }: RangeCon
                 <Input name="maxBalance" label={t(balance === 'unallocated' ? 'ranges.maxUnallocated' : 'ranges.maxBalance')} defaultValue={values.maxBalance} inputMode="decimal" />
               </div>
             )}
-            {invalid && <p role="alert" className="text-sm text-rose-600 dark:text-rose-400">{t('ranges.invalid')}</p>}
+            {invalid && <p role="alert" className="text-sm text-ui-fg-error">{t('ranges.invalid')}</p>}
             <div className="flex items-center justify-between gap-3">
               <Button type="button" variant="outline" onClick={() => {
                 onApply({});

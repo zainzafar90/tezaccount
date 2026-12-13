@@ -84,7 +84,7 @@ export function QuotationWorkbenchPage({ onNavigate, quoteId, initialDocType = '
       />
 
       {d?.lines.some(line => line.billedQty) && (
-        <div className="space-y-1 rounded-lg border border-zinc-300 px-4 py-3 text-sm dark:border-zinc-700">
+        <div className="space-y-1 rounded-lg border border-ui-border-strong px-4 py-3 text-sm">
           <strong>{t('billing.postedQty')}</strong>
           {d.lines.filter(line => line.billedQty).map(line => (
             <p key={line.id}>{line.lineNo}. {line.productName} · {t('billing.original', { qty: line.qty, price: line.unitPrice })} · {line.billedQty}</p>

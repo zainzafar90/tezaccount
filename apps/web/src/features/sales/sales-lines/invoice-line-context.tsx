@@ -21,7 +21,7 @@ export function InvoiceLineContextView({ context, onUseLastRate }: InvoiceLineCo
   const last = context.lastRate;
 
   return (
-    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-ui-fg-muted">
       {last && (
         <button
           type="button"

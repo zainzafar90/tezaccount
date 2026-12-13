@@ -42,7 +42,7 @@ function ReviewRequest({ item, mode }: { item: Props['requests'][number]; mode: 
   }
 
   return (
-    <details className="rounded-xl border border-amber-500/40 p-3">
+    <details className="rounded-lg border border-amber-500/40 p-3">
       <summary className="cursor-pointer break-words text-sm font-medium">
         {preview.rows[0]?.partyName} · {selection.revaluationDate} · {own ? t('party.own') : t('party.awaiting')}
       </summary>

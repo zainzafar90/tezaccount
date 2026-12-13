@@ -51,12 +51,23 @@ async function documents(request: APIRequestContext) {
   return { lcNumber, shipmentRef, assetCode, voucherNo: landedCost.voucherNo };
 }
 
-async function preview(page: Page, info: TestInfo, number: string, name: string) {
-  const dialog = page.getByRole('dialog');
-  const button = page.getByRole('button', { name: 'Print ' + number, exact: true });
-
-  await button.focus();
+async function openPrint(page: Page, number: string) {
+  await page.getByRole('button', { name: 'Print ' + number, exact: true }).focus();
   await page.keyboard.press('Enter');
+}
+
+async function openAssetPrint(page: Page, assetCode: string) {
+  await page.getByRole('searchbox', { name: 'Search' }).fill(assetCode);
+  await page.getByRole('row').filter({ hasText: assetCode }).getByRole('button', { name: 'Actions' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('menuitem', { name: 'Print', exact: true })).toHaveAttribute('data-focus', '');
+  await page.keyboard.press('Enter');
+}
+
+async function preview(page: Page, info: TestInfo, number: string, name: string, open = openPrint) {
+  const dialog = page.getByRole('dialog');
+
+  await open(page, number);
   await expect(dialog.getByRole('heading')).toContainText(number);
   await dialog.getByRole('button', { name: '80mm Thermal Roll' }).click();
   const download = page.waitForEvent('download');
@@ -78,12 +89,13 @@ for (const width of [375, 1440]) {
     await page.setViewportSize({ width, height: 850 });
     await page.emulateMedia({ colorScheme: width === 375 ? 'dark' : 'light' });
     await page.goto('/accounts/fixed-assets');
-    await preview(page, info, assetCode, 'admin-asset');
+    await preview(page, info, assetCode, 'admin-asset', openAssetPrint);
     await page.goto('/inventory/manufacturing');
-    const row = page.getByRole('row').filter({ hasText: lcNumber }).filter({ has: page.getByRole('button', { name: 'Settle', exact: true }) });
+    const row = page.getByRole('row').filter({ hasText: lcNumber }).filter({ has: page.getByRole('button', { name: 'Actions' }) });
 
     await expect(row).toContainText('KWD 100.123');
-    await row.getByRole('button', { name: 'Settle', exact: true }).click();
+    await row.getByRole('button', { name: 'Actions' }).click();
+    await page.getByRole('menuitem', { name: 'Settle', exact: true }).click();
     const dialog = page.getByRole('dialog');
 
     await expect(dialog.getByLabel('Settlement Rate (1 KWD = PKR)')).toBeVisible();

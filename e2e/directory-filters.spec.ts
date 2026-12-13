@@ -47,7 +47,7 @@ test('Customer and Supplier directories retain contact, status, balance and sort
     await input.fill(email);
     await lookup;
     await expect(table.getByRole('rowgroup').last()).toHaveAttribute('aria-busy', 'true');
-    await expect(table.getByRole('button', { name: /^(Edit|Statement|Pay)$/ })).toHaveCount(0);
+    await expect(table.getByRole('button', { name: 'Actions' })).toHaveCount(0);
     release();
     await expect(row).toBeVisible();
     await page.unroute('**/api/**');

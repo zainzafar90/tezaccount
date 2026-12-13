@@ -63,24 +63,24 @@ export function OrganizationSwitcher({ orgName, subtitle, compact = false, iconO
   return (
     <>
       <Menu as="div" className="relative w-full min-w-0">
-        <MenuButton className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-1 py-1 text-start transition hover:bg-zinc-950/5 focus:outline-none dark:hover:bg-white/5">
-          {!compact && <BrandMark className="size-8 shrink-0 shadow-xs" />}
+        <MenuButton className="flex w-full cursor-pointer items-center gap-2 rounded-md p-1 text-start outline-none transition-colors hover:bg-ui-bg-subtle-hover focus-visible:shadow-borders-focus data-open:bg-ui-bg-subtle-hover">
+          {!compact && <BrandMark className="size-7 shrink-0 rounded-md shadow-borders-base" />}
           <div className={`min-w-0 flex-1 transition-opacity duration-150 motion-reduce:transition-none ${iconOnly ? 'opacity-0' : ''}`}>
-            <p className="truncate text-sm/5 font-semibold text-zinc-950 dark:text-white" title={orgName}>
+            <p className="truncate text-sm font-medium text-ui-fg-base" title={orgName}>
               {orgName}
             </p>
             {subtitle && (
-              <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">{subtitle}</p>
+              <p className="truncate text-xs text-ui-fg-muted">{subtitle}</p>
             )}
           </div>
-          <ChevronsUpDown className="size-3.5 shrink-0 text-zinc-400" />
+          <ChevronsUpDown className="size-3.5 shrink-0 text-ui-fg-muted" />
         </MenuButton>
 
         <MenuItems
           anchor="bottom start"
-          className="z-50 mt-1.5 w-64 rounded-xl border border-zinc-950/10 bg-white p-1.5 shadow-lg focus:outline-none dark:border-white/10 dark:bg-zinc-900"
+          className="z-50 mt-1 w-64 rounded-lg bg-ui-bg-base p-1 shadow-elevation-flyout focus:outline-none"
         >
-          <p className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+          <p className="px-2 py-1.5 text-xs font-medium text-ui-fg-muted">
             {t('orgs.heading')}
           </p>
           {orgs.map((org) => (
@@ -89,26 +89,26 @@ export function OrganizationSwitcher({ orgName, subtitle, compact = false, iconO
                 type="button"
                 disabled={switchMut.isPending || org.isActive}
                 onClick={() => void handleSwitch(org.id, org.name)}
-                className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-start text-xs text-zinc-800 data-focus:bg-zinc-100 disabled:opacity-90 dark:text-zinc-200 dark:data-focus:bg-white/10"
+                className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-start text-sm text-ui-fg-base data-focus:bg-ui-bg-base-hover disabled:opacity-90"
               >
                 <div className="min-w-0">
-                  <p className="truncate font-semibold">{org.name}</p>
-                  <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">{org.roleName} · {org.baseCurrency}</p>
+                  <p className="truncate font-medium">{org.name}</p>
+                  <p className="truncate text-xs text-ui-fg-muted">{org.roleName} · {org.baseCurrency}</p>
                 </div>
-                {org.isActive && <Check className="size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />}
+                {org.isActive && <Check className="size-4 shrink-0 text-ui-fg-interactive" />}
               </button>
             </MenuItem>
           ))}
 
-          <div className="my-1 border-t border-zinc-950/10 dark:border-white/10" />
+          <div className="-mx-1 my-1 h-px bg-ui-border-base" />
 
           <MenuItem>
             <button
               type="button"
               disabled={review} onClick={() => setCreateOpen(true)}
-              className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-start text-xs font-medium text-emerald-700 data-focus:bg-emerald-500/10 dark:text-emerald-400"
+              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-start text-sm text-ui-fg-base data-focus:bg-ui-bg-base-hover [&_svg]:text-ui-fg-subtle"
             >
-              <Plus className="size-3.5" />
+              <Plus className="size-4" />
               <span>{t('orgs.createNew')}</span>
             </button>
           </MenuItem>

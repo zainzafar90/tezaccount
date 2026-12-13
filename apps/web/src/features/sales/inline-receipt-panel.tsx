@@ -51,12 +51,12 @@ export function InlineReceiptPanel({
   const accountOptions = bankAccounts.filter((b) => b.code !== cashAccountCode);
 
   return (
-    <div className="rounded-xl border border-zinc-950/10 bg-white dark:border-white/10 dark:bg-zinc-900/60">
+    <div className="rounded-lg bg-ui-bg-base shadow-elevation-card-rest">
       <button
         type="button"
         onClick={onToggle}
         disabled={alwaysOpen}
-        className="flex w-full cursor-pointer items-center justify-between px-4 py-3 disabled:cursor-default text-start text-xs font-semibold text-zinc-800 dark:text-zinc-200"
+        className="flex w-full cursor-pointer items-center justify-between px-4 py-3 disabled:cursor-default text-start text-xs font-semibold text-ui-fg-subtle"
       >
         <span className="inline-flex items-center gap-2">
           {!alwaysOpen && (expanded ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4 rtl:rotate-180" />)}
@@ -67,7 +67,7 @@ export function InlineReceiptPanel({
         )}
       </button>
       {expanded && (
-        <div className="grid grid-cols-1 gap-3 border-t border-zinc-950/10 p-4 md:grid-cols-3 dark:border-white/10">
+        <div className="grid grid-cols-1 gap-3 border-t border-ui-border-base p-4 md:grid-cols-3">
           {isFixedCash ? (
             <Input label={isPay ? t('inlineReceipt.payFromAccount') : t('inlineReceipt.depositAccount')} value={t('inlineReceipt.cashAccount')} disabled readOnly />
           ) : (

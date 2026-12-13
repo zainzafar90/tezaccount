@@ -122,6 +122,14 @@
     "targetLayerPlaceholder": "Search product or lot...",
     "layerOption": "{{product}} · {{lot}} (Rem {{remaining}}/{{received}})",
     "basis": "Allocation Basis",
+    "register": {
+      "heading": "Landed Cost Capitalizations (LND)",
+      "voucher": "Voucher / Shipment",
+      "reference": "Reference",
+      "capitalized": "Capitalized",
+      "cogsCatchup": "COGS Catch-Up",
+      "total": "Total"
+    },
     "byValue": "Pro-rata by Layer Value",
     "byQty": "Pro-rata by Quantity",
     "lcNumber": "LC Number",

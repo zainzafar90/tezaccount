@@ -18,7 +18,7 @@ export function EditableLines<T extends { key: string }>({
   return (
     <div className="space-y-3">
       {lines.map((line, index) => (
-        <div key={line.key} className="flex items-end gap-2 rounded-xl border border-zinc-950/10 p-3 dark:border-white/10">
+        <div key={line.key} className="flex items-end gap-2 rounded-lg border border-ui-border-base p-3">
           <div className="min-w-0 flex-1">
             {children(line, index + 1, patch => onChange(lines.map(row => row.key === line.key ? { ...row, ...patch } : row)))}
           </div>

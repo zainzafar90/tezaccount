@@ -112,7 +112,7 @@ export function BatchInvoiceDrawer({ isOpen, data, onClose }: BatchInvoiceDrawer
             const rowTotal = (Number(row.qty) || 0) * (Number.isFinite(effRate) ? effRate : 0);
 
             return (
-              <div key={row.key} className="grid grid-cols-1 items-end gap-2.5 rounded-lg border border-zinc-950/10 bg-zinc-50/70 p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)_4.75rem_6.5rem_2.25rem] dark:border-white/10 dark:bg-white/[3%]">
+              <div key={row.key} className="grid grid-cols-1 items-end gap-2.5 rounded-lg border border-ui-border-base bg-ui-bg-subtle p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)_4.75rem_6.5rem_2.25rem]">
                 <div>
                   <Select
                     searchable
@@ -142,7 +142,7 @@ export function BatchInvoiceDrawer({ isOpen, data, onClose }: BatchInvoiceDrawer
                   <Input label={idx === 0 ? t('common:fields.rate') : undefined} value={row.unitPrice} onChange={(e) => updateRow(idx, { unitPrice: e.target.value })} placeholder={matchedProd ? String(matchedProd.salePrice) : t('lines.auto')} isMono />
                 </div>
                 <div className="flex items-center justify-between gap-2 pb-1.5 sm:justify-end">
-                  <span className="font-mono-num text-xs font-semibold text-zinc-700 sm:hidden dark:text-zinc-200">{formatDisplayCurrency(rowTotal, currencyPrefix)}</span>
+                  <span className="font-mono-num text-xs font-semibold text-ui-fg-subtle sm:hidden">{formatDisplayCurrency(rowTotal, currencyPrefix)}</span>
                   {rows.length > 1 && (
                     <Button type="button" size="xs" variant="ghost" aria-label={t('batch.removeRow')} onClick={() => setRows((p) => p.filter((_, i) => i !== idx))}>
                       <Trash2 className="size-3.5 text-rose-500" />

@@ -76,7 +76,6 @@
     "priceTierAuto": "Auto (Customer / Default)",
     "priceTierStandard": "Standard (Retail)",
     "dueDateOptional": "Wasooli ki Tareekh (Zaroori Nahi)",
-
     "salesperson": "Salesman",
     "invoiceNotes": "Invoice Notes",
     "notesPlaceholder": "Chhapay hue invoice par nazar aayega...",
@@ -92,7 +91,7 @@
     "hideAdvanced": "Batch / Division chhupayein",
     "addLine": "Line Shamil Karein",
     "columns": {
-      "batchLot": "Batch / Lot",
+      "batchLot": "Batch / lot",
       "division": "Division",
       "qty": "Miqdaar",
       "discPct": "Discount %",
@@ -111,11 +110,15 @@
     "autoFifo": "Auto FIFO",
     "defaultDivision": "Default",
     "auto": "Auto",
-    "removeLine": "Line hatayein",
+    "removeLine": "Line {{n}} hatayein",
     "rateHint": "Wholesale Price List khud lagane ke liye Rate khali chhor dein.",
     "totalQty": "Kul Miqdar: {{qty}}",
     "total": "Total: {{amount}}",
-    "addProductInline": "+ Product Shamil Karein"
+    "addProductInline": "+ Product Shamil Karein",
+    "qtyAria": "Miqdaar line {{n}}",
+    "rateAria": "Rate line {{n}}",
+    "discountAria": "Discount line {{n}}",
+    "taxAria": "Tax line {{n}}"
   },
   "costInsight": {
     "buttonLabel": "Aakhri khareed rate aur avg cost dekhein",
@@ -265,9 +268,9 @@
     "empty": "Koi customer receipt nahi mili.",
     "advanceCredit": "Advance Credit",
     "advance": "Advance:",
-    "pdf": "PDF",
-    "apply": "Lagayein",
-    "refund": "Wapsi",
+    "pdf": "PDF dekhein",
+    "apply": "Advance lagayein",
+    "refund": "Advance wapas karein",
     "voidTitle": "Receipt {{voucherNo}} Void Karein",
     "pdfTitle": "Receipt PDF",
     "pdfTitleWithNo": "Receipt PDF — {{voucherNo}}",
@@ -351,12 +354,16 @@
     "ordersTab": "Sales Orders ({{n}})",
     "noQuotations": "Abhi tak koi quotation nahi.",
     "noOrders": "Abhi tak koi sales order nahi.",
-    "lineCount_one": "{{count}} line",
-    "lineCount_other": "{{count}} lines",
     "convertToOrder": "Order mein Tabdeel Karein",
     "orderProgress": "Order {{ordered}} · Dispatch {{dispatched}} · Invoice {{invoiced}}",
     "dispatch": "Dispatch",
     "dispatchNotes": "Goods Dispatch Notes",
+    "columns": {
+      "order": "Order",
+      "progress": "Peshraft",
+      "dispatchNote": "Dispatch Note",
+      "lines": "Lines"
+    },
     "toast": {
       "docSaved": "Sales document save ho gaya",
       "quoteConverted": "Quotation Sales Order mein tabdeel ho gayi",
@@ -600,14 +607,14 @@
     "subtitle_other": "{{total}} customers · Net Balance: {{balance}}",
     "newCustomer": "Naya Customer",
     "searchPlaceholder": "Customer ka naam, A/C # ya phone talaash karein...",
+    "empty": "In filters se koi customer nahi mila.",
     "columns": {
       "accountNo": "A/C #",
       "creditLimit": "Credit Limit"
     },
     "term_one": "Muddat: {{count}} din",
     "term_other": "Muddat: {{count}} din",
-    "statement": "Statement",
-    "receipt": "Receipt"
+    "statement": "Statement"
   },
   "register": {
     "overdue": "Mutaakhir",
@@ -625,9 +632,13 @@
     "descending": "Baray se chhotay"
   },
   "returnsPage": {
-    "subtitle_one": "{{total}} Credit Note",
-    "subtitle_other": "{{total}} Credit Notes",
-    "title": "Wapsi aur Claims"
+    "title": "Wapsi aur Claims",
+    "subtitle": "Wapas aaye maal ke credit notes aur kharab items ke warranty claims",
+    "viewLabel": "Wapsi ka view",
+    "views": {
+      "credits": "Credit Notes",
+      "claims": "Warranty Claims"
+    }
   },
   "settlement": {
     "label": "Adaigi",
@@ -646,5 +657,28 @@
     "new": "Naya",
     "invoiceTitle": "Invoice post ho gayi",
     "invoiceShare": "Invoice {{number}}"
+  },
+  "warrantyClaims": {
+    "loadFailed": "Warranty claims load nahi ho sakay",
+    "loading": "Warranty claims load ho rahay hain...",
+    "searchPlaceholder": "Claims talaash karein...",
+    "statusLabel": "Claim ka status",
+    "filters": {
+      "open": "Khulay",
+      "settled": "Tay Shuda",
+      "all": "Sab"
+    },
+    "empty": "In filters ke mutabiq koi warranty claim nahi mila.",
+    "columns": {
+      "claim": "Claim",
+      "invoice": "Invoice",
+      "qty": "Miqdar",
+      "resolution": "Hal",
+      "approved": "Manzoor Raqam"
+    },
+    "actions": {
+      "openLedger": "Customer ledger kholein",
+      "viewRma": "Supplier RMA dekhein"
+    }
   }
 }

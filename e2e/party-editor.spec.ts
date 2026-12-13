@@ -30,7 +30,12 @@ test('edit a Customer on first visit and remove their Price Tier before editing 
     const dialog = page.getByRole('dialog');
     const name = dialog.locator('#master-name');
     const save = dialog.getByRole('button', { name: /^Save$/ });
-    const edit = page.getByRole('row').filter({ hasText: suffix }).getByRole('button', { name: 'Edit' });
+    const edit = {
+      click: async () => {
+        await page.getByRole('row').filter({ hasText: suffix }).getByRole('button', { name: 'Actions' }).click();
+        await page.getByRole('menuitem', { name: 'Edit' }).click();
+      },
+    };
     const priceTier = dialog.getByLabel('Price Tier');
     const requested: URLSearchParams[] = [];
 

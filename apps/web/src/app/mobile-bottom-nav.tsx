@@ -58,7 +58,7 @@ export function MobileBottomNav({ activeSection, atRiskLots, modules, onNavigate
     <>
       <nav
         aria-label={t('shell.mobileNav')}
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-zinc-950/10 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden dark:border-white/10 dark:bg-zinc-900/95"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-ui-border-base bg-ui-bg-base/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
       >
         <div className={cn('grid', items.length === 5 ? 'grid-cols-5' : 'grid-cols-4')}>
           {items.map((item) => {
@@ -72,14 +72,14 @@ export function MobileBottomNav({ activeSection, atRiskLots, modules, onNavigate
                 onTouchStart={() => item.id !== 'new' && prefetchSection(item.id)}
                 onClick={() => handleSelect(item.id)}
                 className={cn(
-                  'relative flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 py-2 text-xs font-semibold transition-colors',
-                  isCurrent ? 'text-emerald-600 dark:text-emerald-400' : 'text-zinc-500 dark:text-zinc-400'
+                  'relative flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 py-2 text-xs font-medium transition-colors',
+                  isCurrent ? 'text-ui-fg-interactive' : 'text-ui-fg-muted'
                 )}
               >
-                <span className={cn('relative', item.id === 'new' && 'rounded-full bg-emerald-600 p-1.5 text-white')}>
+                <span className={cn('relative', item.id === 'new' && 'rounded-full bg-ui-button-accent p-1.5 text-ui-fg-on-color shadow-buttons-accent')}>
                   <Icon className="size-5" />
                   {item.badgeCount ? (
-                    <span className="absolute -top-1.5 -end-2.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 font-mono-num text-[10px] font-bold text-white">
+                    <span className="absolute -top-1.5 -end-2.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-ui-button-danger px-1 font-mono-num text-[10px] font-semibold text-ui-fg-on-color">
                       {item.badgeCount}
                     </span>
                   ) : null}

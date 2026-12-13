@@ -64,7 +64,7 @@ function InvoicePdfBody({ invoiceId, initialTemplate, manualStyle }: { invoiceId
     : undefined;
 
   if (detailQuery.isPending) {
-    return <p className="text-sm text-zinc-500 dark:text-zinc-400">{t('ui:pdf.generating')}</p>;
+    return <p className="text-sm text-ui-fg-muted">{t('ui:pdf.generating')}</p>;
   }
 
   return (

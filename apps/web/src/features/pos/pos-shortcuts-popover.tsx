@@ -15,6 +15,7 @@ function buildShortcutRows(isMac: boolean): ShortcutRow[] {
     { labelKey: 'shortcuts.search', keys: isMac ? ['/', '⌘/'] : ['/', 'Ctrl+/', 'F2'] },
     { labelKey: 'shortcuts.multiply', keys: ['3*code', '↵'] },
     { labelKey: 'shortcuts.browseAdd', keys: ['↑↓←→', '↵'] },
+    { labelKey: 'shortcuts.nextField', keys: ['Tab', '↵'] },
     { labelKey: 'shortcuts.adjustQty', keys: ['+', '-'] },
     { labelKey: 'shortcuts.tender', keys: isMac ? ['⌥P'] : ['Alt+P', 'F4'] },
     { labelKey: 'shortcuts.customer', keys: isMac ? ['⌥C'] : ['Alt+C'] },
@@ -25,7 +26,7 @@ function buildShortcutRows(isMac: boolean): ShortcutRow[] {
   ];
 }
 
-const KEYCAP_CLS = 'inline-flex min-w-6 items-center justify-center rounded-md border border-zinc-950/10 bg-zinc-50 px-1.5 py-0.5 font-mono text-[11px] font-medium text-zinc-700 dark:border-white/10 dark:bg-white/5 dark:text-zinc-200';
+const KEYCAP_CLS = 'inline-flex min-w-6 items-center justify-center rounded-md border border-ui-border-base bg-ui-bg-subtle px-1.5 py-0.5 font-mono text-[11px] font-medium text-ui-fg-subtle';
 
 export function PosShortcutsPopover() {
   const { t } = useTranslation('pos');
@@ -92,7 +93,7 @@ export function PosShortcutsPopover() {
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => setOpen((v) => !v)}
       >
-        <Keyboard className="size-4 text-zinc-600 dark:text-zinc-300" />
+        <Keyboard className="size-4 text-ui-fg-subtle" />
       </Button>
 
       {open && (
@@ -100,13 +101,13 @@ export function PosShortcutsPopover() {
           role="dialog"
           aria-label={t('shortcuts.title')}
           data-pos-shortcuts-popover="true"
-          className="absolute top-full end-0 z-40 mt-2 w-80 rounded-xl border border-zinc-950/10 bg-white p-3.5 shadow-lg ring-1 ring-zinc-950/5 dark:border-white/10 dark:bg-zinc-900 dark:ring-white/10"
+          className="absolute top-full end-0 z-40 mt-2 w-80 rounded-lg bg-ui-bg-base shadow-elevation-flyout p-3.5"
         >
-          <div className="mb-2.5 flex items-center justify-between border-b border-zinc-950/5 pb-2 dark:border-white/10">
-            <span className="text-xs font-semibold text-zinc-950 dark:text-white">
+          <div className="mb-2.5 flex items-center justify-between border-b border-ui-border-base pb-2">
+            <span className="text-xs font-semibold text-ui-fg-base">
               {t('shortcuts.title')}
             </span>
-            <span className="text-[11px] text-zinc-400 dark:text-zinc-500">
+            <span className="text-[11px] text-ui-fg-muted">
               {t('shortcuts.toggleHint')}
             </span>
           </div>
@@ -114,7 +115,7 @@ export function PosShortcutsPopover() {
           <dl className="space-y-2">
             {rows.map((row) => (
               <div key={row.labelKey} className="flex items-center justify-between gap-3 text-xs">
-                <dt className="text-zinc-600 dark:text-zinc-300">{t(row.labelKey)}</dt>
+                <dt className="text-ui-fg-subtle">{t(row.labelKey)}</dt>
                 <dd className="flex shrink-0 items-center gap-1" dir="ltr">
                   {row.keys.map((key) => (
                     <kbd key={key} className={KEYCAP_CLS}>

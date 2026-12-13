@@ -22,9 +22,9 @@ export function ReceivePaymentMoreOptions({
   const { t } = useTranslation('ledger');
 
   return (
-    <div className="space-y-3 rounded-xl border border-zinc-950/10 p-3.5 dark:border-white/10">
+    <div className="space-y-4">
       {isPdc ? (
-        <p className="text-xs text-zinc-500 dark:text-zinc-400">{t('receive.chequeOldest')}</p>
+        <p className="text-sm text-ui-fg-subtle">{t('receive.chequeOldest')}</p>
       ) : (
         <>
           <ReceivePaymentBills invoices={openInvoices} picks={picks} onChange={onPick} />

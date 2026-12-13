@@ -98,7 +98,7 @@ export function PosCatalogGrid({
         const isFlashing = flashingIds.has(prod.id);
         const isHighlighted = idx === highlightedIndex;
         let cardTone =
-          'border-zinc-950/10 bg-white hover:border-emerald-500/50 dark:border-white/10 dark:bg-zinc-900/60';
+          'border-ui-border-base bg-ui-bg-base hover:border-emerald-500/50';
 
         if (isFlashing) {
           cardTone =
@@ -108,7 +108,7 @@ export function PosCatalogGrid({
             'border-emerald-600/70 bg-emerald-500/[0.04] ring-2 ring-emerald-500/30 dark:border-emerald-400/70 dark:bg-emerald-500/10';
         } else if (cartQty > 0) {
           cardTone =
-            'border-emerald-500/40 bg-white hover:border-emerald-500/60 dark:border-emerald-400/35 dark:bg-zinc-900/60';
+            'border-emerald-500/40 bg-ui-bg-base hover:border-emerald-500/60 dark:border-emerald-400/35';
         }
 
         return (
@@ -124,7 +124,7 @@ export function PosCatalogGrid({
             data-pos-highlighted={isHighlighted ? '1' : '0'}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => handleCardTap(prod)}
-            className={`group relative flex min-h-[94px] scroll-my-3 cursor-pointer flex-col justify-between gap-2 rounded-xl border p-3 text-start transition-[transform,border-color,background-color,box-shadow] duration-150 hover:z-20 focus-visible:z-20 active:scale-[0.985] ${cardTone}`}
+            className={`group relative flex min-h-[94px] scroll-my-3 cursor-pointer flex-col justify-between gap-2 rounded-lg border p-3 text-start transition-[transform,border-color,background-color,box-shadow] duration-150 hover:z-20 focus-visible:z-20 active:scale-[0.985] ${cardTone}`}
           >
             <span
               role="tooltip"
@@ -143,7 +143,7 @@ export function PosCatalogGrid({
               </span>
             )}
             <div className="flex w-full items-start justify-between gap-2">
-              <p className="line-clamp-2 min-w-0 flex-1 break-words text-sm font-semibold leading-snug text-zinc-950 dark:text-white">
+              <p className="line-clamp-2 min-w-0 flex-1 break-words text-sm font-semibold leading-snug text-ui-fg-base">
                 {prod.name}
               </p>
               <span
@@ -158,7 +158,7 @@ export function PosCatalogGrid({
               </span>
             </div>
             <div className="flex w-full items-baseline justify-between gap-1.5">
-              <p className="min-w-0 flex-1 truncate text-[11px] text-zinc-500 dark:text-zinc-400">
+              <p className="min-w-0 flex-1 truncate text-[11px] text-ui-fg-muted">
                 <span className="font-mono-num">{prod.code}</span>
                 <span> · {t('page.inStock', { stock: prod.stockOnHand })}</span>
               </p>

@@ -51,8 +51,8 @@ export function ShopifyStockResults({ rows, capturedAt, availableOnly }: { rows:
   const visible = filtered.slice(page * pageSize, (page + 1) * pageSize);
 
   return (
-    <section aria-label={t('shopify.results')} className="space-y-3 border-t border-zinc-950/10 pt-3 dark:border-white/10">
-      <p role="status" className="text-xs/5 text-zinc-600 dark:text-zinc-300">
+    <section aria-label={t('shopify.results')} className="space-y-3 border-t border-ui-border-base pt-3">
+      <p role="status" className="text-xs/5 text-ui-fg-subtle">
         {t('shopify.asOf', { time: new Date(capturedAt).toLocaleString() })}{' '}
         {availableOnly ? t('shopify.availableWarning') : t('shopify.onHandBasis')}
       </p>
@@ -73,8 +73,8 @@ export function ShopifyStockResults({ rows, capturedAt, availableOnly }: { rows:
           setSearch(value);
         }} />
       </div>
-      {!visible.length && <p className="py-4 text-center text-sm text-zinc-500">{t('shopify.empty')}</p>}
-      <ul className="divide-y divide-zinc-950/10 dark:divide-white/10">
+      {!visible.length && <p className="py-4 text-center text-sm text-ui-fg-muted">{t('shopify.empty')}</p>}
+      <ul className="divide-y divide-ui-border-base">
         {visible.map(row => (
           <li key={row.record ? 'csv-' + row.record : 'product-' + row.product?.code} className="grid gap-2 py-3 text-sm sm:grid-cols-[1fr_1.3fr] sm:items-center">
             <div className="min-w-0 space-y-1 wrap-anywhere">
@@ -82,22 +82,22 @@ export function ShopifyStockResults({ rows, capturedAt, availableOnly }: { rows:
                 <strong className="font-mono-num whitespace-pre-wrap">{row.sku || '—'}</strong>
                 <Badge color={colors[group(row)]}>{t(statusLabels[row.status])}</Badge>
               </div>
-              <div className="text-xs/5 text-zinc-600 dark:text-zinc-300">
+              <div className="text-xs/5 text-ui-fg-subtle">
                 {row.record && <span className="me-2">{t('shopify.record', { number: row.record })}</span>}
                 {row.product && <span>{row.product.name} · {row.product.code}</span>}
               </div>
             </div>
             <dl className="grid grid-cols-3 gap-2 wrap-anywhere sm:text-end">
               <div>
-                <dt className="text-xs text-zinc-500 dark:text-zinc-400">{availableOnly ? t('shopify.availableLabel') : t('shopify.onHandLabel')}</dt>
+                <dt className="text-xs text-ui-fg-muted">{availableOnly ? t('shopify.availableLabel') : t('shopify.onHandLabel')}</dt>
                 <dd className="font-mono-num">{row.quantity || '—'}</dd>
               </div>
               <div>
-                <dt className="text-xs text-zinc-500 dark:text-zinc-400">{t('history.stock')}</dt>
+                <dt className="text-xs text-ui-fg-muted">{t('history.stock')}</dt>
                 <dd className="font-mono-num">{row.product?.onHand ?? '—'} {row.product?.unit}</dd>
               </div>
               <div>
-                <dt className="text-xs text-zinc-500 dark:text-zinc-400">{t('shopify.difference')}</dt>
+                <dt className="text-xs text-ui-fg-muted">{t('shopify.difference')}</dt>
                 <dd className="font-mono-num font-semibold">{row.difference ?? '—'}</dd>
               </div>
             </dl>

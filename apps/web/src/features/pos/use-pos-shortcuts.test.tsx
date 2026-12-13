@@ -47,7 +47,7 @@ describe('PosCheckoutFooter', () => {
     );
 
     expect(html).toContain('data-pos-checkout-btn="true"');
-    expect(html).toContain('bg-emerald-600');
+    expect(html).toContain('bg-ui-button-accent');
     expect(html).toContain('h-14');
     expect(html).not.toContain('<kbd');
     expect(html).toContain('data-pos-change-due="true"');

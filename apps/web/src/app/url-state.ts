@@ -106,6 +106,18 @@ export function useAppNavigation() {
     });
   }, []);
 
+  const navigateToUrl = useCallback((url: string) => {
+    const [pathname = '/', search = ''] = url.split('?');
+    const parsed = parseNavUrl(pathname, search ? `?${search}` : '');
+
+    window.history.pushState(null, '', url);
+    setPendingSection(parsed.section);
+    startTransition(() => {
+      setNavState((prev) => ({ section: parsed.section, params: parsed.params, seq: prev.seq + 1 }));
+      setPendingSection(null);
+    });
+  }, []);
+
   const clearAction = useCallback(() => {
     if (typeof window !== 'undefined') {
       const qs = new URLSearchParams(window.location.search);
@@ -139,6 +151,7 @@ export function useAppNavigation() {
     navSeq: navState.seq,
     isNavigating,
     navigate,
+    navigateToUrl,
     clearAction,
   };
 }

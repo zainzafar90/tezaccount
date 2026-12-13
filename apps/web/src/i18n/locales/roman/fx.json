@@ -17,6 +17,7 @@
     "closingRate": "Closing Rate",
     "gainLoss": "Nafa / Nuqsan",
     "noReval": "Abhi koi FX revaluation post nahi hui.",
+    "autoReversal": "Khudkar wapsi",
     "badge_one": "{{count}} ISO-4217 Currency",
     "badge_other": "{{count}} ISO-4217 Currencies"
   },

@@ -17,14 +17,14 @@ export function PosHandheldResults({ items, query, isSearching, cartQtyById, cur
 
   if (items.length === 0) {
     return (
-      <p data-pos-handheld-empty="true" className="px-1 py-8 text-center text-sm text-zinc-500 dark:text-zinc-400">
+      <p data-pos-handheld-empty="true" className="px-1 py-8 text-center text-sm text-ui-fg-muted">
         {isSearching ? t('common:states.searching') : t('ui:combobox.noMatches', { query })}
       </p>
     );
   }
 
   return (
-    <ul data-pos-handheld-results="true" className="divide-y divide-zinc-950/5 overflow-hidden rounded-xl border border-zinc-950/10 bg-white dark:divide-white/5 dark:border-white/10 dark:bg-zinc-900/60">
+    <ul data-pos-handheld-results="true" className="divide-y divide-ui-border-base overflow-hidden rounded-lg bg-ui-bg-base shadow-elevation-card-rest">
       {items.map((prod) => {
         const inCart = cartQtyById.get(prod.id) ?? 0;
 
@@ -37,8 +37,8 @@ export function PosHandheldResults({ items, query, isSearching, cartQtyById, cur
               className="flex min-h-14 w-full cursor-pointer items-center gap-3 px-3.5 py-2.5 text-start active:bg-emerald-500/10"
             >
               <span className="min-w-0 flex-1">
-                <span className="line-clamp-2 break-words text-sm font-semibold text-zinc-950 dark:text-white">{prod.name}</span>
-                <span className="mt-0.5 block truncate text-xs text-zinc-500 dark:text-zinc-400">
+                <span className="line-clamp-2 break-words text-sm font-semibold text-ui-fg-base">{prod.name}</span>
+                <span className="mt-0.5 block truncate text-xs text-ui-fg-muted">
                   <span className="font-mono-num">{prod.code}</span>
                   <span> · {t('pos:page.inStock', { stock: prod.stockOnHand })}</span>
                   {inCart > 0 && <span className="font-semibold text-emerald-700 dark:text-emerald-400"> · ×{inCart}</span>}

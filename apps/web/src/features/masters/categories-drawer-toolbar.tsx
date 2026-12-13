@@ -74,7 +74,7 @@ export function CategoriesDrawerToolbar({
       </form>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="inline-flex rounded-lg border border-zinc-950/10 bg-zinc-100 p-0.5 dark:border-white/10 dark:bg-white/5">
+        <div className="inline-flex rounded-lg border border-ui-border-base bg-ui-tag-neutral-bg p-0.5">
           {filterTabs.map((tab) => (
             <button
               key={tab.id}
@@ -82,7 +82,7 @@ export function CategoriesDrawerToolbar({
               onClick={() => onFilterChange(tab.id)}
               className={cn(
                 'cursor-pointer rounded-md px-3 py-1 text-xs font-semibold transition-colors',
-                filter === tab.id ? 'bg-white text-zinc-950 shadow-xs dark:bg-zinc-800 dark:text-white' : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white'
+                filter === tab.id ? 'bg-ui-bg-base text-ui-fg-base shadow-xs' : 'text-ui-fg-muted hover:text-ui-fg-base'
               )}
             >
               {tab.label}

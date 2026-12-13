@@ -24,6 +24,11 @@ async function openPos(page: Page) {
 }
 
 test.describe('POS selling by keyboard', () => {
+  /* These flows drive the product grid */
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('tezaccount_pos_entry_mode', 'catalog'));
+  });
+
   test.beforeAll(async ({ request }) => {
     await enableModulesForE2e(request);
     const res = await request.post('/api/masters/categories', { data: { name: 'Chargers' } });

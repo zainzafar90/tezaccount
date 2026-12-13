@@ -171,11 +171,11 @@ export function CategoriesDrawer({ isOpen, categories, onClose, onFilterByCatego
           <CategorySplitPreview suggestions={splitSuggestions} onClose={() => setShowSplitPreview(false)} />
         )}
 
-        <div className="overflow-hidden rounded-xl border border-zinc-950/10 bg-white dark:border-white/10 dark:bg-zinc-900/60">
+        <div className="overflow-hidden rounded-lg bg-ui-bg-base shadow-elevation-card-rest">
           {visibleCategories.length === 0 ? (
-            <p className="px-4 py-8 text-center text-xs text-zinc-500">{filter === 'inactive' ? t('masters:categories.emptyArchived') : t('masters:categories.empty')}</p>
+            <p className="px-4 py-8 text-center text-xs text-ui-fg-muted">{filter === 'inactive' ? t('masters:categories.emptyArchived') : t('masters:categories.empty')}</p>
           ) : (
-            <ul className="divide-y divide-zinc-950/5 dark:divide-white/5">
+            <ul className="divide-y divide-ui-border-base">
               {visibleCategories.map((cat) => (
                 <CategoriesTableRow
                   key={cat.id} category={cat} isExpanded={!collapsedIds.has(cat.id)}

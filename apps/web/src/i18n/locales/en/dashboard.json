@@ -21,8 +21,7 @@
   "asOf": "As of",
   "warrantyExpiring_one": "{{count}} warranty expiring",
   "warrantyExpiring_other": "{{count}} warranties expiring",
-  "pendingCheques_one": "{{count}} pending cheque",
-  "pendingCheques_other": "{{count}} pending cheques",
+  "pendingCheques": "Pending cheques",
   "booksBalanced": "Books Balanced",
   "checkTrialBalance": "Check Trial Balance",
   "periodAria": "Dashboard reporting period",
@@ -68,10 +67,11 @@
     "empty": "No open supplier bills."
   },
   "topShare": "Top {{count}} = {{pct}}%",
-  "openInvoices_one": "{{count}} open invoice",
-  "openInvoices_other": "{{count}} open invoices",
-  "openBills_one": "{{count}} open bill",
-  "openBills_other": "{{count}} open bills",
+  "topParties": {
+    "openInvoices": "Open invoices",
+    "openBills": "Open bills",
+    "share": "Share"
+  },
   "aging": {
     "report": "Report",
     "totalOpen": "Total Open",

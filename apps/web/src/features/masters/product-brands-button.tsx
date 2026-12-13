@@ -58,7 +58,7 @@ function BrandEditor({ current, onClose }: { current?: ProductBrand; onClose: ()
       <Input label={t('brands.name')} value={name} maxLength={120} onChange={event => setName(event.target.value)} required />
       <div className="space-y-1">
         <Input label={t('brands.rate')} inputMode="decimal" value={rate} onChange={event => setRate(event.target.value)} />
-        <p className="text-xs leading-5 text-zinc-600 dark:text-zinc-300">{t('brands.rateHelp')}</p>
+        <p className="text-xs leading-5 text-ui-fg-subtle">{t('brands.rateHelp')}</p>
         {invalid && <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">{t('brands.invalidRate')}</p>}
       </div>
       {current && (
@@ -103,14 +103,14 @@ function BrandDirectory({ filter, onFilter }: BrandFilterProps) {
         )}
       </div>
       {filter && <Button size="sm" variant="outline" onClick={() => onFilter('')}>{t('brands.clear')}</Button>}
-      {rows.length === 0 && <p className="text-sm text-zinc-600 dark:text-zinc-300">{t('brands.empty')}</p>}
-      <div className="max-h-64 divide-y divide-zinc-200 overflow-y-auto dark:divide-zinc-700">
+      {rows.length === 0 && <p className="text-sm text-ui-fg-subtle">{t('brands.empty')}</p>}
+      <div className="max-h-64 divide-y divide-ui-border-base overflow-y-auto">
         {rows.map(row => (
           <div key={row.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
             <div className="min-w-0 text-sm">
               <p className="font-medium wrap-anywhere">{row.active ? row.name : t('brands.archived', { name: row.name })}</p>
               {data.canManage && (
-                <p className="text-zinc-600 dark:text-zinc-300">
+                <p className="text-ui-fg-subtle">
                   {row.active && row.commissionRateBps != null ? rateLabel(row.commissionRateBps) + '%' : t('brands.inherit')}
                 </p>
               )}

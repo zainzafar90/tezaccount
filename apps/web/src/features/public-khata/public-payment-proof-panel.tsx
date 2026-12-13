@@ -61,8 +61,8 @@ export function PublicPaymentProofPanel({ token }: PublicPaymentProofPanelProps)
   }
 
   return (
-    <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3 rounded-xl border border-zinc-950/10 bg-zinc-50 p-4 print:hidden dark:border-white/10 dark:bg-white/[3%]">
-      <p className="text-xs font-semibold uppercase tracking-wider text-zinc-600 dark:text-zinc-300">
+    <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3 rounded-lg border border-ui-border-base bg-ui-bg-subtle p-4 print:hidden">
+      <p className="text-xs font-semibold uppercase tracking-wider text-ui-fg-subtle">
         {t('public.proof.title')}
       </p>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
@@ -83,7 +83,7 @@ export function PublicPaymentProofPanel({ token }: PublicPaymentProofPanelProps)
         <Button type="submit" size="xs" variant="dark" disabled={submitting}>
           <Send className="size-3" /> {submitting ? t('public.proof.sending') : t('public.proof.notify')}
         </Button>
-        {status && <span className={status.kind === 'submitted' ? 'text-xs text-emerald-600 dark:text-emerald-400' : 'text-xs text-rose-600 dark:text-rose-400'}>{proofStatusText(status)}</span>}
+        {status && <span className={status.kind === 'submitted' ? 'text-xs text-ui-tag-green-text' : 'text-xs text-ui-fg-error'}>{proofStatusText(status)}</span>}
       </div>
     </form>
   );

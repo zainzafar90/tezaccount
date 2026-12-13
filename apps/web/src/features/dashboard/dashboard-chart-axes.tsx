@@ -1,4 +1,5 @@
-import { formatCompactAxis } from './dashboard-chart.helpers';
+import { cn } from '../../components/ui/cn';
+import { CHART_TEXT, formatCompactAxis } from './dashboard-chart.helpers';
 
 export interface DashboardChartGridProps {
   width: number;
@@ -35,10 +36,10 @@ export function DashboardChartGrid({
               y1={y}
               y2={y}
               strokeDasharray={step === 0 ? undefined : '3 4'}
-              className={step === 0 ? 'stroke-zinc-200 dark:stroke-white/15' : 'stroke-zinc-200/80 dark:stroke-white/10'}
+              className={step === 0 ? 'stroke-ui-border-strong' : 'stroke-ui-border-base'}
             />
             {showLabel && (
-              <text x={padLeft - 8} y={y + 3} textAnchor="end" className="font-mono-num fill-zinc-400 text-[10px] dark:fill-zinc-500">
+              <text x={padLeft - 8} y={y + 3} textAnchor="end" className={cn('font-mono-num fill-ui-fg-muted', CHART_TEXT)}>
                 {formatCompactAxis(maxVal * step)}
               </text>
             )}

@@ -4,9 +4,11 @@ import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency, isolateLtr } from '../../../app/format-currency';
 import { Button } from '../../../components/ui/button';
 import type { ComboboxOption } from '../../../components/ui/combobox';
+import { useLineEntryKeys } from '../../../components/ui/line-entry-keys';
+import { TableContainer } from '../../../components/ui/table-container';
 import type { SearchProductHit } from '../../masters/masters-search.api';
 import type { InvoicePreviewResponse } from '../sales-preview.api';
-import { computeSalesDraftTotals, type SalesDraftLine } from './sales-line-draft.reducer';
+import { computeSalesDraftTotals, isSalesLineComplete, type SalesDraftLine } from './sales-line-draft.reducer';
 import { SalesLineRow } from './sales-line-row';
 
 export interface SalesLinesEditorProps {
@@ -31,6 +33,9 @@ export interface SalesLinesEditorProps {
   onRemoveLine: (idx: number) => void;
 }
 
+const HEAD = 'h-10 px-2 text-start';
+const HEAD_NUM = 'h-10 px-2 text-end';
+
 export function SalesLinesEditor({
   kind,
   lines,
@@ -54,6 +59,7 @@ export function SalesLinesEditor({
 }: SalesLinesEditorProps) {
   const { t } = useTranslation(['sales', 'common']);
   const [showAdvancedCols, setShowAdvancedCols] = useState(false);
+  const lineKeys = useLineEntryKeys(lines.length, onAddLine);
 
   const validPreviewIndexByRow = useMemo(() => {
     const map = new Map<number, number>();
@@ -75,9 +81,9 @@ export function SalesLinesEditor({
   const displayTotal = preview?.total ?? (canEstimate ? estimate : undefined);
 
   return (
-    <div className="rounded-xl border border-zinc-950/10 bg-white dark:border-white/10 dark:bg-zinc-900/60">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-950/10 px-4 py-3 dark:border-white/10">
-        <h3 className="text-sm font-semibold text-zinc-950 dark:text-white">{t('lines.title')}</h3>
+    <div className="rounded-lg bg-ui-bg-base shadow-elevation-card-rest">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ui-border-base px-4 py-3">
+        <h3 className="text-sm font-semibold text-ui-fg-base">{t('lines.title')}</h3>
         <div className="flex items-center gap-2">
           {kind === 'invoice' && (
             <Button type="button" size="xs" variant="outline" onClick={() => setShowAdvancedCols((v) => !v)}>
@@ -90,22 +96,22 @@ export function SalesLinesEditor({
         </div>
       </div>
 
-      <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-start text-xs">
+      <TableContainer flush>
+        <table className="w-full text-sm">
           <thead>
-            <tr className="border-b border-zinc-950/10 bg-zinc-50/70 text-[11px] font-semibold uppercase text-zinc-500 dark:border-white/10 dark:bg-white/[3%] dark:text-zinc-400">
-              <th className="min-w-[260px] px-3 py-2.5 text-start">{t('common:fields.product')}</th>
-              {kind === 'invoice' && showAdvancedCols && <th className="min-w-[130px] px-2 py-2.5 text-start">{t('lines.columns.batchLot')}</th>}
-              {kind === 'invoice' && showAdvancedCols && <th className="min-w-[120px] px-2 py-2.5 text-start">{t('lines.columns.division')}</th>}
-              <th className="w-20 px-2 py-2.5 text-end">{t('lines.columns.qty')}</th>
-              <th className="w-28 px-2 py-2.5 text-end">{t('common:fields.rate')}</th>
-              {showDiscount && <th className="w-20 px-2 py-2.5 text-end">{t('lines.columns.discPct')}</th>}
-              {showTax && <th className="w-20 px-2 py-2.5 text-end">{t('lines.columns.taxPct')}</th>}
-              <th className="w-28 px-3 py-2.5 text-end">{t('lines.columns.net')}</th>
-              <th className="w-16 px-2 py-2.5" />
+            <tr>
+              <th className="h-10 w-full ps-4 pe-2 text-start">{t('common:fields.product')}</th>
+              {kind === 'invoice' && showAdvancedCols && <th className={HEAD}>{t('lines.columns.batchLot')}</th>}
+              {kind === 'invoice' && showAdvancedCols && <th className={HEAD}>{t('lines.columns.division')}</th>}
+              <th className={HEAD_NUM}>{t('lines.columns.qty')}</th>
+              <th className={HEAD_NUM}>{t('common:fields.rate')}</th>
+              {showDiscount && <th className={HEAD_NUM}>{t('lines.columns.discPct')}</th>}
+              {showTax && <th className={HEAD_NUM}>{t('lines.columns.taxPct')}</th>}
+              <th className={HEAD_NUM}>{t('lines.columns.net')}</th>
+              <th className="relative h-10 w-px ps-2 pe-4"><span className="sr-only">{t('common:fields.actions')}</span></th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
+          <tbody className="divide-y divide-ui-border-base">
             {lines.map((line, idx) => {
               const validIdx = validPreviewIndexByRow.get(idx);
 
@@ -115,6 +121,7 @@ export function SalesLinesEditor({
                   index={idx}
                   kind={kind}
                   line={line}
+                  rowProps={lineKeys.rowProps(idx, isSalesLineComplete(line))}
                   product={selectedProducts.get(line.productId)}
                   fallbackOption={fallbackProductOptions?.get(line.productId)}
                   businessUnits={businessUnits}
@@ -129,7 +136,10 @@ export function SalesLinesEditor({
                   showDiscount={showDiscount}
                   showTax={showTax}
                   onCreateProduct={onCreateProduct}
-                  onSelectProduct={onSelectProduct}
+                  onSelectProduct={(rowIdx, productId, hit) => {
+                    onSelectProduct(rowIdx, productId, hit);
+                    lineKeys.onPicked();
+                  }}
                   onUpdateLine={onUpdateLine}
                   onRemoveLine={onRemoveLine}
                 />
@@ -137,15 +147,15 @@ export function SalesLinesEditor({
             })}
           </tbody>
         </table>
-      </div>
+      </TableContainer>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-950/10 px-4 py-3 text-xs dark:border-white/10">
-        <span className="text-zinc-500 dark:text-zinc-400">{t('lines.rateHint')}</span>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-ui-border-base px-4 py-3 text-xs">
+        <span className="text-ui-fg-muted">{t('lines.rateHint')}</span>
         <div className="flex items-center gap-4">
-          <span className="font-mono-num font-medium text-zinc-600 dark:text-zinc-300">
+          <span className="font-mono-num font-medium text-ui-fg-subtle">
             {t('lines.totalQty', { qty: totals.totalQty })}
           </span>
-          <span className="font-mono-num text-sm font-semibold text-zinc-950 dark:text-white">
+          <span className="font-mono-num text-sm font-semibold text-ui-fg-base">
             {t('lines.total', { amount: displayTotal === undefined ? '—' : isolateLtr(formatDisplayCurrency(displayTotal, currencyPrefix)) })}
           </span>
         </div>
