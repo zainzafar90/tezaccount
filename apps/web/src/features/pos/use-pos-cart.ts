@@ -77,7 +77,6 @@ export function usePosCart(initial: PosCartLine[], { isLocked, onChange, onQtyLi
     lastAddedSeqRef.current = target.seq;
     lastAddedIdRef.current = target.id;
     cartRef.current = result.cart;
-    clearLineDraft(prod.id);
     onChange();
     setCart(result.cart);
 
@@ -100,7 +99,7 @@ export function usePosCart(initial: PosCartLine[], { isLocked, onChange, onQtyLi
     lastAddedSeqRef.current = reserveSeq();
     lastAddedIdRef.current = productId;
     cartRef.current = result.cart;
-    clearLineDraft(productId);
+    setLineDraft(productId, { qtyText: undefined });
     onChange();
     setCart(result.cart);
   }

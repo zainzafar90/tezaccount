@@ -60,12 +60,37 @@ function isImeEvent(event: KeyboardEvent<HTMLFormElement>): boolean {
   return Boolean(event.nativeEvent.isComposing || event.keyCode === 229 || event.nativeEvent.keyCode === 229);
 }
 
+function isUnresolvedComboboxTarget(target: EventTarget | null): boolean {
+  const el = target as { getAttribute?: (name: string) => string | null; closest?: (sel: string) => Element | null } | null;
+
+  if (!el || typeof el.getAttribute !== 'function') {
+    return false;
+  }
+
+  if (el.getAttribute('aria-expanded') === 'true' || el.getAttribute('data-unresolved') === 'true') {
+    return true;
+  }
+
+  if (el.getAttribute('role') === 'combobox' && Boolean(el.getAttribute('aria-activedescendant'))) {
+    return true;
+  }
+
+  return Boolean(typeof el.closest === 'function' && el.closest('[role="listbox"], [role="option"]'));
+}
+
 export function handlePostingKeyDownCapture(event: KeyboardEvent<HTMLFormElement>): void {
   if (event.key !== 'Enter' || isImeEvent(event) || !(event.ctrlKey || event.metaKey)) {
     return;
   }
 
   if (!isTargetInsideOwnForm(event.currentTarget, event.target)) {
+    return;
+  }
+
+  if (isUnresolvedComboboxTarget(event.target)) {
+    event.preventDefault();
+    event.stopPropagation();
+
     return;
   }
 
@@ -85,7 +110,10 @@ export function handlePostingKeyDown(event: KeyboardEvent<HTMLFormElement>): voi
 
   if (event.ctrlKey || event.metaKey) {
     event.preventDefault();
-    requestPost(event.currentTarget);
+
+    if (!isUnresolvedComboboxTarget(event.target)) {
+      requestPost(event.currentTarget);
+    }
 
     return;
   }

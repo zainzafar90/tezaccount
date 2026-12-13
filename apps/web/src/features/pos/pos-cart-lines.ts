@@ -1,8 +1,19 @@
 import { minorStringToBigInt, toMinor } from '@tezaccount/shared';
 import type { SearchProductHit } from '../masters/masters-search.api';
 import type { PosCartLine } from './pos-cart-panel';
+import { MAX_POS_LINE_QTY, normalizeRapidRate } from './pos-rapid-drafts';
 
-export const MAX_POS_LINE_QTY = 99999;
+export {
+  COMPLETE_RAPID_RATE_RE,
+  hasInvalidPosLineDrafts,
+  isValidPosRateAmount,
+  MAX_POS_LINE_QTY,
+  normalizeRapidRate,
+  RAPID_DECIMAL_RE,
+  validateRapidQtyInput,
+  type PosLineDraft,
+  type RapidQtyValidation,
+} from './pos-rapid-drafts';
 
 const MAX_SAFE_MINOR_NUMBER = 90_000_000_000_000;
 
@@ -109,22 +120,6 @@ export function setCartLineQty(cart: PosCartLine[], productId: string, qty: numb
   return trySetCartLineQty(cart, productId, qty).cart;
 }
 
-const VALID_RATE_RE = /^(?:\d+(?:\.\d{1,2})?|\.\d{1,2})$/;
-
-export const RAPID_DECIMAL_RE = /^\d*(\.\d{0,2})?$/;
-export const COMPLETE_RAPID_RATE_RE = /^\d+(?:\.\d{1,2})?$/;
-
-export function normalizeRapidRate(raw: string): string | null {
-  const trimmed = raw.trim();
-  const stripped = trimmed.endsWith('.') ? trimmed.slice(0, -1) : trimmed;
-
-  if (!stripped || !VALID_RATE_RE.test(stripped)) {
-    return null;
-  }
-
-  return stripped.startsWith('.') ? `0${stripped}` : stripped;
-}
-
 export function setCartLineCustomPrice(cart: PosCartLine[], productId: string, customUnitPrice: string): PosCartLine[] {
   const trimmed = customUnitPrice.trim();
   const normalized = trimmed ? (normalizeRapidRate(trimmed) ?? trimmed) : undefined;
@@ -151,65 +146,4 @@ export function resolveLastAddedTarget(current: LastAddedTarget, incoming: { id:
 
 export function removeCartLine(cart: PosCartLine[], productId: string): PosCartLine[] {
   return cart.filter((line) => line.productId !== productId);
-}
-
-export interface RapidQtyValidation {
-  parsed: number | null;
-  tooLarge: boolean;
-  invalid: boolean;
-}
-
-export function validateRapidQtyInput(raw: string): RapidQtyValidation {
-  const trimmed = raw.trim();
-
-  if (!trimmed) {
-    return { parsed: null, tooLarge: false, invalid: false };
-  }
-
-  if (!/^\d+$/.test(trimmed)) {
-    return { parsed: null, tooLarge: false, invalid: true };
-  }
-
-  const parsed = Number.parseInt(trimmed, 10);
-  const tooLarge = !Number.isFinite(parsed) || parsed > MAX_POS_LINE_QTY;
-
-  return { parsed, tooLarge, invalid: tooLarge || parsed <= 0 };
-}
-
-export interface PosLineDraft {
-  qtyText?: string;
-  rateText?: string;
-}
-
-export function hasInvalidPosLineDrafts(
-  cart: readonly PosCartLine[],
-  drafts: Readonly<Record<string, PosLineDraft>>,
-  canOverridePrice: boolean
-): boolean {
-  return cart.some((item) => {
-    const draft = drafts[item.productId];
-
-    if (!draft) {
-      return false;
-    }
-
-    if (draft.qtyText !== undefined) {
-      const check = validateRapidQtyInput(draft.qtyText);
-
-      if (check.invalid || check.parsed === null || check.parsed !== item.qty) {
-        return true;
-      }
-    }
-
-    if (canOverridePrice && draft.rateText !== undefined) {
-      const trimmed = draft.rateText.trim();
-      const current = item.customUnitPrice ?? String(item.unitPrice);
-
-      if (!COMPLETE_RAPID_RATE_RE.test(trimmed) || trimmed !== current) {
-        return true;
-      }
-    }
-
-    return false;
-  });
 }

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { decimalMoneySchema, isoDateSchema, minQtySchema, positiveMoneySchema } from './schemas.js';
+import { decimalMoneySchema, isoDateSchema, minorStringSchema, minQtySchema, positiveMoneySchema } from './schemas.js';
 
 export { MAX_PROJECT_BUDGETS, runReportSchema, exportReportSchema, type RunReportInput, type ExportReportInput } from './report-schemas.js';
 
@@ -12,6 +12,15 @@ export const salesPipelineLineSchema = z.object({
   taxPct: z.number().min(0).max(100).default(0),
 });
 
+export const expectedPipelineLineSchema = z.object({
+  productId: z.string().uuid(),
+  qtyOrdered: z.string().regex(/^\d+\.\d{4}$/),
+  unitPriceMinor: minorStringSchema,
+  discountBps: z.number().int().min(0).max(10_000),
+  taxBps: z.number().int().min(0).max(10_000),
+  lineTotalMinor: minorStringSchema,
+});
+
 export const createSalesPipelineDocSchema = z.object({
   requestApproval: z.boolean().optional(),
   docType: z.enum(['SQ', 'SO']).default('SQ'),
@@ -21,6 +30,8 @@ export const createSalesPipelineDocSchema = z.object({
   dueDate: isoDateSchema.optional(),
   reference: z.string().trim().max(120).optional(),
   notes: z.string().max(500).optional(),
+  expectedTotalMinor: minorStringSchema.optional(),
+  expectedLines: z.array(expectedPipelineLineSchema).min(1).max(50).optional(),
   lines: z.array(salesPipelineLineSchema).min(1).max(50),
 });
 

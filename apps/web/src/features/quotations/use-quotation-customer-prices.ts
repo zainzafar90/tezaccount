@@ -32,7 +32,7 @@ export function validateQuotationDraft(
     return { ok: false, errorKey: 'newInvoice.selectCustomerAndLine' };
   }
 
-  if (isEditable && valid.some((l) => !l.unitPrice.trim()) && pricingState !== 'ready') {
+  if (isEditable && pricingState !== 'ready') {
     return { ok: false, errorKey: 'quotations.toast.pricesPending' };
   }
 
@@ -117,6 +117,21 @@ export function buildQuotationCreateLines(lines: readonly SalesDraftLine[]) {
   }));
 }
 
+export function buildPipelinePriceGuard(
+  docType: 'SQ' | 'SO',
+  requestApproval: boolean,
+  totals: { estimatedTotalMinor: bigint; pricedLines: readonly ExpectedSalesLinePricing[] }
+) {
+  if (docType !== 'SO' || requestApproval) {
+    return {};
+  }
+
+  return {
+    expectedTotalMinor: totals.estimatedTotalMinor.toString(),
+    expectedLines: totals.pricedLines.map(({ businessUnitId: _bu, ...line }) => line),
+  };
+}
+
 export function buildQuotationUpdateLines(lines: readonly SalesDraftLine[]) {
   return lines.map((l) => ({
     productId: l.productId,
@@ -157,7 +172,7 @@ export function useQuotationCustomerPrices(
   const effectiveProducts = useMemo(() => {
     const prices = priceListQuery.data?.prices;
 
-    if (!prices) {
+    if (!enabled || !prices) {
       return selectedProducts;
     }
 
@@ -189,7 +204,7 @@ export function useQuotationCustomerPrices(
     }
 
     return next;
-  }, [selectedProducts, priceListQuery.data?.prices]);
+  }, [enabled, selectedProducts, priceListQuery.data?.prices]);
 
   return { effectiveProducts, pricingState };
 }

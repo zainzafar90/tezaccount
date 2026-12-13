@@ -1,4 +1,4 @@
-import { minorStringToBigInt, minorToNumber, toMinor, type PosQuote } from '@tezaccount/shared';
+import { isWithinPgBigIntMinor, minorStringToBigInt, minorToNumber, toMinor, type PosQuote } from '@tezaccount/shared';
 import { ApiHttpError } from '../../app/http-client';
 import { toPriceListOverride } from '../sales/sales-preview.api';
 import type { PosCheckoutPayload } from './pos.api';
@@ -93,6 +93,30 @@ export function freezeSubmittedSale(
   return existing ?? { ...build(), branchId: activeBranchId };
 }
 
+export function isPosQuoteOutOfRange(quote: PosQuote | undefined, tenderedMajor?: string): boolean {
+  if (tenderedMajor) {
+    const trimmed = tenderedMajor.trim();
+
+    if (trimmed && (!VALID_TENDER_RE.test(trimmed) || !isWithinPgBigIntMinor(toMinor(trimmed)))) {
+      return true;
+    }
+  }
+
+  if (!quote) {
+    return false;
+  }
+
+  if (!isWithinPgBigIntMinor(minorStringToBigInt(quote.totalMinor))) {
+    return true;
+  }
+
+  return quote.lines.some((line) => (
+    !isWithinPgBigIntMinor(minorStringToBigInt(line.unitPriceMinor))
+    || !isWithinPgBigIntMinor(minorStringToBigInt(line.discountMinor))
+    || !isWithinPgBigIntMinor(minorStringToBigInt(line.lineTotalMinor))
+  ));
+}
+
 export function offlineEnqueueErrorKey(
   payload: PosCheckoutPayload,
   summaryTotal: number
@@ -101,9 +125,25 @@ export function offlineEnqueueErrorKey(
     return 'page.toast.creditOfflineBlocked';
   }
 
+  if (isPosQuoteOutOfRange(payload.acceptedQuote, payload.tenderedMajor)) {
+    return 'cart.invalidAmountHint';
+  }
+
+  for (const line of payload.lines) {
+    if (line.unitPriceMajor !== undefined) {
+      if (!VALID_TENDER_RE.test(line.unitPriceMajor) || !isWithinPgBigIntMinor(toMinor(line.unitPriceMajor))) {
+        return 'cart.invalidAmountHint';
+      }
+    }
+  }
+
+  if (!payload.acceptedQuote && (!Number.isFinite(summaryTotal) || summaryTotal > 90_000_000_000_000)) {
+    return 'cart.invalidAmountHint';
+  }
+
   const totalMinor = payload.acceptedQuote ? minorStringToBigInt(payload.acceptedQuote.totalMinor) : toMinor(summaryTotal);
 
-  if (totalMinor <= 0n) {
+  if (totalMinor <= 0n || !isWithinPgBigIntMinor(totalMinor)) {
     return 'cart.zeroTotalPaidBlocked';
   }
 

@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { formatMinor, minorStringToBigInt, toMinor } from '@tezaccount/shared';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import {
-  COMPLETE_RAPID_RATE_RE, MAX_POS_LINE_QTY, normalizeRapidRate, RAPID_DECIMAL_RE, validateRapidQtyInput, type PosLineDraft,
+  COMPLETE_RAPID_RATE_RE, isValidPosRateAmount, MAX_POS_LINE_QTY, normalizeRapidRate,
+  RAPID_DECIMAL_RE, validateRapidQtyInput, type PosLineDraft,
 } from './pos-cart-lines';
 import type { PosCartLine } from './pos-cart-panel';
 
@@ -12,10 +13,8 @@ export interface PosRapidEntryRowProps {
   index: number; item: PosCartLine; lineTotalMinor?: string; draft?: PosLineDraft;
   returnToSearchOnTab: boolean; currencyPrefix: string; canOverridePrice: boolean; locked: boolean;
   registerQtyRef: (productId: string, el: HTMLInputElement | null) => void;
-  onSetQty: (productId: string, qty: number) => void;
-  onSetCustomPrice: (productId: string, priceStr: string) => void;
-  onRemoveItem: (productId: string) => void;
-  onFocusSearch: () => void;
+  onSetQty: (productId: string, qty: number) => void; onSetCustomPrice: (productId: string, priceStr: string) => void;
+  onRemoveItem: (productId: string) => void; onFocusSearch: () => void;
   onDraftChange?: (productId: string, patch: Partial<PosLineDraft>) => void;
 }
 
@@ -33,6 +32,7 @@ export function PosRapidEntryRow({
   const qtyText = draft?.qtyText !== undefined ? draft.qtyText : localQty;
   const rateText = draft?.rateText !== undefined ? draft.rateText : localRate;
   const qtyCheck = validateRapidQtyInput(qtyText);
+  const rateInvalid = canOverridePrice && rateText.trim() !== '' && !isValidPosRateAmount(rateText, item.qty);
 
   useEffect(() => {
     if (draft?.qtyText === undefined) {
@@ -102,7 +102,7 @@ export function PosRapidEntryRow({
     rateDirtyRef.current = true;
     setLocalRate(raw);
 
-    if (raw === '' || COMPLETE_RAPID_RATE_RE.test(raw)) {
+    if (raw === '' || (COMPLETE_RAPID_RATE_RE.test(raw) && isValidPosRateAmount(raw, item.qty))) {
       onDraftChange?.(item.productId, { rateText: undefined });
       onSetCustomPrice(item.productId, raw);
 
@@ -120,8 +120,16 @@ export function PosRapidEntryRow({
       return;
     }
 
+    const trimmed = rateText.trim();
+
+    if (trimmed && !isValidPosRateAmount(trimmed, item.qty)) {
+      onDraftChange?.(item.productId, { rateText: trimmed });
+
+      return;
+    }
+
     rateDirtyRef.current = false;
-    const normalized = normalizeRapidRate(rateText);
+    const normalized = normalizeRapidRate(trimmed);
 
     setLocalRate(normalized ?? String(item.unitPrice));
     onDraftChange?.(item.productId, { rateText: undefined });
@@ -136,12 +144,15 @@ export function PosRapidEntryRow({
     if (event.key === 'Enter' && !event.shiftKey && !event.metaKey && !event.ctrlKey && !event.altKey) {
       event.preventDefault();
       commitRate();
-      onFocusSearch();
+
+      if (!rateInvalid) {
+        onFocusSearch();
+      }
 
       return;
     }
 
-    if (event.key === 'Tab' && !event.shiftKey && returnToSearchOnTab) {
+    if (event.key === 'Tab' && !event.shiftKey && returnToSearchOnTab && !rateInvalid) {
       event.preventDefault();
       commitRate();
       onFocusSearch();
@@ -175,30 +186,25 @@ export function PosRapidEntryRow({
       <td className="px-2 py-1.5 text-end">
         {canOverridePrice ? (
           <input
-            type="text" inputMode="decimal" aria-label={t('rapid.rateAria', { name: item.name })}
-            data-pos-line-rate={item.productId} disabled={locked} value={rateText}
-            onFocus={(e) => e.currentTarget.select()}
-            onChange={(e) => handleRateChange(e.target.value)} onBlur={commitRate} onKeyDown={handleRateKeyDown} className={CELL_INPUT_CLS}
+            type="text" inputMode="decimal" aria-invalid={rateInvalid}
+            aria-label={t('rapid.rateAria', { name: item.name })} data-pos-line-rate={item.productId} disabled={locked}
+            value={rateText} onFocus={(e) => e.currentTarget.select()} onChange={(e) => handleRateChange(e.target.value)}
+            onBlur={commitRate} onKeyDown={handleRateKeyDown}
+            className={rateInvalid ? `${CELL_INPUT_CLS} ring-rose-500 focus:border-rose-500` : CELL_INPUT_CLS}
           />
         ) : (
           <div className="inline-flex items-center justify-end gap-1">
-            <span className="font-mono-num text-[13px] text-[var(--ui-fg-subtle)]" dir="ltr">
-              {formatDisplayCurrency(item.unitPrice, currencyPrefix)}
-            </span>
+            <span className="font-mono-num text-[13px] text-[var(--ui-fg-subtle)]" dir="ltr">{formatDisplayCurrency(item.unitPrice, currencyPrefix)}</span>
             {item.customUnitPrice && (
               <button
                 type="button" disabled={locked} onClick={() => onSetCustomPrice(item.productId, '')}
                 className="cursor-pointer rounded bg-amber-100 px-1 py-0.5 text-[10px] font-medium text-amber-900 hover:bg-amber-200 dark:bg-amber-500/20 dark:text-amber-200"
-              >
-                {t('common:actions.reset')}
-              </button>
+              >{t('common:actions.reset')}</button>
             )}
           </div>
         )}
       </td>
-      <td className="font-mono-num px-3 py-2 text-end text-[13px] font-medium text-[var(--ui-fg-base)]" dir="ltr">
-        {formatMinor(lineTotalMinorBigInt, currencyPrefix)}
-      </td>
+      <td className="font-mono-num px-3 py-2 text-end text-[13px] font-medium text-[var(--ui-fg-base)]" dir="ltr">{formatMinor(lineTotalMinorBigInt, currencyPrefix)}</td>
       <td className="px-2 py-1.5 text-center">
         <button
           type="button" tabIndex={-1} disabled={locked} aria-label={t('cart.removeItem')} data-pos-line-control="remove"
@@ -207,9 +213,7 @@ export function PosRapidEntryRow({
             onFocusSearch();
           }}
           className="inline-flex size-6 cursor-pointer items-center justify-center rounded-md text-[var(--ui-fg-muted)] transition-colors hover:bg-rose-50 hover:text-rose-600 disabled:opacity-40 dark:hover:bg-rose-500/10 dark:hover:text-rose-400"
-        >
-          <X className="size-3.5" />
-        </button>
+        ><X className="size-3.5" /></button>
       </td>
     </tr>
   );

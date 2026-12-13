@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { customers, products, withTenantTx } from '@tezaccount/db';
+import { customers, products, salesOrders, withTenantTx } from '@tezaccount/db';
 import { db, shop, today } from './workflow-shop.fixture.js';
 
 describe.skipIf(!process.env.RUN_PG_TESTS)('Quotation wholesale overrideDiscounts & quantity bounds', () => {
@@ -114,5 +114,44 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Quotation wholesale overrideDiscount
     });
 
     expect(overflowRes.status).toBe(400);
+  });
+
+  it('rejects creating an approved Sales Order with 412 when server-side implicit discounts differ from the expected snapshot', async () => {
+    const { orgId, request, customerId, line } = await shop();
+    const productId = line.productId;
+
+    await withTenantTx(db, orgId, (tx) => tx.update(products).set({ itemDiscountBps: 1000 }).where(eq(products.id, productId)));
+
+    const staleSo = await request('sales/pipeline', {
+      docType: 'SO',
+      customerId,
+      docDate: today,
+      expectedTotalMinor: '10000',
+      expectedLines: [{
+        productId, qtyOrdered: '1.0000', unitPriceMinor: '10000', discountBps: 0, taxBps: 0, lineTotalMinor: '10000',
+      }],
+      lines: [{ productId, qty: 1, unitPriceMajor: '100', itemDiscountPct: 0, taxPct: 0 }],
+    });
+
+    expect(staleSo.status, await staleSo.clone().text()).toBe(412);
+    expect(await staleSo.json()).toMatchObject({ code: 'PIPELINE_PRICE_CHANGED' });
+
+    const persistedOrders = await withTenantTx(db, orgId, (tx) => tx.select({ id: salesOrders.id }).from(salesOrders));
+
+    expect(persistedOrders).toHaveLength(0);
+
+    const acceptedSo = await request('sales/pipeline', {
+      docType: 'SO',
+      customerId,
+      docDate: today,
+      expectedTotalMinor: '9000',
+      expectedLines: [{
+        productId, qtyOrdered: '1.0000', unitPriceMinor: '10000', discountBps: 1000, taxBps: 0, lineTotalMinor: '9000',
+      }],
+      lines: [{ productId, qty: 1, unitPriceMajor: '100', itemDiscountPct: 0, taxPct: 0 }],
+    });
+
+    expect(acceptedSo.status, await acceptedSo.clone().text()).toBe(201);
+    expect(await acceptedSo.json()).toMatchObject({ document: { docType: 'SO', status: 'approved', totalMinor: '9000' } });
   });
 });

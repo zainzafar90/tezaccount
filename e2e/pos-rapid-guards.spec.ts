@@ -75,4 +75,113 @@ test.describe('POS rapid entry guards', () => {
     await expect(page.locator('[data-pos-line-qty]').first()).toHaveValue('1');
     guard.assertClean();
   });
+
+  test('preserves pending rate edit across a delayed same-product scan and blocks overflow rates', async ({ page }) => {
+    const guard = attachBrowserErrorGuards(page);
+    let checkouts = 0;
+    let releaseDelayed: (() => void) | null = null;
+    let delayNext = false;
+
+    page.on('request', (req) => {
+      if (req.url().includes('/api/pos/checkout') && req.method() === 'POST') {
+        checkouts += 1;
+      }
+    });
+    await page.route('**/api/masters/search*type=products*', async (route) => {
+      if (delayNext) {
+        delayNext = false;
+        await new Promise<void>((resolve) => {
+          releaseDelayed = resolve;
+        });
+      }
+
+      await route.continue();
+    });
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/pos');
+    const search = page.locator('[data-pos-search="true"]');
+
+    await search.click();
+    const firstOpt = page.locator('#pos-rapid-search-listbox [role="option"]').first();
+
+    await expect(firstOpt).toBeVisible();
+    const firstCode = ((await firstOpt.innerText()).split(/[·\n]/)[0] ?? '').trim();
+
+    await firstOpt.click();
+    const qtyInput = page.locator('[data-pos-line-qty]').first();
+    const rateInput = page.locator('[data-pos-line-rate]').first();
+    const checkoutBtn = page.locator('[data-pos-checkout-btn="true"]');
+
+    await expect(qtyInput).toHaveValue('1');
+    delayNext = true;
+    await search.click();
+    await search.fill(firstCode);
+    await search.press('Enter');
+
+    await rateInput.fill('.50');
+    await expect(rateInput).toBeFocused();
+    await expect(checkoutBtn).toBeDisabled();
+
+    if (releaseDelayed) {
+      (releaseDelayed as () => void)();
+    }
+
+    await expect(qtyInput).toHaveValue('2');
+    await expect(rateInput).toHaveValue('.50');
+    await expect(checkoutBtn).toBeDisabled();
+    await page.keyboard.press('F9');
+    await page.waitForTimeout(250);
+    expect(checkouts).toBe(0);
+
+    await rateInput.fill('123456789012345678');
+    await expect(rateInput).toHaveAttribute('aria-invalid', 'true');
+    await expect(checkoutBtn).toBeDisabled();
+    guard.assertClean();
+  });
+
+  test('suppresses Ctrl+Enter posting while replacing a customer in an open combobox', async ({ page, request }) => {
+    const guard = attachBrowserErrorGuards(page);
+    const custRes = await request.get('/api/masters/search?type=customers&q=&limit=5');
+    const custData = (await custRes.json()) as { items: Array<{ id: string; businessName: string }> };
+
+    expect(custData.items.length).toBeGreaterThanOrEqual(2);
+    const [custA, custB] = custData.items;
+    let postedCustomerId: string | null = null;
+    let postCount = 0;
+
+    page.on('request', (req) => {
+      if (req.url().includes('/api/sales/invoices') && req.method() === 'POST' && !req.url().includes('/preview')) {
+        postCount += 1;
+        postedCustomerId = (req.postDataJSON() as { customerId?: string } | null)?.customerId ?? null;
+      }
+    });
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/sales/invoices/new');
+    const customerCombo = page.getByRole('combobox').first();
+    const productCombo = page.getByRole('combobox').nth(1);
+
+    await customerCombo.click();
+    await page.getByRole('option', { name: new RegExp(custA.businessName, 'i') }).first().click();
+    await productCombo.click();
+    await page.getByRole('option').first().click();
+    await expect(page.locator('button[name="post"]')).toBeEnabled();
+
+    await customerCombo.click();
+    await customerCombo.fill(custB.businessName);
+    await expect(page.getByRole('option', { name: new RegExp(custB.businessName, 'i') }).first()).toBeVisible();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Control+Enter');
+    await page.waitForTimeout(300);
+    expect(postCount).toBe(0);
+
+    await page.keyboard.press('Enter');
+    await expect(customerCombo).toHaveValue(custB.businessName);
+    await expect(page.locator('button[name="post"]')).toBeEnabled();
+    await page.keyboard.press('Control+Enter');
+    await expect.poll(() => postCount).toBe(1);
+    expect(postedCustomerId).toBe(custB.id);
+    guard.assertClean();
+  });
 });

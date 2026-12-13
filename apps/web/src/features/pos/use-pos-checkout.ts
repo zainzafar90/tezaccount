@@ -11,11 +11,8 @@ import { postPosCheckout, type PosReceiptDto } from './pos.api';
 import type { PosCartLine } from './pos-cart-panel';
 import { reuseOrCreateClientOfflineId, savePosCart, type PosCheckoutDraft, type SubmittedPosSale } from './pos-cart-storage';
 import {
-  buildPosCheckoutPayload,
-  freezeSubmittedSale,
-  isDefinitivePosClientError,
-  isInvalidPosTender,
-  offlineEnqueueErrorKey,
+  buildPosCheckoutPayload, freezeSubmittedSale, isDefinitivePosClientError,
+  isInvalidPosTender, isPosQuoteOutOfRange, offlineEnqueueErrorKey,
 } from './pos-checkout-payload';
 import type { QueuedPosOrder } from './pos-offline-queue';
 
@@ -106,7 +103,7 @@ export function usePosCheckout(params: UsePosCheckoutParams) {
         return blocked(params.pricingState === 'loading' ? t('cart.checkingPrices') : t('cart.pricesUnavailable'));
       }
 
-      if (isInvalidPosTender(params.draft.tendered)) {
+      if (isInvalidPosTender(params.draft.tendered) || isPosQuoteOutOfRange(params.quote, params.draft.tendered)) {
         return blocked(t('cart.invalidAmountHint'));
       }
 

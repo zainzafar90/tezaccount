@@ -1,10 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
+import { posCheckoutSchema } from '@tezaccount/shared';
 import type { SearchProductHit } from '../masters/masters-search.api';
 import { handleDiscountOrNotesKeyDown } from './pos-cart-discount';
 import {
   addCartLine,
   changeCartLineQty,
   hasInvalidPosLineDrafts,
+  isValidPosRateAmount,
   MAX_POS_LINE_QTY,
   removeCartLine,
   resolveExactMinor,
@@ -14,6 +16,7 @@ import {
   trySetCartLineQty,
   validateRapidQtyInput,
 } from './pos-cart-lines';
+import { offlineEnqueueErrorKey } from './pos-checkout-payload';
 
 const charger = { id: 'p1', name: 'Charger', salePrice: 2000 } as SearchProductHit;
 const battery = { id: 'p2', name: 'Battery', salePrice: 2500 } as SearchProductHit;
@@ -81,5 +84,31 @@ describe('pos cart lines', () => {
 
     handleDiscountOrNotesKeyDown({ key: 'Enter', keyCode: 13, preventDefault: vi.fn(), nativeEvent: { isComposing: false, keyCode: 13 } }, submit);
     expect(submit).toHaveBeenCalledTimes(1);
+  });
+
+  it('preserves pending rate edits across qty increments and rejects PostgreSQL bigint-overflow prices', () => {
+    const incremented = addCartLine(addCartLine([], charger, 1), charger, 1);
+
+    expect(hasInvalidPosLineDrafts(incremented, { p1: { rateText: '.50' } }, true)).toBe(true);
+    expect(isValidPosRateAmount('123456789012345678', 1)).toBe(false);
+    expect(isValidPosRateAmount('900000000000000', 99999)).toBe(false);
+    expect(isValidPosRateAmount('1000.50', 2)).toBe(true);
+    expect(hasInvalidPosLineDrafts(incremented, { p1: { rateText: '123456789012345678' } }, true)).toBe(true);
+
+    const overflowPayload = {
+      saleDate: '2026-12-13',
+      paymentMode: 'cash',
+      clientOfflineId: 'off-overflow-1',
+      capturedOffline: true as const,
+      acceptedQuote: {
+        priceListId: null,
+        totalMinor: '12345678901234567800',
+        lines: [{ productId: '00000000-0000-4000-8000-000000000001', unitPriceMinor: '12345678901234567800', discountMinor: '0', lineTotalMinor: '12345678901234567800' }],
+      },
+      lines: [{ productId: '00000000-0000-4000-8000-000000000001', qty: 1, unitPriceMajor: '123456789012345678', taxRatePct: 0 }],
+    };
+
+    expect(offlineEnqueueErrorKey(overflowPayload, Number('123456789012345678'))).toBe('cart.invalidAmountHint');
+    expect(posCheckoutSchema.safeParse(overflowPayload).success).toBe(false);
   });
 });

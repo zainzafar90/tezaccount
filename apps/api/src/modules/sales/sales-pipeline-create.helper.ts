@@ -10,7 +10,7 @@ import {
   salesOrders,
   type TezAccountTx,
 } from '@tezaccount/db';
-import { minorToDecimalString, minorToNumber, pctToBps, toMinor, type CreateSalesPipelineDocInput } from '@tezaccount/shared';
+import { isWithinPgBigIntMinor, minorStringToBigInt, minorToDecimalString, minorToNumber, pctToBps, toMinor, type CreateSalesPipelineDocInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
@@ -87,6 +87,10 @@ export async function createSalesPipelineDocTx(
 
     totalMinor += priced.lineTotalMinor;
 
+    if (!isWithinPgBigIntMinor(priced.lineTotalMinor) || !isWithinPgBigIntMinor(totalMinor)) {
+      throw new DomainError('Document amount exceeds maximum supported value', 400, 'AMOUNT_OUT_OF_RANGE');
+    }
+
     return {
       lineNo: idx + 1,
       productId: prod.id,
@@ -113,6 +117,21 @@ export async function createSalesPipelineDocTx(
       permittedDiscountBps: prepared[idx]?.permittedDiscountBps ?? 0,
     })),
   });
+
+  const mismatchTotal = payload.expectedTotalMinor !== undefined && minorStringToBigInt(payload.expectedTotalMinor) !== totalMinor;
+  const mismatchLines = payload.expectedLines !== undefined && (
+    payload.expectedLines.length !== prepared.length || payload.expectedLines.some((exp, idx) => {
+      const actual = prepared[idx];
+
+      return !actual || actual.productId !== exp.productId || actual.qtyOrdered !== exp.qtyOrdered
+        || actual.unitPriceMinor.toString() !== exp.unitPriceMinor || actual.discountBps !== exp.discountBps
+        || actual.taxBps !== exp.taxBps || actual.lineTotalMinor.toString() !== exp.lineTotalMinor;
+    })
+  );
+
+  if (mismatchTotal || mismatchLines) {
+    throw new DomainError('Prices or discounts changed. Review the updated totals before saving.', 412, 'PIPELINE_PRICE_CHANGED');
+  }
 
   const docNumber = await nextDocumentNumberTx(tx, organizationId, defaults.branchId, payload.docType, payload.docDate);
   let initialStatus = payload.docType === 'SQ' ? quotationMachine.initial : 'approved';

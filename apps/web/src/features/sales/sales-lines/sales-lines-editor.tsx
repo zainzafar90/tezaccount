@@ -19,6 +19,7 @@ export interface SalesLinesEditorProps {
   defaultCustomerDiscountPct?: number;
   roundOffSales?: boolean;
   preview?: InvoicePreviewResponse;
+  persistedDocument?: { total: number; totalQty: number; lineTotals: number[] };
   warnOnOversale?: boolean;
   canViewCost?: boolean;
   customerId?: string;
@@ -41,6 +42,7 @@ export function SalesLinesEditor({
   defaultCustomerDiscountPct = 0,
   roundOffSales = false,
   preview,
+  persistedDocument,
   warnOnOversale = false,
   canViewCost = false,
   customerId,
@@ -109,7 +111,8 @@ export function SalesLinesEditor({
   const totals = computeSalesDraftTotals(lines, selectedProducts, defaultCustomerDiscountPct);
   const canEstimate = kind === 'quotation' || !customerId;
   const estimate = roundOffSales ? Math.round(totals.estimatedTotal) : totals.estimatedTotal;
-  const displayTotal = preview?.total ?? (canEstimate ? estimate : undefined);
+  const displayTotal = persistedDocument?.total ?? preview?.total ?? (canEstimate ? estimate : undefined);
+  const displayQty = persistedDocument?.totalQty ?? totals.totalQty;
 
   return (
     <div className="ui-card overflow-hidden">
@@ -158,7 +161,7 @@ export function SalesLinesEditor({
                   businessUnits={businessUnits}
                   currencyPrefix={currencyPrefix}
                   previewLine={validIdx !== undefined ? preview?.lines[validIdx] : undefined}
-                  fallbackTotal={canEstimate ? totals.lineTotals[idx] : undefined}
+                  fallbackTotal={persistedDocument?.lineTotals[idx] ?? (canEstimate ? totals.lineTotals[idx] : undefined)}
                   showAdvancedCols={showAdvancedCols}
                   warnOnOversale={warnOnOversale}
                   canViewCost={canViewCost}
@@ -189,7 +192,7 @@ export function SalesLinesEditor({
         <span className="text-[var(--ui-fg-muted)]">{t('lines.rateHint')}</span>
         <div className="flex items-center gap-4">
           <span className="font-mono-num font-medium text-[var(--ui-fg-subtle)]">
-            {t('lines.totalQty', { qty: totals.totalQty })}
+            {t('lines.totalQty', { qty: displayQty })}
           </span>
           <span className="font-mono-num text-[13px] font-medium text-[var(--ui-fg-base)]">
             {t('lines.total', { amount: displayTotal === undefined ? '—' : isolateLtr(formatDisplayCurrency(displayTotal, currencyPrefix)) })}

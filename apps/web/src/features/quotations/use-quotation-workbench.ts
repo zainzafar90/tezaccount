@@ -10,7 +10,7 @@ import { useCustomerStatement, useSalesRegister } from '../sales/sales-register.
 import type { SavedQuotationLineSnapshot } from './quotations.api';
 import { useApproveQuotationMutation, useCreatePipelineDocMutation, useQuotationActionMutation, useQuotationDetail, useUpdateQuotationMutation } from './quotations.queries';
 import {
-  buildQuotationCreateLines, buildQuotationUpdateLines, didSavedQuotationTotalChange,
+  buildPipelinePriceGuard, buildQuotationCreateLines, buildQuotationUpdateLines, didSavedQuotationTotalChange,
   repricedDocDestination, useQuotationCustomerPrices, validateQuotationDraft,
 } from './use-quotation-customer-prices';
 
@@ -110,7 +110,7 @@ export function useQuotationWorkbench(onNavigate: NavigateFn, quoteId?: string, 
     const res = await createMut.mutateAsync({
       docType, requestApproval, idempotencyKey: idemRef.current, customerId, salespersonId: salespersonId || undefined,
       docDate, dueDate: dueDate || undefined, reference: reference.trim() || undefined, notes: notes.trim() || undefined,
-      lines: buildQuotationCreateLines(check.valid),
+      ...buildPipelinePriceGuard(docType, requestApproval, totals), lines: buildQuotationCreateLines(check.valid),
     });
 
     idemRef.current = crypto.randomUUID();

@@ -111,6 +111,7 @@ export function Combobox({
             ref={setInputEl}
             id={inputId}
             autoFocus={autoFocus}
+            data-unresolved={open || (query.trim().length > 0 && query.trim() !== selectedLabel) ? 'true' : undefined}
             aria-label={ariaLabel ?? label ?? resolvedPlaceholder}
             displayValue={() => (selected ? selected.label : '')}
             onFocus={e => e.currentTarget.select()}

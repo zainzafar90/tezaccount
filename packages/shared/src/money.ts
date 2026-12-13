@@ -1,5 +1,11 @@
 export type MinorUnits = bigint;
 
+export const MAX_PG_BIGINT_MINOR: MinorUnits = 9_223_372_036_854_775_807n;
+
+export function isWithinPgBigIntMinor(minor: MinorUnits): boolean {
+  return minor >= 0n && minor <= MAX_PG_BIGINT_MINOR;
+}
+
 function parseDecimalStringToMinor(raw: string, scale: number): MinorUnits {
   const cleaned = raw.trim().replace(/,/g, '');
 

@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 import { calculateDocumentLine, computeEffectiveSaleWarranty, defaultSalesDiscountBps, type JournalLineInput, type LayerConsumptionSplit } from '@tezaccount/accounting-core';
 import { businessUnits, products, type TezAccountTx } from '@tezaccount/db';
-import { minorStringToBigInt, mulQtyMinor, pctToBps, toMinor, type CreateCombinedInvoiceInput, type MinorUnits, type WarrantyCapPolicy } from '@tezaccount/shared';
+import { isWithinPgBigIntMinor, minorStringToBigInt, mulQtyMinor, pctToBps, toMinor, type CreateCombinedInvoiceInput, type MinorUnits, type WarrantyCapPolicy } from '@tezaccount/shared';
 import { DomainError, NotFoundError, StateConflictError } from '../../infra/errors.js';
 import { resolvePriceOverridesTx } from '../inventory/price-lists-helpers.js';
 import { stockCostByUnitTx } from '../purchases/receipt-lot-units.js';
@@ -176,6 +176,11 @@ export async function prepareInvoiceLinesTx(
     discountMinor += pricing.discountMinor;
     taxMinor += pricing.taxMinor;
     totalMinor += pricing.netTotalMinor;
+
+    if (!isWithinPgBigIntMinor(pricing.grossMinor) || !isWithinPgBigIntMinor(subtotalMinor) || !isWithinPgBigIntMinor(totalMinor)) {
+      throw new DomainError('Invoice amount exceeds maximum supported value', 400, 'AMOUNT_OUT_OF_RANGE');
+    }
+
     sliceTotals.set(unitId, (sliceTotals.get(unitId) ?? 0n) + pricing.netTotalMinor);
 
     journalLines.push(...buildInvoiceLineJournalLines({

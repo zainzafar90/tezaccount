@@ -94,6 +94,39 @@ describe('posting form guards', () => {
     expect(ctrl.requestSubmit).not.toHaveBeenCalled();
   });
 
+  it('suppresses Ctrl+Enter and Cmd+Enter while an editable combobox is open or unresolved', () => {
+    const openCombo = field('INPUT', { role: 'combobox', 'aria-expanded': 'true' });
+    const unresolvedCombo = field('INPUT', { role: 'combobox', 'data-unresolved': 'true' });
+
+    for (const target of [openCombo, unresolvedCombo]) {
+      const requestSubmit = vi.fn();
+      const preventDefault = vi.fn();
+      const stopPropagation = vi.fn();
+      const postButton = { disabled: false };
+      const form = { contains: () => true, closest: () => null, querySelector: () => postButton, requestSubmit };
+
+      handlePostingKeyDownCapture({
+        key: 'Enter',
+        ctrlKey: true,
+        metaKey: false,
+        nativeEvent: { isComposing: false },
+        target,
+        currentTarget: form,
+        preventDefault,
+        stopPropagation,
+      } as never);
+      expect(preventDefault).toHaveBeenCalledTimes(1);
+      expect(stopPropagation).toHaveBeenCalledTimes(1);
+      expect(requestSubmit).not.toHaveBeenCalled();
+
+      const bubble = keyEvent(target, [target], { metaKey: true });
+
+      handlePostingKeyDown(bubble.event);
+      expect(bubble.preventDefault).toHaveBeenCalledTimes(1);
+      expect(bubble.requestSubmit).not.toHaveBeenCalled();
+    }
+  });
+
   it('capture handler ignores Ctrl+Enter from portalled inputs outside the form DOM tree', () => {
     const requestSubmit = vi.fn();
     const stopPropagation = vi.fn();
