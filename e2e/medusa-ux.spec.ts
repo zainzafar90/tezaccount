@@ -80,7 +80,7 @@ test.describe('Medusa UX overhaul invariants', () => {
       Array.from(document.querySelectorAll('table thead th')).map((el) => {
         const r = el.getBoundingClientRect();
 
-        return { x: Math.round(r.x), w: Math.round(r.width), h: Math.round(r.height) };
+        return { x: Math.round(r.x), w: Math.round(r.width), h: Math.round(r.height), clipped: el.scrollWidth > el.clientWidth + 2 };
       })
     );
 
@@ -88,6 +88,7 @@ test.describe('Medusa UX overhaul invariants', () => {
 
     for (const h of before) {
       expect(h.h).toBeLessThanOrEqual(48);
+      expect(h.clipped).toBe(false);
     }
 
     const sortBtn = page.locator('table thead th button').nth(2);
@@ -148,10 +149,16 @@ test.describe('Medusa UX overhaul invariants', () => {
     const { claimNumber } = (await claimRes.json()) as { claimNumber: string };
 
     await expect(page.locator('[data-returns-tab="claims"]')).toHaveAttribute('aria-selected', 'true');
-    await expect(page.locator(`[data-claim-row="${claimNumber}"]`)).toBeVisible();
+    const claimRow = page.locator(`[data-claim-row="${claimNumber}"]`);
+
+    await expect(claimRow).toBeVisible();
+    const rmaBox = await claimRow.locator('td').nth(5).locator('span').first().boundingBox();
+    const actBox = await claimRow.getByRole('button', { name: /Actions/i }).boundingBox();
+
+    expect((rmaBox?.x ?? 0) + (rmaBox?.width ?? 0)).toBeLessThanOrEqual((actBox?.x ?? 9999) + 1);
 
     await page.reload();
-    await expect(page.locator(`[data-claim-row="${claimNumber}"]`)).toBeVisible();
+    await expect(claimRow).toBeVisible();
     guard.assertClean();
   });
 

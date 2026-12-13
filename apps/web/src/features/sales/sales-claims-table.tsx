@@ -112,10 +112,15 @@ export function SalesClaimsTable({ highlightClaimNumber, onNavigate }: SalesClai
       </div>
 
       <TableContainer>
-        <table className="w-full min-w-[760px] table-fixed border-collapse text-start">
+        <table className="w-full min-w-[920px] table-fixed border-collapse text-start">
           <colgroup>
-            <col className="w-[15%]" /><col className="w-[21%]" /><col className="w-[21%]" />
-            <col className="w-[14%]" /><col className="w-[12%]" /><col className="w-[11%]" /><col className="w-16" />
+            <col style={{ width: '17%' }} />
+            <col style={{ width: '17%' }} />
+            <col style={{ width: '19%' }} />
+            <col style={{ width: '13%' }} />
+            <col style={{ width: '12%' }} />
+            <col style={{ width: '21%' }} />
+            <col style={{ width: 68 }} />
           </colgroup>
           <thead>
             <tr>
@@ -185,14 +190,14 @@ export function SalesClaimsTable({ highlightClaimNumber, onNavigate }: SalesClai
                     <td className="font-mono-num whitespace-nowrap px-3.5 py-2 text-end font-medium text-[var(--ui-fg-base)]" dir="ltr">
                       {formatDisplayCurrency(claim.approvedAmount, currencyPrefix)}
                     </td>
-                    <td className="whitespace-nowrap px-3.5 py-2">
+                    <td className="overflow-hidden whitespace-nowrap px-3.5 py-2">
                       <StatusBadge
                         status={RMA_STATUS_BADGE[claim.supplierRmaStatus] ?? claim.claimStatus}
                         label={rmaLabel(claim.supplierRmaStatus)}
                       />
                     </td>
                     <td className="whitespace-nowrap px-3.5 py-2 text-end">
-                      <ActionMenu variant="icon" items={actions} />
+                      <ActionMenu variant="icon" ariaLabel={t('common:fields.actions')} items={actions} />
                     </td>
                   </tr>
                 );

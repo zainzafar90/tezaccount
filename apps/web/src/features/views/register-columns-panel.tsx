@@ -97,10 +97,7 @@ export function RegisterColumnsPanel() {
 
   return (
     <div className="space-y-4">
-      <div>
-        <h2 className="text-lg font-semibold tracking-tight text-zinc-950 dark:text-white">{t('settings:hub.tabs.columns')}</h2>
-        <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-300">{t('views.local')}</p>
-      </div>
+      <p className="text-[13px] text-[var(--ui-fg-subtle)]">{t('views.local')}</p>
       <div className="grid items-end gap-2 sm:grid-cols-[repeat(3,minmax(0,1fr))_auto]">
         <Select label={t('views.visibility')} value={visibility} onChange={setVisibility} clearable={false}
           ariaLabel={t('views.visibility') + ' ' + visibilityLabel} options={visibilityOptions} />

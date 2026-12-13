@@ -51,7 +51,11 @@ function LockWorkspace() {
   return (
     <section className="space-y-4 ui-card p-4">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold">{history ? t('locks.history') : t('hub.tabs.lockDates')}</h2>
+        {history ? (
+          <h2 className="text-sm font-medium text-[var(--ui-fg-base)]">{t('locks.history')}</h2>
+        ) : (
+          <p className="text-[13px] text-[var(--ui-fg-subtle)]">{t('locks.description')}</p>
+        )}
         <Button size="sm" variant="outline" onClick={() => setView(history ? '' : 'history')}>
           {history ? <LockKeyhole className="size-4" /> : <History className="size-4" />}
           {history ? t('hub.tabs.lockDates') : t('locks.history')}
@@ -59,7 +63,6 @@ function LockWorkspace() {
       </header>
       {history ? <MemberLockHistory members={overview.data.members} /> : (
         <>
-          <p className="text-sm text-zinc-600 dark:text-zinc-300">{t('locks.description')}</p>
           <div className="flex flex-wrap items-center gap-2">
             <div className="min-w-0 flex-1 basis-48">
               <Input type="search" aria-label={t('locks.search')} placeholder={t('locks.search')}

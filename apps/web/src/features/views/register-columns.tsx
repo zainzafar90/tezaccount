@@ -124,8 +124,8 @@ export function useRegisterColumns(surface: Register, { sortBy, sortDir, onSort,
   const combined = surface === 'sales-all' || surface === 'purchases-all';
   const fixed = visible.some(field => settings[field.key]?.width);
   const flexible = visible.some(field => !settings[field.key]?.width);
-  const padding = 'px-3.5 py-2.5';
-  const actionsWidth = 88;
+  const padding = 'px-3 py-2.5';
+  const actionsWidth = 80;
   const totalWeight = visible.reduce((sum, field) => sum + (DEFAULT_COLUMN_WEIGHTS[field.key] ?? 14), 0) || 1;
   const autoMinWidth = visible.reduce((sum, field) => sum + (DEFAULT_COLUMN_MIN_PX[field.key] ?? 120), combined ? 0 : actionsWidth);
   const customMinWidth = visible.reduce((width, field) => width + (settings[field.key]?.width ?? (DEFAULT_COLUMN_MIN_PX[field.key] ?? 136)), combined ? 0 : actionsWidth);

@@ -124,9 +124,9 @@ export function SalesReceiptsPage({ onNavigate }: SalesReceiptsPageProps) {
 
                 return (
                   <tr key={r.id} className={isVoided ? 'opacity-55' : ''}>
-                    <td hidden={columns.hidden('date')} className="px-3.5 py-2">
+                    <td hidden={columns.hidden('date')} className="px-3 py-2">
                       <div className="flex items-center gap-1.5">
-                        <span className="font-mono-num truncate font-medium text-[var(--ui-fg-base)]">{r.voucherNo}</span>
+                        <span className="font-mono-num truncate font-medium text-[var(--ui-fg-base)]" title={r.voucherNo}>{r.voucherNo}</span>
                         {isVoided && <StatusBadge status="voided" />}
                       </div>
                       <p className="truncate text-xs text-[var(--ui-fg-muted)]" title={subMeta ? `${r.receiptDate} · ${subMeta}` : undefined}>
@@ -134,17 +134,17 @@ export function SalesReceiptsPage({ onNavigate }: SalesReceiptsPageProps) {
                         {subMeta ? ` · ${subMeta}` : ''}
                       </p>
                     </td>
-                    <td hidden={columns.hidden('customer')} className="px-3.5 py-2">
+                    <td hidden={columns.hidden('customer')} className="px-3 py-2">
                       <p className="truncate font-medium text-[var(--ui-fg-base)]" title={r.customerName}>{r.customerName}</p>
                       <p className="font-mono-num truncate text-xs text-[var(--ui-fg-muted)]">{r.customerAccountNo}</p>
                     </td>
-                    <td hidden={columns.hidden('paymentMode')} className="px-3.5 py-2">
-                      <div className="flex items-center gap-1.5">
-                        <span className="truncate text-[var(--ui-fg-subtle)]" title={r.bankName}>{r.bankName}</span>
+                    <td hidden={columns.hidden('paymentMode')} className="px-3 py-2">
+                      <p className="truncate text-[var(--ui-fg-base)]" title={r.bankName}>{r.bankName}</p>
+                      <div className="mt-0.5">
                         <Badge color="zinc">{modeKey ? t(modeKey) : r.paymentMode.replace('_', ' ')}</Badge>
                       </div>
                     </td>
-                    <td hidden={columns.hidden('invoices')} title={r.allocatedInvoices.join(', ')} className="px-3.5 py-2">
+                    <td hidden={columns.hidden('invoices')} title={r.allocatedInvoices.join(', ')} className="px-3 py-2">
                       <div className="flex items-center gap-1.5">
                         <span className="font-mono-num truncate text-[var(--ui-fg-subtle)]">
                           {visibleInvs.length > 0 ? visibleInvs.join(', ') : t('receipts.advanceCredit')}
@@ -155,7 +155,7 @@ export function SalesReceiptsPage({ onNavigate }: SalesReceiptsPageProps) {
                         )}
                       </div>
                     </td>
-                    <td hidden={columns.hidden('cashAmount')} className="whitespace-nowrap px-3.5 py-2 text-end">
+                    <td hidden={columns.hidden('cashAmount')} className="whitespace-nowrap px-3 py-2 text-end">
                       <Money amount={r.cashAmount} prefix={currencyPrefix} className="font-medium text-[var(--ui-fg-base)]" />
                     </td>
                     <td hidden={columns.hidden('whtAmount')} className="font-mono-num whitespace-nowrap px-3.5 py-2 text-end text-[var(--ui-fg-muted)]">

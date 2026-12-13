@@ -1,7 +1,9 @@
 import { useEffect, useState, type KeyboardEvent } from 'react';
 import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { minorStringToBigInt, minorToNumber, toMinor } from '@tezaccount/shared';
 import { formatDisplayCurrency } from '../../app/format-currency';
+import { normalizeRapidRate } from './pos-cart-lines';
 import type { PosCartLine } from './pos-cart-panel';
 
 export interface PosRapidEntryRowProps {
@@ -104,16 +106,26 @@ export function PosRapidEntryRow({
     onSetCustomPrice(item.productId, raw);
   }
 
-  function handleRateBlur() {
-    if (!rateText.trim()) {
+  function commitRate() {
+    const normalized = normalizeRapidRate(rateText);
+
+    if (!normalized) {
       onSetCustomPrice(item.productId, '');
       setRateText(String(item.unitPrice));
+
+      return;
+    }
+
+    if (normalized !== rateText) {
+      setRateText(normalized);
+      onSetCustomPrice(item.productId, normalized);
     }
   }
 
   function handleRateKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.key === 'Enter' && !event.shiftKey && !event.metaKey && !event.ctrlKey && !event.altKey) {
       event.preventDefault();
+      commitRate();
       onFocusSearch();
 
       return;
@@ -121,9 +133,13 @@ export function PosRapidEntryRow({
 
     if (event.key === 'Tab' && !event.shiftKey && isLastRow) {
       event.preventDefault();
+      commitRate();
       onFocusSearch();
     }
   }
+
+  const unitMinor = item.unitPriceMinor !== undefined ? minorStringToBigInt(item.unitPriceMinor) : toMinor(item.unitPrice);
+  const lineTotalMajor = minorToNumber(unitMinor * BigInt(item.qty));
 
   return (
     <tr
@@ -165,7 +181,7 @@ export function PosRapidEntryRow({
             value={rateText}
             onFocus={(e) => e.currentTarget.select()}
             onChange={(e) => handleRateChange(e.target.value)}
-            onBlur={handleRateBlur}
+            onBlur={commitRate}
             onKeyDown={handleRateKeyDown}
             className={CELL_INPUT_CLS}
           />
@@ -176,7 +192,7 @@ export function PosRapidEntryRow({
         )}
       </td>
       <td className="font-mono-num px-3 py-2 text-end text-[13px] font-medium text-[var(--ui-fg-base)]" dir="ltr">
-        {formatDisplayCurrency(item.unitPrice * item.qty, currencyPrefix)}
+        {formatDisplayCurrency(lineTotalMajor, currencyPrefix)}
       </td>
       <td className="px-2 py-1.5 text-center">
         <button

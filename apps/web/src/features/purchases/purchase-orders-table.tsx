@@ -45,15 +45,15 @@ export function PurchaseOrdersTable({
   return (
     <>
       <TableContainer>
-        <table className="w-full min-w-[780px] table-fixed text-start">
+        <table className="w-full min-w-[860px] table-fixed text-start">
           <colgroup>
+            <col style={{ width: '15%' }} />
+            <col style={{ width: '22%' }} />
+            <col style={{ width: '13%' }} />
+            <col style={{ width: '20%' }} />
             <col style={{ width: '16%' }} />
-            <col style={{ width: '24%' }} />
-            <col style={{ width: '12%' }} />
             <col style={{ width: '14%' }} />
-            <col style={{ width: '14%' }} />
-            <col style={{ width: '12%' }} />
-            <col style={{ width: 112 }} />
+            <col style={{ width: 104 }} />
           </colgroup>
           <thead>
             <tr>

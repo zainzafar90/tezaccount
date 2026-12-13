@@ -83,7 +83,7 @@ export function ReceiptsClaimsFeed({ receipts, claims }: ReceiptsClaimsFeedProps
                   <span className="font-mono-num font-semibold text-rose-700 dark:text-rose-300">
                     {claim.claimNumber} · {t(claimResolutionKey(claim.resolution))}
                   </span>
-                  <span className="font-mono-num font-semibold text-zinc-950 dark:text-white">
+                  <span className="font-mono-num shrink-0 whitespace-nowrap font-semibold text-zinc-950 dark:text-white" dir="ltr">
                     {claim.approvedAmount > 0
                       ? formatDisplayCurrency(claim.approvedAmount, currencyPrefix)
                       : '—'}

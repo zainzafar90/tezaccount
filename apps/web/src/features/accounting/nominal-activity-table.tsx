@@ -41,20 +41,20 @@ export function NominalActivityTable({ rows, total, page, pageSize, onPageChange
         <tbody>
           {rows.map((row, idx) => (
             <tr key={`${row.entryId}-${row.accountCode}-${idx}`}>
-              <td className="px-3.5 py-2 font-mono-num text-[var(--ui-fg-muted)]"><DateText value={row.date} /></td>
-              <td className="px-3.5 py-2 font-mono-num font-medium text-[var(--ui-fg-base)]">
+              <td className="whitespace-nowrap px-3.5 py-2 font-mono-num text-[var(--ui-fg-muted)]"><DateText value={row.date} /></td>
+              <td className="whitespace-nowrap px-3.5 py-2 font-mono-num font-medium text-[var(--ui-fg-base)]">
                 {row.voucherNo}
               </td>
               <td className="px-3.5 py-2 text-[var(--ui-fg-base)]">
                 <span className="font-mono-num text-[var(--ui-fg-muted)]">{row.accountCode}</span>{' '}
                 {row.accountName}
               </td>
-              <td className="px-3.5 py-2 text-[var(--ui-fg-subtle)]">{row.businessUnitName}</td>
+              <td className="whitespace-nowrap px-3.5 py-2 text-[var(--ui-fg-subtle)]">{row.businessUnitName}</td>
               <td className="max-w-md whitespace-normal break-words px-3.5 py-2 text-[var(--ui-fg-muted)]">{row.description}</td>
-              <td className="px-3.5 py-2 text-end font-mono-num text-[var(--ui-fg-base)]">
+              <td className="whitespace-nowrap px-3.5 py-2 text-end font-mono-num text-[var(--ui-fg-base)]" dir="ltr">
                 {row.debit > 0 ? formatDisplayCurrency(row.debit, currencyPrefix) : '—'}
               </td>
-              <td className="px-3.5 py-2 text-end font-mono-num text-[var(--ui-fg-base)]">
+              <td className="whitespace-nowrap px-3.5 py-2 text-end font-mono-num text-[var(--ui-fg-base)]" dir="ltr">
                 {row.credit > 0 ? formatDisplayCurrency(row.credit, currencyPrefix) : '—'}
               </td>
             </tr>
