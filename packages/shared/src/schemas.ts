@@ -42,7 +42,7 @@ export const decimalMoneySchema = z.union([
 ]);
 
 export const positiveMoneySchema = z.union([
-  z.string().regex(DECIMAL_MONEY_RE, 'Expected positive decimal string').refine((v) => !DECIMAL_MONEY_RE.test(v) || (toMinor(v) > 0n && isWithinPgBigIntMinor(toMinor(v))), 'Amount must be strictly positive and within supported bounds'),
+  z.string().regex(DECIMAL_MONEY_RE, 'Expected positive decimal string').refine((v) => !DECIMAL_MONEY_RE.test(v) || (toMinor(v, 4) > 0n && isWithinPgBigIntMinor(toMinor(v, 2))), 'Amount must be strictly positive and within supported bounds'),
   z.number().finite().positive().max(MAX_SAFE_JSON_MONEY, 'Pass exact decimal string for large amounts'),
 ]);
 

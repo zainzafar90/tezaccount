@@ -19,7 +19,8 @@ export interface SalesLinesEditorProps {
   defaultCustomerDiscountPct?: number;
   roundOffSales?: boolean;
   preview?: InvoicePreviewResponse;
-  persistedDocument?: { total: number; totalQty: number; lineTotals: number[] };
+  persistedDocument?: { total: number; totalQty: number; lineTotalsByKey: ReadonlyMap<string, number> };
+  readOnly?: boolean;
   warnOnOversale?: boolean;
   canViewCost?: boolean;
   customerId?: string;
@@ -43,6 +44,7 @@ export function SalesLinesEditor({
   roundOffSales = false,
   preview,
   persistedDocument,
+  readOnly = false,
   warnOnOversale = false,
   canViewCost = false,
   customerId,
@@ -124,9 +126,11 @@ export function SalesLinesEditor({
               <SlidersHorizontal className="size-3.5" /> {showAdvancedCols ? t('lines.hideAdvanced') : t('lines.showAdvanced')}
             </Button>
           )}
-          <Button type="button" size="xs" variant="outline" onClick={handleAddAndFocus}>
-            <Plus className="size-3.5" /> {t('lines.addLine')}
-          </Button>
+          {!readOnly && (
+            <Button type="button" size="xs" variant="outline" onClick={handleAddAndFocus}>
+              <Plus className="size-3.5" /> {t('lines.addLine')}
+            </Button>
+          )}
         </div>
       </div>
 
@@ -161,11 +165,12 @@ export function SalesLinesEditor({
                   businessUnits={businessUnits}
                   currencyPrefix={currencyPrefix}
                   previewLine={validIdx !== undefined ? preview?.lines[validIdx] : undefined}
-                  fallbackTotal={persistedDocument?.lineTotals[idx] ?? (canEstimate ? totals.lineTotals[idx] : undefined)}
+                  fallbackTotal={persistedDocument?.lineTotalsByKey.get(line.key) ?? (canEstimate ? totals.lineTotals[idx] : undefined)}
                   showAdvancedCols={showAdvancedCols}
                   warnOnOversale={warnOnOversale}
                   canViewCost={canViewCost}
-                  canRemove={lines.length > 1}
+                  canRemove={!readOnly && lines.length > 1}
+                  readOnly={readOnly}
                   customerId={customerId}
                   showDiscount={showDiscount}
                   showTax={showTax}

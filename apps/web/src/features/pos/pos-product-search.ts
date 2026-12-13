@@ -119,13 +119,7 @@ export async function resolvePosSearchHit(
     if (fresh) {
       const exactFresh = exactMatchToResult(resolveExactProductMatch(fresh.items, term));
 
-      if (exactFresh) {
-        return exactFresh;
-      }
-
-      return fresh.items.length === 1 && fresh.items[0]
-        ? { product: fresh.items[0], matchedTerm: false }
-        : { product: null, matchedTerm: false, failed: true };
+      return exactFresh ?? { product: null, matchedTerm: false, failed: true };
     }
 
     const fallbackPool = [...collectEligibleCached(cachedLists, cacheCategoryIds), ...(!isStale ? items.filter(isPosSellableProduct) : [])];

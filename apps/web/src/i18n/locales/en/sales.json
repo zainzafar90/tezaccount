@@ -456,6 +456,7 @@
       "saved": "Saved {{docNumber}}",
       "approvedInvoice": "Approved & posted Invoice {{invoiceNumber}}",
       "pricesPending": "Customer prices are still loading or unavailable. Retry before saving.",
+      "clearReceiptFirst": "Clear the Immediate Receipt amount to Save & Close, or click Approve & Post Invoice to record the payment.",
       "priceChanged": "Saved quotation total ({{after}}) differs from preview ({{before}}). Review the saved rates before approving.",
       "priceChangedSaved": "Saved {{docNumber}}, but its total changed from {{before}} to {{after}}. Review the updated rates before closing or printing.",
       "reject": "Rejected {{docNumber}}",

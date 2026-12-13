@@ -100,10 +100,10 @@ export function QuotationWorkbenchPage({ onNavigate, quoteId, initialDocType = '
       )}
 
       <SalesLinesEditor
-        kind="quotation" lines={wb.lines} selectedProducts={wb.effectiveProducts}
+        kind="quotation" lines={wb.lines} selectedProducts={wb.effectiveProducts} readOnly={!wb.isEditable}
         fallbackProductOptions={wb.fallbackProducts} businessUnits={wb.regQuery.data?.businessUnits}
         currencyPrefix={currencyPrefix} defaultCustomerDiscountPct={wb.defaultDisc}
-        persistedDocument={!wb.isEditable && d ? { total: d.quotation.total, totalQty: d.quotation.totalQty, lineTotals: d.lines.map((l) => l.lineTotal) } : undefined}
+        persistedDocument={!wb.isEditable && d ? { total: d.quotation.total, totalQty: d.quotation.totalQty, lineTotalsByKey: new Map(d.lines.map((l) => [l.id, l.lineTotal])) } : undefined}
         roundOffSales={wb.isEditable && Boolean(smartQuery.data?.preferences.roundOffSales)}
         canViewCost={Boolean(sessionQuery.data?.canViewCost)}
         onAddLine={() => wb.setLines((p) => [...p, createEmptySalesLine(`ql-${Date.now()}-${p.length}`)])}

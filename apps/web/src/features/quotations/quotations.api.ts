@@ -135,7 +135,7 @@ export function createPipelineDocument(payload: {
   requestApproval?: boolean; idempotencyKey?: string; docType: 'SQ' | 'SO'; customerId: string;
   salespersonId?: string; docDate: string; dueDate?: string; reference?: string; notes?: string;
   expectedTotalMinor?: string;
-  expectedLines?: Array<Omit<SavedQuotationLineSnapshot, 'businessUnitId'>>;
+  expectedLines?: Array<Omit<SavedQuotationLineSnapshot, 'businessUnitId'> & { businessUnitId?: string }>;
   lines: Array<{ productId: string; businessUnitId?: string; qty: number; unitPriceMajor?: string | number; itemDiscountPct: number; taxPct: number }>;
 }) {
   const { idempotencyKey, ...body } = payload;

@@ -1,14 +1,21 @@
 import { createElement } from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { I18nextProvider } from 'react-i18next';
+import { positiveMoneySchema } from '@tezaccount/shared';
+import { ApiHttpError } from '../../app/http-client';
+import { i18n } from '../../i18n';
 import type { SearchProductHit } from '../masters/masters-search.api';
 import { computeSalesDraftTotals, createEmptySalesLine, MAX_SALES_LINE_QTY } from '../sales/sales-lines/sales-line-draft.reducer';
+import { SalesLinesEditor } from '../sales/sales-lines/sales-lines-editor';
 import {
   buildPipelinePriceGuard,
   didSavedQuotationTotalChange,
+  hasPendingImmediateReceipt,
   repricedDocDestination,
   resolveQuotationPricingState,
+  runFrozenPipelineCreate,
   useQuotationCustomerPrices,
   validateQuotationDraft,
 } from './use-quotation-customer-prices';
@@ -73,8 +80,74 @@ describe('quotation customer pricing and save guards', () => {
     expect(buildPipelinePriceGuard('SO', true, sampleTotals)).toEqual({});
     expect(buildPipelinePriceGuard('SO', false, sampleTotals)).toEqual({
       expectedTotalMinor: '10000',
-      expectedLines: [{ productId: 'p1', qtyOrdered: '1.0000', unitPriceMinor: '10000', discountBps: 0, taxBps: 0, lineTotalMinor: '10000' }],
+      expectedLines: [{ productId: 'p1', businessUnitId: 'bu-1', qtyOrdered: '1.0000', unitPriceMinor: '10000', discountBps: 0, taxBps: 0, lineTotalMinor: '10000' }],
     });
+  });
+
+  it('freezes Sales Order idempotent retries across price refreshes, respects refreshed customer discounts, protects receipts, and locks read-only historical lines', async () => {
+    const refs = { pending: { current: null }, idem: { current: 'idem-1' } };
+    const draft = { docType: 'SO' as const, requestApproval: false, customerId: 'c1', docDate: '2026-12-13', lines: [] };
+    const guard100 = buildPipelinePriceGuard('SO', false, {
+      estimatedTotalMinor: 10000n,
+      pricedLines: [{ productId: 'p1', businessUnitId: 'bu-1', qtyOrdered: '1.0000', unitPriceMinor: '10000', discountBps: 0, taxBps: 0, lineTotalMinor: '10000' }],
+    });
+    const guard120 = buildPipelinePriceGuard('SO', false, {
+      estimatedTotalMinor: 12000n,
+      pricedLines: [{ productId: 'p1', businessUnitId: 'bu-1', qtyOrdered: '1.0000', unitPriceMinor: '12000', discountBps: 0, taxBps: 0, lineTotalMinor: '12000' }],
+    });
+    const sent: Array<{ idempotencyKey?: string; expectedTotalMinor?: string }> = [];
+
+    await expect(runFrozenPipelineCreate(refs, draft, guard100, async (p) => {
+      sent.push({ idempotencyKey: p.idempotencyKey, expectedTotalMinor: p.expectedTotalMinor });
+      throw new Error('network lost');
+    })).rejects.toThrow('network lost');
+    await runFrozenPipelineCreate(refs, draft, guard120, async (p) => {
+      sent.push({ idempotencyKey: p.idempotencyKey, expectedTotalMinor: p.expectedTotalMinor });
+
+      return { ok: true };
+    });
+
+    expect(sent).toEqual([
+      { idempotencyKey: 'idem-1', expectedTotalMinor: '10000' },
+      { idempotencyKey: 'idem-1', expectedTotalMinor: '10000' },
+    ]);
+
+    await expect(runFrozenPipelineCreate(refs, draft, guard100, async () => {
+      throw new ApiHttpError('changed', 412);
+    })).rejects.toThrow('changed');
+    expect(refs.pending.current).toBeNull();
+
+    const refreshed = new Map([['p1', { salePrice: 100, salePriceMinor: '10000', resolvedDefaultDiscountBps: 500, resolvedCustomerDiscountBps: 0 }]]);
+    const explicit2Pct = { ...createEmptySalesLine('e1'), productId: 'p1', qty: '1', unitPrice: '100', discountPct: '2', taxRatePct: '0' };
+
+    expect(computeSalesDraftTotals([explicit2Pct], refreshed, 10).estimatedTotalMinor).toBe(9800n);
+    expect(hasPendingImmediateReceipt('SQ', false, true, { open: true, amount: '25.00' })).toBe(true);
+    expect(hasPendingImmediateReceipt('SQ', false, true, { open: false, amount: '25.00' })).toBe(false);
+    expect(positiveMoneySchema.safeParse('0.001').success).toBe(true);
+    expect(positiveMoneySchema.safeParse('0.0000').success).toBe(false);
+
+    const qc = new QueryClient();
+    const roHtml = renderToStaticMarkup(
+      createElement(QueryClientProvider, { client: qc },
+        createElement(I18nextProvider, { i18n },
+          createElement(SalesLinesEditor, {
+            kind: 'quotation',
+            readOnly: true,
+            lines: [
+              { ...createEmptySalesLine('line-a'), productId: 'p1', qty: '1', unitPrice: '10', discountPct: '0', taxRatePct: '0' },
+              { ...createEmptySalesLine('line-b'), productId: 'p2', qty: '1', unitPrice: '90', discountPct: '0', taxRatePct: '0' },
+            ],
+            selectedProducts: new Map(),
+            currencyPrefix: 'PKR',
+            persistedDocument: { total: 100, totalQty: 2, lineTotalsByKey: new Map([['line-a', 10], ['line-b', 90]]) },
+            onAddLine: vi.fn(), onSelectProduct: vi.fn(), onUpdateLine: vi.fn(), onRemoveLine: vi.fn(),
+          })
+        )
+      )
+    );
+
+    expect(roHtml).not.toContain('Add Line');
+    expect(roHtml).toContain('90.00');
   });
 
   it('ignores cached live customer pricing for historical non-editable quotations', () => {

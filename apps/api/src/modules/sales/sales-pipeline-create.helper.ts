@@ -124,6 +124,7 @@ export async function createSalesPipelineDocTx(
       const actual = prepared[idx];
 
       return !actual || actual.productId !== exp.productId || actual.qtyOrdered !== exp.qtyOrdered
+        || (Boolean(exp.businessUnitId) && actual.businessUnitId !== exp.businessUnitId)
         || actual.unitPriceMinor.toString() !== exp.unitPriceMinor || actual.discountBps !== exp.discountBps
         || actual.taxBps !== exp.taxBps || actual.lineTotalMinor.toString() !== exp.lineTotalMinor;
     })

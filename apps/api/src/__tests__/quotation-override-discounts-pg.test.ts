@@ -154,4 +154,50 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Quotation wholesale overrideDiscount
     expect(acceptedSo.status, await acceptedSo.clone().text()).toBe(201);
     expect(await acceptedSo.json()).toMatchObject({ document: { docType: 'SO', status: 'approved', totalMinor: '9000' } });
   });
+
+  it('rejects Sales Orders when default Business Unit changed and enforces bigint bounds on quotation edits', async () => {
+    const { orgId, request, customerId, line } = await shop();
+    const productId = line.productId;
+    const buRes = await request('masters/business-units', { code: 'DIV2', name: 'Division Two', colorHex: '#2563EB' });
+
+    expect(buRes.status, await buRes.clone().text()).toBe(201);
+    const bu2Id = ((await buRes.json()) as { businessUnit: { id: string } }).businessUnit.id;
+    const [prodRow] = await withTenantTx(db, orgId, (tx) => tx.select({ bu: products.defaultBusinessUnitId }).from(products).where(eq(products.id, productId)));
+    const bu1Id = prodRow?.bu ?? '';
+
+    await withTenantTx(db, orgId, (tx) => tx.update(products).set({ defaultBusinessUnitId: bu2Id }).where(eq(products.id, productId)));
+
+    const staleBuSo = await request('sales/pipeline', {
+      docType: 'SO',
+      customerId,
+      docDate: today,
+      expectedTotalMinor: '100000',
+      expectedLines: [{
+        productId, businessUnitId: bu1Id, qtyOrdered: '1.0000', unitPriceMinor: '100000', discountBps: 0, taxBps: 0, lineTotalMinor: '100000',
+      }],
+      lines: [{ productId, qty: 1, unitPriceMajor: '1000', itemDiscountPct: 0, taxPct: 0 }],
+    });
+
+    expect(staleBuSo.status, await staleBuSo.clone().text()).toBe(412);
+    expect(await staleBuSo.json()).toMatchObject({ code: 'PIPELINE_PRICE_CHANGED' });
+
+    const quoteRes = await request('sales/pipeline', {
+      docType: 'SQ', customerId, docDate: today, lines: [{ productId, qty: 1, unitPriceMajor: '100', itemDiscountPct: 0, taxPct: 0 }],
+    });
+    const quoteDoc = ((await quoteRes.json()) as { document: { id: string; version: number } }).document;
+    const overflowEdit = await request(
+      `sales/quotes/${quoteDoc.id}`,
+      {
+        expectedVersion: quoteDoc.version,
+        customerId,
+        docDate: today,
+        lines: [{ productId, qty: 1_000_000_000, unitPriceMajor: '100000000', discountPct: 0, taxRatePct: 0 }],
+      },
+      crypto.randomUUID(),
+      'PATCH'
+    );
+
+    expect(overflowEdit.status, await overflowEdit.clone().text()).toBe(400);
+    expect(await overflowEdit.json()).toMatchObject({ code: 'AMOUNT_OUT_OF_RANGE' });
+  });
 });

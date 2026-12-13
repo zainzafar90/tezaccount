@@ -1,10 +1,9 @@
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import { computeDocumentLinePricing, defaultSalesDiscountBps, quotationMachine, transition, type QuotationDocStatus } from '@tezaccount/accounting-core';
 import {
-  auditLogs, businessUnits, customers, employees, products,
-  salesOrderLines, salesOrders, withTenantTx, type TezAccountDb,
+  auditLogs, businessUnits, customers, employees, products, salesOrderLines, salesOrders, withTenantTx, type TezAccountDb,
 } from '@tezaccount/db';
-import { minorToDecimalString, minorToNumber, pctToBps, toMinor, type UpdateQuotationInput } from '@tezaccount/shared';
+import { isWithinPgBigIntMinor, minorToDecimalString, minorToNumber, pctToBps, toMinor, type UpdateQuotationInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError, StateConflictError } from '../../infra/errors.js';
 import { lookupCustomerPriceOverridesTx } from '../inventory/price-lists-helpers.js';
 import { assertDateNotLockedTx } from '../ledger/lock-date.helper.js';
@@ -15,9 +14,7 @@ export async function updateSalesQuotation(
   input: UpdateQuotationInput & InvoicePriceActor & { organizationId: string; quoteId: string }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {
-    const [quote] = await tx
-      .select()
-      .from(salesOrders)
+    const [quote] = await tx.select().from(salesOrders)
       .where(and(eq(salesOrders.organizationId, input.organizationId), eq(salesOrders.id, input.quoteId), eq(salesOrders.docType, 'SQ')))
       .for('update');
 
@@ -44,11 +41,8 @@ export async function updateSalesQuotation(
     }
 
     if (input.salespersonId) {
-      const [emp] = await tx
-        .select({ id: employees.id })
-        .from(employees)
-        .where(and(eq(employees.id, input.salespersonId), eq(employees.organizationId, input.organizationId)))
-        .limit(1);
+      const [emp] = await tx.select({ id: employees.id }).from(employees)
+        .where(and(eq(employees.id, input.salespersonId), eq(employees.organizationId, input.organizationId))).limit(1);
 
       if (!emp) {
         throw new NotFoundError('Salesperson not found in organization');
@@ -91,6 +85,10 @@ export async function updateSalesQuotation(
       });
 
       totalMinor += priced.lineTotalMinor;
+
+      if (!isWithinPgBigIntMinor(priced.lineTotalMinor) || !isWithinPgBigIntMinor(totalMinor)) {
+        throw new DomainError('Document amount exceeds maximum supported value', 400, 'AMOUNT_OUT_OF_RANGE');
+      }
 
       return {
         lineNo: idx + 1,

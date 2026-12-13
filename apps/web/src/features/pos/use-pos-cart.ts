@@ -18,9 +18,13 @@ export interface PosCartOptions {
   onQtyLimitExceeded?: (maxQty: number) => void;
 }
 
-export function usePosCart(initial: PosCartLine[], { isLocked, onChange, onQtyLimitExceeded }: PosCartOptions) {
+export function usePosCart(
+  initial: PosCartLine[],
+  { isLocked, onChange, onQtyLimitExceeded }: PosCartOptions,
+  initialLineDrafts: Record<string, PosLineDraft> = {}
+) {
   const [cart, setCart] = useState<PosCartLine[]>(initial);
-  const [lineDrafts, setLineDrafts] = useState<Record<string, PosLineDraft>>({});
+  const [lineDrafts, setLineDrafts] = useState<Record<string, PosLineDraft>>(initialLineDrafts);
   const [saleEpoch, setSaleEpoch] = useState(0);
   const cartRef = useRef<PosCartLine[]>(initial);
   const saleEpochRef = useRef(0);

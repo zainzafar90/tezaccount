@@ -56,7 +56,7 @@ export function PosPage({ data }: { data: KhataOverviewResponse }) {
     isLocked: () => posCheckout.hasPendingRetry,
     onChange: () => setOverrideCreditLimit(false),
     onQtyLimitExceeded: (max) => toast.error(t('page.toast.maxQtyExceeded', { max: max.toLocaleString() })),
-  });
+  }, restored.lineDrafts);
   const { hasPendingSearch, handle: pendingSearch } = usePosPendingSearch(posCart.saleEpoch);
   const { cart, cartQtyById } = posCart;
   const isWorkstation = useMediaQuery(WORKSTATION_MEDIA_QUERY);
@@ -101,7 +101,7 @@ export function PosPage({ data }: { data: KhataOverviewResponse }) {
 
   const posCheckout = usePosCheckout({
     orgId, userId, today: data.today, quote, pricingState, hasPendingLineEdit: hasPendingLineEdit || hasPendingSearch, canOverridePrice, discountExceedsSubtotal, initialClientOfflineId: restored.clientOfflineId,
-    initialSubmitted: restored.submitted, cart, cartTotal, draft, activeBankCode, postingBranchId, overrideCreditLimit,
+    initialSubmitted: restored.submitted, cart, lineDrafts: posCart.lineDrafts, cartTotal, draft, activeBankCode, postingBranchId, overrideCreditLimit,
     isNamedCustomer, isOffline, onEnqueueOffline: offline.enqueue, onReceipt: showSaleReceipt, onResetCart: () => resetFields(newSaleDraft),
   });
 

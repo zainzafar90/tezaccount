@@ -132,7 +132,7 @@ export function usePosRapidSearch(params: UsePosRapidSearchParams) {
     });
 
     if (hit) {
-      const focusQty = !hit.matchedTerm && (!needsAsync || (inputGenRef.current === submitGen && !searchRef.current));
+      const focusQty = !needsAsync && !hit.matchedTerm;
 
       commitProduct(hit.product, submittedQty, epoch, !needsAsync, focusQty, submitGen, scanSeq);
     }

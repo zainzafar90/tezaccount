@@ -1,4 +1,4 @@
-import { isWithinPgBigIntMinor, minorStringToBigInt, minorToNumber, toMinor, type PosQuote } from '@tezaccount/shared';
+import { isWithinPgBigIntMinor, minorStringToBigInt, minorToNumber, posCheckoutSchema, toMinor, type PosQuote } from '@tezaccount/shared';
 import { ApiHttpError } from '../../app/http-client';
 import { toPriceListOverride } from '../sales/sales-preview.api';
 import type { PosCheckoutPayload } from './pos.api';
@@ -93,7 +93,11 @@ export function freezeSubmittedSale(
   return existing ?? { ...build(), branchId: activeBranchId };
 }
 
-export function isPosQuoteOutOfRange(quote: PosQuote | undefined, tenderedMajor?: string): boolean {
+export function isPosQuoteOutOfRange(
+  quote: PosQuote | undefined,
+  tenderedMajor?: string,
+  lines?: ReadonlyArray<{ qty: number }>
+): boolean {
   if (tenderedMajor) {
     const trimmed = tenderedMajor.trim();
 
@@ -110,11 +114,37 @@ export function isPosQuoteOutOfRange(quote: PosQuote | undefined, tenderedMajor?
     return true;
   }
 
-  return quote.lines.some((line) => (
-    !isWithinPgBigIntMinor(minorStringToBigInt(line.unitPriceMinor))
-    || !isWithinPgBigIntMinor(minorStringToBigInt(line.discountMinor))
-    || !isWithinPgBigIntMinor(minorStringToBigInt(line.lineTotalMinor))
-  ));
+  let aggregateGrossMinor = 0n;
+
+  for (let idx = 0; idx < quote.lines.length; idx += 1) {
+    const line = quote.lines[idx];
+
+    if (!line) {
+      continue;
+    }
+
+    const unitMinor = minorStringToBigInt(line.unitPriceMinor);
+    const discountMinor = minorStringToBigInt(line.discountMinor);
+    const lineTotalMinor = minorStringToBigInt(line.lineTotalMinor);
+
+    if (!isWithinPgBigIntMinor(unitMinor) || !isWithinPgBigIntMinor(discountMinor) || !isWithinPgBigIntMinor(lineTotalMinor)) {
+      return true;
+    }
+
+    const qty = lines?.[idx]?.qty;
+
+    if (qty !== undefined && Number.isFinite(qty) && qty > 0) {
+      const grossMinor = (unitMinor * toMinor(qty, 4) + 5_000n) / 10_000n;
+
+      aggregateGrossMinor += grossMinor;
+
+      if (!isWithinPgBigIntMinor(grossMinor) || !isWithinPgBigIntMinor(aggregateGrossMinor)) {
+        return true;
+      }
+    }
+  }
+
+  return false;
 }
 
 export function offlineEnqueueErrorKey(
@@ -125,7 +155,7 @@ export function offlineEnqueueErrorKey(
     return 'page.toast.creditOfflineBlocked';
   }
 
-  if (isPosQuoteOutOfRange(payload.acceptedQuote, payload.tenderedMajor)) {
+  if (isPosQuoteOutOfRange(payload.acceptedQuote, payload.tenderedMajor, payload.lines)) {
     return 'cart.invalidAmountHint';
   }
 
@@ -153,6 +183,10 @@ export function offlineEnqueueErrorKey(
     if (!VALID_TENDER_RE.test(rawTender) || toMinor(rawTender) < totalMinor) {
       return 'cart.invalidAmountHint';
     }
+  }
+
+  if (!posCheckoutSchema.safeParse(payload).success) {
+    return 'cart.invalidAmountHint';
   }
 
   return null;

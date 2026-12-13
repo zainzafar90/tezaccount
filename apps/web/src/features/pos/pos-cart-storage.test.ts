@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { stubBrowserStorage } from './pos-memory-storage';
+import { hasInvalidPosLineDrafts } from './pos-cart-lines';
 import { EMPTY_POS_DRAFT, loadPosCart, newSaleDraft, reuseOrCreateClientOfflineId, savePosCart, type PersistedPosCart } from './pos-cart-storage';
 
 const cart = [{ productId: 'p', name: 'Cable', unitPrice: 5, qty: 2 }];
@@ -79,6 +80,17 @@ describe('pos cart storage', () => {
 
     expect(reuseOrCreateClientOfflineId(first)).toBe(first);
     expect(reuseOrCreateClientOfflineId(null)).not.toBe(first);
+  });
+
+  it('persists incomplete line drafts across reloads and strips drafts for removed products', () => {
+    savePosCart('o1', {
+      ...saved,
+      lineDrafts: { p: { qtyText: '100000' }, orphan: { qtyText: '999999' } },
+    });
+    const restored = loadPosCart('o1');
+
+    expect(restored.lineDrafts).toEqual({ p: { qtyText: '100000' } });
+    expect(hasInvalidPosLineDrafts(restored.cart, restored.lineDrafts ?? {}, true)).toBe(true);
   });
 });
 

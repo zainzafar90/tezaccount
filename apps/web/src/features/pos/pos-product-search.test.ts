@@ -6,29 +6,11 @@ import { offlineEnqueueErrorKey } from './pos-checkout-payload';
 import { cachedPosProductLists, expandCategorySubtree, paginateCachedCatalogPage } from './pos-offline-catalog';
 import { pickHandheldHit, resolvePosSearchHit, searchCachedProducts } from './pos-product-search';
 
-function makeProduct(
-  id: string,
-  code: string,
-  name: string,
-  extra: Partial<SearchProductHit> = {}
-): SearchProductHit {
+function makeProduct(id: string, code: string, name: string, extra: Partial<SearchProductHit> = {}): SearchProductHit {
   return {
-    id,
-    code,
-    sku: code,
-    barcode: null,
-    name,
-    productType: 'inventory',
-    categoryId: null,
-    defaultBusinessUnitId: null,
-    salePrice: 100,
-    salePriceMinor: '10000',
-    purchaseCost: 50,
-    lowStockThreshold: 2,
-    stockOnHand: 10,
-    lots: [],
-    status: 'active',
-    ...extra,
+    id, code, sku: code, barcode: null, name, productType: 'inventory', categoryId: null,
+    defaultBusinessUnitId: null, salePrice: 100, salePriceMinor: '10000', purchaseCost: 50,
+    lowStockThreshold: 2, stockOnHand: 10, lots: [], status: 'active', ...extra,
   };
 }
 
@@ -56,14 +38,20 @@ describe('resolvePosSearchHit & offline guards', () => {
     expect(cached[0]?.id).toBe('p-exact');
   });
 
-  it('surfaces unsuccessful online scans and blocks offline stale/unknown scans', async () => {
-    const fetchSpy = vi.spyOn(mastersSearchApi, 'fetchMastersSearch').mockResolvedValueOnce({
-      type: 'products', query: 'MISSING', total: 0, limit: 16, offset: 0, items: [],
-    });
+  it('surfaces unsuccessful online scans, rejects unsettled partial scanner hits, and blocks offline stale/unknown scans', async () => {
+    const fetchSpy = vi.spyOn(mastersSearchApi, 'fetchMastersSearch')
+      .mockResolvedValueOnce({ type: 'products', query: 'MISSING', total: 0, limit: 16, offset: 0, items: [] })
+      .mockResolvedValueOnce({
+        type: 'products', query: '1234', total: 1, limit: 16, offset: 0,
+        items: [makeProduct('p-12345', 'SKU-12345', 'Item 12345', { barcode: '12345' })],
+      });
     const onlineMiss = await resolvePosSearchHit([], 'MISSING', '', [], 0, true, { isOffline: false });
+    const partialScan = await resolvePosSearchHit([], '1234', '', [], 0, true, { isOffline: false });
 
     expect(onlineMiss.product).toBeNull();
     expect(onlineMiss.failed).toBe(true);
+    expect(partialScan.product).toBeNull();
+    expect(partialScan.failed).toBe(true);
     fetchSpy.mockRestore();
 
     const p1 = makeProduct('p1', 'ABC', 'Item ABC', { categoryId: 'cat-a' });
@@ -121,21 +109,43 @@ describe('resolvePosSearchHit & offline guards', () => {
     expect(freshFirst[0]?.salePriceMinor).toBe('8000');
   });
 
-  it('blocks frozen underpaid and zero-total submissions before offline enqueue', () => {
+  it('blocks frozen underpaid, zero-total, schema-invalid, and aggregate-gross-overflow submissions before offline enqueue', () => {
+    const prodA = '00000000-0000-4000-8000-000000000001';
+    const prodB = '00000000-0000-4000-8000-000000000002';
     const basePayload = {
       saleDate: '2026-12-13',
       paymentMode: 'cash',
       clientOfflineId: 'off-retry-1',
+      capturedOffline: true as const,
       acceptedQuote: {
         priceListId: null,
         totalMinor: '10000',
-        lines: [{ productId: 'p1', unitPriceMinor: '10000', discountMinor: '0', lineTotalMinor: '10000' }],
+        lines: [{ productId: prodA, unitPriceMinor: '10000', discountMinor: '0', lineTotalMinor: '10000' }],
       },
-      lines: [{ productId: 'p1', qty: 1, taxRatePct: 0 }],
+      lines: [{ productId: prodA, qty: 1, taxRatePct: 0 }],
     };
 
     expect(offlineEnqueueErrorKey({ ...basePayload, tenderedMajor: '50.00' }, 100)).toBe('cart.invalidAmountHint');
     expect(offlineEnqueueErrorKey({ ...basePayload, tenderedMajor: '100.00' }, 100)).toBeNull();
+    expect(offlineEnqueueErrorKey({ ...basePayload, notes: 'x'.repeat(501) }, 100)).toBe('cart.invalidAmountHint');
+    expect(offlineEnqueueErrorKey({ ...basePayload, discountType: 'amount', discountValue: 100_000_001 }, 100)).toBe('cart.invalidAmountHint');
+    expect(offlineEnqueueErrorKey({
+      ...basePayload,
+      discountType: 'pct',
+      discountValue: 50,
+      acceptedQuote: {
+        priceListId: null,
+        totalMinor: '5000000000000000000',
+        lines: [
+          { productId: prodA, unitPriceMinor: '5000000000000000', discountMinor: '2500000000000000000', lineTotalMinor: '2500000000000000000' },
+          { productId: prodB, unitPriceMinor: '5000000000000000', discountMinor: '2500000000000000000', lineTotalMinor: '2500000000000000000' },
+        ],
+      },
+      lines: [
+        { productId: prodA, qty: 1000, unitPriceMajor: '50000000000000', taxRatePct: 0 },
+        { productId: prodB, qty: 1000, unitPriceMajor: '50000000000000', taxRatePct: 0 },
+      ],
+    }, 50_000_000_000_000)).toBe('cart.invalidAmountHint');
     expect(offlineEnqueueErrorKey({
       ...basePayload,
       acceptedQuote: { ...basePayload.acceptedQuote, totalMinor: '0' },

@@ -81,6 +81,7 @@ export type PricedSalesProduct = Pick<SearchProductHit, 'salePrice'> & {
   salePriceMinor?: string;
   defaultBusinessUnitId?: string | null;
   resolvedDefaultDiscountBps?: number;
+  resolvedCustomerDiscountBps?: number;
 };
 
 export function computeSalesDraftTotals(
@@ -124,7 +125,12 @@ export function computeSalesDraftTotals(
     const lineDefaultDiscountBps = product?.resolvedDefaultDiscountBps !== undefined
       ? product.resolvedDefaultDiscountBps
       : fallbackCustomerDiscountBps;
-    const lineCustomerDiscountBps = fallbackCustomerDiscountBps > 0 ? lineDefaultDiscountBps : 0;
+    let lineCustomerDiscountBps = fallbackCustomerDiscountBps > 0 ? lineDefaultDiscountBps : 0;
+
+    if (product?.resolvedCustomerDiscountBps !== undefined) {
+      lineCustomerDiscountBps = product.resolvedCustomerDiscountBps;
+    }
+
     const priced = computeDocumentLinePricing({
       qty: Number(qtyOrdered),
       unitPriceMinor,

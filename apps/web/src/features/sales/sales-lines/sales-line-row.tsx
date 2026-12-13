@@ -26,9 +26,7 @@ export interface SalesLineRowProps {
   fallbackTotal?: number;
   showAdvancedCols: boolean;
   warnOnOversale: boolean;
-  canViewCost: boolean;
-  canRemove: boolean;
-  customerId?: string;
+  canViewCost: boolean; canRemove: boolean; readOnly?: boolean; customerId?: string;
   showDiscount?: boolean;
   showTax?: boolean;
   registerProductInput?: (el: HTMLInputElement | null) => void;
@@ -47,7 +45,7 @@ const cellInputCls ='font-mono-num h-8 w-full rounded-md border border-[var(--ui
 
 export function SalesLineRow({
   index, isLastRow, kind, line, product, fallbackOption, businessUnits, currencyPrefix,
-  previewLine, fallbackTotal, showAdvancedCols, warnOnOversale, canViewCost, canRemove,
+  previewLine, fallbackTotal, showAdvancedCols, warnOnOversale, canViewCost, canRemove, readOnly = false,
   customerId = '', showDiscount = true, showTax = true, registerProductInput, onAdvanceNextRow,
   onCreateProduct, onSelectProduct, onUpdateLine, onRemoveLine,
 }: SalesLineRowProps) {
@@ -106,10 +104,10 @@ export function SalesLineRow({
     <tr className="transition-colors hover:bg-[var(--ui-bg-base-hover)]">
       <td className="px-3 py-1.5">
         <AsyncEntityCombobox<SearchProductHit>
-          ariaLabel={t('lines.productAria', { n: index + 1 })} entityType="products" value={line.productId}
+          ariaLabel={t('lines.productAria', { n: index + 1 })} entityType="products" value={line.productId} disabled={readOnly}
           fallbackOption={fallbackOption} placeholder={t('lines.productPlaceholder')} compact inputRef={registerProductInput}
-          createLabel={onCreateProduct ? t('lines.addProductInline') : undefined}
-          onCreate={onCreateProduct ? (q) => onCreateProduct(index, q) : undefined}
+          createLabel={!readOnly && onCreateProduct ? t('lines.addProductInline') : undefined}
+          onCreate={!readOnly && onCreateProduct ? (q) => onCreateProduct(index, q) : undefined}
           mapOption={(p) => ({
             value: p.id, label: `${p.code} · ${p.name}`, description: t('lines.stockQty', { qty: p.stockOnHand }), keywords: `${p.code} ${p.name}`,
           })}
@@ -139,7 +137,7 @@ export function SalesLineRow({
       {kind === 'invoice' && showAdvancedCols && (
         <td className="px-2 py-1.5">
           <Select
-            ariaLabel={t('lines.lotAria', { n: index + 1 })} compact value={line.lotId}
+            ariaLabel={t('lines.lotAria', { n: index + 1 })} compact value={line.lotId} disabled={readOnly}
             options={[{ value: '', label: t('lines.autoFifo') }, ...lots.map((lot) => ({ value: lot.id, label: `${stockLotLabel(lot)} (${lot.qtyRemaining})` }))]}
             onChange={(val) => onUpdateLine(index, { lotId: val })}
           />
@@ -149,7 +147,7 @@ export function SalesLineRow({
       {kind === 'invoice' && showAdvancedCols && (
         <td className="px-2 py-1.5">
           <Select
-            ariaLabel={t('lines.divisionAria', { n: index + 1 })} compact value={line.businessUnitId}
+            ariaLabel={t('lines.divisionAria', { n: index + 1 })} compact value={line.businessUnitId} disabled={readOnly}
             options={[{ value: '', label: t('lines.defaultDivision') }, ...businessUnits.map((u) => ({ value: u.id, label: u.name }))]}
             onChange={(val) => onUpdateLine(index, { businessUnitId: val })}
           />
@@ -158,7 +156,7 @@ export function SalesLineRow({
 
       <td className="px-2 py-1.5">
         <input
-          ref={qtyRef} type="number" step="any" min="0.0001" max={MAX_SALES_LINE_QTY} inputMode="decimal" value={line.qty}
+          ref={qtyRef} type="number" step="any" min="0.0001" max={MAX_SALES_LINE_QTY} inputMode="decimal" value={line.qty} disabled={readOnly}
           aria-invalid={qtyTooLarge} onFocus={(e) => e.currentTarget.select()} onKeyDown={(e) => handleCellKeyDown('qty', e)}
           onChange={(e) => {
             if (/^\d*(\.\d{0,4})?$/.test(e.target.value)) {
@@ -170,7 +168,7 @@ export function SalesLineRow({
       </td>
       <td className="px-2 py-1.5">
         <input
-          value={line.unitPrice} aria-invalid={previewLine?.requiredUnitPriceMinor !== undefined}
+          value={line.unitPrice} disabled={readOnly} aria-invalid={previewLine?.requiredUnitPriceMinor !== undefined}
           onFocus={(e) => e.currentTarget.select()} onKeyDown={(e) => handleCellKeyDown('rate', e)}
           onChange={(e) => onUpdateLine(index, { unitPrice: e.target.value })} placeholder={t('lines.auto')} className={cellInputCls}
         />
@@ -178,7 +176,7 @@ export function SalesLineRow({
       {showDiscount && (
         <td className="px-2 py-1.5">
           <input
-            type="number" step="any" min="0" max="100" value={line.discountPct} placeholder="0" className={cellInputCls}
+            type="number" step="any" min="0" max="100" value={line.discountPct} disabled={readOnly} placeholder="0" className={cellInputCls}
             onFocus={(e) => e.currentTarget.select()} onKeyDown={(e) => handleCellKeyDown('disc', e)}
             onChange={(e) => onUpdateLine(index, { discountPct: e.target.value })}
           />
@@ -187,7 +185,7 @@ export function SalesLineRow({
       {showTax && (
         <td className="px-2 py-1.5">
           <input
-            type="number" step="any" min="0" max="100" value={line.taxRatePct} className={cellInputCls}
+            type="number" step="any" min="0" max="100" value={line.taxRatePct} disabled={readOnly} className={cellInputCls}
             onFocus={(e) => e.currentTarget.select()} onKeyDown={(e) => handleCellKeyDown('tax', e)}
             onChange={(e) => onUpdateLine(index, { taxRatePct: e.target.value })}
           />

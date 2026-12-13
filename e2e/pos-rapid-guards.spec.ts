@@ -76,8 +76,14 @@ test.describe('POS rapid entry guards', () => {
     guard.assertClean();
   });
 
-  test('preserves pending rate edit across a delayed same-product scan and blocks overflow rates', async ({ page }) => {
+  test('preserves pending rate edit across a delayed same-product scan and blocks overflow rates', async ({ page, request }) => {
     const guard = attachBrowserErrorGuards(page);
+    const prodRes = await request.get('/api/masters/search?type=products&q=&limit=5&posSellable=true');
+    const prodData = (await prodRes.json()) as { items: Array<{ id: string; code: string; name: string }> };
+    const firstProd = prodData.items[0];
+
+    expect(firstProd?.code).toBeTruthy();
+
     let checkouts = 0;
     let releaseDelayed: (() => void) | null = null;
     let delayNext = false;
@@ -103,20 +109,18 @@ test.describe('POS rapid entry guards', () => {
     const search = page.locator('[data-pos-search="true"]');
 
     await search.click();
-    const firstOpt = page.locator('#pos-rapid-search-listbox [role="option"]').first();
+    const firstOpt = page.locator('#pos-rapid-search-listbox [role="option"]').filter({ hasText: firstProd.code }).first();
 
     await expect(firstOpt).toBeVisible();
-    const firstCode = ((await firstOpt.innerText()).split(/[·\n]/)[0] ?? '').trim();
-
     await firstOpt.click();
-    const qtyInput = page.locator('[data-pos-line-qty]').first();
-    const rateInput = page.locator('[data-pos-line-rate]').first();
+    const qtyInput = page.locator(`[data-pos-line-qty="${firstProd.id}"]`);
+    const rateInput = page.locator(`[data-pos-line-rate="${firstProd.id}"]`);
     const checkoutBtn = page.locator('[data-pos-checkout-btn="true"]');
 
     await expect(qtyInput).toHaveValue('1');
     delayNext = true;
     await search.click();
-    await search.fill(firstCode);
+    await search.fill(firstProd.code);
     await search.press('Enter');
 
     await rateInput.fill('.50');

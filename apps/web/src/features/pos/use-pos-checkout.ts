@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { minorStringToBigInt, toMinor, type PosQuote } from '@tezaccount/shared';
+import { minorStringToBigInt, posCheckoutSchema, toMinor, type PosQuote } from '@tezaccount/shared';
 import { ApiHttpError, isActiveWorkspace } from '../../app/http-client';
 import { apiErrorMessage } from '../../app/api-error-message';
 import { invalidateLedgerQueries } from '../../app/query-keys';
@@ -10,6 +10,7 @@ import { beginWorkflow } from '../../app/workflow-events';
 import { postPosCheckout, type PosReceiptDto } from './pos.api';
 import type { PosCartLine } from './pos-cart-panel';
 import { reuseOrCreateClientOfflineId, savePosCart, type PosCheckoutDraft, type SubmittedPosSale } from './pos-cart-storage';
+import type { PosLineDraft } from './pos-rapid-drafts';
 import {
   buildPosCheckoutPayload, freezeSubmittedSale, isDefinitivePosClientError,
   isInvalidPosTender, isPosQuoteOutOfRange, offlineEnqueueErrorKey,
@@ -22,9 +23,7 @@ export interface UsePosCheckoutParams {
   today: string;
   initialClientOfflineId: string | null;
   initialSubmitted: SubmittedPosSale | null;
-  cart: PosCartLine[];
-  cartTotal: number;
-  quote: PosQuote;
+  cart: PosCartLine[]; lineDrafts?: Record<string, PosLineDraft>; cartTotal: number; quote: PosQuote;
   pricingState: 'loading' | 'unavailable' | 'ready';
   hasPendingLineEdit?: boolean;
   canOverridePrice?: boolean;
@@ -50,13 +49,13 @@ export function usePosCheckout(params: UsePosCheckoutParams) {
   const [isBusy, setIsBusy] = useState(false);
 
   useEffect(() => {
+    const drafts = params.lineDrafts && Object.keys(params.lineDrafts).length > 0 ? params.lineDrafts : undefined;
+
     savePosCart(params.orgId, {
-      cart: params.cart,
-      clientOfflineId: clientOfflineIdRef.current,
-      draft: params.draft,
-      submitted: submittedRef.current,
+      cart: params.cart, ...(drafts ? { lineDrafts: drafts } : {}),
+      clientOfflineId: clientOfflineIdRef.current, draft: params.draft, submitted: submittedRef.current,
     });
-  }, [params.orgId, params.cart, params.draft]);
+  }, [params.orgId, params.cart, params.lineDrafts, params.draft]);
 
   function clearSubmission() {
     clientOfflineIdRef.current = null;
@@ -103,7 +102,7 @@ export function usePosCheckout(params: UsePosCheckoutParams) {
         return blocked(params.pricingState === 'loading' ? t('cart.checkingPrices') : t('cart.pricesUnavailable'));
       }
 
-      if (isInvalidPosTender(params.draft.tendered) || isPosQuoteOutOfRange(params.quote, params.draft.tendered)) {
+      if (isInvalidPosTender(params.draft.tendered) || isPosQuoteOutOfRange(params.quote, params.draft.tendered, params.cart)) {
         return blocked(t('cart.invalidAmountHint'));
       }
 
@@ -136,24 +135,13 @@ export function usePosCheckout(params: UsePosCheckoutParams) {
       submittedRef.current,
       () => ({
         payload: buildPosCheckoutPayload(
-          { ...params.draft, bankAccountCode: params.activeBankCode },
-          params.cart,
-          params.today,
-          clientOfflineId,
-          params.overrideCreditLimit,
-          params.quote,
-          params.isOffline
+          { ...params.draft, bankAccountCode: params.activeBankCode }, params.cart, params.today,
+          clientOfflineId, params.overrideCreditLimit, params.quote, params.isOffline
         ),
         summaryTotal: params.cartTotal,
       }),
       params.postingBranchId
     );
-
-    clientOfflineIdRef.current = clientOfflineId;
-    submittedRef.current = sale;
-    setHasPendingRetry(true);
-    setPendingRetryIsCredit(sale.payload.saleType === 'credit');
-    savePosCart(params.orgId, { cart: params.cart, clientOfflineId, draft: params.draft, submitted: sale });
 
     if (params.isOffline) {
       const blockKey = offlineEnqueueErrorKey(sale.payload, sale.summaryTotal);
@@ -166,13 +154,7 @@ export function usePosCheckout(params: UsePosCheckoutParams) {
         return blocked(t('page.toast.queueUnavailable'));
       }
 
-      params.onEnqueueOffline({
-        clientOfflineId,
-        queuedAt: new Date().toISOString(),
-        payload: sale.payload,
-        summaryTotal: sale.summaryTotal,
-        branchId: sale.branchId,
-      });
+      params.onEnqueueOffline({ clientOfflineId, queuedAt: new Date().toISOString(), payload: sale.payload, summaryTotal: sale.summaryTotal, branchId: sale.branchId });
       finish('queued');
       clearSubmission();
       params.onResetCart();
@@ -180,6 +162,16 @@ export function usePosCheckout(params: UsePosCheckoutParams) {
 
       return;
     }
+
+    if (!pendingPayload && !posCheckoutSchema.safeParse(sale.payload).success) {
+      return blocked(t('cart.invalidAmountHint'));
+    }
+
+    clientOfflineIdRef.current = clientOfflineId;
+    submittedRef.current = sale;
+    setHasPendingRetry(true);
+    setPendingRetryIsCredit(sale.payload.saleType === 'credit');
+    savePosCart(params.orgId, { cart: params.cart, clientOfflineId, draft: params.draft, submitted: sale });
 
     setIsBusy(true);
 

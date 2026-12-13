@@ -30,11 +30,23 @@ export async function getPosCustomerPrices(
     const customer = await selectPosCustomerTx(tx, organizationId, customerId);
     const resolved = await resolvePriceOverridesTx(tx, { organizationId, customerId: customer.id, priceListId, productIds });
     const rows = productIds?.length
-      ? await tx.select({ id: products.id, name: products.name, retail: products.salePriceMinor, discount: products.itemDiscountBps })
+      ? await tx.select({
+        id: products.id,
+        name: products.name,
+        retail: products.salePriceMinor,
+        discount: products.itemDiscountBps,
+        defaultBusinessUnitId: products.defaultBusinessUnitId,
+      })
         .from(products)
         .where(and(eq(products.organizationId, organizationId), inArray(products.id, productIds)))
       : [];
-    const prices: Record<string, { name: string; unitPriceMinor: string; defaultDiscountBps: number }> = {};
+    const prices: Record<string, {
+      name: string;
+      unitPriceMinor: string;
+      defaultDiscountBps: number;
+      customerDiscountBps: number;
+      defaultBusinessUnitId: string | null;
+    }> = {};
 
     for (const row of rows) {
       const tier = resolved.rates.get(row.id);
@@ -43,12 +55,15 @@ export async function getPosCustomerPrices(
         name: row.name,
         unitPriceMinor: (tier?.customPriceMinor ?? row.retail).toString(),
         defaultDiscountBps: defaultSalesDiscountBps(customer.defaultDiscountBps, row.discount, tier?.overrideDiscounts),
+        customerDiscountBps: tier?.overrideDiscounts ? 0 : customer.defaultDiscountBps,
+        defaultBusinessUnitId: row.defaultBusinessUnitId,
       };
     }
 
     return {
       priceListId: resolved.priceListId,
       priceListName: resolved.priceListName,
+      customerDiscountBps: customer.defaultDiscountBps,
       rates: serializeRatesMap(resolved.rates),
       prices,
     };

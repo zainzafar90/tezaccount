@@ -14,6 +14,7 @@ export const salesPipelineLineSchema = z.object({
 
 export const expectedPipelineLineSchema = z.object({
   productId: z.string().uuid(),
+  businessUnitId: z.string().uuid().optional(),
   qtyOrdered: z.string().regex(/^\d+\.\d{4}$/),
   unitPriceMinor: minorStringSchema,
   discountBps: z.number().int().min(0).max(10_000),

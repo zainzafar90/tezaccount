@@ -11,7 +11,8 @@ import type { SavedQuotationLineSnapshot } from './quotations.api';
 import { useApproveQuotationMutation, useCreatePipelineDocMutation, useQuotationActionMutation, useQuotationDetail, useUpdateQuotationMutation } from './quotations.queries';
 import {
   buildPipelinePriceGuard, buildQuotationCreateLines, buildQuotationUpdateLines, didSavedQuotationTotalChange,
-  repricedDocDestination, useQuotationCustomerPrices, validateQuotationDraft,
+  hasPendingImmediateReceipt, hydrateQuotationLines, repricedDocDestination, runFrozenPipelineCreate,
+  useQuotationCustomerPrices, validateQuotationDraft, type FrozenPipelineCreate,
 } from './use-quotation-customer-prices';
 
 export function useQuotationWorkbench(onNavigate: NavigateFn, quoteId?: string, initialDocType: 'SQ' | 'SO' = 'SQ') {
@@ -39,6 +40,7 @@ export function useQuotationWorkbench(onNavigate: NavigateFn, quoteId?: string, 
   const [postedInvoiceId, setPostedInvoiceId] = useState<string | null>(null);
   const hydratedRef = useRef<string | null>(null);
   const idemRef = useRef(crypto.randomUUID());
+  const pendingCreateRef = useRef<FrozenPipelineCreate | null>(null);
   const custStmt = useCustomerStatement(!detailQuery.data && customerId ? customerId : null);
 
   useEffect(() => {
@@ -56,10 +58,7 @@ export function useQuotationWorkbench(onNavigate: NavigateFn, quoteId?: string, 
     setReference(d.quotation.reference);
     setSalespersonId(d.quotation.salespersonId);
     setNotes(d.quotation.notes);
-    setLines(d.lines.map((l) => ({
-      key: l.id, productId: l.productId, lotId: '', businessUnitId: l.businessUnitId,
-      qty: String(l.qty), unitPrice: l.unitPriceMajor ?? String(l.unitPrice), discountPct: String(l.discountPct), taxRatePct: String(l.taxRatePct),
-    })));
+    setLines(hydrateQuotationLines(d));
     const pIds = [...new Set(d.lines.map((l) => l.productId))];
 
     if (pIds.length > 0) {
@@ -98,22 +97,23 @@ export function useQuotationWorkbench(onNavigate: NavigateFn, quoteId?: string, 
       const res = await updateMut.mutateAsync({
         quoteId: activeQuoteId,
         payload: {
-          expectedVersion: d.quotation.version, customerId, salespersonId: salespersonId || null,
-          docDate, dueDate: dueDate || null, reference: reference.trim() || null, notes: notes.trim() || null,
-          lines: buildQuotationUpdateLines(check.valid),
+          expectedVersion: d.quotation.version, customerId, salespersonId: salespersonId || null, docDate,
+          dueDate: dueDate || null, reference: reference.trim() || null, notes: notes.trim() || null, lines: buildQuotationUpdateLines(check.valid),
         },
       });
 
       return res.quotation;
     }
 
-    const res = await createMut.mutateAsync({
-      docType, requestApproval, idempotencyKey: idemRef.current, customerId, salespersonId: salespersonId || undefined,
-      docDate, dueDate: dueDate || undefined, reference: reference.trim() || undefined, notes: notes.trim() || undefined,
-      ...buildPipelinePriceGuard(docType, requestApproval, totals), lines: buildQuotationCreateLines(check.valid),
-    });
-
-    idemRef.current = crypto.randomUUID();
+    const res = await runFrozenPipelineCreate(
+      { pending: pendingCreateRef, idem: idemRef },
+      {
+        docType, requestApproval, customerId, salespersonId: salespersonId || undefined, docDate,
+        dueDate: dueDate || undefined, reference: reference.trim() || undefined, notes: notes.trim() || undefined, lines: buildQuotationCreateLines(check.valid),
+      },
+      buildPipelinePriceGuard(docType, requestApproval, totals),
+      (payload) => createMut.mutateAsync(payload)
+    );
 
     return res.document;
   }
@@ -124,14 +124,9 @@ export function useQuotationWorkbench(onNavigate: NavigateFn, quoteId?: string, 
     }
 
     const vars = { docNumber: saved.docNumber, before: totals.estimatedTotal.toFixed(2), after: saved.total.toFixed(2) };
-
-    if (forApprove) {
-      toast.error(t('quotations.toast.priceChanged', vars));
-    } else {
-      toast.warning(t('quotations.toast.priceChangedSaved', vars));
-    }
-
     const dest = repricedDocDestination(docType, activeQuoteId, saved.id);
+
+    toast[forApprove ? 'error' : 'warning'](t(forApprove ? 'quotations.toast.priceChanged' : 'quotations.toast.priceChangedSaved', vars));
 
     if (dest) {
       onNavigate(dest.section, dest.params);
@@ -141,6 +136,12 @@ export function useQuotationWorkbench(onNavigate: NavigateFn, quoteId?: string, 
   }
 
   async function handleSaveAndClose() {
+    if (hasPendingImmediateReceipt(docType, requestApproval, isEditable, rcp)) {
+      toast.error(t('quotations.toast.clearReceiptFirst'));
+
+      return;
+    }
+
     try {
       const saved = await saveDocument();
 
@@ -192,10 +193,7 @@ export function useQuotationWorkbench(onNavigate: NavigateFn, quoteId?: string, 
       const paidNow = rcp.open && Number(rcp.amount) > 0 ? rcp.amount.trim() : '';
       const approved = await approveMut.mutateAsync({
         quoteId: saved.id,
-        payload: {
-          expectedVersion: saved.version, invoiceDate: todayPktIsoDate(), idempotencyKey: idemRef.current,
-          inlineReceipt: paidNow ? { amountMajor: paidNow, paymentMode: rcp.mode, bankAccountCode: activeBank } : undefined,
-        },
+        payload: { expectedVersion: saved.version, invoiceDate: todayPktIsoDate(), idempotencyKey: idemRef.current, inlineReceipt: paidNow ? { amountMajor: paidNow, paymentMode: rcp.mode, bankAccountCode: activeBank } : undefined },
       });
 
       idemRef.current = crypto.randomUUID();

@@ -2,6 +2,7 @@ import type { SearchPartyHit } from '../masters/masters-search.api';
 import { isWalkInCustomerName } from '../sales/default-settlement';
 import type { PosCheckoutPayload } from './pos.api';
 import type { PosCartLine } from './pos-cart-panel';
+import type { PosLineDraft } from './pos-rapid-drafts';
 
 export interface PosCheckoutDraft {
   customerId: string;
@@ -27,6 +28,7 @@ export interface SubmittedPosSale {
 
 export interface PersistedPosCart {
   cart: PosCartLine[];
+  lineDrafts?: Record<string, PosLineDraft>;
   clientOfflineId: string | null;
   draft: PosCheckoutDraft;
   submitted: SubmittedPosSale | null;
@@ -101,8 +103,14 @@ export function loadPosCart(orgId: string, storage: Pick<Storage, 'getItem' | 'r
       return loadV1Cart(orgId, storage) ?? EMPTY;
     }
 
+    const activeIds = new Set(parsed.cart.map((line) => line.productId));
+    const restoredDrafts = parsed.lineDrafts && typeof parsed.lineDrafts === 'object'
+      ? Object.fromEntries(Object.entries(parsed.lineDrafts).filter(([id, d]) => activeIds.has(id) && d && typeof d === 'object'))
+      : {};
+
     return {
       cart: parsed.cart,
+      ...(Object.keys(restoredDrafts).length > 0 ? { lineDrafts: restoredDrafts } : {}),
       clientOfflineId: parsed.clientOfflineId ?? null,
       draft: { ...EMPTY_POS_DRAFT, ...parsed.draft },
       submitted: parsed.submitted?.payload ? { ...parsed.submitted, branchId: parsed.submitted.branchId ?? null } : null,

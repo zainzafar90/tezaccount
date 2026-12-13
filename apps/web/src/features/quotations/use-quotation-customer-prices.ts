@@ -117,20 +117,16 @@ export function buildQuotationCreateLines(lines: readonly SalesDraftLine[]) {
   }));
 }
 
-export function buildPipelinePriceGuard(
-  docType: 'SQ' | 'SO',
-  requestApproval: boolean,
-  totals: { estimatedTotalMinor: bigint; pricedLines: readonly ExpectedSalesLinePricing[] }
-) {
-  if (docType !== 'SO' || requestApproval) {
-    return {};
-  }
-
-  return {
-    expectedTotalMinor: totals.estimatedTotalMinor.toString(),
-    expectedLines: totals.pricedLines.map(({ businessUnitId: _bu, ...line }) => line),
-  };
-}
+export {
+  buildPipelinePriceGuard,
+  freezePipelineCreatePayload,
+  hasPendingImmediateReceipt,
+  hydrateQuotationLines,
+  isDefinitivePipelineError,
+  pipelineCreateSignature,
+  runFrozenPipelineCreate,
+  type FrozenPipelineCreate,
+} from './quotation-create-guard';
 
 export function buildQuotationUpdateLines(lines: readonly SalesDraftLine[]) {
   return lines.map((l) => ({
@@ -143,7 +139,10 @@ export function buildQuotationUpdateLines(lines: readonly SalesDraftLine[]) {
   }));
 }
 
-export type EffectiveQuotationProduct = SearchProductHit & { resolvedDefaultDiscountBps?: number };
+export type EffectiveQuotationProduct = SearchProductHit & {
+  resolvedDefaultDiscountBps?: number;
+  resolvedCustomerDiscountBps?: number;
+};
 
 export function useQuotationCustomerPrices(
   customerId: string,
@@ -182,7 +181,13 @@ export function useQuotationCustomerPrices(
       const existing = next.get(productId);
 
       if (existing) {
-        next.set(productId, { ...existing, salePriceMinor: rate.unitPriceMinor, resolvedDefaultDiscountBps: rate.defaultDiscountBps });
+        next.set(productId, {
+          ...existing,
+          salePriceMinor: rate.unitPriceMinor,
+          resolvedDefaultDiscountBps: rate.defaultDiscountBps,
+          resolvedCustomerDiscountBps: rate.customerDiscountBps,
+          defaultBusinessUnitId: rate.defaultBusinessUnitId !== undefined ? rate.defaultBusinessUnitId : existing.defaultBusinessUnitId,
+        });
       } else {
         next.set(productId, {
           id: productId,
@@ -190,10 +195,11 @@ export function useQuotationCustomerPrices(
           sku: null,
           name: rate.name ?? '',
           productType: 'stock',
-          defaultBusinessUnitId: null,
+          defaultBusinessUnitId: rate.defaultBusinessUnitId ?? null,
           salePrice: minorToNumber(minorStringToBigInt(rate.unitPriceMinor)),
           salePriceMinor: rate.unitPriceMinor,
           resolvedDefaultDiscountBps: rate.defaultDiscountBps,
+          resolvedCustomerDiscountBps: rate.customerDiscountBps,
           purchaseCost: 0,
           lowStockThreshold: 0,
           stockOnHand: 0,
