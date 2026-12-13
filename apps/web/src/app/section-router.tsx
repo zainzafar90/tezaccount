@@ -1,5 +1,6 @@
 import { Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
+import { todayPktIsoDate } from './format-date';
 import { PageSkeleton, type PageSkeletonVariant } from '../components/ui/page-skeleton';
 import { PosPageSkeleton } from '../features/pos/pos-page-skeleton';
 import type { KhataOverviewResponse } from '../features/khata/khata.types';
@@ -182,7 +183,7 @@ export function SectionRouter({
       {activeSection === 'price-lists' && (
         <PriceListsPage initialAction={navParams.action} actionSeq={navSeq} onConsumeAction={onConsumeAction} />
       )}
-      {activeSection === 'warranty' && khataData && <ShelfWarrantyPage today={khataData.today} />}
+      {activeSection === 'warranty' && <ShelfWarrantyPage today={khataData?.today ?? todayPktIsoDate()} />}
       {warehouseTab && (
         <WarehousesPage
           initialTab={warehouseTab}

@@ -3,7 +3,7 @@ import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatMinor, minorStringToBigInt, toMinor } from '@tezaccount/shared';
 import { formatDisplayCurrency } from '../../app/format-currency';
-import { MAX_POS_LINE_QTY, normalizeRapidRate } from './pos-cart-lines';
+import { COMPLETE_RAPID_RATE_RE, MAX_POS_LINE_QTY, normalizeRapidRate, RAPID_DECIMAL_RE } from './pos-cart-lines';
 import type { PosCartLine } from './pos-cart-panel';
 
 export interface PosRapidEntryRowProps {
@@ -22,9 +22,8 @@ export interface PosRapidEntryRowProps {
   onPendingEditChange?: (productId: string, pending: boolean) => void;
 }
 
-const DECIMAL_RE = /^\d*(\.\d{0,2})?$/;
-const COMPLETE_RATE_RE = /^\d+(?:\.\d{1,2})?$/;
-const CELL_INPUT_CLS ='font-mono-num h-7 w-full rounded-md border border-transparent bg-[var(--ui-bg-field)] px-2 text-end text-[13px] text-[var(--ui-fg-base)] outline-none ring-1 ring-[var(--ui-border-base)] transition hover:bg-[var(--ui-bg-field-hover)] focus:border-[var(--ui-accent-border)] focus:bg-[var(--ui-bg-base)] focus:ring-0 focus:shadow-[var(--ui-shadow-focus)] disabled:opacity-50';
+const isImeKey = (e: KeyboardEvent<HTMLInputElement>) => Boolean(e.nativeEvent.isComposing || e.keyCode === 229 || e.nativeEvent.keyCode === 229);
+const CELL_INPUT_CLS = 'font-mono-num h-7 w-full rounded-md border border-transparent bg-[var(--ui-bg-field)] px-2 text-end text-[13px] text-[var(--ui-fg-base)] outline-none ring-1 ring-[var(--ui-border-base)] transition hover:bg-[var(--ui-bg-field-hover)] focus:border-[var(--ui-accent-border)] focus:bg-[var(--ui-bg-base)] focus:ring-0 focus:shadow-[var(--ui-shadow-focus)] disabled:opacity-50';
 
 export function PosRapidEntryRow({
   index, item, lineTotalMinor, returnToSearchOnTab, currencyPrefix, canOverridePrice, locked,
@@ -34,14 +33,16 @@ export function PosRapidEntryRow({
   const [qtyText, setQtyText] = useState(String(item.qty));
   const [rateText, setRateText] = useState(item.customUnitPrice ?? String(item.unitPrice));
   const editingRateRef = useRef(false);
+  const rateDirtyRef = useRef(false);
   const parsedQty = /^\d+$/.test(qtyText) ? Number.parseInt(qtyText, 10) : null;
   const trimmedRate = rateText.trim();
-  const hasPendingRate = canOverridePrice && (!COMPLETE_RATE_RE.test(trimmedRate) || trimmedRate !== (item.customUnitPrice ?? String(item.unitPrice)));
+  const hasPendingRate = canOverridePrice && rateDirtyRef.current && (!COMPLETE_RAPID_RATE_RE.test(trimmedRate) || trimmedRate !== (item.customUnitPrice ?? String(item.unitPrice)));
   const hasPendingEdit = parsedQty === null || parsedQty <= 0 || parsedQty !== item.qty || hasPendingRate;
 
   useEffect(() => setQtyText(String(item.qty)), [item.qty]);
   useEffect(() => {
     if (!editingRateRef.current) {
+      rateDirtyRef.current = false;
       setRateText(item.customUnitPrice ?? String(item.unitPrice));
     }
   }, [item.customUnitPrice, item.unitPrice]);
@@ -85,7 +86,7 @@ export function PosRapidEntryRow({
   }
 
   function handleQtyKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.nativeEvent.isComposing) {
+    if (isImeKey(event)) {
       return;
     }
 
@@ -108,34 +109,34 @@ export function PosRapidEntryRow({
   }
 
   function handleRateChange(raw: string) {
-    if (!DECIMAL_RE.test(raw)) {
+    if (!RAPID_DECIMAL_RE.test(raw)) {
       return;
     }
 
+    rateDirtyRef.current = true;
     setRateText(raw);
 
-    if (raw === '' || COMPLETE_RATE_RE.test(raw)) {
+    if (raw === '' || COMPLETE_RAPID_RATE_RE.test(raw)) {
       onSetCustomPrice(item.productId, raw);
     }
   }
 
   function commitRate() {
     editingRateRef.current = false;
-    const normalized = normalizeRapidRate(rateText);
 
-    if (!normalized) {
-      onSetCustomPrice(item.productId, '');
-      setRateText(String(item.unitPrice));
-
+    if (!rateDirtyRef.current) {
       return;
     }
 
-    setRateText(normalized);
-    onSetCustomPrice(item.productId, normalized);
+    rateDirtyRef.current = false;
+    const normalized = normalizeRapidRate(rateText);
+
+    setRateText(normalized ?? String(item.unitPrice));
+    onSetCustomPrice(item.productId, normalized ?? '');
   }
 
   function handleRateKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.nativeEvent.isComposing) {
+    if (isImeKey(event)) {
       return;
     }
 

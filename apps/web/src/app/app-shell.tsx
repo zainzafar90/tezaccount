@@ -25,7 +25,7 @@ import { useTheme } from './theme-provider';
 import { TopBar } from './top-bar';
 import { useAppNavigation, useLastNonSettingsUrl } from './url-state';
 
-const KHATA_DEPENDENT_SECTIONS = new Set<AppSection>(['khata', 'pos', 'warranty', 'accounting', 'accounting-coa']);
+const KHATA_DEPENDENT_SECTIONS = new Set<AppSection>(['khata', 'pos', 'accounting', 'accounting-coa']);
 
 export function AppShell() {
   const { activeSection, displaySection, navParams, navSeq, isNavigating, navigate, navigateUrl, clearAction } = useAppNavigation();

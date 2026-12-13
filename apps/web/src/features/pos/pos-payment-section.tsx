@@ -1,4 +1,4 @@
-import type { RefObject } from 'react';
+import type { KeyboardEvent, RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { minorStringToBigInt, minorToNumber, toMinor } from '@tezaccount/shared';
 import { formatDisplayCurrency } from '../../app/format-currency';
@@ -103,6 +103,17 @@ export function PosPaymentSection({
     { value: 'online_wallet', label: t('cart.payment.online_wallet') },
   ];
 
+  function handleTenderKeyDown(e: KeyboardEvent<HTMLInputElement>) {
+    if (e.nativeEvent.isComposing || e.keyCode === 229 || e.nativeEvent.keyCode === 229) {
+      return;
+    }
+
+    if (e.key === 'Enter' && onSubmitShortcut) {
+      e.preventDefault();
+      onSubmitShortcut();
+    }
+  }
+
   return (
     <div className="space-y-2.5 pt-1">
       {isCredit ? (
@@ -111,12 +122,7 @@ export function PosPaymentSection({
           label={t('cart.paidNowOptional')}
           isMono
           value={draft.tendered}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && onSubmitShortcut) {
-              e.preventDefault();
-              onSubmitShortcut();
-            }
-          }}
+          onKeyDown={handleTenderKeyDown}
           onChange={(e) => onPatchDraft({ tendered: e.target.value })}
           placeholder="0"
         />
@@ -133,12 +139,7 @@ export function PosPaymentSection({
             label={t('cart.amountReceived')}
             isMono
             value={draft.tendered}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && onSubmitShortcut) {
-                e.preventDefault();
-                onSubmitShortcut();
-              }
-            }}
+            onKeyDown={handleTenderKeyDown}
             onChange={(e) => onPatchDraft({ tendered: e.target.value })}
             placeholder={String(cartTotal || 0)}
           />

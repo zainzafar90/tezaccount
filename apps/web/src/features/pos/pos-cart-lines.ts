@@ -35,6 +35,9 @@ export function setCartLineQty(cart: PosCartLine[], productId: string, qty: numb
 
 const VALID_RATE_RE = /^(?:\d+(?:\.\d{1,2})?|\.\d{1,2})$/;
 
+export const RAPID_DECIMAL_RE = /^\d*(\.\d{0,2})?$/;
+export const COMPLETE_RAPID_RATE_RE = /^\d+(?:\.\d{1,2})?$/;
+
 export function normalizeRapidRate(raw: string): string | null {
   const trimmed = raw.trim();
   const stripped = trimmed.endsWith('.') ? trimmed.slice(0, -1) : trimmed;

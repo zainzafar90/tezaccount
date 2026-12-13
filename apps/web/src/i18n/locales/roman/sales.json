@@ -630,6 +630,9 @@
   "returnsPage": {
     "subtitle_one": "{{total}} Credit Note · {{claims}} Warranty Claims",
     "subtitle_other": "{{total}} Credit Notes · {{claims}} Warranty Claims",
+    "subtitleReturnsOnly_one": "{{total}} Credit Note",
+    "subtitleReturnsOnly_other": "{{total}} Credit Notes",
+    "subtitleClaimsOnly": "{{claims}} Warranty Claims",
     "title": "Wapsi aur Claims",
     "empty": "In filters par koi credit note nahi mila.",
     "tabs": {
@@ -642,6 +645,8 @@
       "open": "Open",
       "settled": "Settle Shuda",
       "rejected": "Mustarad",
+      "loading": "Warranty claims load ho rahe hain...",
+      "noMatches": "Maujooda filters par koi warranty claim nahi mila.",
       "empty": "Abhi tak koi warranty claim darj nahi hua. Upar Return / Claim se kharab piece ka claim darj karein.",
       "columns": {
         "claimDate": "Claim # / Tareekh",

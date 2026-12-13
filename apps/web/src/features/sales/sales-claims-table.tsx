@@ -15,6 +15,8 @@ import { PaginationBar } from '../../components/ui/pagination-bar';
 import { QueryErrorState } from '../../components/ui/query-error-state';
 import { StatusBadge } from '../../components/ui/status-badge';
 import { TableContainer } from '../../components/ui/table-container';
+import { hasAnySessionPermission } from '../auth/auth.api';
+import { useSessionQuery } from '../auth/auth.queries';
 import { useSmartSettings } from '../settings/smart-settings.queries';
 import { CLAIM_RESOLUTION_KEYS, CLAIM_RMA_STATUS_BADGE, parseClaimStatusFilter, useWarrantyClaims, type ClaimStatusFilter } from './sales-claims.api';
 
@@ -38,7 +40,10 @@ export function SalesClaimsTable({ highlightClaimNumber, onClearHighlight, onNav
   const setPage = (next: number) => setUrlPage(next > 0 ? String(next) : '0');
   const debouncedQ = useDebouncedValue(search, 160);
   const smartQuery = useSmartSettings();
-  const warrantyEnabled = smartQuery.data?.modules.warranty !== false;
+  const session = useSessionQuery().data;
+  const canViewKhata = !session || hasAnySessionPermission(session, ['sales_invoices', 'tranche_receipts', 'combined_statements']);
+  const canViewWarranty = smartQuery.data?.modules.warranty !== false
+    && (!session || hasAnySessionPermission(session, ['customer_claims', 'shelf_alerts', 'quarantine_stock', 'supplier_rma']));
 
   useEffect(() => {
     if (highlightClaimNumber) {
@@ -82,6 +87,15 @@ export function SalesClaimsTable({ highlightClaimNumber, onClearHighlight, onNav
     all: t('returnsPage.claims.allStatuses'), open: t('returnsPage.claims.open'),
     settled: t('returnsPage.claims.settled'), rejected: t('returnsPage.claims.rejected'),
   };
+
+  const isFiltered = status !== 'all' || Boolean(debouncedQ.trim()) || Boolean(highlightClaimNumber);
+  let emptyStateMessage: string | null = null;
+
+  if (claimsQuery.isPending && !claimsQuery.data) {
+    emptyStateMessage = t('returnsPage.claims.loading');
+  } else if (rows.length === 0) {
+    emptyStateMessage = isFiltered ? t('returnsPage.claims.noMatches') : t('returnsPage.claims.empty');
+  }
 
   return (
     <div className="space-y-3" data-claims-register="true">
@@ -134,11 +148,9 @@ export function SalesClaimsTable({ highlightClaimNumber, onClearHighlight, onNav
             </tr>
           </thead>
           <tbody>
-            {rows.length === 0 ? (
+            {emptyStateMessage ? (
               <tr>
-                <td colSpan={7} className="px-4 py-10 text-center text-[13px] text-[var(--ui-fg-muted)]">
-                  {t('returnsPage.claims.empty')}
-                </td>
+                <td colSpan={7} className="px-4 py-10 text-center text-[13px] text-[var(--ui-fg-muted)]">{emptyStateMessage}</td>
               </tr>
             ) : (
               rows.map((claim) => {
@@ -146,18 +158,12 @@ export function SalesClaimsTable({ highlightClaimNumber, onClearHighlight, onNav
                 const resolutionKey = CLAIM_RESOLUTION_KEYS[claim.resolution];
                 const actions: ActionMenuItem[] = [];
 
-                if (claim.customerId) {
-                  actions.push({
-                    label: t('returnsPage.claims.openLedger'), icon: <BookOpen />,
-                    onClick: () => onNavigate('khata', { party: claim.customerId ?? undefined }),
-                  });
+                if (claim.customerId && canViewKhata) {
+                  actions.push({ label: t('returnsPage.claims.openLedger'), icon: <BookOpen />, onClick: () => onNavigate('khata', { party: claim.customerId ?? undefined }) });
                 }
 
-                if (warrantyEnabled) {
-                  actions.push({
-                    label: t('returnsPage.claims.openRma'), icon: <ShieldAlert />,
-                    onClick: () => onNavigate('warranty', { cq: claim.claimNumber }),
-                  });
+                if (canViewWarranty) {
+                  actions.push({ label: t('returnsPage.claims.openRma'), icon: <ShieldAlert />, onClick: () => onNavigate('warranty', { cq: claim.claimNumber }) });
                 }
 
                 return (
@@ -167,39 +173,24 @@ export function SalesClaimsTable({ highlightClaimNumber, onClearHighlight, onNav
                       <div className="font-mono-num text-xs text-[var(--ui-fg-muted)]"><DateText value={claim.claimDate} /></div>
                     </td>
                     <td className="px-3.5 py-2">
-                      <div className="truncate font-medium text-[var(--ui-fg-base)]" title={claim.customerName ?? undefined}>
-                        {claim.customerName ?? '—'}
-                      </div>
-                      {claim.sourceInvoiceNumber && (
-                        <div className="font-mono-num truncate text-xs text-[var(--ui-fg-muted)]">{claim.sourceInvoiceNumber}</div>
-                      )}
+                      <div className="truncate font-medium text-[var(--ui-fg-base)]" title={claim.customerName ?? undefined}>{claim.customerName ?? '—'}</div>
+                      {claim.sourceInvoiceNumber && <div className="font-mono-num truncate text-xs text-[var(--ui-fg-muted)]">{claim.sourceInvoiceNumber}</div>}
                     </td>
                     <td className="px-3.5 py-2">
-                      <div className="truncate font-medium text-[var(--ui-fg-base)]" title={claim.productName}>
-                        {claim.productName}
-                      </div>
-                      <div className="truncate text-xs text-[var(--ui-fg-muted)]">
-                        ×{claim.qty} · {claim.businessUnitName}
-                        {claim.serialNumber ? ` · SN ${claim.serialNumber}` : ''}
-                      </div>
+                      <div className="truncate font-medium text-[var(--ui-fg-base)]" title={claim.productName}>{claim.productName}</div>
+                      <div className="truncate text-xs text-[var(--ui-fg-muted)]">×{claim.qty} · {claim.businessUnitName}{claim.serialNumber ? ` · SN ${claim.serialNumber}` : ''}</div>
                     </td>
                     <td className="whitespace-nowrap px-3.5 py-2">
-                      <Badge color={claim.resolution === 'direct_swap' ? 'sky' : 'emerald'}>
-                        {resolutionKey ? t(resolutionKey) : claim.resolution.replace(/_/g, ' ')}
-                      </Badge>
+                      <Badge color={claim.resolution === 'direct_swap' ? 'sky' : 'emerald'}>{resolutionKey ? t(resolutionKey) : claim.resolution.replace(/_/g, ' ')}</Badge>
                     </td>
                     <td className="font-mono-num whitespace-nowrap px-3.5 py-2 text-end font-medium text-[var(--ui-fg-base)]" dir="ltr">
                       {formatMinor(minorStringToBigInt(claim.approvedAmountMinor), currencyPrefix, baseDigits)}
                     </td>
                     <td className="overflow-hidden whitespace-nowrap px-3.5 py-2">
-                      {claim.claimStatus === 'rejected' ? (
-                        <StatusBadge status="rejected" label={t('returnsPage.claims.rejected')} />
-                      ) : (
-                        <StatusBadge
-                          status={CLAIM_RMA_STATUS_BADGE[claim.supplierRmaStatus] ?? claim.claimStatus}
-                          label={rmaLabels[claim.supplierRmaStatus] ?? claim.supplierRmaStatus.replace(/_/g, ' ')}
-                        />
-                      )}
+                      <StatusBadge
+                        status={claim.claimStatus === 'rejected' ? 'rejected' : (CLAIM_RMA_STATUS_BADGE[claim.supplierRmaStatus] ?? claim.claimStatus)}
+                        label={claim.claimStatus === 'rejected' ? t('returnsPage.claims.rejected') : (rmaLabels[claim.supplierRmaStatus] ?? claim.supplierRmaStatus.replace(/_/g, ' '))}
+                      />
                     </td>
                     <td className="whitespace-nowrap px-3.5 py-2 text-end">
                       <ActionMenu variant="icon" ariaLabel={t('common:fields.actions')} items={actions} />

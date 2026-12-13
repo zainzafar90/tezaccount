@@ -134,7 +134,8 @@ export function PosPage({ data }: { data: KhataOverviewResponse }) {
 
   usePosShortcuts({
     searchInputRef, tenderInputRef, catalogNavRef, customerInputId: POS_CUSTOMER_INPUT_ID,
-    onAdjustLastQty: posCart.adjustLastQty, onClearCart: handleClearCart, onToggleSaleType: handleToggleSaleType,
+    onAdjustLastQty: (delta) => !pendingSearch.hasActive() && posCart.adjustLastQty(delta),
+    onClearCart: handleClearCart, onToggleSaleType: handleToggleSaleType,
     onToggleViewMode: isWorkstation ? () => handleWorkstationModeChange(workstationMode === 'rapid' ? 'catalog' : 'rapid') : undefined,
     onCheckout: () => !posCheckout.isBusy && void posCheckout.checkout(),
   });

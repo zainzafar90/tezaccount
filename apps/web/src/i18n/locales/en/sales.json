@@ -630,6 +630,9 @@
   "returnsPage": {
     "subtitle_one": "{{total}} Credit Note · {{claims}} Warranty Claims",
     "subtitle_other": "{{total}} Credit Notes · {{claims}} Warranty Claims",
+    "subtitleReturnsOnly_one": "{{total}} Credit Note",
+    "subtitleReturnsOnly_other": "{{total}} Credit Notes",
+    "subtitleClaimsOnly": "{{claims}} Warranty Claims",
     "title": "Returns & Claims",
     "empty": "No credit notes match these filters.",
     "tabs": {
@@ -642,6 +645,8 @@
       "open": "Open",
       "settled": "Settled",
       "rejected": "Rejected",
+      "loading": "Loading warranty claims...",
+      "noMatches": "No warranty claims match the current filters.",
       "empty": "No warranty claims logged yet. Use Return / Claim above to log a defective warranty claim.",
       "columns": {
         "claimDate": "Claim # / Date",

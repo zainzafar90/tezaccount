@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defaultBillingPolicy, minorToDecimalString, toMinor } from '@tezaccount/shared';
-import { billingMachine, checkStatechart, computeDocumentLinePricing, quotationExcess, transition } from '../index.js';
+import { billingMachine, calculateDocumentLine, checkStatechart, computeDocumentLinePricing, quotationExcess, transition } from '../index.js';
 
 describe('Quotation billing', () => {
   const original = [{ lineId: 'one', qty: '1', unitPrice: '100.00' }];
@@ -36,5 +36,12 @@ describe('Quotation billing', () => {
     expect(persisted).toBe('1.2350');
     expect(initial.lineTotalMinor).toBe(1_235_000n);
     expect(rehydrated.lineTotalMinor).toBe(initial.lineTotalMinor);
+
+    const largeQty = 300_000_000_000.0004;
+    const qLine = computeDocumentLinePricing({ qty: largeQty, unitPriceMinor: 10_000n, itemDiscountBps: 0, customerDiscountBps: 0, taxBps: 0 });
+    const invLine = calculateDocumentLine({ qty: largeQty, unitPriceMinor: 10_000n, itemDiscountBps: 0, customerDiscountBps: 0, taxRateBps: 0 });
+
+    expect(qLine.lineTotalMinor).toBe(3_000_000_000_000_004n);
+    expect(invLine.netTotalMinor).toBe(qLine.lineTotalMinor);
   });
 });

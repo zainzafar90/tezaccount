@@ -1,4 +1,4 @@
-import { mulBps, type CommissionTaxBasis, type MinorUnits } from '@tezaccount/shared';
+import { mulBps, toMinor, type CommissionTaxBasis, type MinorUnits } from '@tezaccount/shared';
 import { AccountingValidationError } from './errors.js';
 
 export interface LinePricingInput {
@@ -35,7 +35,7 @@ export function calculateDocumentLine(input: LinePricingInput): LinePricingResul
   }
 
   /* Scale qty 4dp for exact integer gross */
-  const qtyScaled = BigInt(Math.round(input.qty * 10_000));
+  const qtyScaled = toMinor(input.qty, 4);
   const grossMinor = (input.unitPriceMinor * qtyScaled + 5_000n) / 10_000n;
 
   let appliedDiscountBps = 0;

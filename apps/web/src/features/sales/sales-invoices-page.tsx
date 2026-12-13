@@ -105,13 +105,23 @@ export function SalesInvoicesPage({
   const tabClass = (active: boolean) => `inline-flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${active ? 'bg-[var(--ui-bg-base)] text-[var(--ui-fg-base)] shadow-[var(--ui-shadow-btn-neutral)]' : 'text-[var(--ui-fg-subtle)] hover:text-[var(--ui-fg-base)]'}`;
   const showRegisterTable = activeReturnsTab !== 'claims' && !(regQuery.isError && !regQuery.data) && !(regQuery.isPending && !regQuery.data);
 
+  const returnsTotalText = canViewReturns && regQuery.data ? totalInvoices.toLocaleString() : '—';
+  const claimsTotalText = canViewClaims && claimsCountQuery.data ? totalClaimsCount.toLocaleString() : '—';
+  let headerSubtitle = t('invoices.subtitle', { count: totalInvoices, total: totalInvoices.toLocaleString(), unpaid: isolateLtr(formatDisplayCurrency(totalOpen, currencyPrefix)) });
+
+  if (returnsMode && canViewReturns && canViewClaims) {
+    headerSubtitle = t('returnsPage.subtitle', { count: totalInvoices, total: returnsTotalText, claims: claimsTotalText });
+  } else if (returnsMode && canViewClaims) {
+    headerSubtitle = t('returnsPage.subtitleClaimsOnly', { claims: claimsTotalText });
+  } else if (returnsMode) {
+    headerSubtitle = t('returnsPage.subtitleReturnsOnly', { count: totalInvoices, total: returnsTotalText });
+  }
+
   return (
     <div className="space-y-5">
       <SectionHeader
         title={returnsMode ? t('returnsPage.title') : t('invoices.title')}
-        subtitle={returnsMode
-          ? t('returnsPage.subtitle', { count: totalInvoices, total: totalInvoices.toLocaleString(), claims: totalClaimsCount.toLocaleString() })
-          : t('invoices.subtitle', { count: totalInvoices, total: totalInvoices.toLocaleString(), unpaid: isolateLtr(formatDisplayCurrency(totalOpen, currencyPrefix)) })}
+        subtitle={headerSubtitle}
         actions={!review && <SalesInvoicesHeaderActions returnsMode={returnsMode} onNavigate={onNavigate} onOpenBatch={() => setBatchOpen(true)} onOpenQuickReturn={() => setQuickReturnTarget({})} />}
       />
 

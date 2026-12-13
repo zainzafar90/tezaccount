@@ -103,6 +103,20 @@ describe('resolvePosSearchHit & offline guards', () => {
 
     expect(offlineArchived.product).toBeNull();
     expect(offlineArchived.failed).toBe(true);
+
+    const c1 = makeProduct('c1', '0011', 'Item 0011');
+    const c2 = makeProduct('c2', '00112', 'Item 00112');
+    const offlinePartial = await resolvePosSearchHit([c1, c2], '001', '001', [], 0, false, {
+      isOffline: true, cachedLists: [[c1, c2]],
+    });
+
+    expect(offlinePartial.product).toBeNull();
+    expect(offlinePartial.failed).toBe(true);
+
+    const newerPrice = makeProduct('c1', '0011', 'Item 0011', { salePrice: 80, salePriceMinor: '8000' });
+    const freshFirst = searchCachedProducts([[newerPrice], [c1]], '0011', 16);
+
+    expect(freshFirst[0]?.salePriceMinor).toBe('8000');
   });
 
   it('blocks frozen underpaid and zero-total submissions before offline enqueue', () => {

@@ -1,5 +1,6 @@
 import { ArrowLeft } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { minorToDecimalString } from '@tezaccount/shared';
 import { useLocale } from '../../app/locale-context';
 import type { NavigateFn } from '../../app/nav-items';
 import { Button } from '../../components/ui/button';
@@ -121,7 +122,7 @@ export function QuotationWorkbenchPage({ onNavigate, quoteId, initialDocType = '
         <InlineReceiptPanel
           isOpen={wb.rcp.open} onToggle={() => wb.setRcp((r) => ({ ...r, open: !r.open }))}
           bankAccounts={wb.regQuery.data?.bankAccounts ?? []} activeBank={wb.activeBank}
-          mode={wb.rcp.mode} amount={wb.rcp.amount} estimatedTotal={wb.totals.estimatedTotal} currencyPrefix={currencyPrefix}
+          mode={wb.rcp.mode} amount={wb.rcp.amount} estimatedTotal={minorToDecimalString(wb.totals.estimatedTotalMinor)} currencyPrefix={currencyPrefix}
           onChangeBank={(bank) => wb.setRcp((r) => ({ ...r, bank }))}
           onChangeMode={(mode) => wb.setRcp((r) => ({ ...r, mode }))}
           onChangeAmount={(amount) => wb.setRcp((r) => ({ ...r, amount }))}

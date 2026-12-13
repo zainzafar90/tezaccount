@@ -36,6 +36,7 @@ export function PosCatalogPanel({
   const gridRef = useRef<HTMLDivElement | null>(null);
   const [search, setSearch] = useState('');
   const searchRef = useRef('');
+  const userMovedSelectionRef = useRef(false);
   const [categoryIds, setCategoryIds] = useState<string[]>([]);
   const [page, setPage] = useState(0);
   const [searchFocused, setSearchFocused] = useState(false);
@@ -50,22 +51,18 @@ export function PosCatalogPanel({
   const catalogQuery = useMastersSearch<SearchProductHit>('products', debouncedTerm, !isOffline, POS_PAGE_SIZE, { posSellable: true, categoryIds }, page * POS_PAGE_SIZE);
   const queryMatches = !isOffline && !catalogQuery.isPlaceholderData
     && (catalogQuery.data?.query.trim().toLowerCase() ?? '') === parsed.term.trim().toLowerCase();
-  const cachedLists = isOffline ? cachedPosProductLists(qc) : [];
-  const catalog = isOffline
-    ? searchCachedProducts(cachedLists, parsed.term, POS_PAGE_SIZE, categoryIds)
-    : (catalogQuery.data?.items ?? []);
+  const catalog = isOffline ? searchCachedProducts(cachedPosProductLists(qc), parsed.term, POS_PAGE_SIZE, categoryIds) : (catalogQuery.data?.items ?? []);
   const totalCatalog = isOffline ? catalog.length : (catalogQuery.data?.total ?? catalog.length);
 
   useEffect(() => {
     setPage(0);
     setHighlightedIndex(0);
+    userMovedSelectionRef.current = false;
   }, [debouncedTerm, categoryIds]);
-
-  useEffect(() => {
-    searchInputRef?.current?.focus();
-  }, [saleEpoch, searchInputRef]);
+  useEffect(() => searchInputRef?.current?.focus(), [saleEpoch, searchInputRef]);
 
   function setSearchValue(next: string) {
+    userMovedSelectionRef.current = false;
     searchRef.current = next;
     setSearch(next);
   }
@@ -87,6 +84,7 @@ export function PosCatalogPanel({
 
     const cols = search ? 1 : measureGridColumns(gridRef.current);
 
+    userMovedSelectionRef.current = true;
     setHighlightedIndex((idx) => stepGridIndex(idx, catalog.length, cols, dir));
     searchInputRef?.current?.focus({ preventScroll: true });
   }
@@ -95,6 +93,7 @@ export function PosCatalogPanel({
     const epoch = saleEpoch;
     const submittedRaw = searchRef.current;
     const submittedTerm = parsed.term;
+    const preferPickIndex = userMovedSelectionRef.current;
     const isStale = !isOffline && !queryMatches;
     const needsAsync = Boolean(submittedTerm && !isOffline && (submittedTerm !== debouncedTerm || isStale));
 
@@ -105,7 +104,7 @@ export function PosCatalogPanel({
 
     const hit = await runPendingPosScan({
       items: catalog, term: submittedTerm, debouncedTerm, categoryIds, pickIndex: highlightedIndex, isStale,
-      options: { isOffline, cachedLists: cachedPosProductLists(qc) }, pendingSearch,
+      options: { preferPickIndex, isOffline, cachedLists: cachedPosProductLists(qc) }, pendingSearch,
       onUnavailable: () => {
         if (!searchRef.current) {
           setSearchValue(submittedRaw);
@@ -146,7 +145,7 @@ export function PosCatalogPanel({
       return;
     }
 
-    if (!search && !event.ctrlKey && !event.metaKey && !event.altKey && (event.key === '+' || event.key === '=' || event.key === '-')) {
+    if (!search && !pendingSearch?.hasActive() && !event.ctrlKey && !event.metaKey && !event.altKey && (event.key === '+' || event.key === '=' || event.key === '-')) {
       event.preventDefault();
       onAdjustLastQty?.(event.key === '-' ? -1 : 1);
 

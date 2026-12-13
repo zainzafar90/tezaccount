@@ -18,7 +18,11 @@ export interface ResolvePosSearchOptions {
 type ExactMatchLookup = { status: 'none' } | { status: 'unique'; product: SearchProductHit } | { status: 'ambiguous' };
 
 export function cachedPosProductLists(qc: QueryClient): SearchProductHit[][] {
-  return qc.getQueriesData<MastersSearchResponse<SearchProductHit>>({ queryKey: ['masters-search', 'products'] }).map(([, page]) => page?.items ?? []);
+  return qc
+    .getQueryCache()
+    .findAll({ queryKey: ['masters-search', 'products'] })
+    .sort((a, b) => b.state.dataUpdatedAt - a.state.dataUpdatedAt)
+    .map((query) => (query.state.data as MastersSearchResponse<SearchProductHit> | undefined)?.items ?? []);
 }
 
 export function isPosSellableProduct(p: SearchProductHit): boolean {
@@ -73,7 +77,13 @@ function collectEligibleCached(lists: SearchProductHit[][] | undefined, category
   const out: SearchProductHit[] = [];
 
   for (const prod of lists.flat()) {
-    if (seen.has(prod.id) || !isPosSellableProduct(prod)) {
+    if (seen.has(prod.id)) {
+      continue;
+    }
+
+    seen.add(prod.id);
+
+    if (!isPosSellableProduct(prod)) {
       continue;
     }
 
@@ -81,7 +91,6 @@ function collectEligibleCached(lists: SearchProductHit[][] | undefined, category
       continue;
     }
 
-    seen.add(prod.id);
     out.push(prod);
   }
 
@@ -111,7 +120,7 @@ export async function resolvePosSearchHit(
   if (preferPickIndex && !isStale && items.length > 0) {
     const picked = items[Math.min(pickIndex, items.length - 1)];
 
-    if (picked) {
+    if (picked && (!isOffline || isPosSellableProduct(picked))) {
       return { product: picked, matchedTerm: false };
     }
   }
@@ -120,15 +129,7 @@ export async function resolvePosSearchHit(
     const pool = [...collectEligibleCached(cachedLists, categoryIds), ...(!isStale ? items.filter(isPosSellableProduct) : [])];
     const exactRes = exactMatchToResult(resolveExactProductMatch(pool, term));
 
-    if (exactRes) {
-      return exactRes;
-    }
-
-    const picked = !isStale && items.length > 0 ? items[Math.min(pickIndex, items.length - 1)] : undefined;
-
-    return picked && isPosSellableProduct(picked)
-      ? { product: picked, matchedTerm: false }
-      : { product: null, matchedTerm: false, failed: true };
+    return exactRes ?? { product: null, matchedTerm: false, failed: true };
   }
 
   if (!isStale) {
