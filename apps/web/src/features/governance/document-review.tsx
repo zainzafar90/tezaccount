@@ -44,11 +44,16 @@ export function ReviewOption({ checked, onChange }: { checked: boolean; onChange
   );
 }
 
+export function canReviewDocument(status: string, type: ReviewTarget['type']): boolean {
+  return ['pending_approval', 'awaiting_acceptance', 'review_rejected', 'accepted', 'customer_declined'].includes(status)
+    || (status === 'rejected' && type !== 'SQ');
+}
+
 export function DocumentReviewButton({ id, type, status }: Props) {
   const { t } = useTranslation('common');
   const [open, setOpen] = useState(false);
 
-  if (!['pending_approval', 'awaiting_acceptance', 'review_rejected', 'accepted', 'customer_declined'].includes(status) && !(status === 'rejected' && type !== 'SQ')) {
+  if (!canReviewDocument(status, type)) {
     return null;
   }
 
@@ -60,7 +65,7 @@ export function DocumentReviewButton({ id, type, status }: Props) {
   );
 }
 
-function ReviewDialog({ target, onClose }: { target: ReviewTarget; onClose: () => void }) {
+export function ReviewDialog({ target, onClose }: { target: ReviewTarget; onClose: () => void }) {
   const { t } = useTranslation('common');
   const client = useQueryClient();
   const key = useRef(crypto.randomUUID());

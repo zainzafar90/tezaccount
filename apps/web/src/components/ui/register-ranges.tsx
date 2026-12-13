@@ -87,7 +87,7 @@ function RangeControls({ values, amount, balance, documents, onApply }: RangeCon
       >
         <SlidersHorizontal className="size-3.5 text-[var(--ui-fg-subtle)]" />
         <span>{t(documents ? 'ranges.advanced' : 'ranges.title')}</span>
-        {active > 0 && <span className="rounded bg-emerald-600 px-1.5 py-0.5 text-[11px]/3 text-white">{active}</span>}
+        {active > 0 && <span className="rounded bg-emerald-700 px-1.5 py-0.5 text-[11px]/3 text-white">{active}</span>}
       </PopoverButton>
       <PopoverPanel
         anchor={{ to: 'bottom end', gap: 6, padding: 12 }}

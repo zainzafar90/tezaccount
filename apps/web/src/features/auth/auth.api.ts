@@ -24,6 +24,7 @@ export interface SessionResponse {
   actorRole: string | null;
   isOrgAdmin?: boolean;
   canOverrideWarranty: boolean;
+  canOverridePrice?: boolean;
   canViewCost?: boolean;
   permissions?: Record<string, string[]>;
 }
@@ -70,6 +71,18 @@ export function hasSessionPermission(
 
 export function canViewPurchaseAmounts(session: SessionResponse | null | undefined) {
   return Boolean(session?.canViewCost) && hasSessionPermission(session, 'cost_visibility', 'view');
+}
+
+export function canEditSalePrice(session: SessionResponse | null | undefined) {
+  if (!session || !session.authenticated || session.organization?.reviewAsOf) {
+    return false;
+  }
+
+  if (typeof session.canOverridePrice === 'boolean') {
+    return session.canOverridePrice;
+  }
+
+  return hasSessionPermission(session, 'price_override', 'approve');
 }
 
 export function hasAnySessionPermission(

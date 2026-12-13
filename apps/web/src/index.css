@@ -18,10 +18,10 @@
     --ui-border-base: #e4e4e7;
     --ui-border-strong: #d4d4d8;
     --ui-fg-base: #18181b;
-    --ui-fg-subtle: #52525b;
-    --ui-fg-muted: #71717a;
-    --ui-accent: #059669;
-    --ui-accent-hover: #047857;
+    --ui-fg-subtle: #3f3f46;
+    --ui-fg-muted: #52525b;
+    --ui-accent: #047857;
+    --ui-accent-hover: #065f46;
 
     --ui-elevation-card-rest: 0px 0px 0px 1px rgba(0, 0, 0, 0.08), 0px 1px 2px -1px rgba(0, 0, 0, 0.08), 0px 2px 4px 0px rgba(0, 0, 0, 0.04);
     --ui-elevation-flyout: 0px 0px 0px 1px rgba(0, 0, 0, 0.08), 0px 4px 8px 0px rgba(0, 0, 0, 0.08), 0px 8px 16px 0px rgba(0, 0, 0, 0.08);

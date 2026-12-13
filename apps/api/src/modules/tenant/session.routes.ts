@@ -56,6 +56,7 @@ export function createSessionRoutes(options: SessionRoutesOptions) {
             actorRole: null,
             isOrgAdmin: false,
             canOverrideWarranty: false,
+            canOverridePrice: false,
             canViewCost: false,
             permissions: {},
           });
@@ -87,6 +88,7 @@ export function createSessionRoutes(options: SessionRoutesOptions) {
           actorRole: resolvedMember.actorRole,
           isOrgAdmin: resolvedMember.membership.isOrgAdmin,
           canOverrideWarranty: resolvedMember.canOverrideWarranty,
+          canOverridePrice: resolvedMember.canOverridePrice,
           canViewCost: resolvedMember.canViewCost,
           permissions: resolvedMember.permissions,
         });
@@ -111,6 +113,10 @@ export function createSessionRoutes(options: SessionRoutesOptions) {
           (options.devFallbackSession.isOrgAdmin === true ||
             options.devFallbackSession.actorRole === 'owner' ||
             Boolean(options.devFallbackSession.permissions?.cost_visibility?.includes('view')));
+        const devCanOverridePrice =
+          options.devFallbackSession.isOrgAdmin === true ||
+          options.devFallbackSession.actorRole === 'owner' ||
+          Boolean(options.devFallbackSession.permissions?.price_override?.includes('approve'));
 
         return c.json({
           authenticated: true,
@@ -136,6 +142,7 @@ export function createSessionRoutes(options: SessionRoutesOptions) {
           actorRole: options.devFallbackSession.actorRole,
           isOrgAdmin: Boolean(options.devFallbackSession.isOrgAdmin ?? options.devFallbackSession.actorRole === 'owner'),
           canOverrideWarranty: options.devFallbackSession.canOverrideWarranty,
+          canOverridePrice: devCanOverridePrice,
           canViewCost: devCanViewCost,
           permissions: options.devFallbackSession.permissions ?? {},
         });

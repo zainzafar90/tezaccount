@@ -18,12 +18,17 @@ export function applyCustomerPriceRates(
 
     if (line.customUnitPrice && CUSTOM_PRICE_RE.test(line.customUnitPrice)) {
       const overrideMinor = toMinor(line.customUnitPrice).toString();
+      const merged = price ? { ...line, ...price } : line;
 
-      if (overrideMinor !== line.unitPriceMinor || nextDiscountBps !== line.defaultDiscountBps) {
+      if (
+        overrideMinor !== line.unitPriceMinor
+        || nextDiscountBps !== line.defaultDiscountBps
+        || merged.name !== line.name
+      ) {
         changed = true;
 
         return {
-          ...line,
+          ...merged,
           defaultDiscountBps: nextDiscountBps,
           unitPriceMinor: overrideMinor,
           unitPrice: minorToNumber(minorStringToBigInt(overrideMinor)),

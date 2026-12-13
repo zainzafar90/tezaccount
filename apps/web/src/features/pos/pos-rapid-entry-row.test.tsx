@@ -22,7 +22,7 @@ describe('PosRapidEntryRow rate normalization and exact minor math', () => {
           <tbody>
             <PosRapidEntryRow
               index={0}
-              isLastRow
+              returnToSearchOnTab
               currencyPrefix="PKR"
               canOverridePrice
               locked={false}

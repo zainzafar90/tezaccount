@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowRight, PackageCheck } from 'lucide-react';
+import { ArrowRight, ClipboardCheck, PackageCheck } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ActionMenu, type ActionMenuItem } from '../../components/ui/action-menu';
 import { DateText } from '../../components/ui/date-text';
@@ -8,7 +8,7 @@ import { StatusBadge } from '../../components/ui/status-badge';
 import { TableContainer } from '../../components/ui/table-container';
 import { hasSessionPermission } from '../auth/auth.api';
 import { useSessionQuery } from '../auth/auth.queries';
-import { DocumentReviewButton } from '../governance/document-review';
+import { canReviewDocument, ReviewDialog } from '../governance/document-review';
 import { DocumentPrintButton } from '../settings/document-print-button';
 import { GoodsReceiptDrawer } from './goods-receipt-drawer';
 import { canBillOrderDirectly, formatPurchaseAmount } from './supplier-bill-rows';
@@ -35,6 +35,7 @@ export function PurchaseOrdersTable({
 }: PurchaseOrdersTableProps) {
   const { t } = useTranslation(['purchases', 'common']);
   const [selectedId, setSelectedId] = useState('');
+  const [reviewId, setReviewId] = useState<string | null>(null);
   const { data: session } = useSessionQuery();
   const selected = orders.find(order => order.id === selectedId);
   const canView = hasSessionPermission(session, 'grn', 'view');
@@ -53,7 +54,7 @@ export function PurchaseOrdersTable({
             <col style={{ width: '20%' }} />
             <col style={{ width: '16%' }} />
             <col style={{ width: '14%' }} />
-            <col style={{ width: 104 }} />
+            <col style={{ width: 84 }} />
           </colgroup>
           <thead>
             <tr>
@@ -116,6 +117,14 @@ export function PurchaseOrdersTable({
                   });
                 }
 
+                if (!hideCost && canReviewDocument(po.status, 'PO')) {
+                  menuItems.push({
+                    label: t('common:review.title'),
+                    icon: <ClipboardCheck />,
+                    onClick: () => setReviewId(po.id),
+                  });
+                }
+
                 return (
                   <tr key={po.id}>
                     <td className="px-3.5 py-2">
@@ -135,7 +144,6 @@ export function PurchaseOrdersTable({
                     <td className="whitespace-nowrap px-3.5 py-2"><StatusBadge status={po.status} /></td>
                     <td className="whitespace-nowrap px-3.5 py-2 text-end">
                       <div className="inline-flex items-center justify-end gap-0.5">
-                        {!hideCost && <DocumentReviewButton id={po.id} status={po.status} type="PO" />}
                         {canPrint && <DocumentPrintButton iconOnly template="purchaseOrderTemplate" id={po.id} number={po.poNumber} />}
                         <ActionMenu variant="icon" ariaLabel={t('common:fields.actions')} items={menuItems} />
                       </div>
@@ -151,6 +159,7 @@ export function PurchaseOrdersTable({
         <GoodsReceiptDrawer order={selected} canReceive={canReceive} canVoid={canVoid}
           canPrint={hasSessionPermission(session, 'grn', 'print')} canBill={Boolean(onConvertToBill)} onClose={() => setSelectedId('')} />
       )}
+      {reviewId && <ReviewDialog target={{ type: 'PO', id: reviewId }} onClose={() => setReviewId(null)} />}
     </>
   );
 }

@@ -10,14 +10,14 @@ import {
   SETTINGS_GROUPS,
 } from '../features/settings/settings-nav';
 import { DesktopSidebarFooter } from './desktop-sidebar-footer';
-import type { AppSection, NavigateFn, NavParams } from './nav-items';
+import type { NavigateFn } from './nav-items';
 import { ActiveOrganization } from './review-mode';
 import { prefetchSection } from './section-loaders';
 import { railFade } from './sidebar-rail-fade';
 
 export interface DesktopSettingsSidebarProps {
   activeSettingsTab?: string;
-  backTarget?: { section: AppSection; params?: NavParams };
+  onExitSettings?: () => void;
   userEmail?: string;
   canSignOut: boolean;
   isRail: boolean;
@@ -28,7 +28,7 @@ export interface DesktopSettingsSidebarProps {
 
 export function DesktopSettingsSidebar({
   activeSettingsTab,
-  backTarget,
+  onExitSettings,
   userEmail,
   canSignOut,
   isRail,
@@ -40,8 +40,6 @@ export function DesktopSettingsSidebar({
   const isDemo = Boolean(useContext(ActiveOrganization)?.isolatedDemo);
   const groups = isDemo ? DEMO_SETTINGS_GROUPS : SETTINGS_GROUPS;
   const currentTab = resolveSettingsTab(groups, activeSettingsTab);
-  const returnSection: AppSection = backTarget && backTarget.section !== 'settings' ? backTarget.section : 'dashboard';
-  const returnParams = backTarget && backTarget.section !== 'settings' ? backTarget.params : undefined;
 
   return (
     <Sidebar>
@@ -50,7 +48,7 @@ export function DesktopSettingsSidebar({
           type="button"
           data-settings-back="true"
           title={isRail ? t('hub.title') : undefined}
-          onClick={() => onNavigate(returnSection, returnParams)}
+          onClick={() => (onExitSettings ? onExitSettings() : onNavigate('dashboard'))}
           className="flex h-8 w-full cursor-pointer items-center gap-2.5 rounded-md px-2 text-start text-[13px]/5 font-medium text-[var(--ui-fg-base)] transition-colors hover:bg-[var(--ui-bg-subtle-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
         >
           <ArrowLeft className="size-4 shrink-0 text-[var(--ui-fg-subtle)] rtl:rotate-180" />

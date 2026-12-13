@@ -639,6 +639,7 @@
       "allStatuses": "Tamam",
       "open": "Open",
       "settled": "Settle Shuda",
+      "rejected": "Mustarad",
       "empty": "Abhi tak koi warranty claim darj nahi hua. Upar Return / Claim se kharab piece ka claim darj karein.",
       "columns": {
         "claimDate": "Claim # / Tareekh",

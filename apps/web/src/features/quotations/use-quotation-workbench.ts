@@ -5,7 +5,7 @@ import { apiErrorMessage } from '../../app/api-error-message';
 import { todayPktIsoDate } from '../../app/format-date';
 import type { NavigateFn } from '../../app/nav-items';
 import { fetchMastersSearch, type SearchPartyHit, type SearchProductHit } from '../masters/masters-search.api';
-import { computeSalesDraftTotals, createEmptySalesLine, type SalesDraftLine } from '../sales/sales-lines/sales-line-draft.reducer';
+import { computeSalesDraftTotals, createEmptySalesLine, parseExactDecimalInput, type SalesDraftLine } from '../sales/sales-lines/sales-line-draft.reducer';
 import { useCustomerStatement, useSalesRegister } from '../sales/sales-register.queries';
 import {
   useApproveQuotationMutation,
@@ -88,28 +88,29 @@ export function useQuotationWorkbench(onNavigate: NavigateFn, quoteId?: string, 
 
   async function saveDocument() {
     const valid = lines.filter((l) => l.productId && Number(l.qty) > 0);
+    const hasBadRate = valid.some((l) => l.unitPrice.trim() && !parseExactDecimalInput(l.unitPrice));
 
-    if (!customerId || valid.length === 0) {
+    if (!customerId || valid.length === 0 || hasBadRate) {
       toast.error(t('newInvoice.selectCustomerAndLine'));
 
       return null;
     }
 
+    const parseRate = (raw: string) => {
+      const normalized = parseExactDecimalInput(raw);
+
+      return normalized ? Number(normalized) : undefined;
+    };
+
     if (activeQuoteId && d) {
       const res = await updateMut.mutateAsync({
         quoteId: activeQuoteId,
         payload: {
-          expectedVersion: d.quotation.version,
-          customerId,
-          salespersonId: salespersonId || null,
-          docDate,
-          dueDate: dueDate || null,
-          reference: reference.trim() || null,
-          notes: notes.trim() || null,
+          expectedVersion: d.quotation.version, customerId, salespersonId: salespersonId || null,
+          docDate, dueDate: dueDate || null, reference: reference.trim() || null, notes: notes.trim() || null,
           lines: valid.map((l) => ({
             productId: l.productId, businessUnitId: l.businessUnitId || undefined, qty: Number(l.qty),
-            unitPriceMajor: l.unitPrice.trim() ? Number(l.unitPrice) : undefined,
-            discountPct: Number(l.discountPct || 0), taxRatePct: Number(l.taxRatePct || 0),
+            unitPriceMajor: parseRate(l.unitPrice), discountPct: Number(l.discountPct || 0), taxRatePct: Number(l.taxRatePct || 0),
           })),
         },
       });
@@ -118,17 +119,11 @@ export function useQuotationWorkbench(onNavigate: NavigateFn, quoteId?: string, 
     }
 
     const res = await createMut.mutateAsync({
-      docType, requestApproval, idempotencyKey: idemRef.current,
-      customerId,
-      salespersonId: salespersonId || undefined,
-      docDate,
-      dueDate: dueDate || undefined,
-      reference: reference.trim() || undefined,
-      notes: notes.trim() || undefined,
+      docType, requestApproval, idempotencyKey: idemRef.current, customerId, salespersonId: salespersonId || undefined,
+      docDate, dueDate: dueDate || undefined, reference: reference.trim() || undefined, notes: notes.trim() || undefined,
       lines: valid.map((l) => ({
         productId: l.productId, businessUnitId: l.businessUnitId || undefined, qty: Number(l.qty),
-        unitPriceMajor: l.unitPrice.trim() ? Number(l.unitPrice) : undefined,
-        itemDiscountPct: Number(l.discountPct || 0), taxPct: Number(l.taxRatePct || 0),
+        unitPriceMajor: parseRate(l.unitPrice), itemDiscountPct: Number(l.discountPct || 0), taxPct: Number(l.taxRatePct || 0),
       })),
     });
 

@@ -42,6 +42,16 @@ function requestPost(form: HTMLFormElement): void {
   }
 }
 
+export function handlePostingKeyDownCapture(event: KeyboardEvent<HTMLFormElement>): void {
+  if (event.key !== 'Enter' || event.nativeEvent.isComposing || !(event.ctrlKey || event.metaKey)) {
+    return;
+  }
+
+  event.preventDefault();
+  event.stopPropagation();
+  requestPost(event.currentTarget);
+}
+
 export function handlePostingKeyDown(event: KeyboardEvent<HTMLFormElement>): void {
   if (event.key !== 'Enter' || event.nativeEvent.isComposing) {
     return;
@@ -92,6 +102,7 @@ export function usePostingForm(onPost: () => unknown) {
   return {
     formProps: {
       onSubmit: (event: FormEvent<HTMLFormElement>) => handlePostingSubmit(event, postOnce),
+      onKeyDownCapture: handlePostingKeyDownCapture,
       onKeyDown: handlePostingKeyDown,
     },
     postButtonProps: { type: 'submit', name: 'post' } as const,

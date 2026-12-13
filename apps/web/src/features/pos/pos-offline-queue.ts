@@ -8,6 +8,7 @@ export interface QueuedPosOrder {
   branchId?: string | null;
   failedMessage?: string;
   reviewPrices?: boolean;
+  stripOverridesOnReview?: boolean;
 }
 
 export type PosQueueStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem' | 'key' | 'length'>;
@@ -16,7 +17,7 @@ export interface PosOfflineQueue {
   enqueue(order: QueuedPosOrder): void;
   list(): QueuedPosOrder[];
   remove(clientOfflineId: string): void;
-  markFailed(clientOfflineId: string, message: string, reviewPrices?: boolean): void;
+  markFailed(clientOfflineId: string, message: string, reviewPrices?: boolean, stripOverridesOnReview?: boolean): void;
 }
 
 export function posQueuePrefix(orgId: string, userId: string): string {
@@ -82,11 +83,11 @@ export function createPosOfflineQueue(
     list,
     enqueue: (order) => storage.setItem(keyOf(order.clientOfflineId), JSON.stringify(order)),
     remove: (id) => storage.removeItem(keyOf(id)),
-    markFailed: (id, message, reviewPrices) => {
+    markFailed: (id, message, reviewPrices, stripOverridesOnReview) => {
       const current = parseQueuedOrder(storage.getItem(keyOf(id)));
 
       if (current) {
-        storage.setItem(keyOf(id), JSON.stringify({ ...current, failedMessage: message, reviewPrices }));
+        storage.setItem(keyOf(id), JSON.stringify({ ...current, failedMessage: message, reviewPrices, stripOverridesOnReview }));
       }
     },
   };

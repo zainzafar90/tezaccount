@@ -85,7 +85,7 @@ export function SalesInvoicesTable({
                         <Badge color={inv.docType === 'SC' ? 'amber' : 'zinc'}>
                           {inv.docType === 'SC' ? t('print.creditNote') : t('print.invoice')}
                         </Badge>
-                        <span className="font-mono-num truncate font-medium text-[var(--ui-fg-base)]">{inv.invoiceNumber}</span>
+                        <span className="font-mono-num truncate font-medium text-[var(--ui-fg-base)]" title={inv.invoiceNumber}>{inv.invoiceNumber}</span>
                       </div>
                       <p className="truncate text-xs text-[var(--ui-fg-muted)]" title={docNote ? `${inv.invoiceDate} · ${docNote}` : undefined}>
                         <DateText value={inv.invoiceDate} /> · {t('invoices.due')} <DateText value={inv.dueDate} />

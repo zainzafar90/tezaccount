@@ -23,18 +23,15 @@ import { SectionRouter } from './section-router';
 import { useShellSummary } from './shell-summary.queries';
 import { useTheme } from './theme-provider';
 import { TopBar } from './top-bar';
-import { useAppNavigation } from './url-state';
+import { useAppNavigation, useLastNonSettingsUrl } from './url-state';
 
 const KHATA_DEPENDENT_SECTIONS = new Set<AppSection>(['khata', 'pos', 'warranty', 'accounting', 'accounting-coa']);
 
 export function AppShell() {
-  const { activeSection, displaySection, navParams, navSeq, isNavigating, navigate, clearAction } = useAppNavigation();
+  const { activeSection, displaySection, navParams, navSeq, isNavigating, navigate, navigateUrl, clearAction } = useAppNavigation();
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [isPaletteOpen, setIsPaletteOpen] = useState(false);
-  const [lastNonSettingsTarget, setLastNonSettingsTarget] = useState<{ section: AppSection; params?: NavParams }>(() => ({
-    section: activeSection === 'settings' ? 'dashboard' : activeSection,
-    params: activeSection === 'settings' ? undefined : navParams,
-  }));
+  const { getLastUrl, captureCurrent } = useLastNonSettingsUrl(activeSection, navParams, navSeq);
 
   const { t } = useTranslation('nav');
   const { shortLabel, cycleLocale } = useLocale();
@@ -48,12 +45,6 @@ export function AppShell() {
   const khataQuery = useKhataOverview(hasWorkspace && needsKhataData, { limit: 1, slim: true });
   const shellSummary = useShellSummary(hasWorkspace);
   const smartQuery = useSmartSettings(hasWorkspace, orgId);
-
-  useEffect(() => {
-    if (activeSection !== 'settings') {
-      setLastNonSettingsTarget({ section: activeSection, params: navParams });
-    }
-  }, [activeSection, navParams]);
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -108,7 +99,16 @@ export function AppShell() {
   }
 
   function handleNavigate(next: AppSection, params?: NavParams) {
+    if (next === 'settings') {
+      captureCurrent();
+    }
+
     navigate(next, params);
+    setIsMobileSidebarOpen(false);
+  }
+
+  function handleExitSettings() {
+    navigateUrl(getLastUrl());
     setIsMobileSidebarOpen(false);
   }
 
@@ -163,7 +163,7 @@ export function AppShell() {
           <DesktopSidebar
             orgName={orgName} fiscalMode={fiscalMode} isRail={isRail} onToggleRail={onToggleRail}
             userEmail={sessionQuery.data?.user.email} canSignOut={Boolean(sessionQuery.data && !sessionQuery.data.devMode)}
-            activeSection={displaySection} activeSettingsTab={navParams.settingsTab} backTarget={lastNonSettingsTarget}
+            activeSection={displaySection} activeSettingsTab={navParams.settingsTab} onExitSettings={handleExitSettings}
             atRiskLots={atRiskLots} modules={modules} onSelectSection={(sec) => handleNavigate(sec)}
             onNavigate={handleNavigate} onOpenCommandPalette={openCommandPalette}
             onOrgSwitched={() => handleNavigate('dashboard')} onSignOut={() => void signOutMutation.mutateAsync()}

@@ -2,7 +2,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { requestJson } from '../../app/http-client';
 import { queryKeys } from '../../app/query-keys';
 
-export type ClaimStatusFilter = 'all' | 'open' | 'settled';
+export type ClaimStatusFilter = 'all' | 'open' | 'settled' | 'rejected';
 
 export interface ClaimRegisterRow {
   id: string;
@@ -19,7 +19,8 @@ export interface ClaimRegisterRow {
   qty: number;
   serialNumber: string | null;
   resolution: string;
-  approvedAmount: number;
+  approvedAmountMinor: string;
+  approvedAmountMajor: string;
   eligibilityStatus: string;
   claimStatus: string;
   supplierId: string | null;
@@ -34,7 +35,9 @@ export interface ClaimsListResponse {
   totalClaims: number;
   allClaimsCount: number;
   openClaimsCount: number;
-  filteredApprovedTotal: number;
+  filteredApprovedTotalMinor: string;
+  filteredApprovedTotalMajor: string;
+  baseDigits?: number;
 }
 
 export interface ClaimsListParams {

@@ -49,14 +49,28 @@ export function hasOpenOverlay(): boolean {
     return false;
   }
 
-  const nodes = document.querySelectorAll('[role="listbox"], [role="menu"], [role="dialog"]:not([data-pos-shortcuts-popover="true"])');
+  const nodes = document.querySelectorAll(
+    '[role="listbox"], [role="menu"], [role="dialog"]:not([data-pos-shortcuts-popover="true"]), [aria-modal="true"]:not([data-pos-shortcuts-popover="true"])'
+  );
 
   for (const node of nodes) {
-    if (node.hasAttribute('data-closed') || node.hasAttribute('data-leave')) {
+    if (node.hasAttribute('data-closed') || node.hasAttribute('data-leave') || node.getAttribute('aria-hidden') === 'true' || node.hasAttribute('hidden')) {
       continue;
     }
 
-    if (node.getAttribute('role') === 'listbox' && !node.hasAttribute('data-open')) {
+    const role = node.getAttribute('role');
+
+    if (role === 'listbox' && !node.hasAttribute('data-open')) {
+      continue;
+    }
+
+    if (role === 'dialog' || node.getAttribute('aria-modal') === 'true') {
+      const style = typeof window !== 'undefined' ? window.getComputedStyle(node) : null;
+
+      if (!style || (style.display !== 'none' && style.visibility !== 'hidden')) {
+        return true;
+      }
+
       continue;
     }
 

@@ -639,6 +639,7 @@
       "allStatuses": "All",
       "open": "Open",
       "settled": "Settled",
+      "rejected": "Rejected",
       "empty": "No warranty claims logged yet. Use Return / Claim above to log a defective warranty claim.",
       "columns": {
         "claimDate": "Claim # / Date",

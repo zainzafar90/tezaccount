@@ -9,7 +9,7 @@ import { DesktopSettingsSidebar } from './desktop-settings-sidebar';
 import { DesktopSidebarGroup } from './desktop-sidebar-group';
 import { DesktopSidebarFooter } from './desktop-sidebar-footer';
 import { railFade } from './sidebar-rail-fade';
-import { ERP_NAV_MENUS, findMenuKeyForSection, resolveNavHighlightSection, type AppSection, type NavigateFn, type NavKey, type NavParams } from './nav-items';
+import { ERP_NAV_MENUS, findMenuKeyForSection, resolveNavHighlightSection, type AppSection, type NavigateFn, type NavKey } from './nav-items';
 import { prefetchSection } from './section-loaders';
 
 export type { AppSection } from './nav-items';
@@ -21,7 +21,7 @@ export interface DesktopSidebarProps {
   canSignOut?: boolean;
   activeSection: AppSection;
   activeSettingsTab?: string;
-  backTarget?: { section: AppSection; params?: NavParams };
+  onExitSettings?: () => void;
   atRiskLots: number;
   modules: SmartModulesDto;
   onSelectSection: (section: AppSection) => void;
@@ -49,7 +49,7 @@ export function DesktopSidebar({
   canSignOut = false,
   activeSection,
   activeSettingsTab,
-  backTarget,
+  onExitSettings,
   atRiskLots,
   modules,
   onSelectSection,
@@ -75,7 +75,7 @@ export function DesktopSidebar({
     return (
       <DesktopSettingsSidebar
         activeSettingsTab={activeSettingsTab}
-        backTarget={backTarget}
+        onExitSettings={onExitSettings}
         userEmail={userEmail}
         canSignOut={canSignOut}
         isRail={isRail}

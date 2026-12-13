@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, useSyncExternalStore, useTransition } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, useTransition } from 'react';
 import type { AppSection } from './nav-items';
 import { buildNavUrl, parseNavUrl, type NavParams } from './nav-params';
 
@@ -97,11 +97,29 @@ export function useAppNavigation() {
 
     if (typeof window !== 'undefined') {
       window.history.pushState(null, '', buildNavUrl(section, cleanParams));
+      window.dispatchEvent(new Event('tezaccount:params'));
     }
 
     setPendingSection(section);
     startTransition(() => {
       setNavState((prev) => ({ section, params: cleanParams, seq: prev.seq + 1 }));
+      setPendingSection(null);
+    });
+  }, []);
+
+  const navigateUrl = useCallback((rawUrl: string) => {
+    const url = new URL(rawUrl, typeof window !== 'undefined' ? window.location.origin : 'http://localhost');
+    const parsed = parseNavUrl(url.pathname, url.search);
+    const full = `${url.pathname}${url.search}`;
+
+    if (typeof window !== 'undefined') {
+      window.history.pushState(null, '', full);
+      window.dispatchEvent(new Event('tezaccount:params'));
+    }
+
+    setPendingSection(parsed.section);
+    startTransition(() => {
+      setNavState((prev) => ({ section: parsed.section, params: parsed.params, seq: prev.seq + 1 }));
       setPendingSection(null);
     });
   }, []);
@@ -139,6 +157,42 @@ export function useAppNavigation() {
     navSeq: navState.seq,
     isNavigating,
     navigate,
+    navigateUrl,
     clearAction,
   };
+}
+
+export function useLastNonSettingsUrl(activeSection: AppSection, navParams: NavParams, navSeq: number) {
+  const urlRef = useRef(
+    typeof window !== 'undefined' && activeSection !== 'settings' ? `${window.location.pathname}${window.location.search}` : '/'
+  );
+
+  useEffect(() => {
+    if (activeSection === 'settings' || typeof window === 'undefined') {
+      return;
+    }
+
+    const syncUrl = () => {
+      if (!window.location.pathname.startsWith('/settings')) {
+        urlRef.current = `${window.location.pathname}${window.location.search}`;
+      }
+    };
+
+    syncUrl();
+    window.addEventListener('tezaccount:params', syncUrl);
+    window.addEventListener('popstate', syncUrl);
+
+    return () => {
+      window.removeEventListener('tezaccount:params', syncUrl);
+      window.removeEventListener('popstate', syncUrl);
+    };
+  }, [activeSection, navParams, navSeq]);
+
+  const captureCurrent = useCallback(() => {
+    if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/settings')) {
+      urlRef.current = `${window.location.pathname}${window.location.search}`;
+    }
+  }, []);
+
+  return { getLastUrl: () => urlRef.current || '/', captureCurrent };
 }

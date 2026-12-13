@@ -56,7 +56,16 @@ export function QuotationWorkbenchPage({ onNavigate, quoteId, initialDocType = '
   const newTitle = wb.docType === 'SO' ? t('pipeline.newOrder') : t('pipeline.newQuotation');
 
   return (
-    <div className="space-y-5">
+    <div
+      className="space-y-5"
+      onKeyDownCapture={(event) => {
+        if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !event.nativeEvent.isComposing && wb.isEditable && !wb.isBusy) {
+          event.preventDefault();
+          event.stopPropagation();
+          void wb.handleSaveAndClose();
+        }
+      }}
+    >
       <SectionHeader
         title={d ? d.quotation.docNumber : newTitle}
         subtitle={t('quotations.workbenchSubtitle')}

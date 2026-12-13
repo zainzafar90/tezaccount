@@ -1,8 +1,20 @@
 import { computeDocumentLinePricing } from '@tezaccount/accounting-core';
-import { minorToNumber, pctToBps, toMinor } from '@tezaccount/shared';
+import { minorStringToBigInt, minorToNumber, pctToBps, toMinor } from '@tezaccount/shared';
 import type { SearchProductHit } from '../../masters/masters-search.api';
 
-const DECIMAL_RATE_RE = /^\d+(\.\d{1,4})?$/;
+const EXACT_DECIMAL_RE = /^(?:\d+(?:\.\d{0,4})?|\.\d{1,4})$/;
+
+export function parseExactDecimalInput(raw: string): string | null {
+  const trimmed = raw.trim();
+
+  if (!trimmed || !EXACT_DECIMAL_RE.test(trimmed)) {
+    return null;
+  }
+
+  const withLeadingZero = trimmed.startsWith('.') ? `0${trimmed}` : trimmed;
+
+  return withLeadingZero.endsWith('.') ? withLeadingZero.slice(0, -1) : withLeadingZero;
+}
 
 export interface SalesDraftLine {
   key: string;
@@ -30,7 +42,7 @@ export function createEmptySalesLine(seed?: string): SalesDraftLine {
 
 export function computeSalesDraftTotals(
   lines: readonly SalesDraftLine[],
-  selectedProducts: ReadonlyMap<string, Pick<SearchProductHit, 'salePrice'>>,
+  selectedProducts: ReadonlyMap<string, Pick<SearchProductHit, 'salePrice'> & { salePriceMinor?: string }>,
   defaultCustomerDiscountPct = 0
 ): { lineTotals: number[]; totalQty: number; estimatedTotal: number } {
   let totalQty = 0;
@@ -44,8 +56,19 @@ export function computeSalesDraftTotals(
     }
 
     const rawPrice = line.unitPrice.trim();
-    const fallbackRate = selectedProducts.get(line.productId)?.salePrice ?? 0;
-    const unitPriceMinor = rawPrice && DECIMAL_RATE_RE.test(rawPrice) ? toMinor(rawPrice) : toMinor(fallbackRate);
+    const product = selectedProducts.get(line.productId);
+    let unitPriceMinor: bigint;
+
+    if (!rawPrice) {
+      unitPriceMinor = product?.salePriceMinor
+        ? minorStringToBigInt(product.salePriceMinor)
+        : toMinor(product?.salePrice ?? 0);
+    } else {
+      const normalized = parseExactDecimalInput(rawPrice);
+
+      unitPriceMinor = normalized ? toMinor(normalized) : 0n;
+    }
+
     const enteredDisc = line.discountPct.trim() ? Math.min(100, Math.max(0, Number(line.discountPct) || 0)) : 0;
     const taxPct = Math.min(100, Math.max(0, Number(line.taxRatePct) || 0));
     const priced = computeDocumentLinePricing({

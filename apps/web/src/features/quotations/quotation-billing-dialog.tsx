@@ -17,7 +17,7 @@ interface Target {
   docNumber: string;
 }
 
-function BillingDialog({ quote, close }: { quote?: Target; close: () => void }) {
+export function BillingDialog({ quote, close }: { quote?: Target; close: () => void }) {
   const { t } = useTranslation('sales');
   const { query, mutation } = useQuotationBilling(quote?.id);
   const submitting = useRef(false);

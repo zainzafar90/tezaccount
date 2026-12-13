@@ -8,7 +8,7 @@ import { settleQuarantineLot } from './quarantine-lot-rma.service.js';
 import { settleSupplierRma } from './supplier-rma.service.js';
 import { logWarrantyClaim } from './warranty-claim.service.js';
 
-const CLAIM_STATUS_FILTERS = new Set(['all', 'open', 'settled']);
+const CLAIM_STATUS_FILTERS = new Set(['all', 'open', 'settled', 'rejected']);
 
 export function createClaimsRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
@@ -35,7 +35,7 @@ export function createClaimsRoutes(db: TezAccountDb) {
         customerId: c.req.query('customerId'),
       });
       const rawStatus = c.req.query('status') ?? 'all';
-      const status = CLAIM_STATUS_FILTERS.has(rawStatus) ? (rawStatus as 'all' | 'open' | 'settled') : 'all';
+      const status = CLAIM_STATUS_FILTERS.has(rawStatus) ? (rawStatus as 'all' | 'open' | 'settled' | 'rejected') : 'all';
 
       return c.json(await listWarrantyClaims(db, c.get('organizationId'), {
         limit: page.limit,

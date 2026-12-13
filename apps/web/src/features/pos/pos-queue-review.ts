@@ -11,13 +11,14 @@ export async function repriceQueuedOrder(order: QueuedPosOrder) {
     payload.lines.map((line) => line.productId),
     payload.priceListId
   );
+  const stripOverrides = Boolean(order.stripOverridesOnReview);
   const cart = applyCustomerPriceRates(
     payload.lines.map((line) => ({
       productId: line.productId,
       qty: line.qty,
       name: line.productId,
       unitPrice: 0,
-      ...(line.unitPriceMajor ? { customUnitPrice: line.unitPriceMajor } : {}),
+      ...(!stripOverrides && line.unitPriceMajor ? { customUnitPrice: line.unitPriceMajor } : {}),
     })),
     prices
   );
@@ -30,12 +31,15 @@ export async function repriceQueuedOrder(order: QueuedPosOrder) {
 
     return `${cart[index]?.name} × ${cart[index]?.qty}    ${before}${minorToDecimalString(minorStringToBigInt(line.lineTotalMinor))}`;
   }).join('\n');
+  const nextLines = stripOverrides
+    ? payload.lines.map(({ unitPriceMajor: _omitted, ...rest }) => rest)
+    : payload.lines;
   const revised: QueuedPosOrder = {
     clientOfflineId: order.clientOfflineId,
     branchId: order.branchId,
     queuedAt: order.queuedAt,
     summaryTotal: total,
-    payload: { ...payload, acceptedQuote: quote },
+    payload: { ...payload, lines: nextLines, acceptedQuote: quote },
   };
 
   return { revised, changes };

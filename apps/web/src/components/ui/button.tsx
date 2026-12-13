@@ -11,7 +11,7 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    'border-transparent bg-emerald-600 text-white shadow-[var(--ui-shadow-btn-primary)] hover:bg-emerald-700 active:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500',
+    'border-transparent bg-emerald-700 text-white shadow-[var(--ui-shadow-btn-primary)] hover:bg-emerald-800 active:bg-emerald-900 dark:bg-emerald-700 dark:hover:bg-emerald-600',
   dark:
     'border-transparent bg-zinc-900 text-white shadow-[var(--ui-shadow-btn-dark)] hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white',
   outline:

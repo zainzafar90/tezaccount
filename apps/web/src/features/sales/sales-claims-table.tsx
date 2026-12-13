@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { BookOpen, ShieldAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { formatDisplayCurrency } from '../../app/format-currency';
+import { formatMinor, minorStringToBigInt } from '@tezaccount/shared';
 import { useLocale } from '../../app/locale-context';
 import type { NavigateFn } from '../../app/nav-items';
 import { useDebouncedValue } from '../../app/use-debounced-value';
@@ -44,7 +44,7 @@ const RMA_STATUS_BADGE: Record<string, string> = {
 export function SalesClaimsTable({ highlightClaimNumber, onNavigate }: SalesClaimsTableProps) {
   const { currencyPrefix } = useLocale();
   const { t } = useTranslation(['sales', 'common', 'warranty']);
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(() => highlightClaimNumber ?? '');
   const [status, setStatus] = useState<ClaimStatusFilter>('all');
   const [page, setPage] = useState(0);
   const debouncedQ = useDebouncedValue(search, 160);
@@ -53,16 +53,17 @@ export function SalesClaimsTable({ highlightClaimNumber, onNavigate }: SalesClai
 
   useEffect(() => {
     if (highlightClaimNumber) {
-      setSearch('');
+      setSearch(highlightClaimNumber);
       setStatus('all');
       setPage(0);
     }
   }, [highlightClaimNumber]);
 
-  const claimsQuery = useWarrantyClaims({ limit: PAGE_SIZE, offset: page * PAGE_SIZE, q: debouncedQ.slice(0, 120), status });
-
+  const effectiveQ = (highlightClaimNumber && search === highlightClaimNumber ? search : debouncedQ).slice(0, 120);
+  const claimsQuery = useWarrantyClaims({ limit: PAGE_SIZE, offset: page * PAGE_SIZE, q: effectiveQ, status });
   const rows = claimsQuery.data?.claims ?? [];
   const total = claimsQuery.data?.totalClaims ?? rows.length;
+  const baseDigits = claimsQuery.data?.baseDigits ?? 2;
 
   function resolutionLabel(resolution: string): string {
     const key = RESOLUTION_KEYS[resolution];
@@ -70,26 +71,18 @@ export function SalesClaimsTable({ highlightClaimNumber, onNavigate }: SalesClai
     return key ? t(key) : resolution.replace(/_/g, ' ');
   }
 
-  function rmaLabel(rmaStatus: string): string {
-    const map: Record<string, string> = {
-      open_with_supplier: t('warranty:rma.status.openWithSupplier'),
-      unrecoverable: t('warranty:rma.status.unrecoverable'),
-      supplier_replacement: t('warranty:rma.status.supplierReplacement'),
-      supplier_credit: t('warranty:rma.status.supplierCredit'),
-      written_off: t('warranty:rma.status.writtenOff'),
-      not_required: t('warranty:rma.status.notRequired'),
-      needs_review: t('warranty:rma.status.needsReview'),
-      customer_logged: t('warranty:rma.status.customerLogged'),
-    };
-
-    return map[rmaStatus] ?? rmaStatus.replace(/_/g, ' ');
-  }
+  const rmaLabels: Record<string, string> = {
+    open_with_supplier: t('warranty:rma.status.openWithSupplier'), unrecoverable: t('warranty:rma.status.unrecoverable'),
+    supplier_replacement: t('warranty:rma.status.supplierReplacement'), supplier_credit: t('warranty:rma.status.supplierCredit'),
+    written_off: t('warranty:rma.status.writtenOff'), not_required: t('warranty:rma.status.notRequired'),
+    needs_review: t('warranty:rma.status.needsReview'), customer_logged: t('warranty:rma.status.customerLogged'),
+  };
 
   return (
     <div className="space-y-3" data-claims-register="true">
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-1.5">
-          {(['all', 'open', 'settled'] as const).map((tab) => (
+          {(['all', 'open', 'settled', 'rejected'] as const).map((tab) => (
             <Button
               key={tab}
               size="xs"
@@ -102,6 +95,7 @@ export function SalesClaimsTable({ highlightClaimNumber, onNavigate }: SalesClai
               {tab === 'all' && t('returnsPage.claims.allStatuses')}
               {tab === 'open' && t('returnsPage.claims.open')}
               {tab === 'settled' && t('returnsPage.claims.settled')}
+              {tab === 'rejected' && t('returnsPage.claims.rejected')}
             </Button>
           ))}
         </div>
@@ -192,13 +186,17 @@ export function SalesClaimsTable({ highlightClaimNumber, onNavigate }: SalesClai
                       </Badge>
                     </td>
                     <td className="font-mono-num whitespace-nowrap px-3.5 py-2 text-end font-medium text-[var(--ui-fg-base)]" dir="ltr">
-                      {formatDisplayCurrency(claim.approvedAmount, currencyPrefix)}
+                      {formatMinor(minorStringToBigInt(claim.approvedAmountMinor), currencyPrefix, baseDigits)}
                     </td>
                     <td className="overflow-hidden whitespace-nowrap px-3.5 py-2">
-                      <StatusBadge
-                        status={RMA_STATUS_BADGE[claim.supplierRmaStatus] ?? claim.claimStatus}
-                        label={rmaLabel(claim.supplierRmaStatus)}
-                      />
+                      {claim.claimStatus === 'rejected' ? (
+                        <StatusBadge status="rejected" label={t('returnsPage.claims.rejected')} />
+                      ) : (
+                        <StatusBadge
+                          status={RMA_STATUS_BADGE[claim.supplierRmaStatus] ?? claim.claimStatus}
+                          label={rmaLabels[claim.supplierRmaStatus] ?? claim.supplierRmaStatus.replace(/_/g, ' ')}
+                        />
+                      )}
                     </td>
                     <td className="whitespace-nowrap px-3.5 py-2 text-end">
                       <ActionMenu variant="icon" ariaLabel={t('common:fields.actions')} items={actions} />

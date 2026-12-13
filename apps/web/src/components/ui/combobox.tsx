@@ -85,15 +85,7 @@ export function Combobox({
       disabled={disabled}
       value={value}
       onChange={(next) => {
-        if (tabCommitBlockedRef.current) {
-          return;
-        }
-
-        if (next === null) {
-          if (clearable) {
-            onChange('');
-          }
-
+        if (tabCommitBlockedRef.current || next === null) {
           return;
         }
 
@@ -106,6 +98,10 @@ export function Combobox({
       onClose={() => {
         setQuery('');
         onSearchChange?.('');
+
+        if (inputRef.current) {
+          inputRef.current.value = selectedLabel;
+        }
       }}
     >
       {({ open }) => (
@@ -119,6 +115,10 @@ export function Combobox({
             displayValue={() => (selected ? selected.label : '')}
             onFocus={e => e.currentTarget.select()}
             onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing) {
+                return;
+              }
+
               /* Prevent Tab auto-commit and accidental Enter submit */
               if (e.key === 'Tab' && open) {
                 tabCommitBlockedRef.current = true;

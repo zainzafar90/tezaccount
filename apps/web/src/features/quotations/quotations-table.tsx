@@ -1,5 +1,5 @@
-import { QuotationBillingButton } from './quotation-billing-dialog';
-import { Pencil, Printer } from 'lucide-react';
+import { useState } from 'react';
+import { ClipboardCheck, Pencil, Printer, Receipt } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { NavigateFn } from '../../app/nav-items';
 import { ActionMenu, type ActionMenuItem } from '../../components/ui/action-menu';
@@ -8,7 +8,10 @@ import { DateText } from '../../components/ui/date-text';
 import { Money } from '../../components/ui/money';
 import { SortableHeader, type SortDir } from '../../components/ui/sortable-header';
 import { TableContainer } from '../../components/ui/table-container';
-import { DocumentReviewButton } from '../governance/document-review';
+import { hasSessionPermission } from '../auth/auth.api';
+import { useSessionQuery } from '../auth/auth.queries';
+import { canReviewDocument, ReviewDialog } from '../governance/document-review';
+import { BillingDialog } from './quotation-billing-dialog';
 import { QuotationStatusMenu } from './quotation-status-menu';
 import type { QuotationListRow } from './quotations.api';
 
@@ -30,21 +33,27 @@ export function QuotationsTable({
   rows, currencyPrefix, sortBy, sortDir, onSort, busy, onNavigate, onApprove, onAction, onPrintQuote, onPrintInvoice,
 }: QuotationsTableProps) {
   const { t } = useTranslation(['sales', 'common']);
+  const { data: session } = useSessionQuery();
+  const [reviewId, setReviewId] = useState<string | null>(null);
+  const [billingQuote, setBillingQuote] = useState<{ id: string; docNumber: string } | null>(null);
+  const canRequestBilling = hasSessionPermission(session, 'sales_quotations', 'modify')
+    || hasSessionPermission(session, 'sales_quotations', 'approve');
   const sort = { activeSortBy: sortBy, activeSortDir: sortDir, onSort };
 
   return (
-    <TableContainer>
-      <table className="w-full min-w-[820px] table-fixed text-start">
-        <colgroup>
-          <col style={{ width: '11%' }} />
-          <col style={{ width: '14%' }} />
-          <col style={{ width: '11%' }} />
-          <col style={{ width: '22%' }} />
-          <col style={{ width: '7%' }} />
-          <col style={{ width: '13%' }} />
-          <col style={{ width: '12%' }} />
-          <col style={{ width: 150 }} />
-        </colgroup>
+    <>
+      <TableContainer>
+        <table className="w-full min-w-[820px] table-fixed text-start">
+          <colgroup>
+            <col style={{ width: '11%' }} />
+            <col style={{ width: '15%' }} />
+            <col style={{ width: '11%' }} />
+            <col style={{ width: '23%' }} />
+            <col style={{ width: '7%' }} />
+            <col style={{ width: '14%' }} />
+            <col style={{ width: '14%' }} />
+            <col style={{ width: 84 }} />
+          </colgroup>
         <thead>
           <tr>
             <SortableHeader {...sort} label={t('common:fields.date')} sortKey="date" />
@@ -73,6 +82,22 @@ export function QuotationsTable({
                   onClick: () => onNavigate('sales-quotation-workbench', { quoteId: row.id }),
                 },
               ];
+
+              if (canRequestBilling && (row.status === 'in_progress' || row.status === 'accepted')) {
+                items.push({
+                  label: t('billing.title'),
+                  icon: <Receipt />,
+                  onClick: () => setBillingQuote({ id: row.id, docNumber: row.docNumber }),
+                });
+              }
+
+              if (canReviewDocument(row.status, 'SQ')) {
+                items.push({
+                  label: t('common:review.title'),
+                  icon: <ClipboardCheck />,
+                  onClick: () => setReviewId(row.id),
+                });
+              }
 
               return (
                 <tr key={row.id}>
@@ -117,8 +142,6 @@ export function QuotationsTable({
                   </td>
                   <td className="whitespace-nowrap px-3.5 py-2 text-end">
                     <div className="inline-flex items-center justify-end gap-0.5">
-                      {(row.status === 'in_progress' || row.status === 'accepted') && <QuotationBillingButton quote={row} />}
-                      <DocumentReviewButton id={row.id} status={row.status} type="SQ" />
                       <button
                         type="button"
                         aria-label={t('common:actions.print')}
@@ -138,5 +161,8 @@ export function QuotationsTable({
         </tbody>
       </table>
     </TableContainer>
+      {reviewId && <ReviewDialog target={{ type: 'SQ', id: reviewId }} onClose={() => setReviewId(null)} />}
+      {billingQuote && <BillingDialog quote={billingQuote} close={() => setBillingQuote(null)} />}
+    </>
   );
 }

@@ -3,7 +3,7 @@ import { useLocale } from '../../app/locale-context';
 import { useActiveBranch } from '../../app/use-active-branch';
 import { useMediaQuery, WORKSTATION_MEDIA_QUERY } from '../../app/use-media-query';
 import { useActiveBankAccounts } from '../accounting/accounts.queries';
-import { hasSessionPermission, workspaceScope } from '../auth/auth.api';
+import { canEditSalePrice, workspaceScope } from '../auth/auth.api';
 import { useSessionQuery } from '../auth/auth.queries';
 import type { KhataOverviewResponse } from '../khata/khata.types';
 import type { SearchPartyHit } from '../masters/masters-search.api';
@@ -58,7 +58,7 @@ export function PosPage({ data }: PosPageProps) {
   const { cart, cartQtyById } = posCart;
   const isWorkstation = useMediaQuery(WORKSTATION_MEDIA_QUERY);
   const isOffline = !offline.isOnline;
-  const canOverridePrice = hasSessionPermission(session, 'price_override', 'approve');
+  const canOverridePrice = canEditSalePrice(session);
   const allowPosCreditSales = smartQuery.data?.preferences.allowPosCreditSales !== false;
   const { draft, isNamedCustomer, openBalance, creditLimit } = usePosCustomerDraft(draftState, data.today, allowPosCreditSales);
   const blockZeroCreditLimit = smartQuery.data?.preferences.zeroCreditLimitPolicy === 'block_credit';
@@ -96,7 +96,7 @@ export function PosPage({ data }: PosPageProps) {
   }
 
   const posCheckout = usePosCheckout({
-    orgId, userId, today: data.today, quote, pricingState, hasPendingLineEdit, initialClientOfflineId: restored.clientOfflineId,
+    orgId, userId, today: data.today, quote, pricingState, hasPendingLineEdit, canOverridePrice, initialClientOfflineId: restored.clientOfflineId,
     initialSubmitted: restored.submitted, cart, cartTotal, draft, activeBankCode, postingBranchId, overrideCreditLimit,
     isNamedCustomer, isOffline, onEnqueueOffline: offline.enqueue, onReceipt: showSaleReceipt, onResetCart: () => resetFields(newSaleDraft),
   });

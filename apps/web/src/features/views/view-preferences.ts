@@ -40,7 +40,7 @@ export interface ColumnSetting {
 
 export type ColumnSettings = Record<string, ColumnSetting>;
 
-export const MIN_COLUMN_WIDTH = 96;
+export const MIN_COLUMN_WIDTH = 148;
 export const MAX_COLUMN_WIDTH = 800;
 export const MAX_VIEW_NAME = 60;
 

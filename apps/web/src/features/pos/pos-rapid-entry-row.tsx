@@ -10,7 +10,7 @@ export interface PosRapidEntryRowProps {
   index: number;
   item: PosCartLine;
   lineTotalMinor?: string;
-  isLastRow: boolean;
+  returnToSearchOnTab: boolean;
   currencyPrefix: string;
   canOverridePrice: boolean;
   locked: boolean;
@@ -26,13 +26,14 @@ const DECIMAL_RE = /^\d*(\.\d{0,2})?$/;
 const CELL_INPUT_CLS ='font-mono-num h-7 w-full rounded-md border border-transparent bg-[var(--ui-bg-field)] px-2 text-end text-[13px] text-[var(--ui-fg-base)] outline-none ring-1 ring-[var(--ui-border-base)] transition hover:bg-[var(--ui-bg-field-hover)] focus:border-[var(--ui-accent-border)] focus:bg-[var(--ui-bg-base)] focus:ring-0 focus:shadow-[var(--ui-shadow-focus)] disabled:opacity-50';
 
 export function PosRapidEntryRow({
-  index, item, lineTotalMinor, isLastRow, currencyPrefix, canOverridePrice, locked,
+  index, item, lineTotalMinor, returnToSearchOnTab, currencyPrefix, canOverridePrice, locked,
   registerQtyRef, onSetQty, onSetCustomPrice, onRemoveItem, onFocusSearch, onPendingEditChange,
 }: PosRapidEntryRowProps) {
   const { t } = useTranslation('pos');
   const [qtyText, setQtyText] = useState(String(item.qty));
   const [rateText, setRateText] = useState(item.customUnitPrice ?? String(item.unitPrice));
-  const hasPendingEdit = qtyText === '' || qtyText === '0'
+  const parsedQty = /^\d+$/.test(qtyText) ? Number.parseInt(qtyText, 10) : null;
+  const hasPendingEdit = parsedQty === null || parsedQty <= 0 || parsedQty !== item.qty
     || (canOverridePrice && normalizeRapidRate(rateText) !== rateText.trim());
 
   useEffect(() => setQtyText(String(item.qty)), [item.qty]);
@@ -69,24 +70,26 @@ export function PosRapidEntryRow({
   }
 
   function handleQtyBlur() {
-    if (qtyText === '0') {
+    if (parsedQty === 0) {
       onRemoveItem(item.productId);
 
       return;
     }
 
-    const parsed = Number.parseInt(qtyText, 10);
-
-    if (!Number.isFinite(parsed) || parsed <= 0 || parsed > MAX_POS_LINE_QTY) {
+    if (parsedQty === null || !Number.isFinite(parsedQty) || parsedQty <= 0 || parsedQty > MAX_POS_LINE_QTY) {
       setQtyText(String(item.qty));
     }
   }
 
   function handleQtyKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.nativeEvent.isComposing) {
+      return;
+    }
+
     if (event.key === 'Enter' && !event.shiftKey && !event.metaKey && !event.ctrlKey && !event.altKey) {
       event.preventDefault();
 
-      if (qtyText === '0') {
+      if (parsedQty === 0) {
         onRemoveItem(item.productId);
       }
 
@@ -95,7 +98,7 @@ export function PosRapidEntryRow({
       return;
     }
 
-    if (event.key === 'Tab' && !event.shiftKey && !canOverridePrice && isLastRow) {
+    if (event.key === 'Tab' && !event.shiftKey && !canOverridePrice && returnToSearchOnTab) {
       event.preventDefault();
       onFocusSearch();
     }
@@ -127,6 +130,10 @@ export function PosRapidEntryRow({
   }
 
   function handleRateKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.nativeEvent.isComposing) {
+      return;
+    }
+
     if (event.key === 'Enter' && !event.shiftKey && !event.metaKey && !event.ctrlKey && !event.altKey) {
       event.preventDefault();
       commitRate();
@@ -135,7 +142,7 @@ export function PosRapidEntryRow({
       return;
     }
 
-    if (event.key === 'Tab' && !event.shiftKey && isLastRow) {
+    if (event.key === 'Tab' && !event.shiftKey && returnToSearchOnTab) {
       event.preventDefault();
       commitRate();
       onFocusSearch();

@@ -9,7 +9,7 @@ import {
   withTenantTx,
   type TezAccountDb,
 } from '@tezaccount/db';
-import { minorToNumber } from '@tezaccount/shared';
+import { minorToDecimalString } from '@tezaccount/shared';
 import { escapeLikeToken } from '../../infra/pagination.helper.js';
 import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
 import { resolveSupplierRmaStatus } from './supplier-rma-status.js';
@@ -18,7 +18,7 @@ export interface ListClaimsQuery {
   limit?: number;
   offset?: number;
   q?: string;
-  status?: 'all' | 'open' | 'settled';
+  status?: 'all' | 'open' | 'settled' | 'rejected';
   customerId?: string;
 }
 
@@ -37,7 +37,8 @@ export interface ClaimRegisterRowDto {
   qty: number;
   serialNumber: string | null;
   resolution: string;
-  approvedAmount: number;
+  approvedAmountMinor: string;
+  approvedAmountMajor: string;
   eligibilityStatus: string;
   claimStatus: string;
   supplierId: string | null;
@@ -64,6 +65,8 @@ export async function listWarrantyClaims(
     statusClause = inArray(claims.claimStatus, [...OPEN_CLAIM_STATUSES]);
   } else if (query.status === 'settled') {
     statusClause = eq(claims.claimStatus, 'settled');
+  } else if (query.status === 'rejected') {
+    statusClause = eq(claims.claimStatus, 'rejected');
   }
 
   const searchClause = esc
@@ -80,6 +83,7 @@ export async function listWarrantyClaims(
     : undefined;
   const where = and(
     eq(claims.organizationId, organizationId),
+    eq(claims.direction, 'customer_claim'),
     query.customerId ? eq(claims.customerId, query.customerId) : undefined,
     statusClause,
     searchClause
@@ -96,7 +100,7 @@ export async function listWarrantyClaims(
       tx.select({
         allCnt: sql<number>`COUNT(*)::int`,
         openCnt: sql<number>`COUNT(*) FILTER (WHERE ${claims.claimStatus} IN ('logged', 'inspected', 'approved'))::int`,
-      }).from(claims).where(eq(claims.organizationId, organizationId)),
+      }).from(claims).where(and(eq(claims.organizationId, organizationId), eq(claims.direction, 'customer_claim'))),
     ]);
 
     const productIds = [...new Set(rows.map((r) => r.productId))];
@@ -134,7 +138,8 @@ export async function listWarrantyClaims(
       qty: Number(row.qtyBase),
       serialNumber: row.serialNumber ?? null,
       resolution: row.resolution,
-      approvedAmount: minorToNumber(row.approvedAmountMinor, baseDigits),
+      approvedAmountMinor: row.approvedAmountMinor.toString(),
+      approvedAmountMajor: minorToDecimalString(row.approvedAmountMinor, baseDigits),
       eligibilityStatus: row.warrantyStatusAtClaim,
       claimStatus: row.claimStatus,
       supplierId: row.supplierId ?? null,
@@ -149,7 +154,9 @@ export async function listWarrantyClaims(
       totalClaims: agg?.cnt ?? items.length,
       allClaimsCount: counts?.allCnt ?? items.length,
       openClaimsCount: counts?.openCnt ?? 0,
-      filteredApprovedTotal: minorToNumber(BigInt(agg?.approved ?? '0'), baseDigits),
+      filteredApprovedTotalMinor: agg?.approved ?? '0',
+      filteredApprovedTotalMajor: minorToDecimalString(BigInt(agg?.approved ?? '0'), baseDigits),
+      baseDigits,
       limit,
       offset,
     };

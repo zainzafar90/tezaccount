@@ -12,7 +12,6 @@ test.describe('Medusa UX overhaul invariants', () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
     await page.keyboard.press('Control+KeyK');
-
     const listbox = page.getByRole('listbox');
 
     await expect(listbox).toBeVisible();
@@ -39,45 +38,38 @@ test.describe('Medusa UX overhaul invariants', () => {
     expect(geometry?.scrollTop ?? 0).toBeGreaterThan(0);
     expect(geometry?.optTop ?? 0).toBeGreaterThanOrEqual((geometry?.listTop ?? 0) - 2);
     expect(geometry?.optBottom ?? 0).toBeLessThanOrEqual((geometry?.listBottom ?? 0) + 2);
-
     await page.keyboard.press('Escape');
     await expect(listbox).toBeHidden();
     guard.assertClean();
   });
 
-  test('2. Pinned sidebar Settings switches into Settings sidebar and returns cleanly', async ({ page }) => {
+  test('2. Pinned sidebar Settings restores complete route filters and query params', async ({ page }) => {
     const guard = attachBrowserErrorGuards(page);
+    const filteredUrl = '/sales/invoices?dateFrom=2026-10-01&statusFilter=open&sortBy=total&q=cable';
 
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/sales/invoices');
-
+    await page.goto(filteredUrl);
     const settingsBtn = page.locator('[data-sidebar-settings="true"]');
 
     await expect(settingsBtn).toBeVisible();
     await settingsBtn.click();
     await expect(page).toHaveURL(/\/settings/);
-    await expect(page.locator('[data-settings-back="true"]')).toBeVisible();
-
     await page.getByRole('button', { name: /Users & Roles/i }).click();
     await expect(page).toHaveURL(/settingsTab=users-roles/);
-
     await page.locator('[data-settings-back="true"]').click();
-    await expect(page).toHaveURL(/\/sales\/invoices/);
-    await expect(page.locator('[data-sidebar-settings="true"]')).toBeVisible();
+    await expect(page).toHaveURL(/\/sales\/invoices\?/);
+    const restored = new URL(page.url()).searchParams;
+
+    expect(restored.get('dateFrom')).toBe('2026-10-01');
+    expect(restored.get('statusFilter')).toBe('open');
+    expect(restored.get('sortBy')).toBe('total');
+    expect(restored.get('q')).toBe('cable');
     guard.assertClean();
   });
 
-  test('3. Receipts and Invoices tables keep zero column shift across sorts and clean ⋯ actions', async ({ page }) => {
+  test('3. Receipts and Invoices keep zero column shift across completed sorts and clean ⋯ actions', async ({ page }) => {
     const guard = attachBrowserErrorGuards(page);
-
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/sales/receipts');
-
-    const headers = page.locator('table thead th');
-
-    await expect(headers.first()).toBeVisible();
-
-    const measureHeaders = async () => page.evaluate(() =>
+    const measureHeaders = () => page.evaluate(() =>
       Array.from(document.querySelectorAll('table thead th')).map((el) => {
         const r = el.getBoundingClientRect();
 
@@ -85,6 +77,9 @@ test.describe('Medusa UX overhaul invariants', () => {
       })
     );
 
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/sales/receipts');
+    await expect(page.locator('table thead th').first()).toBeVisible();
     const before = await measureHeaders();
 
     for (const h of before) {
@@ -92,11 +87,11 @@ test.describe('Medusa UX overhaul invariants', () => {
       expect(h.clipped).toBe(false);
     }
 
-    const sortBtn = page.locator('table thead th button').nth(2);
+    const sortHeader = page.locator('table thead th').nth(1);
 
-    await expect(sortBtn).toBeVisible();
-    await sortBtn.click();
-    await page.waitForTimeout(250);
+    await sortHeader.locator('button').click();
+    await expect(page).toHaveURL(/sortBy=customer/);
+    await expect(sortHeader).toHaveAttribute('aria-sort', /ascending|descending/);
     const after = await measureHeaders();
 
     expect(after.length).toBe(before.length);
@@ -106,37 +101,37 @@ test.describe('Medusa UX overhaul invariants', () => {
     }
 
     await page.goto('/sales/invoices');
+    const invBefore = await measureHeaders();
+    const invSortTh = page.locator('table thead th').nth(1);
+
+    await invSortTh.locator('button').click();
+    await expect(page).toHaveURL(/sortBy=customer/);
+    await expect(invSortTh).toHaveAttribute('aria-sort', /ascending|descending/);
+    const invAfter = await measureHeaders();
+
+    for (let i = 0; i < invBefore.length; i += 1) {
+      expect(Math.abs((invAfter[i]?.w ?? 0) - (invBefore[i]?.w ?? 0))).toBeLessThanOrEqual(2);
+    }
+
     const moreBtn = page.locator('table tbody tr').first().getByRole('button', { name: /Actions|More/i });
 
-    await expect(moreBtn).toBeVisible();
     await moreBtn.click();
     await expect(page.getByRole('menuitem').first()).toBeVisible();
     await page.keyboard.press('Escape');
-
     guard.assertClean();
   });
 
-  test('4. Logging a Warranty Claim immediately appears on Returns & Claims -> Warranty Claims tab', async ({ page }) => {
+  test('4. Logging a Warranty Claim appears on Returns & Claims -> Warranty Claims tab and deep-links cleanly', async ({ page }) => {
     const guard = attachBrowserErrorGuards(page);
 
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/sales/returns');
-
-    await expect(page.locator('[data-returns-tab="returns"]')).toBeVisible();
-    await expect(page.locator('[data-returns-tab="claims"]')).toBeVisible();
-
     await page.getByRole('button', { name: /Return \/ Claim/i }).click();
     const dialog = page.getByRole('dialog');
     const searchInput = dialog.getByPlaceholder(/Search product, SKU/i);
 
-    await expect(searchInput).toBeVisible();
     await searchInput.fill('SI-');
-
-    const lineRow = dialog.locator('button').filter({ hasText: /SI-/ }).first();
-
-    await expect(lineRow).toBeVisible();
-    await lineRow.click();
-
+    await dialog.locator('button').filter({ hasText: /SI-/ }).first().click();
     await dialog.getByText(/Warranty Claim \(Defective\)/i).click();
 
     const [claimRes] = await Promise.all([
@@ -154,62 +149,55 @@ test.describe('Medusa UX overhaul invariants', () => {
     const rmaBox = await claimRow.locator('td').nth(5).locator('span').first().boundingBox();
     const actBox = await claimRow.getByRole('button', { name: /Actions/i }).boundingBox();
 
-    expect((rmaBox?.x ?? 0) + (rmaBox?.width ?? 0)).toBeLessThanOrEqual((actBox?.x ?? 9999) + 1);
-
-    await page.reload();
+    expect(rmaBox).not.toBeNull();
+    expect(actBox).not.toBeNull();
+    expect((rmaBox as NonNullable<typeof rmaBox>).x + (rmaBox as NonNullable<typeof rmaBox>).width).toBeLessThanOrEqual((actBox as NonNullable<typeof actBox>).x + 1);
+    await page.goto(`/sales/returns?view=claims&claim=${encodeURIComponent(claimNumber)}`);
     await expect(claimRow).toBeVisible();
     guard.assertClean();
   });
 
-  test('5. POS Rapid Entry search -> Enter -> Qty -> Tab -> next row search open + checkout', async ({ page }) => {
+  test('5. POS Rapid Entry edits qty+rate, blocks shortcuts under Cmd+K, and posts exact payload', async ({ page }) => {
     const guard = attachBrowserErrorGuards(page);
 
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/pos');
-
     const search = page.locator('[data-pos-search="true"]');
 
-    await expect(page.locator('[data-pos-rapid-panel="true"]')).toBeVisible();
     await expect(search).toBeFocused();
     await expect(page.locator('[data-pos-search-dropdown="true"] [role="option"]').first()).toBeVisible();
-
     await page.keyboard.press('Enter');
     const firstQty = page.locator('[data-pos-line-qty]').first();
 
-    await expect(firstQty).toBeVisible();
     await expect(firstQty).toBeFocused();
-
     await page.keyboard.type('2');
-    await expect(firstQty).toHaveValue('2');
-
     await page.keyboard.press('Tab');
-    if (await page.locator('[data-pos-line-rate]').count()) {
-      await page.keyboard.press('Tab');
-    }
+    const firstRate = page.locator('[data-pos-line-rate]').first();
 
+    await expect(firstRate).toBeFocused();
+    await page.keyboard.type('1750.50');
+    await page.keyboard.press('Tab');
     await expect(search).toBeFocused();
-    await expect(page.locator('[data-pos-search-dropdown="true"]')).toBeVisible();
 
-    await page.keyboard.press('ArrowDown');
-    await page.keyboard.press('Enter');
-    await expect(page.locator('[data-pos-rapid-row]')).toHaveCount(2);
+    await page.keyboard.press('Control+KeyK');
+    await expect(page.getByRole('listbox')).toBeVisible();
+    await page.keyboard.press('Alt+KeyX');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('[data-pos-rapid-row]')).toHaveCount(1);
     await expect(page.getByRole('button', { name: /Complete Sale/i }).first()).toBeEnabled();
 
-    const [checkoutRes] = await Promise.all([
+    const [checkoutReq, checkoutRes] = await Promise.all([
+      page.waitForRequest((r) => r.url().includes('/api/pos/checkout') && r.method() === 'POST'),
       page.waitForResponse((r) => r.url().includes('/api/pos/checkout') && r.request().method() === 'POST'),
       page.keyboard.press('Shift+Enter'),
     ]);
+    const sent = checkoutReq.postDataJSON() as { lines: Array<{ qty: number; unitPriceMajor?: string }> };
 
     expect(checkoutRes.status()).toBe(201);
+    expect(sent.lines[0]).toMatchObject({ qty: 2, unitPriceMajor: '1750.50' });
     await expect(page.locator('[data-pos-receipt-dialog="true"]')).toBeVisible();
     await page.keyboard.press('Enter');
     await expect(page.locator('[data-pos-rapid-row]')).toHaveCount(0);
-    await expect(search).toBeFocused();
-
-    await page.locator('[data-pos-mode-btn="catalog"]').click();
-    await expect(page.locator('[data-pos-product-id]').first()).toBeVisible();
-    await page.locator('[data-pos-mode-btn="rapid"]').click();
-    await expect(page.locator('[data-pos-rapid-panel="true"]')).toBeVisible();
     guard.assertClean();
   });
 });

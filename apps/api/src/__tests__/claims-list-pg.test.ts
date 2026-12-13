@@ -5,7 +5,7 @@ import { NOMINAL_CODES } from '../modules/ledger/nominal-codes.js';
 import { db, shop, today } from './workflow-shop.fixture.js';
 
 describe.skipIf(!process.env.RUN_PG_TESTS)('GET /api/claims tenant-scoped claims register', () => {
-  it('returns newly logged claims with resolution, approved amount, filters, and strict tenant isolation', async () => {
+  it('returns exact minor amounts, filters customer claims cleanly, enforces terminal immutability, and sells service items in POS', async () => {
     const orgA = await shop();
     const orgB = await shop();
     const sale = await orgA.request('sales/invoices', {
@@ -22,76 +22,69 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('GET /api/claims tenant-scoped claims
     );
 
     const claimRes = await orgA.request('claims', {
-      customerId: orgA.customerId,
-      invoiceId,
-      invoiceLineId: sold?.id,
-      claimDate: today,
-      qty: 1,
-      resolution: 'partial_allowance',
-      approvedAmountMajor: '250.50',
-      surplusMode: 'unit_customer_credit',
-      reason: 'Flickering screen',
+      customerId: orgA.customerId, invoiceId, invoiceLineId: sold?.id, claimDate: today, qty: 1,
+      resolution: 'partial_allowance', approvedAmountMajor: '250.50', surplusMode: 'unit_customer_credit', reason: 'Flickering screen',
     });
 
     expect(claimRes.status, await claimRes.clone().text()).toBe(201);
-    const { claimNumber } = (await claimRes.json()) as { claimId: string; claimNumber: string };
+    const { claimId: settledId, claimNumber } = (await claimRes.json()) as { claimId: string; claimNumber: string };
 
     const openClaimRes = await orgA.request('claims', {
-      customerId: orgA.customerId,
-      invoiceId,
-      invoiceLineId: sold?.id,
-      claimDate: today,
-      qty: 1,
-      resolution: 'invoice_credit',
-      surplusMode: 'unit_customer_credit',
-      reason: 'Dead pixel cluster',
+      customerId: orgA.customerId, invoiceId, invoiceLineId: sold?.id, claimDate: today, qty: 1,
+      resolution: 'invoice_credit', surplusMode: 'unit_customer_credit', reason: 'Dead pixel cluster',
     });
 
     expect(openClaimRes.status, await openClaimRes.clone().text()).toBe(201);
-    const { claimId: openClaimId } = (await openClaimRes.json()) as { claimId: string; claimNumber: string };
+
+    await withTenantTx(db, orgA.orgId, async (tx) => {
+      const [base] = await tx.select().from(claims).where(eq(claims.id, settledId));
+
+      if (!base) {
+        throw new Error('Expected base claim row');
+      }
+
+      await tx.insert(claims).values([
+        { ...base, id: crypto.randomUUID(), claimNumber: 'CLM-REJ-1', claimStatus: 'rejected', approvedAmountMinor: 0n, customerCreditLeftoverMinor: 0n, cashRefundMinor: 0n },
+        { ...base, id: crypto.randomUUID(), claimNumber: 'RMA-SUP-1', direction: 'supplier_rma', claimStatus: 'logged', approvedAmountMinor: 0n, customerCreditLeftoverMinor: 0n, cashRefundMinor: 0n },
+      ]);
+    });
+
+    const terminalErr = await withTenantTx(db, orgA.orgId, (tx) =>
+      tx.update(claims).set({ reason: 'Mutated' }).where(eq(claims.id, settledId))
+    ).catch((err: { cause?: { message?: string }; message?: string }) => err.cause?.message ?? err.message ?? '');
+
+    expect(terminalErr).toMatch(/terminal status/i);
 
     const listRes = await orgA.request(`claims?limit=500&q=${encodeURIComponent(claimNumber)}`, undefined, undefined, 'GET');
 
     expect(listRes.status).toBe(200);
     const body = (await listRes.json()) as {
-      claims: Array<{
-        claimNumber: string;
-        sourceInvoiceNumber: string;
-        resolution: string;
-        approvedAmount: number;
-        claimStatus: string;
-      }>;
+      claims: Array<{ claimNumber: string; sourceInvoiceNumber: string; resolution: string; approvedAmountMinor: string; approvedAmountMajor: string }>;
       totalClaims: number;
       allClaimsCount: number;
       openClaimsCount: number;
+      filteredApprovedTotalMinor: string;
       limit: number;
     };
 
     expect(body.limit).toBe(500);
     expect(body.totalClaims).toBe(1);
-    expect(body.allClaimsCount).toBe(2);
+    expect(body.allClaimsCount).toBe(3);
     expect(body.openClaimsCount).toBe(1);
+    expect(body.filteredApprovedTotalMinor).toBe('25050');
     expect(body.claims[0]).toMatchObject({
-      claimNumber,
-      sourceInvoiceNumber: invoiceNumber,
-      resolution: 'partial_allowance',
-      approvedAmount: 250.5,
+      claimNumber, sourceInvoiceNumber: invoiceNumber, resolution: 'partial_allowance',
+      approvedAmountMinor: '25050', approvedAmountMajor: '250.50',
     });
 
-    await withTenantTx(db, orgA.orgId, (tx) =>
-      tx.update(claims).set({ claimStatus: 'rejected' }).where(eq(claims.id, openClaimId))
-    );
-    const openAfterReject = await orgA.request('claims?status=open', undefined, undefined, 'GET');
-    const openBody = (await openAfterReject.json()) as { claims: unknown[]; totalClaims: number; openClaimsCount: number };
+    const openBody = (await (await orgA.request('claims?status=open', undefined, undefined, 'GET')).json()) as { totalClaims: number; openClaimsCount: number };
+    const rejBody = (await (await orgA.request('claims?status=rejected', undefined, undefined, 'GET')).json()) as { totalClaims: number; claims: Array<{ claimNumber: string }> };
 
-    expect(openBody.totalClaims).toBe(0);
-    expect(openBody.openClaimsCount).toBe(0);
-    expect(openBody.claims).toHaveLength(0);
+    expect(openBody).toMatchObject({ totalClaims: 1, openClaimsCount: 1 });
+    expect(rejBody.totalClaims).toBe(1);
+    expect(rejBody.claims[0]?.claimNumber).toBe('CLM-REJ-1');
 
-    const orgBList = await orgB.request('claims', undefined, undefined, 'GET');
-
-    expect(orgBList.status).toBe(200);
-    const orgBBody = (await orgBList.json()) as { claims: unknown[]; totalClaims: number };
+    const orgBBody = (await (await orgB.request('claims', undefined, undefined, 'GET')).json()) as { claims: unknown[]; totalClaims: number };
 
     expect(orgBBody.totalClaims).toBe(0);
     expect(orgBBody.claims).toHaveLength(0);
@@ -101,9 +94,18 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('GET /api/claims tenant-scoped claims
     });
 
     expect(svcRes.status, await svcRes.clone().text()).toBe(201);
-    const posSearch = await orgA.request('masters/search?type=products&q=SRV-LAB&posSellable=1', undefined, undefined, 'GET');
-    const posBody = (await posSearch.json()) as { items: Array<{ code: string }> };
+    const { product: svcProduct } = (await svcRes.json()) as { product: { id: string } };
+    const posBody = (await (await orgA.request('masters/search?type=products&q=SRV-LAB&posSellable=1', undefined, undefined, 'GET')).json()) as { items: Array<{ code: string }> };
 
     expect(posBody.items.some((item) => item.code === 'SRV-LAB')).toBe(true);
+
+    const posCheckout = await orgA.request('pos/checkout', {
+      saleDate: today,
+      paymentMode: 'cash',
+      bankAccountCode: NOMINAL_CODES.CASH_ON_HAND,
+      lines: [{ productId: svcProduct.id, qty: 1, taxRatePct: 0 }],
+    });
+
+    expect(posCheckout.status, await posCheckout.clone().text()).toBe(201);
   });
 });

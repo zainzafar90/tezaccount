@@ -1,23 +1,47 @@
 import { describe, expect, it } from 'vitest';
 import { computeDocumentLinePricing } from '@tezaccount/accounting-core';
 import { minorToNumber } from '@tezaccount/shared';
-import { computeSalesDraftTotals, createEmptySalesLine } from './sales-line-draft.reducer';
+import { computeSalesDraftTotals, createEmptySalesLine, parseExactDecimalInput } from './sales-line-draft.reducer';
 
-describe('computeSalesDraftTotals exact accounting-core parity', () => {
-  it('matches accounting-core rounding and discount precedence without float drift', () => {
-    const products = new Map([['p1', { salePrice: 10.05 }], ['p2', { salePrice: 100 }]]);
+describe('parseExactDecimalInput and computeSalesDraftTotals', () => {
+  it('normalizes shorthand decimals identically for preview and save', () => {
+    expect(parseExactDecimalInput('.5')).toBe('0.5');
+    expect(parseExactDecimalInput('1.')).toBe('1');
+    expect(parseExactDecimalInput('80.00')).toBe('80.00');
+    expect(parseExactDecimalInput('abc')).toBeNull();
+    expect(parseExactDecimalInput('')).toBeNull();
+  });
+
+  it('matches accounting-core rounding, discount precedence, blank-rate fallback, tax, and multi-line totals', () => {
+    const products = new Map([
+      ['p1', { salePrice: 10.05, salePriceMinor: '1005' }],
+      ['p2', { salePrice: 100, salePriceMinor: '10000' }],
+    ]);
     const roundingLine = { ...createEmptySalesLine('l1'), productId: 'p1', qty: '1', unitPrice: '10.05', discountPct: '10', taxRatePct: '0' };
-    const precedenceLine = { ...createEmptySalesLine('l2'), productId: 'p2', qty: '1', unitPrice: '100', discountPct: '20', taxRatePct: '0' };
+    const precedenceLine = { ...createEmptySalesLine('l2'), productId: 'p2', qty: '2', unitPrice: '', discountPct: '20', taxRatePct: '18' };
+    const shorthandLine = { ...createEmptySalesLine('l3'), productId: 'p2', qty: '1', unitPrice: '.5', discountPct: '0', taxRatePct: '0' };
     const expectedRounding = computeDocumentLinePricing({
       qty: 1, unitPriceMinor: 1005n, itemDiscountBps: 1000, customerDiscountBps: 0, taxBps: 0,
     });
     const expectedPrecedence = computeDocumentLinePricing({
-      qty: 1, unitPriceMinor: 10000n, itemDiscountBps: 2000, customerDiscountBps: 1000, taxBps: 0,
+      qty: 2, unitPriceMinor: 10000n, itemDiscountBps: 2000, customerDiscountBps: 1000, taxBps: 1800,
     });
     const res1 = computeSalesDraftTotals([roundingLine], products, 0);
-    const res2 = computeSalesDraftTotals([precedenceLine], products, 10);
+    const res2 = computeSalesDraftTotals([precedenceLine, shorthandLine], products, 10);
 
     expect(res1.lineTotals[0]).toBe(minorToNumber(expectedRounding.lineTotalMinor));
     expect(res2.lineTotals[0]).toBe(minorToNumber(expectedPrecedence.lineTotalMinor));
+    expect(res2.lineTotals[1]).toBe(0.45);
+    expect(res2.totalQty).toBe(3);
+    expect(res2.estimatedTotal).toBe(minorToNumber(expectedPrecedence.lineTotalMinor + 45n));
+  });
+
+  it('uses supplied salePriceMinor directly without crashing on large exact values', () => {
+    const products = new Map([['big', { salePrice: 90000000000001, salePriceMinor: '9000000000000100' }]]);
+    const line = { ...createEmptySalesLine('big'), productId: 'big', qty: '1', unitPrice: '', discountPct: '0', taxRatePct: '0' };
+    const res = computeSalesDraftTotals([line], products, 0);
+
+    expect(res.totalQty).toBe(1);
+    expect(res.lineTotals[0]).toBeGreaterThan(0);
   });
 });
