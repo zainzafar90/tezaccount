@@ -42,8 +42,26 @@ function requestPost(form: HTMLFormElement): void {
   }
 }
 
+function isTargetInsideOwnForm(form: HTMLFormElement, target: EventTarget | null): boolean {
+  if (!target || typeof form.contains !== 'function' || !form.contains(target as Node)) {
+    return false;
+  }
+
+  const candidate = target as { closest?: (selector: string) => Element | null; parentElement?: Element | null };
+  const targetDialog = typeof candidate.closest === 'function'
+    ? candidate.closest('[role="dialog"], [aria-modal="true"]')
+    : (candidate.parentElement?.closest('[role="dialog"], [aria-modal="true"]') ?? null);
+  const formDialog = typeof form.closest === 'function' ? form.closest('[role="dialog"], [aria-modal="true"]') : null;
+
+  return targetDialog === formDialog;
+}
+
 export function handlePostingKeyDownCapture(event: KeyboardEvent<HTMLFormElement>): void {
   if (event.key !== 'Enter' || event.nativeEvent.isComposing || !(event.ctrlKey || event.metaKey)) {
+    return;
+  }
+
+  if (!isTargetInsideOwnForm(event.currentTarget, event.target)) {
     return;
   }
 
@@ -54,6 +72,10 @@ export function handlePostingKeyDownCapture(event: KeyboardEvent<HTMLFormElement
 
 export function handlePostingKeyDown(event: KeyboardEvent<HTMLFormElement>): void {
   if (event.key !== 'Enter' || event.nativeEvent.isComposing) {
+    return;
+  }
+
+  if (typeof event.currentTarget.contains === 'function' && !isTargetInsideOwnForm(event.currentTarget, event.target)) {
     return;
   }
 

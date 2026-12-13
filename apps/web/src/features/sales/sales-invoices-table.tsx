@@ -78,14 +78,16 @@ export function SalesInvoicesTable({
                 const displayStatus = inv.status !== 'voided' && inv.balanceDue <= 0 ? 'settled' : inv.status;
                 const docNote = inv.reference ? `${t('invoices.columns.docNo')}: ${inv.reference}` : inv.notes;
 
+                const isVoided = inv.status === 'voided';
+
                 return (
-                  <tr key={inv.id} className={inv.status === 'voided' ? 'opacity-55' : ''}>
+                  <tr key={inv.id}>
                     <td hidden={columns.hidden('date')} className="px-3.5 py-2">
                       <div className="flex items-center gap-1.5">
                         <Badge color={inv.docType === 'SC' ? 'amber' : 'zinc'}>
                           {inv.docType === 'SC' ? t('print.creditNote') : t('print.invoice')}
                         </Badge>
-                        <span className="font-mono-num truncate font-medium text-[var(--ui-fg-base)]" title={inv.invoiceNumber}>{inv.invoiceNumber}</span>
+                        <span className={`font-mono-num truncate font-medium ${isVoided ? 'line-through text-[var(--ui-fg-muted)]' : 'text-[var(--ui-fg-base)]'}`} title={inv.invoiceNumber}>{inv.invoiceNumber}</span>
                       </div>
                       <p className="truncate text-xs text-[var(--ui-fg-muted)]" title={docNote ? `${inv.invoiceDate} · ${docNote}` : undefined}>
                         <DateText value={inv.invoiceDate} /> · {t('invoices.due')} <DateText value={inv.dueDate} />

@@ -89,7 +89,10 @@ test.describe('Medusa UX overhaul invariants', () => {
 
     const sortHeader = page.locator('table thead th').nth(1);
 
-    await sortHeader.locator('button').click();
+    await Promise.all([
+      page.waitForResponse((r) => r.url().includes('/api/sales/receipts') && r.url().includes('sortBy=customer')),
+      sortHeader.locator('button').click(),
+    ]);
     await expect(page).toHaveURL(/sortBy=customer/);
     await expect(sortHeader).toHaveAttribute('aria-sort', /ascending|descending/);
     const after = await measureHeaders();
@@ -101,17 +104,32 @@ test.describe('Medusa UX overhaul invariants', () => {
     }
 
     await page.goto('/sales/invoices');
+    await expect(page.locator('table thead th').first()).toBeVisible();
     const invBefore = await measureHeaders();
+
+    expect(invBefore.length).toBeGreaterThan(3);
     const invSortTh = page.locator('table thead th').nth(1);
 
-    await invSortTh.locator('button').click();
+    await Promise.all([
+      page.waitForResponse((r) => r.url().includes('/api/sales/invoices') && r.url().includes('sortBy=customer')),
+      invSortTh.locator('button').click(),
+    ]);
     await expect(page).toHaveURL(/sortBy=customer/);
     await expect(invSortTh).toHaveAttribute('aria-sort', /ascending|descending/);
     const invAfter = await measureHeaders();
 
+    expect(invAfter.length).toBe(invBefore.length);
     for (let i = 0; i < invBefore.length; i += 1) {
       expect(Math.abs((invAfter[i]?.w ?? 0) - (invBefore[i]?.w ?? 0))).toBeLessThanOrEqual(2);
     }
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/sales/receipts');
+    await expect(page.locator('table thead th').first()).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/sales/invoices');
+    await expect(page.locator('table tbody tr').first()).toBeVisible();
 
     const moreBtn = page.locator('table tbody tr').first().getByRole('button', { name: /Actions|More/i });
 

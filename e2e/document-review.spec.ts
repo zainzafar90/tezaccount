@@ -64,16 +64,26 @@ for (const width of [1440, 375]) {
     await page.goto('/sales/quotations?q=' + number);
 
     const row = page.getByRole('row').filter({ hasText: number });
-    const open = row.getByRole('button', { name: 'Review document' });
+    const openReview = async (viaKeyboard = false) => {
+      const actionsBtn = row.getByRole('button', { name: 'Actions', exact: true });
+
+      if (viaKeyboard) {
+        await actionsBtn.press('Enter');
+      } else {
+        await actionsBtn.click();
+      }
+
+      await page.getByRole('menuitem', { name: 'Review document' }).click();
+    };
     const dialog = page.getByRole('dialog', { name: 'Review document' });
 
     await expect(row).toContainText('Pending approval');
-    await open.press('Enter');
+    await openReview(true);
     await expect(dialog).toContainText('Cable reel');
     await expect(dialog).toContainText('PKR 241.00');
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
-    await open.click();
+    await openReview();
     await dialog.getByRole('button', { name: 'Approve', exact: true }).click();
     await page.screenshot({ path: info.outputPath('orders-review-' + width + '.png') });
     await dialog.getByRole('button', { name: 'Confirm approval' }).dblclick();
@@ -82,7 +92,7 @@ for (const width of [1440, 375]) {
     expect(decisions).toHaveLength(1);
     await page.mouse.move(8, 8);
     await expect(page.getByText('Review saved', { exact: true })).toHaveCount(0);
-    await open.click();
+    await openReview();
 
     const accept = dialog.getByRole('button', { name: 'Record Customer acceptance' });
 
@@ -100,7 +110,7 @@ for (const width of [1440, 375]) {
     await page.reload();
     await expect(row).toContainText('Accepted');
     expect(decisions).toHaveLength(2);
-    await open.click();
+    await openReview();
     await expect(dialog).toContainText('Signed copy 24');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     guard.assertClean();
@@ -114,10 +124,10 @@ test('Purchase Orders require a rejection reason and preserve it on reload', asy
   await page.goto('/purchases/orders?q=' + number);
 
   const row = page.getByRole('row').filter({ hasText: number });
-  const open = row.getByRole('button', { name: 'Review document' });
   const dialog = page.getByRole('dialog', { name: 'Review document' });
 
-  await open.click();
+  await row.getByRole('button', { name: 'Actions', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Review document' }).click();
   await expect(dialog).toContainText('PKR 120.50');
   await dialog.getByRole('button', { name: 'Reject', exact: true }).click();
 
@@ -133,7 +143,8 @@ test('Purchase Orders require a rejection reason and preserve it on reload', asy
   await submit.click();
   await expect(row).toContainText('Rejected');
   await page.reload();
-  await open.click();
+  await row.getByRole('button', { name: 'Actions', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Review document' }).click();
   await expect(dialog).toContainText('Supplier revised the lead time');
   await expect(submit).toHaveCount(0);
   guard.assertClean();

@@ -16,13 +16,16 @@ export class ApiHttpError extends Error {
 
   readonly requestId?: string;
 
-  constructor(message: string, status: number, info?: ApiClientErrorInfo, requestId?: string) {
+  readonly apiCode?: string;
+
+  constructor(message: string, status: number, info?: ApiClientErrorInfo, requestId?: string, apiCode?: string) {
     super(message);
     this.name = 'ApiHttpError';
     this.status = status;
     this.code = info?.code;
     this.params = info?.params;
     this.requestId = requestId;
+    this.apiCode = apiCode;
   }
 }
 
@@ -96,6 +99,7 @@ export async function fetchWithNetworkError(input: RequestInfo | URL, init?: Bra
 }
 
 interface ErrorPayload {
+  code?: string;
   error?: string | { message?: string; issues?: Array<{ message?: string }> };
   message?: string;
   requestId?: string;
@@ -182,9 +186,10 @@ export async function requestJson<T>(path: string, init?: BranchRequestInit): Pr
       ? parsed.requestId
       : headerRequestId;
     const serverMessage = extractApiError(parsed);
+    const apiCode = typeof parsed.code === 'string' && parsed.code.trim().length > 0 ? parsed.code.trim() : undefined;
 
     if (serverMessage) {
-      throw new ApiHttpError(serverMessage, response.status, undefined, requestId);
+      throw new ApiHttpError(serverMessage, response.status, undefined, requestId, apiCode);
     }
 
     throw new ApiHttpError(
@@ -192,6 +197,7 @@ export async function requestJson<T>(path: string, init?: BranchRequestInit): Pr
       response.status,
       clientError('httpStatus', response.status),
       requestId,
+      apiCode,
     );
   }
 

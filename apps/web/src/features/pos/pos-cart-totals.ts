@@ -7,6 +7,7 @@ export interface PosCartTotals {
   subtotal: number;
   discount: number;
   total: number;
+  discountExceedsSubtotal: boolean;
 }
 
 function linePricing(line: PosCartLine, taxBps: number, discount: { bps?: number; minor?: MinorUnits }) {
@@ -51,6 +52,8 @@ export function computePosCartTotals(
   const taxBps = pctToBps(taxRatePct);
   const grosses = cart.map((line) => linePricing(line, 0, {}).grossMinor);
   const subtotalMinor = grosses.reduce((acc, g) => acc + g, 0n);
+  const wantedFlat = discountType === 'amount' ? parseFlatDiscountMinor(discountValue) : 0n;
+  const discountExceedsSubtotal = discountType === 'amount' && wantedFlat > subtotalMinor;
   const flat = flatDiscountMinor(discountType, discountValue, subtotalMinor);
   const shares = flat > 0n ? splitPosDiscount(flat, grosses) : [];
   const pctBps = pctToBps(Math.min(parsedDiscount, 100));
@@ -74,5 +77,6 @@ export function computePosCartTotals(
     subtotal: minorToNumber(subtotalMinor),
     discount: minorToNumber(discountMinor),
     total: minorToNumber(totalMinor),
+    discountExceedsSubtotal,
   };
 }

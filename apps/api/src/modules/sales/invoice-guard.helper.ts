@@ -77,7 +77,7 @@ export async function assertActorInvoiceGuardrailsTx(
   });
 
   if (!params.skipPriceDiscountGuard && hasPriceOverride && !canOverrideInvoicePrice(params, policy)) {
-    throw new ForbiddenError('Your account policy does not allow changing item sale prices');
+    throw new ForbiddenError('Your account policy does not allow changing item sale prices', 'PRICE_OVERRIDE_FORBIDDEN');
   }
 
   if (!policy || policy.isOrgAdmin) {
@@ -99,7 +99,7 @@ export async function assertActorInvoiceGuardrailsTx(
   });
 
   if (!params.skipPriceDiscountGuard && policy.fixedDiscount && hasDiscountOverride) {
-    throw new ForbiddenError('Your account policy does not allow entering manual invoice discounts');
+    throw new ForbiddenError('Your account policy does not allow entering manual invoice discounts', 'DISCOUNT_OVERRIDE_FORBIDDEN');
   }
 
   if (policy.restrictAboveCreditLimit && params.overrideCreditLimit) {

@@ -115,11 +115,13 @@ export function PurchaseBillsTable({
                   });
                 }
 
+                const isVoided = bill.status === 'voided';
+
                 return (
-                  <tr key={bill.id} className={bill.status === 'voided' ? 'opacity-55' : ''}>
+                  <tr key={bill.id}>
                     <td hidden={columns.hidden('number')} className="px-3.5 py-2">
                       <div className="flex items-center gap-1.5">
-                        <span className="font-mono-num truncate font-medium text-[var(--ui-fg-base)]">{bill.billNumber}</span>
+                        <span className={`font-mono-num truncate font-medium ${isVoided ? 'line-through text-[var(--ui-fg-muted)]' : 'text-[var(--ui-fg-base)]'}`} title={bill.billNumber}>{bill.billNumber}</span>
                         {isForeign && <Badge color="sky">{bill.currencyCode}</Badge>}
                       </div>
                       {subNote && (

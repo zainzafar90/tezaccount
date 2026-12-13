@@ -78,15 +78,34 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('GET /api/claims tenant-scoped claims
     });
 
     const openBody = (await (await orgA.request('claims?status=open', undefined, undefined, 'GET')).json()) as { totalClaims: number; openClaimsCount: number };
-    const rejBody = (await (await orgA.request('claims?status=rejected', undefined, undefined, 'GET')).json()) as { totalClaims: number; claims: Array<{ claimNumber: string }> };
+    const settledBody = (await (await orgA.request('claims?status=settled', undefined, undefined, 'GET')).json()) as { totalClaims: number; claims: Array<{ claimNumber: string }> };
+    const rejBody = (await (await orgA.request('claims?status=rejected', undefined, undefined, 'GET')).json()) as { totalClaims: number; claims: Array<{ id: string; claimNumber: string }> };
+    const exactBody = (await (await orgA.request(`claims?claimNumber=${encodeURIComponent(claimNumber)}`, undefined, undefined, 'GET')).json()) as { totalClaims: number; claims: Array<{ claimNumber: string }> };
 
     expect(openBody).toMatchObject({ totalClaims: 1, openClaimsCount: 1 });
+    expect(settledBody.totalClaims).toBe(1);
+    expect(settledBody.claims[0]?.claimNumber).toBe(claimNumber);
     expect(rejBody.totalClaims).toBe(1);
     expect(rejBody.claims[0]?.claimNumber).toBe('CLM-REJ-1');
+    expect(exactBody.totalClaims).toBe(1);
+    expect(exactBody.claims[0]?.claimNumber).toBe(claimNumber);
 
-    const orgBBody = (await (await orgB.request('claims', undefined, undefined, 'GET')).json()) as { claims: unknown[]; totalClaims: number };
+    const rejId = rejBody.claims[0]?.id ?? '';
+    const deleteTerminalErr = await withTenantTx(db, orgA.orgId, (tx) =>
+      tx.delete(claims).where(eq(claims.id, rejId))
+    ).catch((err: { cause?: { message?: string }; message?: string }) => err.cause?.message ?? err.message ?? '');
 
-    expect(orgBBody.totalClaims).toBe(0);
+    expect(deleteTerminalErr).toMatch(/terminal status/i);
+
+    const orgBBody = (await (await orgB.request('claims', undefined, undefined, 'GET')).json()) as {
+      claims: unknown[];
+      totalClaims: number;
+      allClaimsCount: number;
+      openClaimsCount: number;
+      filteredApprovedTotalMinor: string;
+    };
+
+    expect(orgBBody).toMatchObject({ totalClaims: 0, allClaimsCount: 0, openClaimsCount: 0, filteredApprovedTotalMinor: '0' });
     expect(orgBBody.claims).toHaveLength(0);
 
     const svcRes = await orgA.request('masters/products', {

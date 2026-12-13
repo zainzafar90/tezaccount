@@ -25,21 +25,18 @@ export interface PosCatalogPanelProps {
   saleEpoch: number;
   onAdd: (prod: SearchProductHit, qty?: number, saleEpoch?: number) => void;
   onAdjustLastQty?: (delta: number) => void;
+  onPendingSearchChange?: (pending: boolean) => void;
 }
 
 const POS_PAGE_SIZE = 24;
 
 export function PosCatalogPanel({
-  cartQtyById,
-  currencyPrefix,
-  searchInputRef,
-  catalogNavRef,
-  saleEpoch,
-  onAdd,
-  onAdjustLastQty,
+  cartQtyById, currencyPrefix, searchInputRef, catalogNavRef, saleEpoch, onAdd, onAdjustLastQty, onPendingSearchChange,
 }: PosCatalogPanelProps) {
   const { t } = useTranslation('pos');
   const gridRef = useRef<HTMLDivElement | null>(null);
+  const searchGenRef = useRef(0);
+  const inFlightRef = useRef(0);
   const [search, setSearch] = useState('');
   const [categoryIds, setCategoryIds] = useState<string[]>([]);
   const [page, setPage] = useState(0);
@@ -65,10 +62,18 @@ export function PosCatalogPanel({
   }, [debouncedTerm, categoryIds]);
 
   useEffect(() => {
+    searchGenRef.current += 1;
     searchInputRef?.current?.focus();
-  }, [searchInputRef]);
+  }, [saleEpoch, searchInputRef]);
+
+  useEffect(() => () => {
+    searchGenRef.current += 1;
+    inFlightRef.current = 0;
+    onPendingSearchChange?.(false);
+  }, [onPendingSearchChange]);
 
   function commitAdd(prod: SearchProductHit, qty: number, clearInput: boolean, epoch = saleEpoch) {
+    searchGenRef.current += 1;
     onAdd(prod, qty, epoch);
     setFlashSeq((prev) => ({ id: prod.id, seq: (prev?.seq ?? 0) + 1 }));
 
@@ -91,10 +96,22 @@ export function PosCatalogPanel({
 
   async function submitSearchAdd() {
     const epoch = saleEpoch;
-    const hit = await resolvePosSearchHit(catalog, parsed.term, debouncedTerm, categoryIds, highlightedIndex, !queryMatches);
+    const gen = ++searchGenRef.current;
 
-    if (hit) {
+    inFlightRef.current += 1;
+    onPendingSearchChange?.(true);
+
+    try {
+      const hit = await resolvePosSearchHit(catalog, parsed.term, debouncedTerm, categoryIds, highlightedIndex, !queryMatches);
+
+      if (gen !== searchGenRef.current || !hit) {
+        return;
+      }
+
       commitAdd(hit.product, parsed.qty, hit.matchedTerm || Boolean(search), epoch);
+    } finally {
+      inFlightRef.current = Math.max(0, inFlightRef.current - 1);
+      onPendingSearchChange?.(inFlightRef.current > 0);
     }
   }
 
@@ -103,6 +120,7 @@ export function PosCatalogPanel({
       move: moveHighlight,
       addHighlighted: () => void submitSearchAdd(),
       typeChar: (ch: string) => {
+        searchGenRef.current += 1;
         searchInputRef?.current?.focus({ preventScroll: true });
         setSearch((prev) => prev + ch);
       },
@@ -111,8 +129,13 @@ export function PosCatalogPanel({
   }
 
   function handleSearchKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.nativeEvent.isComposing || event.keyCode === 229) {
+      return;
+    }
+
     if (event.key === 'Escape' && search) {
       event.preventDefault();
+      searchGenRef.current += 1;
       setSearch('');
       setHighlightedIndex(0);
 
@@ -159,14 +182,16 @@ export function PosCatalogPanel({
           <Input
             ref={searchInputRef} data-pos-search="true" placeholder={t('page.searchPlaceholder')}
             value={search} onFocus={() => setSearchFocused(true)} onBlur={() => setSearchFocused(false)}
-            onKeyDown={handleSearchKeyDown} onChange={(e) => setSearch(e.target.value)}
+            onKeyDown={handleSearchKeyDown}
+            onChange={(e) => {
+              searchGenRef.current += 1;
+              setSearch(e.target.value);
+            }}
             className={parsed.qty > 1 ? 'pe-12' : undefined}
           />
           {parsed.qty > 1 && (
             <div className="pointer-events-none absolute inset-y-0 end-2.5 flex items-center">
-              <span className="font-mono-num rounded bg-emerald-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
-                ×{parsed.qty}
-              </span>
+              <span className="font-mono-num rounded bg-emerald-700 px-1.5 py-0.5 text-[10px] font-bold text-white">×{parsed.qty}</span>
             </div>
           )}
         </div>

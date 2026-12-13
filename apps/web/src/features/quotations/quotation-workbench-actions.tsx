@@ -10,6 +10,7 @@ export interface QuotationWorkbenchActionsProps {
   quoteId?: string;
   convertedInvoiceId?: string | null;
   status?: string;
+  postButtonProps?: { type: 'submit'; name: 'post' };
   onCancel: () => void;
   onSaveAndClose: () => void;
   onSaveAndPrint: () => void;
@@ -19,7 +20,7 @@ export interface QuotationWorkbenchActionsProps {
 }
 
 export function QuotationWorkbenchActions({
-  docType, requestApproval, isEditable, isBusy, quoteId, convertedInvoiceId, status,
+  docType, requestApproval, isEditable, isBusy, quoteId, convertedInvoiceId, status, postButtonProps,
   onCancel, onSaveAndClose, onSaveAndPrint, onApproveAndPost, onReopen, onViewConvertedInvoice,
 }: QuotationWorkbenchActionsProps) {
   const { t } = useTranslation(['sales', 'common']);
@@ -38,7 +39,14 @@ export function QuotationWorkbenchActions({
         )}
 
         {isEditable && (
-          <Button type="button" size="sm" variant={docType === 'SO' ? 'primary' : 'outline'} onClick={onSaveAndClose} disabled={isBusy}>
+          <Button
+            type={postButtonProps?.type ?? 'button'}
+            name={postButtonProps?.name}
+            size="sm"
+            variant={docType === 'SO' ? 'primary' : 'outline'}
+            onClick={postButtonProps ? undefined : onSaveAndClose}
+            disabled={isBusy}
+          >
             <Save className="size-3.5" /> {docType === 'SO' ? t('quotations.actions.saveOrder') : t('quotations.actions.saveAndClose')}
           </Button>
         )}

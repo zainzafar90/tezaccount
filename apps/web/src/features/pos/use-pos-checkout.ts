@@ -31,6 +31,7 @@ export interface UsePosCheckoutParams {
   pricingState: 'loading' | 'unavailable' | 'ready';
   hasPendingLineEdit?: boolean;
   canOverridePrice?: boolean;
+  discountExceedsSubtotal?: boolean;
   draft: PosCheckoutDraft;
   activeBankCode: string;
   postingBranchId: string | null;
@@ -91,6 +92,10 @@ export function usePosCheckout(params: UsePosCheckoutParams) {
 
       if (params.canOverridePrice === false && params.cart.some((line) => Boolean(line.customUnitPrice))) {
         return blocked(t('cart.pricesUnavailable'));
+      }
+
+      if (params.discountExceedsSubtotal) {
+        return blocked(t('cart.invalidAmountHint'));
       }
 
       if (params.pricingState !== 'ready') {

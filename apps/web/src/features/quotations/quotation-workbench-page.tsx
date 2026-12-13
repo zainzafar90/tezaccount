@@ -7,6 +7,7 @@ import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { QueryErrorState } from '../../components/ui/query-error-state';
 import { SectionHeader } from '../../components/ui/section-header';
 import { StatusBadge } from '../../components/ui/status-badge';
+import { usePostingForm } from '../../components/ui/use-posting-form';
 import { useSessionQuery } from '../auth/auth.queries';
 import { ReviewOption } from '../governance/document-review';
 import { InlineReceiptPanel } from '../sales/inline-receipt-panel';
@@ -31,6 +32,11 @@ export function QuotationWorkbenchPage({ onNavigate, quoteId, initialDocType = '
   const sessionQuery = useSessionQuery();
   const smartQuery = useSmartSettings();
   const wb = useQuotationWorkbench(onNavigate, quoteId, initialDocType);
+  const { formProps, postButtonProps } = usePostingForm(() => {
+    if (wb.isEditable && !wb.isBusy) {
+      void wb.handleSaveAndClose();
+    }
+  });
 
   if (quoteId && wb.detailQuery.isError && !wb.detailQuery.data) {
     return (
@@ -56,16 +62,7 @@ export function QuotationWorkbenchPage({ onNavigate, quoteId, initialDocType = '
   const newTitle = wb.docType === 'SO' ? t('pipeline.newOrder') : t('pipeline.newQuotation');
 
   return (
-    <div
-      className="space-y-5"
-      onKeyDownCapture={(event) => {
-        if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !event.nativeEvent.isComposing && wb.isEditable && !wb.isBusy) {
-          event.preventDefault();
-          event.stopPropagation();
-          void wb.handleSaveAndClose();
-        }
-      }}
-    >
+    <form {...formProps} className="space-y-5">
       <SectionHeader
         title={d ? d.quotation.docNumber : newTitle}
         subtitle={t('quotations.workbenchSubtitle')}
@@ -102,7 +99,7 @@ export function QuotationWorkbenchPage({ onNavigate, quoteId, initialDocType = '
       )}
 
       <SalesLinesEditor
-        kind="quotation" lines={wb.lines} selectedProducts={wb.selectedProducts}
+        kind="quotation" lines={wb.lines} selectedProducts={wb.selectedProducts} preview={wb.preview}
         fallbackProductOptions={wb.fallbackProducts} businessUnits={wb.regQuery.data?.businessUnits}
         currencyPrefix={currencyPrefix} defaultCustomerDiscountPct={wb.defaultDisc}
         roundOffSales={Boolean(smartQuery.data?.preferences.roundOffSales)}
@@ -132,6 +129,7 @@ export function QuotationWorkbenchPage({ onNavigate, quoteId, initialDocType = '
       )}
 
       <QuotationWorkbenchActions
+        postButtonProps={postButtonProps}
         requestApproval={wb.requestApproval} docType={wb.docType} isEditable={wb.isEditable} isBusy={wb.isBusy} quoteId={wb.activeQuoteId}
         convertedInvoiceId={d?.quotation.convertedInvoiceId} status={d?.quotation.status}
         onCancel={() => onNavigate(backSection)}
@@ -151,6 +149,6 @@ export function QuotationWorkbenchPage({ onNavigate, quoteId, initialDocType = '
           onNavigate('sales-quotations');
         }}
       />
-    </div>
+    </form>
   );
 }

@@ -28,14 +28,21 @@ describe('pickHandheldHit', () => {
 });
 
 describe('resolvePosSearchHit', () => {
-  it('refuses stale placeholder results and fetches fresh results for the submitted term', async () => {
+  it('refuses stale placeholder results and fetches fresh results with exact or single-match guard', async () => {
     const spy = vi.spyOn(mastersSearchApi, 'fetchMastersSearch').mockResolvedValueOnce({
-      type: 'products', query: 'SRV-FIT', total: 1, limit: 8, offset: 0, items: [service],
+      type: 'products', query: 'SRV-FIT', total: 1, limit: 16, offset: 0, items: [service],
     });
     const hit = await resolvePosSearchHit([charger], 'SRV-FIT', 'SRV-FIT', [], 0, true);
 
-    expect(spy).toHaveBeenCalledWith('products', 'SRV-FIT', 8, 0, { posSellable: true, categoryIds: [] });
+    expect(spy).toHaveBeenCalledWith('products', 'SRV-FIT', 16, 0, { posSellable: true, categoryIds: [] });
     expect(hit?.product.id).toBe('p4');
+
+    spy.mockResolvedValueOnce({
+      type: 'products', query: 'charger', total: 2, limit: 16, offset: 0, items: [charger, cable],
+    });
+    const ambiguous = await resolvePosSearchHit([], 'charger', '', [], 0, true);
+
+    expect(ambiguous).toBeNull();
     spy.mockRestore();
   });
 });

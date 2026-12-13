@@ -169,16 +169,18 @@ export function useRegisterColumns(surface: Register, { sortBy, sortDir, onSort,
     style: tableStyle,
     widths: colgroup,
     headers: visible.map(({ key, label, align, sortable }) => {
+      const customLabel = Boolean(settings[key]?.label);
       const name = settings[key]?.label || label;
-      const className = padding + ' whitespace-nowrap overflow-hidden text-ellipsis';
+      const wrapCls = customLabel ? ' whitespace-normal break-words leading-tight' : ' whitespace-nowrap overflow-hidden text-ellipsis';
+      const className = padding + wrapCls;
 
       if (!onSort || sortable === false) {
-        return <th key={key} className={className + (align === 'end' ? ' text-end' : ' text-start')}>{name}</th>;
+        return <th key={key} title={name} className={className + (align === 'end' ? ' text-end' : ' text-start')}>{name}</th>;
       }
 
       return (
         <SortableHeader key={key} label={name} sortKey={key} activeSortBy={sortBy} activeSortDir={sortDir}
-          align={align} className={className} onSort={onSort} />
+          align={align} allowWrap={customLabel} className={className} onSort={onSort} />
       );
     }),
   };

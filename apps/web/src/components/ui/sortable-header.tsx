@@ -22,6 +22,7 @@ export interface SortableHeaderProps {
   activeSortBy?: string;
   activeSortDir?: SortDir;
   align?: 'start' | 'end';
+  allowWrap?: boolean;
   className?: string;
   onSort: (key: string) => void;
 }
@@ -32,6 +33,7 @@ export function SortableHeader({
   activeSortBy,
   activeSortDir = 'asc',
   align = 'start',
+  allowWrap = false,
   className = 'px-3.5 py-2.5',
   onSort,
 }: SortableHeaderProps) {
@@ -51,8 +53,9 @@ export function SortableHeader({
   return (
     <th
       aria-sort={ariaSort}
+      title={label}
       className={cn(
-        'whitespace-nowrap text-xs/4 font-medium text-[var(--ui-fg-muted)]',
+        allowWrap ? 'whitespace-normal break-words text-xs/4 font-medium text-[var(--ui-fg-muted)]' : 'whitespace-nowrap text-xs/4 font-medium text-[var(--ui-fg-muted)]',
         className,
         align === 'end' ? 'text-end' : 'text-start'
       )}
@@ -61,12 +64,13 @@ export function SortableHeader({
         type="button"
         onClick={() => onSort(sortKey)}
         className={cn(
-          'inline-flex cursor-pointer items-center gap-1 whitespace-nowrap font-medium transition-colors hover:text-[var(--ui-fg-base)]',
+          'inline-flex max-w-full cursor-pointer items-center gap-1 font-medium transition-colors hover:text-[var(--ui-fg-base)]',
+          allowWrap ? 'whitespace-normal text-start' : 'whitespace-nowrap',
           align === 'end' && 'flex-row-reverse',
           isActive && 'text-[var(--ui-fg-base)]'
         )}
       >
-        <span className="whitespace-nowrap">{label}</span>
+        <span className={allowWrap ? 'whitespace-normal break-words' : 'whitespace-nowrap'}>{label}</span>
         <Icon className={cn('size-3 shrink-0', isActive ? 'text-emerald-600 dark:text-emerald-400' : 'opacity-45')} />
       </button>
     </th>

@@ -41,7 +41,7 @@ describe('repriceQueuedOrder', () => {
     spy.mockRestore();
   });
 
-  it('strips policy-rejected custom overrides during recovery review', async () => {
+  it('strips policy-rejected custom overrides and reconciles cash tender during recovery review', async () => {
     const spy = vi.spyOn(posApi, 'fetchPosCustomerPrices').mockResolvedValueOnce({
       priceListId: null,
       priceListName: null,
@@ -56,14 +56,17 @@ describe('repriceQueuedOrder', () => {
       payload: {
         saleDate: '2026-12-13',
         paymentMode: 'cash',
+        tenderedMajor: '80.00',
         clientOfflineId: 'off-2',
         lines: [{ productId: 'p1', qty: 1, unitPriceMajor: '80', taxRatePct: 0 }],
       },
     };
-    const { revised } = await repriceQueuedOrder(queued);
+    const { revised, changes } = await repriceQueuedOrder(queued);
 
     expect(revised.summaryTotal).toBe(100);
     expect(revised.payload.lines[0]?.unitPriceMajor).toBeUndefined();
+    expect(revised.payload.tenderedMajor).toBe('100.00');
+    expect(changes).toContain('80.00 → 100.00');
     spy.mockRestore();
   });
 });

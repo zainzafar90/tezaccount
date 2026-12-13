@@ -148,7 +148,16 @@ export async function searchMastersEntity(
 
       const whereClause = and(...clauses);
       const orderCols = q
-        ? [asc(sql<number>`CASE WHEN LOWER(${products.code}) = ${qLower} THEN 0 WHEN LOWER(${products.code}) LIKE ${qPrefix} ESCAPE '\\' THEN 1 WHEN LOWER(${products.name}) LIKE ${qPrefix} ESCAPE '\\' THEN 2 ELSE 3 END`), asc(products.code), asc(products.id)]
+        ? [
+            asc(sql<number>`CASE
+              WHEN LOWER(${products.code}) = ${qLower} OR LOWER(COALESCE(${products.sku}, '')) = ${qLower} THEN 0
+              WHEN LOWER(${products.code}) LIKE ${qPrefix} ESCAPE '\\' OR LOWER(COALESCE(${products.sku}, '')) LIKE ${qPrefix} ESCAPE '\\' THEN 1
+              WHEN LOWER(${products.name}) LIKE ${qPrefix} ESCAPE '\\' THEN 2
+              ELSE 3
+            END`),
+            asc(products.code),
+            asc(products.id),
+          ]
         : [asc(products.code), asc(products.id)];
       const [[cnt], rows] = await Promise.all([
         tx.select({ cnt: sql<number>`COUNT(*)::int` }).from(products).where(whereClause),

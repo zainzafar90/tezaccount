@@ -18,6 +18,7 @@ export interface ListClaimsQuery {
   limit?: number;
   offset?: number;
   q?: string;
+  claimNumber?: string;
   status?: 'all' | 'open' | 'settled' | 'rejected';
   customerId?: string;
 }
@@ -81,10 +82,12 @@ export async function listWarrantyClaims(
         OR EXISTS (SELECT 1 FROM sales_invoices si WHERE si.id = ${claims.sourceInvoiceId} AND LOWER(si.invoice_number) LIKE ${esc} ESCAPE '\\')
       )`
     : undefined;
+  const exactClaim = query.claimNumber?.trim();
   const where = and(
     eq(claims.organizationId, organizationId),
     eq(claims.direction, 'customer_claim'),
     query.customerId ? eq(claims.customerId, query.customerId) : undefined,
+    exactClaim ? eq(claims.claimNumber, exactClaim) : undefined,
     statusClause,
     searchClause
   );
@@ -160,5 +163,5 @@ export async function listWarrantyClaims(
       limit,
       offset,
     };
-  });
+  }, { isolationLevel: 'repeatable read', accessMode: 'read only' });
 }

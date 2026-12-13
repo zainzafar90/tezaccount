@@ -36,11 +36,13 @@ export function createClaimsRoutes(db: TezAccountDb) {
       });
       const rawStatus = c.req.query('status') ?? 'all';
       const status = CLAIM_STATUS_FILTERS.has(rawStatus) ? (rawStatus as 'all' | 'open' | 'settled' | 'rejected') : 'all';
+      const claimNumber = c.req.query('claimNumber')?.trim().slice(0, 80) || undefined;
 
       return c.json(await listWarrantyClaims(db, c.get('organizationId'), {
         limit: page.limit,
         offset: page.offset,
         q: page.q,
+        claimNumber,
         status,
         customerId: page.customerId,
       }));

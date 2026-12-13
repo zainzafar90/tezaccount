@@ -33,13 +33,17 @@ export function setCartLineQty(cart: PosCartLine[], productId: string, qty: numb
   return cart.map((line) => (line.productId === productId ? { ...line, qty: Math.min(safe, MAX_POS_LINE_QTY) } : line));
 }
 
-const VALID_RATE_RE = /^\d+(\.\d{1,2})?$/;
+const VALID_RATE_RE = /^(?:\d+(?:\.\d{1,2})?|\.\d{1,2})$/;
 
 export function normalizeRapidRate(raw: string): string | null {
   const trimmed = raw.trim();
-  const normalized = trimmed.endsWith('.') ? trimmed.slice(0, -1) : trimmed;
+  const stripped = trimmed.endsWith('.') ? trimmed.slice(0, -1) : trimmed;
 
-  return normalized && VALID_RATE_RE.test(normalized) ? normalized : null;
+  if (!stripped || !VALID_RATE_RE.test(stripped)) {
+    return null;
+  }
+
+  return stripped.startsWith('.') ? `0${stripped}` : stripped;
 }
 
 export function setCartLineCustomPrice(cart: PosCartLine[], productId: string, customUnitPrice: string): PosCartLine[] {

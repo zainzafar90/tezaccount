@@ -33,8 +33,8 @@ export async function resolvePosSearchHit(
   }
 
   if (term && (term !== debouncedTerm || isStale)) {
-    const fresh = await fetchMastersSearch<SearchProductHit>('products', term, 8, 0, { posSellable: true, categoryIds }).catch(() => null);
-    const hit = fresh ? (findExactBarcodeHit(fresh.items, term) ?? fresh.items[0]) : undefined;
+    const fresh = await fetchMastersSearch<SearchProductHit>('products', term, 16, 0, { posSellable: true, categoryIds }).catch(() => null);
+    const hit = fresh ? (findExactBarcodeHit(fresh.items, term) ?? (fresh.items.length === 1 ? fresh.items[0] : undefined)) : undefined;
 
     return hit ? { product: hit, matchedTerm: true } : null;
   }

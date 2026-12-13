@@ -6,8 +6,9 @@ import { normalizeRapidRate } from './pos-cart-lines';
 import { PosRapidEntryRow } from './pos-rapid-entry-row';
 
 describe('PosRapidEntryRow rate normalization and exact minor math', () => {
-  it('strips trailing decimal dots and rejects empty or bare dots', () => {
+  it('normalizes trailing and leading decimal dots and rejects empty or bare dots', () => {
     expect(normalizeRapidRate('1500.')).toBe('1500');
+    expect(normalizeRapidRate('.50')).toBe('0.50');
     expect(normalizeRapidRate('1500.50')).toBe('1500.50');
     expect(normalizeRapidRate('  250.5 ')).toBe('250.5');
     expect(normalizeRapidRate('.')).toBeNull();

@@ -77,6 +77,10 @@ export function CommandPalette({ isOpen, modules, onClose, onNavigate }: Command
   }
 
   function handleKeyDown(e: KeyboardEvent<HTMLInputElement>) {
+    if (e.nativeEvent.isComposing || e.keyCode === 229) {
+      return;
+    }
+
     if (e.key === 'ArrowDown') {
       e.preventDefault();
       keyboardNavRef.current = true;
@@ -158,7 +162,7 @@ export function CommandPalette({ isOpen, modules, onClose, onNavigate }: Command
                     className={cn(
                       'flex w-full cursor-pointer items-center justify-between gap-2 rounded-md px-2.5 py-2 text-start text-[13px]/5 transition-colors',
                       isHighlighted
-                        ? 'bg-emerald-600 font-medium text-white'
+                        ? 'bg-emerald-700 font-medium text-white'
                         : 'text-[var(--ui-fg-base)] hover:bg-[var(--ui-bg-base-hover)]'
                     )}
                   >
@@ -167,7 +171,7 @@ export function CommandPalette({ isOpen, modules, onClose, onNavigate }: Command
                       className={cn(
                         'shrink-0 rounded px-1.5 py-0.5 text-[11px]/4 font-medium',
                         isHighlighted
-                          ? 'bg-white/20 text-white'
+                          ? 'bg-emerald-950/60 text-white'
                           : 'border border-[var(--ui-border-base)] bg-[var(--ui-bg-subtle)] text-[var(--ui-fg-muted)]'
                       )}
                     >

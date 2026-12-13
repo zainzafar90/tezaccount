@@ -143,7 +143,7 @@ export function SalesInvoicesPage({
       )}
 
       {activeReturnsTab === 'claims' ? (
-        <SalesClaimsTable highlightClaimNumber={highlightClaim || null} onNavigate={onNavigate} />
+        <SalesClaimsTable highlightClaimNumber={highlightClaim || null} onClearHighlight={() => setHighlightClaim('')} onNavigate={onNavigate} />
       ) : (
         <>
           <SalesRegisterFilters filters={filters} />

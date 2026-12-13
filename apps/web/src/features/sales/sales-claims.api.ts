@@ -44,6 +44,7 @@ export interface ClaimsListParams {
   limit?: number;
   offset?: number;
   q?: string;
+  claimNumber?: string;
   status?: ClaimStatusFilter;
   customerId?: string;
 }
@@ -61,6 +62,10 @@ export function fetchWarrantyClaims(params: ClaimsListParams = {}, signal?: Abor
 
   if (params.q?.trim()) {
     qs.set('q', params.q.trim().slice(0, 120));
+  }
+
+  if (params.claimNumber?.trim()) {
+    qs.set('claimNumber', params.claimNumber.trim().slice(0, 80));
   }
 
   if (params.status && params.status !== 'all') {
@@ -83,6 +88,7 @@ export function useWarrantyClaims(params: ClaimsListParams = {}, enabled = true)
       params.limit ?? 50,
       params.offset ?? 0,
       params.q ?? '',
+      params.claimNumber ?? '',
       params.status ?? 'all',
       params.customerId ?? '',
     ],

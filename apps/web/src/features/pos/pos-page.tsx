@@ -48,6 +48,7 @@ export function PosPage({ data }: PosPageProps) {
   const [overrideCreditLimit, setOverrideCreditLimit] = useState(false);
   const [workstationMode, setWorkstationMode] = useState<PosWorkstationMode>('rapid');
   const [hasPendingLineEdit, setHasPendingLineEdit] = useState(false);
+  const [hasPendingSearch, setHasPendingSearch] = useState(false);
   const [lastReceipt, setLastReceipt] = useState<PosReceiptDto | null>(null);
   const [receiptMode, setReceiptMode] = useState<PosReceiptMode | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
@@ -67,7 +68,7 @@ export function PosPage({ data }: PosPageProps) {
   const defaultPriceListId = priceLists.find((pl) => pl.isDefault)?.id;
   const activeBankCode = draft.bankAccountCode || bankAccounts[0]?.code || '';
   const { pricedCart, priceListName, priceListId, pricingState } = usePosCustomerPrices(orgId, draft.customerId, draft.priceListId, cart, isOffline, defaultPriceListId);
-  const { subtotal: cartSubtotal, discount: cartDiscount, total: cartTotal, quote } = computePosCartTotals(pricedCart, draft.discountType, draft.discountValue, draft.taxRatePct, priceListId);
+  const { subtotal: cartSubtotal, discount: cartDiscount, total: cartTotal, quote, discountExceedsSubtotal } = computePosCartTotals(pricedCart, draft.discountType, draft.discountValue, draft.taxRatePct, priceListId);
   const hasQueueAttention = offline.items.length > 0 || offline.legacyItems.length > 0;
 
   /* Phones would pop the on-screen keyboard */
@@ -96,7 +97,7 @@ export function PosPage({ data }: PosPageProps) {
   }
 
   const posCheckout = usePosCheckout({
-    orgId, userId, today: data.today, quote, pricingState, hasPendingLineEdit, canOverridePrice, initialClientOfflineId: restored.clientOfflineId,
+    orgId, userId, today: data.today, quote, pricingState, hasPendingLineEdit: hasPendingLineEdit || hasPendingSearch, canOverridePrice, discountExceedsSubtotal, initialClientOfflineId: restored.clientOfflineId,
     initialSubmitted: restored.submitted, cart, cartTotal, draft, activeBankCode, postingBranchId, overrideCreditLimit,
     isNamedCustomer, isOffline, onEnqueueOffline: offline.enqueue, onReceipt: showSaleReceipt, onResetCart: () => resetFields(newSaleDraft),
   });
@@ -164,7 +165,7 @@ export function PosPage({ data }: PosPageProps) {
       allowPosCreditSales={allowPosCreditSales} isNamedCustomer={isNamedCustomer} isOffline={isOffline} openBalance={openBalance}
       creditLimit={creditLimit} blockZeroCreditLimit={blockZeroCreditLimit} overrideCreditLimit={overrideCreditLimit}
       hasPendingRetry={posCheckout.hasPendingRetry} pendingRetryIsCredit={posCheckout.pendingRetryIsCredit}
-      hasPendingLineEdit={hasPendingLineEdit} isBusy={posCheckout.isBusy}
+      hasPendingLineEdit={hasPendingLineEdit || hasPendingSearch || discountExceedsSubtotal} isBusy={posCheckout.isBusy}
       tenderInputRef={tenderInputRef} onCustomerChange={handleCustomerChange} onPatchDraft={patchDraft}
       onOverrideCreditLimitChange={setOverrideCreditLimit} onChangeQty={posCart.changeQty} onRemoveItem={posCart.remove}
       onCartEmptied={focusSearch} onCheckout={() => void posCheckout.checkout()}
@@ -195,7 +196,7 @@ export function PosPage({ data }: PosPageProps) {
               canOverridePrice={canOverridePrice} locked={posCheckout.hasPendingRetry} searchInputRef={searchInputRef}
               catalogNavRef={catalogNavRef} saleEpoch={posCart.saleEpoch} onAdd={posCart.add} onSetQty={posCart.setQty}
               onSetCustomPrice={posCart.setCustomPrice} onRemoveItem={posCart.remove} onAdjustLastQty={posCart.adjustLastQty}
-              onPendingEditsChange={setHasPendingLineEdit}
+              onPendingEditsChange={setHasPendingLineEdit} onPendingSearchChange={setHasPendingSearch}
             />
           ) : (
             <PosCatalogPanel

@@ -24,8 +24,8 @@ export class UnauthorizedError extends DomainError {
 }
 
 export class ForbiddenError extends DomainError {
-  constructor(message = 'Insufficient permissions for this operation') {
-    super(message, 403, 'FORBIDDEN');
+  constructor(message = 'Insufficient permissions for this operation', code = 'FORBIDDEN') {
+    super(message, 403, code);
     this.name = 'ForbiddenError';
   }
 }

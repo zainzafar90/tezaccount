@@ -1,4 +1,4 @@
-import { minorStringToBigInt, minorToDecimalString } from '@tezaccount/shared';
+import { minorStringToBigInt, minorToDecimalString, toMinor } from '@tezaccount/shared';
 import { fetchPosCustomerPrices } from './pos.api';
 import { computePosCartTotals } from './pos-cart-totals';
 import type { QueuedPosOrder } from './pos-offline-queue';
@@ -25,12 +25,25 @@ export async function repriceQueuedOrder(order: QueuedPosOrder) {
   const { quote, total } = computePosCartTotals(
     cart, payload.discountType ?? 'amount', String(payload.discountValue ?? ''), payload.lines[0]?.taxRatePct ?? 0, priceListId
   );
-  const changes = quote.lines.map((line, index) => {
+  const lineChanges = quote.lines.map((line, index) => {
     const saved = payload.acceptedQuote?.lines[index]?.lineTotalMinor;
     const before = saved ? minorToDecimalString(minorStringToBigInt(saved)) + ' → ' : '';
 
     return `${cart[index]?.name} × ${cart[index]?.qty}    ${before}${minorToDecimalString(minorStringToBigInt(line.lineTotalMinor))}`;
-  }).join('\n');
+  });
+  const totalMinor = minorStringToBigInt(quote.totalMinor);
+  let nextTender = payload.tenderedMajor;
+
+  if (payload.saleType !== 'credit' && payload.tenderedMajor && /^\d+(\.\d{1,4})?$/.test(payload.tenderedMajor.trim())) {
+    const tenderedMinor = toMinor(payload.tenderedMajor.trim());
+
+    if (tenderedMinor < totalMinor) {
+      nextTender = minorToDecimalString(totalMinor);
+      lineChanges.push(`Cash tendered    ${minorToDecimalString(tenderedMinor)} → ${nextTender}`);
+    }
+  }
+
+  const changes = lineChanges.join('\n');
   const nextLines = stripOverrides
     ? payload.lines.map(({ unitPriceMajor: _omitted, ...rest }) => rest)
     : payload.lines;
@@ -39,7 +52,7 @@ export async function repriceQueuedOrder(order: QueuedPosOrder) {
     branchId: order.branchId,
     queuedAt: order.queuedAt,
     summaryTotal: total,
-    payload: { ...payload, lines: nextLines, acceptedQuote: quote },
+    payload: { ...payload, lines: nextLines, ...(nextTender !== undefined ? { tenderedMajor: nextTender } : {}), acceptedQuote: quote },
   };
 
   return { revised, changes };

@@ -36,7 +36,11 @@ for (const width of [375, 1440]) {
     await page.goto('/sales/quotations?q=' + docNumber);
 
     const settings = page.getByRole('button', { name: 'Billing rules', exact: true });
-    const control = page.getByRole('button', { name: 'Billing exception', exact: true });
+    const row = page.getByRole('row').filter({ hasText: docNumber });
+    const openBillingException = async () => {
+      await row.getByRole('button', { name: 'Actions', exact: true }).click();
+      await page.getByRole('menuitem', { name: 'Billing exception', exact: true }).click();
+    };
 
     await settings.press('Enter');
     await dialog.getByLabel('Quantity tolerance (%)').fill('125');
@@ -49,7 +53,7 @@ for (const width of [375, 1440]) {
     await expect(dialog).toHaveCount(0);
     await expect(page.getByText('Billing rules saved')).toBeVisible();
     await expect(page.getByText('Billing rules saved')).toBeHidden({ timeout: 10000 });
-    await control.click();
+    await openBillingException();
     await dialog.getByLabel('New unit price').fill('1100');
     await expect(dialog.getByText(/exceeds a strict limit/)).toBeVisible();
     await expect(dialog.getByRole('button', { name: 'Request increase' })).toBeDisabled();
@@ -66,7 +70,7 @@ for (const width of [375, 1440]) {
     await expect(dialog).toHaveCount(0);
     await page.reload();
     await expect(page.getByText('Increase authorized', { exact: true })).toBeVisible();
-    await control.click();
+    await openBillingException();
     await expect(dialog.getByText(/Proposed 2/)).toBeVisible();
     const applied = page.waitForResponse(response => response.url().endsWith(id + '/billing') && response.request().method() === 'POST');
 

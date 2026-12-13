@@ -62,14 +62,14 @@ export function usePosShortcuts(config: PosShortcutConfig): void {
       const mod = event.metaKey || event.ctrlKey;
       const altOnly = event.altKey && !mod;
 
-      if (event.key === 'F2' || (mod && event.key === '/') || (event.key === '/' && !mod && !event.altKey && !isEditableTarget(target) && !overlayOpen)) {
-        event.preventDefault();
-        focusAndSelect(cfg.searchInputRef.current);
-
+      if (overlayOpen) {
         return;
       }
 
-      if (overlayOpen) {
+      if (event.key === 'F2' || (mod && event.key === '/') || (event.key === '/' && !mod && !event.altKey && !isEditableTarget(target))) {
+        event.preventDefault();
+        focusAndSelect(cfg.searchInputRef.current);
+
         return;
       }
 

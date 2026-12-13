@@ -29,7 +29,7 @@ export function PosRapidEntryRow({
   index, item, lineTotalMinor, returnToSearchOnTab, currencyPrefix, canOverridePrice, locked,
   registerQtyRef, onSetQty, onSetCustomPrice, onRemoveItem, onFocusSearch, onPendingEditChange,
 }: PosRapidEntryRowProps) {
-  const { t } = useTranslation('pos');
+  const { t } = useTranslation(['pos', 'common']);
   const [qtyText, setQtyText] = useState(String(item.qty));
   const [rateText, setRateText] = useState(item.customUnitPrice ?? String(item.unitPrice));
   const parsedQty = /^\d+$/.test(qtyText) ? Number.parseInt(qtyText, 10) : null;
@@ -177,9 +177,19 @@ export function PosRapidEntryRow({
             onBlur={commitRate} onKeyDown={handleRateKeyDown} className={CELL_INPUT_CLS}
           />
         ) : (
-          <span className="font-mono-num text-[13px] text-[var(--ui-fg-subtle)]" dir="ltr">
-            {formatDisplayCurrency(item.unitPrice, currencyPrefix)}
-          </span>
+          <div className="inline-flex items-center justify-end gap-1">
+            <span className="font-mono-num text-[13px] text-[var(--ui-fg-subtle)]" dir="ltr">
+              {formatDisplayCurrency(item.unitPrice, currencyPrefix)}
+            </span>
+            {item.customUnitPrice && (
+              <button
+                type="button" disabled={locked} onClick={() => onSetCustomPrice(item.productId, '')}
+                className="cursor-pointer rounded bg-amber-100 px-1 py-0.5 text-[10px] font-medium text-amber-900 hover:bg-amber-200 dark:bg-amber-500/20 dark:text-amber-200"
+              >
+                {t('common:actions.reset')}
+              </button>
+            )}
+          </div>
         )}
       </td>
       <td className="font-mono-num px-3 py-2 text-end text-[13px] font-medium text-[var(--ui-fg-base)]" dir="ltr">

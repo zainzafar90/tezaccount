@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { handlePostingKeyDown, handlePostingSubmit } from './use-posting-form';
+import { handlePostingKeyDown, handlePostingKeyDownCapture, handlePostingSubmit } from './use-posting-form';
 
 interface FakeField {
   tagName: string;
@@ -92,6 +92,34 @@ describe('posting form guards', () => {
     handlePostingKeyDown(ctrl.event);
 
     expect(ctrl.requestSubmit).not.toHaveBeenCalled();
+  });
+
+  it('capture handler ignores Ctrl+Enter from portalled inputs outside the form DOM tree', () => {
+    const requestSubmit = vi.fn();
+    const stopPropagation = vi.fn();
+    const preventDefault = vi.fn();
+    const postButton = { disabled: false };
+    const portalInput = {};
+    const form = {
+      contains: () => false,
+      closest: () => null,
+      querySelector: () => postButton,
+      requestSubmit,
+    };
+
+    handlePostingKeyDownCapture({
+      key: 'Enter',
+      ctrlKey: true,
+      metaKey: false,
+      nativeEvent: { isComposing: false },
+      target: portalInput,
+      currentTarget: form,
+      preventDefault,
+      stopPropagation,
+    } as never);
+
+    expect(requestSubmit).not.toHaveBeenCalled();
+    expect(preventDefault).not.toHaveBeenCalled();
   });
 
   it('submit posts only from the post button', () => {

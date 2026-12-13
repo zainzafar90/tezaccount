@@ -5,6 +5,8 @@ import { apiErrorMessage } from '../../app/api-error-message';
 import { todayPktIsoDate } from '../../app/format-date';
 import type { NavigateFn } from '../../app/nav-items';
 import { fetchMastersSearch, type SearchPartyHit, type SearchProductHit } from '../masters/masters-search.api';
+import { buildInvoiceLines } from '../sales/invoice-post-payload';
+import { useInvoicePreview } from '../sales/sales-preview.api';
 import { computeSalesDraftTotals, createEmptySalesLine, parseExactDecimalInput, type SalesDraftLine } from '../sales/sales-lines/sales-line-draft.reducer';
 import { useCustomerStatement, useSalesRegister } from '../sales/sales-register.queries';
 import {
@@ -83,7 +85,14 @@ export function useQuotationWorkbench(onNavigate: NavigateFn, quoteId?: string, 
   const isNew = !activeQuoteId;
   const isEditable = isNew || d?.quotation.status === 'in_progress';
   const defaultDisc = selectedCustomer?.defaultDiscountPct ?? 0;
-  const totals = computeSalesDraftTotals(lines, selectedProducts, defaultDisc);
+  const draftTotals = computeSalesDraftTotals(lines, selectedProducts, defaultDisc);
+  const preview = useInvoicePreview({
+    customerId,
+    invoiceDate: docDate,
+    lines: buildInvoiceLines(lines),
+    enabled: isEditable && Boolean(customerId),
+  });
+  const totals = preview.data ? { ...draftTotals, estimatedTotal: preview.data.total } : draftTotals;
   const activeBank = rcp.bank || regQuery.data?.bankAccounts?.[0]?.code || '230901';
 
   async function saveDocument() {
@@ -96,11 +105,7 @@ export function useQuotationWorkbench(onNavigate: NavigateFn, quoteId?: string, 
       return null;
     }
 
-    const parseRate = (raw: string) => {
-      const normalized = parseExactDecimalInput(raw);
-
-      return normalized ? Number(normalized) : undefined;
-    };
+    const parseRate = (raw: string) => parseExactDecimalInput(raw) ?? undefined;
 
     if (activeQuoteId && d) {
       const res = await updateMut.mutateAsync({
@@ -206,7 +211,7 @@ export function useQuotationWorkbench(onNavigate: NavigateFn, quoteId?: string, 
     customerId, setCustomerId, selectedCustomer, setSelectedCustomer, custStmt,
     selectedProducts, setSelectedProducts, fallbackProducts, docDate, setDocDate, dueDate, setDueDate,
     reference, setReference, salespersonId, setSalespersonId, notes, setNotes, lines, setLines,
-    rcp, setRcp, activeBank, defaultDisc, totals, printQuoteId, setPrintQuoteId,
+    rcp, setRcp, activeBank, defaultDisc, totals, preview: preview.data, printQuoteId, setPrintQuoteId,
     postedInvoiceId, setPostedInvoiceId, actionMut,
     isBusy: createMut.isPending || updateMut.isPending || approveMut.isPending || actionMut.isPending,
     handleSaveAndClose, handleSaveAndPrint, handleApproveAndPost,

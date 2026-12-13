@@ -39,9 +39,12 @@ describe('parseExactDecimalInput and computeSalesDraftTotals', () => {
   it('uses supplied salePriceMinor directly without crashing on large exact values', () => {
     const products = new Map([['big', { salePrice: 90000000000001, salePriceMinor: '9000000000000100' }]]);
     const line = { ...createEmptySalesLine('big'), productId: 'big', qty: '1', unitPrice: '', discountPct: '0', taxRatePct: '0' };
+    const expected = computeDocumentLinePricing({
+      qty: 1, unitPriceMinor: 9000000000000100n, itemDiscountBps: 0, customerDiscountBps: 0, taxBps: 0,
+    });
     const res = computeSalesDraftTotals([line], products, 0);
 
     expect(res.totalQty).toBe(1);
-    expect(res.lineTotals[0]).toBeGreaterThan(0);
+    expect(res.lineTotals[0]).toBe(minorToNumber(expected.lineTotalMinor));
   });
 });

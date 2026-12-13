@@ -138,7 +138,7 @@ export function createPipelineDocument(payload: {
     productId: string;
     businessUnitId?: string;
     qty: number;
-    unitPriceMajor?: number;
+    unitPriceMajor?: string | number;
     itemDiscountPct: number;
     taxPct: number;
   }>;
@@ -169,7 +169,7 @@ export function updateQuotation(
       productId: string;
       businessUnitId?: string;
       qty: number;
-      unitPriceMajor?: number;
+      unitPriceMajor?: string | number;
       discountPct: number;
       taxRatePct: number;
     }>;

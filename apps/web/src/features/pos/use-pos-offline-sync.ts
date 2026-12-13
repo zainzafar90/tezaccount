@@ -121,6 +121,7 @@ export function usePosOfflineSync(orgId: string, userId: string, onReceipt: (rec
         finish('failure');
         const isStalePrice = error instanceof ApiHttpError && error.status === 412;
         const isPolicyPrice = error instanceof ApiHttpError && error.status === 403
+          && error.apiCode === 'PRICE_OVERRIDE_FORBIDDEN'
           && item.payload.lines.some((line) => Boolean(line.unitPriceMajor));
 
         queue.markFailed(item.clientOfflineId, apiErrorMessage(error), isStalePrice || isPolicyPrice, isPolicyPrice);

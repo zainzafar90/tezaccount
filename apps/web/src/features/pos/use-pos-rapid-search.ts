@@ -14,15 +14,17 @@ export interface UsePosRapidSearchParams {
   saleEpoch: number;
   onAdd: (prod: SearchProductHit, qty?: number, saleEpoch?: number) => void;
   onAdjustLastQty?: (delta: number) => void;
+  onPendingSearchChange?: (pending: boolean) => void;
 }
 
 export function usePosRapidSearch(params: UsePosRapidSearchParams) {
-  const { searchInputRef, catalogNavRef, qtyRefs, activeRowRef, saleEpoch, onAdd, onAdjustLastQty } = params;
+  const { searchInputRef, catalogNavRef, qtyRefs, activeRowRef, saleEpoch, onAdd, onAdjustLastQty, onPendingSearchChange } = params;
   const [search, setSearch] = useState('');
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [highlightedIndex, setHighlightedIndex] = useState(0);
   const [lastFocusedId, setLastFocusedId] = useState<string | null>(null);
   const searchGenRef = useRef(0);
+  const inFlightRef = useRef(0);
   const keyboardNavRef = useRef(false);
   const parsed = parsePosSearchQuery(search);
   const debouncedTerm = useDebouncedValue(parsed.term, 120);
@@ -37,6 +39,11 @@ export function usePosRapidSearch(params: UsePosRapidSearchParams) {
     searchGenRef.current += 1;
     setLastFocusedId(null);
   }, [saleEpoch]);
+  useEffect(() => () => {
+    searchGenRef.current += 1;
+    inFlightRef.current = 0;
+    onPendingSearchChange?.(false);
+  }, [onPendingSearchChange]);
   useEffect(() => searchInputRef.current?.focus(), [searchInputRef]);
 
   function focusSearchInput() {
@@ -85,13 +92,22 @@ export function usePosRapidSearch(params: UsePosRapidSearchParams) {
   async function submitSearchAdd() {
     const epoch = saleEpoch;
     const gen = ++searchGenRef.current;
-    const hit = await resolvePosSearchHit(catalog, parsed.term, debouncedTerm, [], highlightedIndex, !queryMatches);
 
-    if (gen !== searchGenRef.current || !hit) {
-      return;
+    inFlightRef.current += 1;
+    onPendingSearchChange?.(true);
+
+    try {
+      const hit = await resolvePosSearchHit(catalog, parsed.term, debouncedTerm, [], highlightedIndex, !queryMatches);
+
+      if (gen !== searchGenRef.current || !hit) {
+        return;
+      }
+
+      commitProduct(hit.product, parsed.qty, epoch);
+    } finally {
+      inFlightRef.current = Math.max(0, inFlightRef.current - 1);
+      onPendingSearchChange?.(inFlightRef.current > 0);
     }
-
-    commitProduct(hit.product, parsed.qty, epoch);
   }
 
   if (catalogNavRef) {

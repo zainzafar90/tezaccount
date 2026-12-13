@@ -19,6 +19,7 @@ import { useWarrantyClaims, type ClaimStatusFilter } from './sales-claims.api';
 
 export interface SalesClaimsTableProps {
   highlightClaimNumber?: string | null;
+  onClearHighlight?: () => void;
   onNavigate: NavigateFn;
 }
 
@@ -31,17 +32,13 @@ const RESOLUTION_KEYS: Record<string, 'quickReturn.resolutions.invoice_credit' |
 };
 
 const RMA_STATUS_BADGE: Record<string, string> = {
-  open_with_supplier: 'pending',
-  supplier_replacement: 'settled',
-  supplier_credit: 'settled',
-  written_off: 'voided',
-  not_required: 'settled',
-  needs_review: 'pending',
-  unrecoverable: 'voided',
-  customer_logged: 'open',
+  open_with_supplier: 'pending', supplier_replacement: 'settled',
+  supplier_credit: 'settled', written_off: 'voided',
+  not_required: 'settled', needs_review: 'pending',
+  unrecoverable: 'voided', customer_logged: 'open',
 };
 
-export function SalesClaimsTable({ highlightClaimNumber, onNavigate }: SalesClaimsTableProps) {
+export function SalesClaimsTable({ highlightClaimNumber, onClearHighlight, onNavigate }: SalesClaimsTableProps) {
   const { currencyPrefix } = useLocale();
   const { t } = useTranslation(['sales', 'common', 'warranty']);
   const [search, setSearch] = useState(() => highlightClaimNumber ?? '');
@@ -59,8 +56,12 @@ export function SalesClaimsTable({ highlightClaimNumber, onNavigate }: SalesClai
     }
   }, [highlightClaimNumber]);
 
-  const effectiveQ = (highlightClaimNumber && search === highlightClaimNumber ? search : debouncedQ).slice(0, 120);
-  const claimsQuery = useWarrantyClaims({ limit: PAGE_SIZE, offset: page * PAGE_SIZE, q: effectiveQ, status });
+  const exactDeepLink = Boolean(highlightClaimNumber && search.trim() === highlightClaimNumber);
+  const claimsQuery = useWarrantyClaims({
+    limit: PAGE_SIZE, offset: page * PAGE_SIZE, status,
+    q: exactDeepLink ? '' : debouncedQ.slice(0, 120),
+    claimNumber: exactDeepLink ? (highlightClaimNumber ?? undefined) : undefined,
+  });
   const rows = claimsQuery.data?.claims ?? [];
   const total = claimsQuery.data?.totalClaims ?? rows.length;
   const baseDigits = claimsQuery.data?.baseDigits ?? 2;
@@ -78,35 +79,37 @@ export function SalesClaimsTable({ highlightClaimNumber, onNavigate }: SalesClai
     needs_review: t('warranty:rma.status.needsReview'), customer_logged: t('warranty:rma.status.customerLogged'),
   };
 
+  const tabLabels: Record<ClaimStatusFilter, string> = {
+    all: t('returnsPage.claims.allStatuses'), open: t('returnsPage.claims.open'),
+    settled: t('returnsPage.claims.settled'), rejected: t('returnsPage.claims.rejected'),
+  };
+
   return (
     <div className="space-y-3" data-claims-register="true">
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-1.5">
           {(['all', 'open', 'settled', 'rejected'] as const).map((tab) => (
             <Button
-              key={tab}
-              size="xs"
-              variant={status === tab ? 'dark' : 'outline'}
+              key={tab} size="xs" variant={status === tab ? 'dark' : 'outline'}
               onClick={() => {
                 setStatus(tab);
                 setPage(0);
               }}
             >
-              {tab === 'all' && t('returnsPage.claims.allStatuses')}
-              {tab === 'open' && t('returnsPage.claims.open')}
-              {tab === 'settled' && t('returnsPage.claims.settled')}
-              {tab === 'rejected' && t('returnsPage.claims.rejected')}
+              {tabLabels[tab]}
             </Button>
           ))}
         </div>
         <ListSearchInput
-          value={search}
-          maxLength={120}
+          value={search} maxLength={120} placeholder={t('returnsPage.claims.searchPlaceholder')}
           onChange={(v) => {
+            if (highlightClaimNumber && v.trim() !== highlightClaimNumber) {
+              onClearHighlight?.();
+            }
+
             setSearch(v);
             setPage(0);
           }}
-          placeholder={t('returnsPage.claims.searchPlaceholder')}
         />
       </div>
 

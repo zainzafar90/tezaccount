@@ -1,7 +1,7 @@
 import { minorStringToBigInt, minorToDecimalString, minorToNumber, toMinor } from '@tezaccount/shared';
 import type { InvoicePreviewLineInput } from './sales-preview.api';
 import type { CreateFullSalesInvoicePayload, InvoiceReceiptInput } from './sales-register.api';
-import type { SalesDraftLine } from './sales-lines/sales-line-draft.reducer';
+import { parseExactDecimalInput, type SalesDraftLine } from './sales-lines/sales-line-draft.reducer';
 import { planSettlement, type Settlement, type SettlementPlan } from './settlement-plan';
 
 export function postableLines(lines: readonly SalesDraftLine[]): SalesDraftLine[] {
@@ -9,15 +9,20 @@ export function postableLines(lines: readonly SalesDraftLine[]): SalesDraftLine[
 }
 
 export function buildInvoiceLines(lines: readonly SalesDraftLine[]): InvoicePreviewLineInput[] {
-  return postableLines(lines).map((l) => ({
-    productId: l.productId,
-    lotId: l.lotId || undefined,
-    businessUnitId: l.businessUnitId || undefined,
-    qty: Number(l.qty),
-    unitPriceMajor: l.unitPrice.trim() || undefined,
-    discountPct: l.discountPct.trim() ? Number(l.discountPct) : undefined,
-    taxRatePct: Number(l.taxRatePct) || 0,
-  }));
+  return postableLines(lines).map((l) => {
+    const rawPrice = l.unitPrice.trim();
+    const normalizedPrice = rawPrice ? (parseExactDecimalInput(rawPrice) ?? rawPrice) : undefined;
+
+    return {
+      productId: l.productId,
+      lotId: l.lotId || undefined,
+      businessUnitId: l.businessUnitId || undefined,
+      qty: Number(l.qty),
+      unitPriceMajor: normalizedPrice,
+      discountPct: l.discountPct.trim() ? Number(l.discountPct) : undefined,
+      taxRatePct: Number(l.taxRatePct) || 0,
+    };
+  });
 }
 
 export function buildInlineReceipt(plan: SettlementPlan, notes?: string): CreateFullSalesInvoicePayload['inlineReceipt'] {
