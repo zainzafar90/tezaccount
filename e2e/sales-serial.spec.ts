@@ -56,7 +56,8 @@ test('Invoice, Customer Ledger and Direct Swap distinguish Stock Lots by serial'
   const ledger = page.getByRole('dialog').filter({ hasText: 'Brought Forward' });
   const row = ledger.getByRole('listitem').filter({ hasText: sold });
 
-  await row.getByRole('button', { name: 'Return or claim' }).click();
+  await row.getByRole('button', { name: 'Actions' }).click();
+  await page.getByRole('menuitem', { name: 'Return or claim' }).click();
   const drawer = page.getByRole('dialog', { name: /Quick Return/ });
 
   await expect(drawer).toContainText(sold);

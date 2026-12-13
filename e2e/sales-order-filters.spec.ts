@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { assertE2eTenantInvariants, attachBrowserErrorGuards, enableModulesForE2e } from './e2e-helpers.js';
+import { assertE2eTenantInvariants, attachBrowserErrorGuards, enableModulesForE2e, rowAction } from './e2e-helpers.js';
 
 test('Sales Orders keep scoped filters across reload, quotations and dispatch', async ({ page, request }) => {
   const guard = attachBrowserErrorGuards(page);
@@ -42,14 +42,15 @@ test('Sales Orders keep scoped filters across reload, quotations and dispatch', 
   const second = (await create(2)).document.docNumber;
   const search = page.getByPlaceholder(/Search order #/);
   const customers = page.getByRole('button', { name: 'All customers...' });
-  const dispatch = page.getByRole('button', { name: 'Dispatch', exact: true });
+  const orders = page.locator('[data-order=sale]');
+  const dispatch = () => rowAction(orders, 'Dispatch');
   const pick = async (label: string, option: string) => {
     await page.getByLabel(label, { exact: true }).click();
     await page.getByRole('option', { name: option, exact: true }).click();
   };
 
   await page.goto('/sales/orders?dateFrom=' + date + '&dateTo=' + date + '&q=' + mobile + '&page=10');
-  await expect(dispatch).toHaveCount(2);
+  await expect(orders).toHaveCount(2);
   await expect(page).not.toHaveURL(/page=10/);
   await customers.click();
   await page.getByLabel('Search customer...').fill(suffix);
@@ -69,7 +70,7 @@ test('Sales Orders keep scoped filters across reload, quotations and dispatch', 
   await page.getByLabel('Maximum amount').fill('102.01');
   await expect(page.getByLabel('Minimum balance')).toHaveCount(0);
   await page.getByRole('button', { name: 'Apply filters' }).click();
-  await expect(dispatch).toHaveCount(1);
+  await expect(orders).toHaveCount(1);
   await page.reload();
   await expect(customers).toContainText(name);
   await expect(page.getByText(first, { exact: false })).toBeVisible();
@@ -78,7 +79,7 @@ test('Sales Orders keep scoped filters across reload, quotations and dispatch', 
   await expect(page.getByRole('heading', { name: 'Quotations' })).toBeVisible();
   await page.getByRole('button', { name: /^Sales Orders \(/ }).click();
   await expect(search).toHaveValue('Collect ' + suffix);
-  await dispatch.click();
+  await (await dispatch()).click();
   const dialog = page.getByRole('dialog', { name: 'Issue Goods Dispatch Note' });
 
   await expect(dialog).toContainText('Order Part ' + suffix);
@@ -90,7 +91,7 @@ test('Sales Orders keep scoped filters across reload, quotations and dispatch', 
   await drafts.getByRole('button', { name: 'Save draft' }).click();
   await expect(drafts).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Cancel' }).click();
-  await dispatch.click();
+  await (await dispatch()).click();
   await dialog.getByRole('button', { name: 'Drafts' }).click();
   await drafts.getByRole('listitem').filter({ hasText: name }).getByText('Resume').click();
   await drafts.getByRole('button', { name: 'Confirm' }).click();
@@ -102,27 +103,31 @@ test('Sales Orders keep scoped filters across reload, quotations and dispatch', 
   await expect(page.getByText('Deliver by van')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Goods Dispatch Notes' })).toBeVisible();
   await assertE2eTenantInvariants(request, 'sales-orders-dispatched');
-  await expect(dispatch).toHaveCount(0);
-  await page.getByRole('button', { name: 'Void dispatch' }).click();
+  await expect(await dispatch()).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await (await rowAction(page.locator('[data-order=dispatch]'), 'Void dispatch')).click();
   await page.getByLabel('Audit Reason').fill('Returned undelivered');
   await page.getByRole('button', { name: /Confirm Void/ }).click();
   await expect(page.getByText('No sales orders yet.')).toBeVisible();
   await pick('Status', 'Open');
   await expect(page.getByText('Voided on', { exact: false })).toBeVisible();
-  await dispatch.click();
+  await (await dispatch()).click();
   await dialog.getByRole('button', { name: 'Confirm dispatch' }).click();
   await expect(page.getByText('No sales orders yet.')).toBeVisible();
   await pick('Status', 'Dispatched');
 
-  const invoice = page.getByRole('button', { name: 'Invoice', exact: true });
+  const invoice = () => rowAction(orders, 'Invoice');
 
-  await invoice.click();
+  await (await invoice()).click();
   await expect(page.getByText('No sales orders yet.')).toBeVisible();
   await pick('Status', 'Completed');
   await expect(page.getByText(first, { exact: false }).first()).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Void dispatch' })).toHaveCount(0);
-  await expect(invoice).toHaveCount(0);
-  await expect(dispatch).toHaveCount(0);
+  await expect(await rowAction(page.locator('[data-order=dispatch]').first(), 'Void dispatch')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(await invoice()).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(await dispatch()).toHaveCount(0);
+  await page.keyboard.press('Escape');
   expect(pipelineReads).toEqual([]);
   await assertE2eTenantInvariants(request, 'sales-orders-filtered');
   guard.assertClean();

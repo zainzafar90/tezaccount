@@ -53,9 +53,10 @@ export function PosCatalogPanel({
   const activeCategories = orderedCategoriesOf(mastersCatsQuery.data?.categories ?? []).filter((c) => c.status === 'active');
 
   const catalogQuery = useMastersSearch<SearchProductHit>(
-    'products', debouncedTerm, true, POS_PAGE_SIZE, { inStock: true, categoryIds }, page * POS_PAGE_SIZE
+    'products', debouncedTerm, true, POS_PAGE_SIZE, { includeServices: true, inStock: true, categoryIds }, page * POS_PAGE_SIZE
   );
-  const catalog = catalogQuery.data?.items ?? [];
+  const products = catalogQuery.isPlaceholderData ? [] : catalogQuery.data?.items ?? [];
+  const catalog = parsed.term === debouncedTerm ? products : [];
   const totalCatalog = catalogQuery.data?.total ?? catalog.length;
 
   useEffect(() => {
@@ -90,9 +91,9 @@ export function PosCatalogPanel({
 
   async function submitSearchAdd() {
     const epoch = saleEpoch;
-    const hit = await resolvePosSearchHit(catalog, parsed.term, debouncedTerm, categoryIds, highlightedIndex);
+    const hit = await resolvePosSearchHit(products, parsed.term, debouncedTerm, categoryIds, highlightedIndex);
 
-    if (hit) {
+    if (hit && searchInputRef?.current?.value === search) {
       commitAdd(hit.product, parsed.qty, hit.matchedTerm || Boolean(search), epoch);
     }
   }
@@ -110,6 +111,10 @@ export function PosCatalogPanel({
   }
 
   function handleSearchKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.nativeEvent.isComposing) {
+      return;
+    }
+
     if (event.key === 'Escape' && search) {
       event.preventDefault();
       setSearch('');

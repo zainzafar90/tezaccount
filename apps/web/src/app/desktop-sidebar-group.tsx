@@ -1,5 +1,4 @@
-import type { LucideIcon } from 'lucide-react';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, type LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Badge } from '../components/ui/badge';
 import { cn } from '../components/ui/cn';
@@ -44,7 +43,7 @@ export function DesktopSidebarGroup(props: DesktopSidebarGroupProps) {
         aria-controls={panelId}
         title={isRail ? t(labelKey) : undefined}
         className={cn(
-          'relative flex h-9 w-full cursor-pointer items-center gap-3 rounded-lg px-2.5 text-start text-sm/5 font-medium transition-colors',
+          'relative flex h-8 w-full cursor-pointer items-center gap-3 rounded-md px-2.5 text-start text-sm/5 font-medium transition-colors',
           hasActiveChild
             ? 'bg-zinc-950/5 text-zinc-950 dark:bg-white/10 dark:text-white'
             : 'text-zinc-700 hover:bg-zinc-950/5 hover:text-zinc-950 dark:text-zinc-300 dark:hover:bg-white/5 dark:hover:text-white'
@@ -87,7 +86,7 @@ export function DesktopSidebarGroup(props: DesktopSidebarGroupProps) {
                   className={cn(
                     'flex w-full cursor-pointer items-center justify-between rounded-md px-2.5 py-1.5 text-start text-[13px]/5 transition-colors',
                     isCurrent
-                      ? 'bg-emerald-50 font-semibold text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300'
+                      ? 'bg-ui-base font-medium text-emerald-800 shadow-control dark:text-emerald-300'
                       : 'font-medium text-zinc-600 hover:bg-zinc-950/5 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/5 dark:hover:text-white'
                   )}
                 >

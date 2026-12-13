@@ -31,6 +31,9 @@ describe('searchCachedProducts', () => {
 
     expect(hits.map((p) => p.id)).toEqual(['p1', 'p2']);
     expect(searchCachedProducts([[panel]], 'panel', 10)).toEqual([]);
+    const service = { ...panel, productType: 'service' };
+
+    expect(searchCachedProducts([[service]], 'panel', 10)).toEqual([service]);
     expect(searchCachedProducts([[charger, cable]], 'acc', 1)).toHaveLength(1);
     expect(searchCachedProducts([[charger]], ' ', 10)).toEqual([]);
   });

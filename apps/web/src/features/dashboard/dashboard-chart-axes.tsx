@@ -38,7 +38,7 @@ export function DashboardChartGrid({
               className={step === 0 ? 'stroke-zinc-200 dark:stroke-white/15' : 'stroke-zinc-200/80 dark:stroke-white/10'}
             />
             {showLabel && (
-              <text x={padLeft - 8} y={y + 3} textAnchor="end" className="font-mono-num fill-zinc-400 text-[10px] dark:fill-zinc-500">
+              <text x={padLeft - 8} y={y + 3} textAnchor="end" className="font-mono-num fill-ui-muted text-[10px]">
                 {formatCompactAxis(maxVal * step)}
               </text>
             )}

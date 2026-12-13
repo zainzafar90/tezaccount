@@ -11,11 +11,11 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    'border-emerald-700/90 bg-emerald-600 text-white shadow-xs inset-shadow-2xs inset-shadow-white/15 hover:bg-emerald-500 dark:border-emerald-500/20 dark:bg-emerald-600 dark:hover:bg-emerald-500',
+    'border-emerald-700/90 bg-emerald-700 text-white shadow-xs inset-shadow-2xs inset-shadow-white/15 hover:bg-emerald-800 dark:border-emerald-500/20 dark:bg-emerald-700 dark:hover:bg-emerald-800',
   dark:
     'border-zinc-950/90 bg-zinc-900 text-white shadow-xs inset-shadow-2xs inset-shadow-white/15 hover:bg-zinc-800 dark:border-white/10 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200',
   outline:
-    'border-zinc-950/10 bg-white text-zinc-950 shadow-2xs hover:bg-zinc-950/[2.5%] dark:border-white/15 dark:bg-white/5 dark:text-white dark:hover:bg-white/10',
+    'border-transparent bg-ui-base text-ui-fg shadow-control hover:bg-ui-hover',
   danger:
     'border-rose-700/90 bg-rose-600 text-white shadow-xs inset-shadow-2xs inset-shadow-white/15 hover:bg-rose-500 dark:border-rose-500/20',
   dangerOutline:
@@ -25,8 +25,8 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
-  xs: 'h-8 px-2.5 text-sm sm:h-7 sm:text-xs',
-  sm: 'h-9 px-3 text-sm sm:h-8 sm:text-xs',
+  xs: 'h-8 px-2.5 text-sm sm:h-7 sm:text-sm',
+  sm: 'h-9 px-3 text-sm sm:h-8 sm:text-sm',
   md: 'h-11 px-3.5 text-base sm:h-9 sm:text-sm',
 };
 
@@ -54,7 +54,7 @@ export function Button({
     <button
       type={type}
       className={cn(
-        'relative isolate inline-flex cursor-pointer items-center justify-center gap-x-2 rounded-lg border font-semibold transition-[transform,background-color,border-color] duration-150 ease-out active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 disabled:pointer-events-none disabled:opacity-50',
+        'relative isolate inline-flex cursor-pointer items-center justify-center gap-x-1.5 rounded-md border font-medium transition-[transform,background-color,border-color] duration-150 ease-out active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 disabled:pointer-events-none disabled:opacity-50',
         VARIANT_CLASSES[variant],
         SIZE_CLASSES[size],
         className

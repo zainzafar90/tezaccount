@@ -70,7 +70,7 @@ function TradeTable({ register, layout, onNavigate }: TableProps) {
 
   return (
     <div className="overflow-x-auto rounded-xl border border-zinc-950/10 bg-white dark:border-white/10 dark:bg-zinc-900">
-      <table style={layout.style} className="block w-full text-start text-sm text-zinc-800 max-lg:w-full! max-lg:min-w-0! lg:table dark:text-zinc-200">
+      <table style={layout.style} className="ui-combined block w-full text-start text-sm text-zinc-800 max-lg:w-full! max-lg:min-w-0! lg:table dark:text-zinc-200">
         {layout.widths}
         <thead className="hidden bg-zinc-50 text-xs text-zinc-500 lg:table-header-group dark:bg-white/5 dark:text-zinc-300">
           <tr>{layout.headers}</tr>
@@ -121,7 +121,7 @@ export function TradeRegisterPage({ area, onNavigate }: { area: TradeArea; onNav
   }
 
   return (
-    <div className="space-y-4">
+    <div className="ui-register ui-card">
       <SectionHeader title={t(`trade.${area}`)} subtitle={data ? note : t('trade.loading')}
         badge={data && <span className="text-xs text-zinc-500">{t('trade.documents', { count: data.count })}</span>} />
       <TradeRegisterFilters filters={filters} />

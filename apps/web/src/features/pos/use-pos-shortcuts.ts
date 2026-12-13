@@ -55,6 +55,10 @@ export function usePosShortcuts(config: PosShortcutConfig): void {
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
+      if (event.isComposing || document.querySelector('[role=dialog]:not([data-pos-shortcuts-popover])')) {
+        return;
+      }
+
       const cfg = ref.current;
       const target = event.target;
       const overlayOpen = hasOpenOverlay();
@@ -68,7 +72,7 @@ export function usePosShortcuts(config: PosShortcutConfig): void {
         return;
       }
 
-      if (overlayOpen) {
+      if (overlayOpen && !(target instanceof HTMLInputElement && target.id === 'pos-rapid-product')) {
         return;
       }
 
@@ -76,6 +80,10 @@ export function usePosShortcuts(config: PosShortcutConfig): void {
         event.preventDefault();
         cfg.onCheckout();
 
+        return;
+      }
+
+      if (event.defaultPrevented) {
         return;
       }
 

@@ -329,6 +329,7 @@
     "dispatchDate": "Dispatch ki tareekh",
     "openOrder": "Is dispatch ke liye Sales Order {{number}} kholein.",
     "outdatedDraft": "Draft save karne ke baad Sales Order badal gaya. Order dekh kar naya dispatch banayein.",
+    "outdatedInvoice": "Sales Order badal gaya ya list se hat gaya. Invoice banane se pehle Order dobara khol kar dispatch ki hui cheezein dekhein.",
     "defaultWarehouse": "Default warehouse",
     "voidDispatch": "Dispatch mansookh karein",
     "voidedOn": "Mansookhi ki tareekh",
@@ -625,6 +626,20 @@
     "descending": "Baray se chhotay"
   },
   "returnsPage": {
+    "credits": "Credit Notes",
+    "claims": "Warranty Claims",
+    "claim": "Claim",
+    "customer": "Customer",
+    "product": "Product",
+    "resolution": "Resolution",
+    "status": "Status",
+    "rma": "Supplier RMA",
+    "ledger": "Customer Ledger",
+    "all": "Sab status",
+    "open": "Khulay",
+    "settled": "Nimta diye",
+    "rejected": "Mustarad",
+    "empty": "Koi Warranty Claim nahi mila.",
     "subtitle_one": "{{total}} Credit Note",
     "subtitle_other": "{{total}} Credit Notes",
     "title": "Wapsi aur Claims"

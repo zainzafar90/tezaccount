@@ -22,13 +22,14 @@ import { SectionErrorBoundary } from './section-error-boundary';
 import { SectionRouter } from './section-router';
 import { useShellSummary } from './shell-summary.queries';
 import { useTheme } from './theme-provider';
+import { SettingsSidebar } from './settings-menu';
 import { TopBar } from './top-bar';
 import { useAppNavigation } from './url-state';
 
 const KHATA_DEPENDENT_SECTIONS = new Set<AppSection>(['khata', 'pos', 'warranty', 'accounting', 'accounting-coa']);
 
 export function AppShell() {
-  const { activeSection, displaySection, navParams, navSeq, isNavigating, navigate, clearAction } = useAppNavigation();
+  const { activeSection, displaySection, navParams, navSeq, isNavigating, navigate, clearAction, leaveSettings } = useAppNavigation();
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [isPaletteOpen, setIsPaletteOpen] = useState(false);
 
@@ -49,16 +50,17 @@ export function AppShell() {
     function handleKeyDown(event: KeyboardEvent) {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
-        setIsPaletteOpen((prev) => !prev);
-      } else if (event.key === 'Escape') {
-        setIsPaletteOpen(false);
+
+        if (!document.querySelector('[role=dialog]') || isPaletteOpen) {
+          setIsPaletteOpen((prev) => !prev);
+        }
       }
     }
 
     window.addEventListener('keydown', handleKeyDown);
 
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  }, [isPaletteOpen]);
 
   useEffect(() => {
     if (!hasWorkspace) {
@@ -118,7 +120,7 @@ export function AppShell() {
   return (
     <ActiveOrganization.Provider key={orgId} value={sessionQuery.data?.organization ?? null}>
       <SidebarLayout
-        fillViewport={isPos}
+        settings={displaySection === 'settings'} fillViewport={isPos}
         isMobileSidebarOpen={isMobileSidebarOpen}
         onMobileSidebarChange={setIsMobileSidebarOpen}
         mobileHeader={
@@ -152,7 +154,12 @@ export function AppShell() {
             </div>
           </div>
         }
-        renderSidebar={(isRail, onToggleRail) => (
+        renderSidebar={(isRail, onToggleRail) => displaySection === 'settings' ? (
+          <SettingsSidebar initialTab={navParams.settingsTab} workforce={modules.workforce} onNavigate={handleNavigate} onBack={() => {
+            setIsMobileSidebarOpen(false);
+            leaveSettings();
+          }} />
+        ) : (
           <DesktopSidebar
             orgName={orgName} fiscalMode={fiscalMode} isRail={isRail} onToggleRail={onToggleRail}
             userEmail={sessionQuery.data?.user.email}
@@ -196,9 +203,7 @@ export function AppShell() {
 
         <SectionErrorBoundary resetKey={`${activeSection}-${navSeq}`}>
           <SectionRouter
-            activeSection={activeSection}
-            navParams={navParams}
-            navSeq={navSeq}
+            activeSection={activeSection} navParams={navParams} navSeq={navSeq}
             khataData={khataQuery.data}
             khataLoading={needsKhataData && khataQuery.isPending && !khataQuery.data}
             onNavigate={handleNavigate}
@@ -207,12 +212,7 @@ export function AppShell() {
         </SectionErrorBoundary>
       </SidebarLayout>
 
-      <CommandPalette
-        isOpen={isPaletteOpen}
-        modules={modules}
-        onClose={() => setIsPaletteOpen(false)}
-        onNavigate={handleNavigate}
-      />
+      {isPaletteOpen && <CommandPalette isOpen modules={modules} onClose={() => setIsPaletteOpen(false)} onNavigate={handleNavigate} />}
       <Toaster richColors position={isPos ? 'top-center' : 'bottom-right'} mobileOffset={{ bottom: 80, right: 12, left: 12 }} theme={isDark ? 'dark' : 'light'} />
     </ActiveOrganization.Provider>
   );

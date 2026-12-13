@@ -40,7 +40,7 @@ const cellInputCls =
   'font-mono-num h-8 w-full rounded-md border border-zinc-950/10 bg-white px-2 text-end text-xs outline-none focus:border-emerald-500 dark:border-white/10 dark:bg-zinc-950';
 
 function blockEnter(e: KeyboardEvent<HTMLInputElement>) {
-  if (e.key === 'Enter') {
+  if (e.key === 'Enter' && !e.nativeEvent.isComposing && !e.ctrlKey && !e.metaKey) {
     e.preventDefault();
   }
 }
@@ -58,7 +58,7 @@ export function SalesLineRow({
   const lineTotal = previewLine ? previewLine.lineTotal : fallbackTotal;
 
   return (
-    <tr className="hover:bg-zinc-950/[1.5%] dark:hover:bg-white/[1.5%]">
+    <tr data-entry-row={line.productId && qtyNum > 0 ? 'ready' : 'empty'} className="hover:bg-zinc-950/[1.5%] dark:hover:bg-white/[1.5%]">
       <td className="px-3 py-2">
         <AsyncEntityCombobox<SearchProductHit>
           ariaLabel={t('lines.productAria', { n: index + 1 })}
@@ -124,25 +124,25 @@ export function SalesLineRow({
       )}
 
       <td className="px-2 py-2">
-        <input type="number" step="1" min="1" inputMode="numeric" value={line.qty} onKeyDown={blockEnter}
+        <input data-quantity type="number" step="1" min="1" inputMode="numeric" value={line.qty} onKeyDown={blockEnter}
           onChange={(e) => onUpdateLine(index, { qty: e.target.value })} className={cellInputCls} />
       </td>
       <td className="px-2 py-2">
-        <input value={line.unitPrice} onKeyDown={blockEnter}
+        <input data-line-end={(!showDiscount && !showTax) || undefined} value={line.unitPrice} onKeyDown={blockEnter}
           aria-invalid={previewLine?.requiredUnitPriceMinor !== undefined}
           onChange={(e) => onUpdateLine(index, { unitPrice: e.target.value })}
           placeholder={t('lines.auto')} className={cellInputCls} />
       </td>
       {showDiscount && (
         <td className="px-2 py-2">
-          <input type="number" min="0" max="100" value={line.discountPct} onKeyDown={blockEnter}
+          <input type="number" min="0" max="100" data-line-end={!showTax || undefined} value={line.discountPct} onKeyDown={blockEnter}
             onChange={(e) => onUpdateLine(index, { discountPct: e.target.value })}
             placeholder="0" className={cellInputCls} />
         </td>
       )}
       {showTax && (
         <td className="px-2 py-2">
-          <input type="number" min="0" max="100" value={line.taxRatePct} onKeyDown={blockEnter}
+          <input type="number" min="0" max="100" data-line-end value={line.taxRatePct} onKeyDown={blockEnter}
             onChange={(e) => onUpdateLine(index, { taxRatePct: e.target.value })} className={cellInputCls} />
         </td>
       )}

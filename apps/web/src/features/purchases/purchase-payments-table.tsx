@@ -1,7 +1,7 @@
+import { ActionMenu, RowAction } from '../../components/ui/action-menu';
 import { Ban, FileText } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatCurrency, formatDisplayCurrency } from '../../app/format-currency';
-import { Button } from '../../components/ui/button';
 import { DateText } from '../../components/ui/date-text';
 import type { SortDir } from '../../components/ui/sortable-header';
 import { useRegisterColumns } from '../views/register-columns';
@@ -60,7 +60,7 @@ export function PurchasePaymentsTable({
           <thead className="bg-zinc-50 text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:bg-white/5 dark:text-zinc-400">
             <tr>
               {columns.headers}
-              <th className="px-3 py-2.5 text-end">{t('common:fields.actions')}</th>
+              <th className="ui-actions" aria-label={t('common:fields.actions')} />
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
@@ -79,7 +79,7 @@ export function PurchasePaymentsTable({
                 const fxGl = pay.realizedFxGainLoss ?? 0;
 
                 return (
-                  <tr key={pay.id} className={isVoided ? 'opacity-55' : ''}>
+                  <tr key={pay.id} className={isVoided ? 'text-ui-muted' : ''}>
                     <td hidden={columns.hidden('voucherNo')} className="whitespace-nowrap px-3 py-2.5 font-mono-num text-xs font-semibold text-zinc-950 dark:text-white">
                       <div>
                         {pay.voucherNo}
@@ -123,11 +123,9 @@ export function PurchasePaymentsTable({
                       </>
                     )}
                     <td className="whitespace-nowrap px-3 py-2.5 text-end">
-                      <div className="inline-flex items-center gap-1.5">
+                      <ActionMenu>
                         {!hideCost && (
-                          <Button
-                            size="xs"
-                            variant="outline"
+                          <RowAction
                             onClick={() =>
                               onOpenPdf({
                                 title: t('payments.pdfTitle', { number: pay.voucherNo }),
@@ -145,12 +143,11 @@ export function PurchasePaymentsTable({
                             }
                           >
                             <FileText className="size-3.5" /> {t('actions.paymentPdf')}
-                          </Button>
+                          </RowAction>
                         )}
                         {canVoid && !isVoided && (
-                          <Button
-                            size="xs"
-                            variant="dangerOutline"
+                          <RowAction
+                            danger
                             onClick={() =>
                               onOpenVoid({
                                 title: t('payments.voidTitle', { number: pay.voucherNo }),
@@ -161,9 +158,9 @@ export function PurchasePaymentsTable({
                             }
                           >
                             <Ban className="size-3" /> {t('common:actions.void')}
-                          </Button>
+                          </RowAction>
                         )}
-                      </div>
+                      </ActionMenu>
                     </td>
                   </tr>
                 );

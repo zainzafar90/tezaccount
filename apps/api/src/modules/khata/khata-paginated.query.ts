@@ -1,5 +1,5 @@
-import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
-import { addDaysIso } from '@tezaccount/accounting-core';
+import { and, asc, desc, eq, inArray, notInArray, sql } from 'drizzle-orm';
+import { addDaysIso, claimMachine } from '@tezaccount/accounting-core';
 import {
   accounts, businessUnits, claims, customers, interUnitClearingEntries, invoiceUnitSlices,
   journalEntries, journalLines, organizations, products, receiptUnitAllocations,
@@ -72,7 +72,7 @@ export async function getKhataOverviewSlim(
         queryDashboardDivisionCashSqlTx(tx, organizationId),
         queryPartyBalancesAsOfTx(tx, organizationId, 'customer'),
         tx.select({ total: sql<string>`COALESCE(SUM(${salesReceipts.cashAmountMinor}), 0)::text` }).from(salesReceipts).where(and(eq(salesReceipts.organizationId, organizationId), sql`${salesReceipts.status} <> 'voided'`)),
-        tx.select({ cnt: sql<number>`COUNT(*)::int` }).from(claims).where(and(eq(claims.organizationId, organizationId), sql`${claims.claimStatus} <> 'settled'`)),
+        tx.select({ cnt: sql<number>`COUNT(*)::int` }).from(claims).where(and(eq(claims.organizationId, organizationId), notInArray(claims.claimStatus, [...claimMachine.terminalStates]))),
         tx.execute(sql`
           SELECT COUNT(*)::int AS cnt FROM stock_lots l INNER JOIN warehouses w ON w.id = l.warehouse_id
           WHERE l.organization_id = ${organizationId} AND w.organization_id = ${organizationId}

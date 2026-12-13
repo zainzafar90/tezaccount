@@ -46,9 +46,9 @@ export function useUrlParam(
       const nextUrl = query ? `${window.location.pathname}?${query}` : window.location.pathname;
 
       if (shouldPush) {
-        window.history.pushState(null, '', nextUrl);
+        window.history.pushState(window.history.state, '', nextUrl);
       } else {
-        window.history.replaceState(null, '', nextUrl);
+        window.history.replaceState(window.history.state, '', nextUrl);
       }
 
       window.dispatchEvent(new Event('tezaccount:params'));
@@ -96,7 +96,10 @@ export function useAppNavigation() {
     const cleanParams = params ?? {};
 
     if (typeof window !== 'undefined') {
-      window.history.pushState(null, '', buildNavUrl(section, cleanParams));
+      const { pathname, search, hash } = window.location;
+      const from = pathname === '/settings' ? window.history.state?.from : pathname + search + hash;
+
+      window.history.pushState(section === 'settings' ? { from } : null, '', buildNavUrl(section, cleanParams));
     }
 
     setPendingSection(section);
@@ -105,6 +108,19 @@ export function useAppNavigation() {
       setPendingSection(null);
     });
   }, []);
+
+  function leaveSettings() {
+    const from = window.history.state?.from;
+
+    if (typeof from !== 'string' || !from.startsWith('/') || from.startsWith('//')) {
+      navigate('dashboard');
+
+      return;
+    }
+
+    window.history.pushState(null, '', from);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  }
 
   const clearAction = useCallback(() => {
     if (typeof window !== 'undefined') {
@@ -115,7 +131,7 @@ export function useAppNavigation() {
         const query = qs.toString();
         const nextUrl = query ? `${window.location.pathname}?${query}` : window.location.pathname;
 
-        window.history.replaceState(null, '', nextUrl);
+        window.history.replaceState(window.history.state, '', nextUrl);
       }
     }
 
@@ -139,6 +155,6 @@ export function useAppNavigation() {
     navSeq: navState.seq,
     isNavigating,
     navigate,
-    clearAction,
+    clearAction, leaveSettings,
   };
 }

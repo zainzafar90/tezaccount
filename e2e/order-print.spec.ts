@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { attachBrowserErrorGuards, enableModulesForE2e } from './e2e-helpers.js';
+import { rowAction, attachBrowserErrorGuards, enableModulesForE2e } from './e2e-helpers.js';
 
 test('save a print default, preview an order, and download the matching dispatch, purchase and journal', async ({ page, request }) => {
   const guard = attachBrowserErrorGuards(page);
@@ -33,7 +33,10 @@ test('save a print default, preview an order, and download the matching dispatch
   const paperLabel = thermal ? '80mm Thermal Roll' : 'A4 Vector PDF';
   const overrideLabel = thermal ? 'A4 Vector PDF' : '80mm Thermal Roll';
   const preview = async (number: string, path: string, override = false) => {
-    const trigger = page.getByRole('button', { name: 'Print ' + number, exact: true });
+    const row = page.locator('main tbody tr, main [data-order]').filter({ hasText: number }).first();
+    const trigger = path.startsWith('accounting/')
+      ? page.getByRole('button', { name: 'Print ' + number, exact: true })
+      : await rowAction(row, 'Print ' + number);
     const response = page.waitForResponse(r => r.url().includes('/api/' + path + '/pdf'));
 
     await trigger.click();
@@ -74,7 +77,7 @@ test('save a print default, preview an order, and download the matching dispatch
     const entry = journals[0];
 
     await page.goto('/accounts/journals');
-    await page.getByRole('row').filter({ hasText: entry.voucherNo }).getByRole('button', { name: 'View', exact: true }).click();
+    await (await rowAction(page.getByRole('row').filter({ hasText: entry.voucherNo }), 'View')).click();
     await preview(entry.voucherNo, 'accounting/journals/' + entry.id);
     guard.assertClean();
   } finally {

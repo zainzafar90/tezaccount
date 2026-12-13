@@ -1,15 +1,15 @@
+import { ActionMenu, RowAction } from '../../components/ui/action-menu';
 import { useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { DocumentReviewButton } from '../governance/document-review';
-import { Button } from '../../components/ui/button';
+import { canReviewDocument, useDocumentReview } from '../governance/document-review';
 import { DateText } from '../../components/ui/date-text';
 import { SortableHeader, type SortDir } from '../../components/ui/sortable-header';
 import { StatusBadge } from '../../components/ui/status-badge';
 import { TableContainer } from '../../components/ui/table-container';
 import { hasSessionPermission } from '../auth/auth.api';
 import { useSessionQuery } from '../auth/auth.queries';
-import { DocumentPrintButton } from '../settings/document-print-button';
+import { useDocumentPrint } from '../settings/document-print-button';
 import { GoodsReceiptDrawer } from './goods-receipt-drawer';
 import { canBillOrderDirectly, formatPurchaseAmount } from './supplier-bill-rows';
 import type { PurchaseOrderDto, PurchasesOverviewDto } from './purchases.types';
@@ -34,6 +34,8 @@ export function PurchaseOrdersTable({
   onConvertToBill,
 }: PurchaseOrdersTableProps) {
   const { t } = useTranslation(['purchases', 'common']);
+  const review = useDocumentReview();
+  const print = useDocumentPrint();
 
   const [selectedId, setSelectedId] = useState('');
   const { data: session } = useSessionQuery();
@@ -46,7 +48,7 @@ export function PurchaseOrdersTable({
   return (
     <>
       <TableContainer>
-        <table className="min-w-full divide-y divide-zinc-950/10 text-sm dark:divide-white/10">
+        <table className="ui-fixed w-full min-w-[1040px] divide-y divide-zinc-950/10 text-sm dark:divide-white/10">
           <thead className="bg-zinc-50 text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:bg-white/5 dark:text-zinc-400">
             <tr>
               {onSort ? (
@@ -72,7 +74,7 @@ export function PurchaseOrdersTable({
                   <th className="px-4 py-3 text-start">{t('common:fields.status')}</th>
                 </>
               )}
-              <th className="px-4 py-3 text-end">{t('orders.columns.action')}</th>
+              <th className="ui-actions" aria-label={t('common:fields.actions')} />
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
@@ -88,7 +90,6 @@ export function PurchaseOrdersTable({
                 const billedQty = po.lines.reduce((s, l) => s + l.qtyBilled, 0);
                 const receivedQty = po.lines.reduce((s, l) => s + l.qtyReceived, 0);
                 const open = po.status === 'approved' || po.status === 'partially_fulfilled';
-                const unbilled = po.lines.some(l => l.qtyReceived > l.qtyBilled);
                 const canBill = canBillOrderDirectly(po);
                 const goods = canView && po.lines.some(l => l.isStock) && (receivedQty > 0 || (open && canReceive));
 
@@ -110,21 +111,21 @@ export function PurchaseOrdersTable({
                     <td className="px-4 py-3 text-end font-mono-num font-semibold">{hideCost ? 'Hidden' : formatPurchaseAmount(po.total, po.currencyCode, currencyPrefix)}</td>
                     <td className="px-4 py-3"><StatusBadge status={po.status} /></td>
                     <td className="px-4 py-3 text-end">
-                      <div className="flex flex-wrap justify-end gap-2">
-                        {canPrint && <DocumentPrintButton template="purchaseOrderTemplate" id={po.id} number={po.poNumber} />}
-                        {!hideCost && <DocumentReviewButton id={po.id} status={po.status} type="PO" />}
+                      <ActionMenu>
+                        {canPrint && print.action('purchaseOrderTemplate', po.id, po.poNumber)}
+                        {!hideCost && canReviewDocument(po.status, 'PO') && review.action('PO', po.id)}
                         {goods && (
-                          <Button size="xs" variant={unbilled ? 'primary' : 'outline'} onClick={() => setSelectedId(po.id)}>
+                          <RowAction onClick={() => setSelectedId(po.id)}>
                             {receivedQty ? t('goods.view') : t('goods.receive')}
-                          </Button>
+                          </RowAction>
                         )}
                         {canBill && onConvertToBill && (
-                          <Button size="xs" variant="outline" onClick={() => onConvertToBill(po)}>
+                          <RowAction onClick={() => onConvertToBill(po)}>
                             <span>{t('actions.convertToBill')}</span>
                             <ArrowRight className="size-3 rtl:rotate-180" />
-                          </Button>
+                          </RowAction>
                         )}
-                      </div>
+                      </ActionMenu>
                     </td>
                   </tr>
                 );
@@ -137,6 +138,8 @@ export function PurchaseOrdersTable({
         <GoodsReceiptDrawer order={selected} canReceive={canReceive} canVoid={canVoid}
           canPrint={hasSessionPermission(session, 'grn', 'print')} canBill={Boolean(onConvertToBill)} onClose={() => setSelectedId('')} />
       )}
+      {review.dialog}
+      {print.preview}
     </>
   );
 }

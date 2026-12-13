@@ -25,10 +25,10 @@ function SummaryCard({ label, tone, onClick, children, footer }: SummaryCardProp
     <button
       type="button"
       onClick={onClick}
-      className="cursor-pointer rounded-xl border border-zinc-950/10 bg-white p-4 text-start transition-colors hover:bg-zinc-950/[2.5%] dark:border-white/10 dark:bg-zinc-900/60 dark:hover:bg-white/5"
+      className="ui-card flex min-w-0 cursor-pointer flex-col items-start p-4 text-start transition-colors hover:bg-ui-hover sm:px-6"
     >
       <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">{label}</p>
-      <p className={cn('font-mono-num mt-1 text-xl font-semibold tabular-nums', tone)}>{children}</p>
+      <p className={cn('font-mono-num mt-2 max-w-full text-base font-semibold tabular-nums sm:text-xl', tone)}>{children}</p>
       {footer && <p className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">{footer}</p>}
     </button>
   );

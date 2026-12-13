@@ -94,8 +94,7 @@
     "columns": {
       "number": "Order #",
       "orderDate": "Order ki Tareekh",
-      "orderedBilled": "Order / Wasool / Bill Shuda",
-      "action": "Amal"
+      "orderedBilled": "Order / Wasool / Bill Shuda"
     },
     "empty": "Abhi tak koi purchase order nahi bana."
   },

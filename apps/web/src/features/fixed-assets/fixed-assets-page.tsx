@@ -1,9 +1,11 @@
+import { ActionMenu, RowAction } from '../../components/ui/action-menu';
 import { useState, type FormEvent } from 'react';
 import { Building2, Calculator, Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
+import { StatusLabel } from '../../components/ui/status-badge';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
@@ -53,15 +55,9 @@ export function FixedAssetsPage() {
   const formatAmount = (value: number) => (hideCost ? 'Hidden' : formatDisplayCurrency(value, currencyPrefix));
 
   function renderStatusCell(a: AssetRow) {
-    if (a.status === 'disposed') {
-      return <Badge color="zinc">{t('disposed')}</Badge>;
-    }
+    const active = a.status === 'fully_depreciated' ? 'Fully Depreciated' : t('common:status.active');
 
-    if (canDispose) {
-      return <Button size="sm" variant="dangerOutline" onClick={() => openDispose(a)}>{t('dispose')}</Button>;
-    }
-
-    return <Badge color="emerald">{a.status === 'fully_depreciated' ? 'Fully Depreciated' : t('common:status.active')}</Badge>;
+    return <StatusLabel color={a.status === 'disposed' ? 'zinc' : 'emerald'} label={a.status === 'disposed' ? t('disposed') : active} />;
   }
 
   function openDispose(asset: AssetRow) {
@@ -142,13 +138,14 @@ export function FixedAssetsPage() {
               <th className="px-4 py-2.5 text-end">{t('columns.cost')}</th>
               <th className="px-4 py-2.5 text-end">{t('columns.accumulatedDep')}</th>
               <th className="px-4 py-2.5 text-end">{t('columns.nbv')}</th>
-              <th className="px-4 py-2.5 text-end">{t('columns.statusAction')}</th>
+              <th className="text-end">{t('common:fields.status')}</th>
+              <th className="ui-actions" aria-label={t('common:fields.actions')} />
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
             {data.assets.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-4 py-6 text-center text-zinc-500">{t('empty')}</td>
+                <td colSpan={7} className="px-4 py-6 text-center text-zinc-500">{t('empty')}</td>
               </tr>
             ) : (
               data.assets.map((a) => (
@@ -163,7 +160,6 @@ export function FixedAssetsPage() {
                       {a.assetCode} · {t('acquired')} {a.acquisitionDate}
                       {a.branchName ? ` · ${a.branchName}` : ''}
                     </div>
-                    {print.button('FA', a.id, a.assetCode)}
                   </td>
                   <td className="px-4 py-2.5 uppercase">
                     <div>{a.method} ({a.usefulLifeMonths}m)</div>
@@ -178,6 +174,12 @@ export function FixedAssetsPage() {
                   </td>
                   <td className="px-4 py-2.5 text-end font-mono-num font-semibold">{formatAmount(a.netBookValue)}</td>
                   <td className="px-4 py-2.5 text-end">{renderStatusCell(a)}</td>
+                  <td className="text-end">
+                    <ActionMenu>
+                      {print.action('FA', a.id, a.assetCode)}
+                      {canDispose && a.status !== 'disposed' && <RowAction danger onClick={() => openDispose(a)}>{t('dispose')}</RowAction>}
+                    </ActionMenu>
+                  </td>
                 </tr>
               ))
             )}

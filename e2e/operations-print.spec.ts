@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type APIRequestContext, type Page, type TestInfo } from '@playwright/test';
 import { inventoryCostLayers, withTenantTx } from '../packages/db/src/index.js';
-import { attachBrowserErrorGuards, enableModulesForE2e, getActiveOrgId, getE2eAppDb } from './e2e-helpers.js';
+import { rowAction, attachBrowserErrorGuards, enableModulesForE2e, getActiveOrgId, getE2eAppDb } from './e2e-helpers.js';
 
 async function documents(request: APIRequestContext) {
   const suffix = crypto.randomUUID().slice(0, 7).toUpperCase();
@@ -53,7 +53,8 @@ async function documents(request: APIRequestContext) {
 
 async function preview(page: Page, info: TestInfo, number: string, name: string) {
   const dialog = page.getByRole('dialog');
-  const button = page.getByRole('button', { name: 'Print ' + number, exact: true });
+  const row = page.locator('main tbody tr, main li').filter({ hasText: number });
+  const button = await rowAction(row, 'Print ' + number);
 
   await button.focus();
   await page.keyboard.press('Enter');
@@ -80,10 +81,10 @@ for (const width of [375, 1440]) {
     await page.goto('/accounts/fixed-assets');
     await preview(page, info, assetCode, 'admin-asset');
     await page.goto('/inventory/manufacturing');
-    const row = page.getByRole('row').filter({ hasText: lcNumber }).filter({ has: page.getByRole('button', { name: 'Settle', exact: true }) });
+    const row = page.getByRole('row').filter({ hasText: lcNumber }).filter({ has: page.getByRole('button', { name: 'Actions' }) });
 
     await expect(row).toContainText('KWD 100.123');
-    await row.getByRole('button', { name: 'Settle', exact: true }).click();
+    await (await rowAction(row, 'Settle')).click();
     const dialog = page.getByRole('dialog');
 
     await expect(dialog.getByLabel('Settlement Rate (1 KWD = PKR)')).toBeVisible();

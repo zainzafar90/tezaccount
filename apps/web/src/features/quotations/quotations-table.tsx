@@ -1,9 +1,10 @@
-import { QuotationBillingButton } from './quotation-billing-dialog';
+import { ActionMenu, RowAction } from '../../components/ui/action-menu';
+import { StatusBadge } from '../../components/ui/status-badge';
+import { useQuotationBillingRequest } from './quotation-billing-dialog';
 import { Pencil, Printer } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { NavigateFn } from '../../app/nav-items';
-import { DocumentReviewButton } from '../governance/document-review';
-import { Button } from '../../components/ui/button';
+import { canReviewDocument, useDocumentReview } from '../governance/document-review';
 import { DateText } from '../../components/ui/date-text';
 import { Money } from '../../components/ui/money';
 import { SortableHeader, type SortDir } from '../../components/ui/sortable-header';
@@ -28,11 +29,13 @@ export function QuotationsTable({
   rows, currencyPrefix, sortBy, sortDir, onSort, busy, onNavigate, onApprove, onAction, onPrintQuote, onPrintInvoice,
 }: QuotationsTableProps) {
   const { t } = useTranslation(['sales', 'common']);
+  const review = useDocumentReview();
+  const billing = useQuotationBillingRequest();
   const sort = { activeSortBy: sortBy, activeSortDir: sortDir, onSort };
 
   return (
     <div className="overflow-x-auto rounded-xl border border-zinc-950/10 bg-white dark:border-white/10 dark:bg-zinc-900/60">
-      <table className="w-full text-start text-xs">
+      <table className="ui-fixed w-full min-w-[1040px] text-start text-xs">
         <thead>
           <tr className="border-b border-zinc-950/10 bg-zinc-50/70 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:border-white/10 dark:bg-white/[3%] dark:text-zinc-400">
             <SortableHeader {...sort} label={t('common:fields.date')} sortKey="date" />
@@ -42,7 +45,7 @@ export function QuotationsTable({
             <SortableHeader {...sort} label={t('lines.columns.qty')} sortKey="qty" align="end" />
             <SortableHeader {...sort} label={t('common:fields.total')} sortKey="total" align="end" />
             <SortableHeader {...sort} label={t('common:fields.status')} sortKey="status" />
-            <th className="px-4 py-3 text-end">{t('common:fields.actions')}</th>
+            <th className="ui-actions" aria-label={t('common:fields.actions')} />
           </tr>
         </thead>
         <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
@@ -79,38 +82,41 @@ export function QuotationsTable({
                 <td className="font-mono-num px-3 py-3 text-end text-zinc-700 dark:text-zinc-300">{row.totalQty}</td>
                 <td className="px-4 py-3 text-end"><Money amount={row.total} prefix={currencyPrefix} /></td>
                 <td className="px-4 py-3">
-                  <QuotationStatusMenu
-                    row={row}
-                    busy={busy}
-                    onApprove={() => onApprove(row)}
-                    onConvert={() => onAction(row, 'convert')}
-                    onReject={() => onAction(row, 'reject')}
-                    onReopen={() => onAction(row, 'reopen')}
-                    onPrintInvoice={onPrintInvoice}
-                  />
+                  <StatusBadge status={row.status} />
+                  {row.billingState && (
+                    <span className="text-xs text-amber-800 dark:text-amber-200">
+                      {row.billingState === 'pending' ? t('billing.pending') : t('billing.authorized')}
+                    </span>
+                  )}
                 </td>
                 <td className="px-4 py-3 text-end">
-                  <div className="inline-flex items-center gap-1.5">
-                    {row.billingState && (
-                      <span className="text-xs text-amber-800 dark:text-amber-200">
-                        {row.billingState === 'pending' ? t('billing.pending') : t('billing.authorized')}
-                      </span>
-                    )}
-                    {(row.status === 'in_progress' || row.status === 'accepted') && <QuotationBillingButton quote={row} />}
-                    <DocumentReviewButton id={row.id} status={row.status} type="SQ" />
-                    <Button size="xs" variant="outline" onClick={() => onNavigate('sales-quotation-workbench', { quoteId: row.id })}>
+                  <ActionMenu>
+                    <QuotationStatusMenu
+                      row={row}
+                      busy={busy}
+                      onApprove={() => onApprove(row)}
+                      onConvert={() => onAction(row, 'convert')}
+                      onReject={() => onAction(row, 'reject')}
+                      onReopen={() => onAction(row, 'reopen')}
+                      onPrintInvoice={onPrintInvoice}
+                    />
+                    {(row.status === 'in_progress' || row.status === 'accepted') && billing.action(row)}
+                    {canReviewDocument(row.status, 'SQ') && review.action('SQ', row.id)}
+                    <RowAction onClick={() => onNavigate('sales-quotation-workbench', { quoteId: row.id })}>
                       <Pencil className="size-3" /> {row.status === 'in_progress' ? t('common:actions.edit') : t('quotations.actions.view')}
-                    </Button>
-                    <Button size="xs" variant="outline" onClick={() => onPrintQuote(row.id)}>
+                    </RowAction>
+                    <RowAction onClick={() => onPrintQuote(row.id)}>
                       <Printer className="size-3" /> {t('common:actions.print')}
-                    </Button>
-                  </div>
+                    </RowAction>
+                  </ActionMenu>
                 </td>
               </tr>
             ))
           )}
         </tbody>
       </table>
+      {review.dialog}
+      {billing.dialog}
     </div>
   );
 }

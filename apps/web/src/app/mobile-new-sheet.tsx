@@ -1,3 +1,4 @@
+import { Dialog, DialogBackdrop, DialogPanel } from '@headlessui/react';
 import { useTranslation } from 'react-i18next';
 import { useSessionQuery } from '../features/auth/auth.queries';
 import type { SmartModulesDto } from '../features/settings/smart-settings.api';
@@ -19,19 +20,19 @@ export function MobileNewSheet({ isOpen, modules, onClose, onNavigate }: MobileN
   }
 
   return (
-    <div role="dialog" aria-modal="true" aria-label={t('quickCreate.ariaLabel')} className="fixed inset-0 z-40 lg:hidden" onClick={onClose}>
-      <div className="absolute inset-0 bg-zinc-950/40" />
-      <div
-        className="absolute inset-x-0 bottom-0 max-h-[75vh] space-y-4 overflow-y-auto rounded-t-2xl bg-white p-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] dark:bg-zinc-900"
-        onClick={(e) => e.stopPropagation()}
+    <Dialog open={isOpen} onClose={onClose} aria-label={t('quickCreate.ariaLabel')} className="fixed inset-0 z-40 lg:hidden">
+      <DialogBackdrop className="absolute inset-0 bg-zinc-950/40" />
+      <DialogPanel
+        className="absolute inset-x-0 bottom-0 max-h-[75vh] space-y-4 overflow-y-auto rounded-t-lg bg-ui-base p-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] shadow-flyout"
       >
-        {getQuickCreateColumns(modules, session).map((col) => (
+        {getQuickCreateColumns(modules, session).map((col, groupIndex) => (
           <section key={col.headingKey}>
             <h2 className="mb-1.5 text-[11px] font-semibold uppercase text-zinc-500">{t(col.headingKey)}</h2>
             <div className="grid grid-cols-2 gap-1.5">
-              {col.items.map((item) => (
+              {col.items.map((item, itemIndex) => (
                 <button
                   key={item.labelKey}
+                  data-autofocus={groupIndex === 0 && itemIndex === 0 || undefined}
                   type="button"
                   onClick={() => {
                     onNavigate(item.section, item.params);
@@ -45,7 +46,7 @@ export function MobileNewSheet({ isOpen, modules, onClose, onNavigate }: MobileN
             </div>
           </section>
         ))}
-      </div>
-    </div>
+      </DialogPanel>
+    </Dialog>
   );
 }

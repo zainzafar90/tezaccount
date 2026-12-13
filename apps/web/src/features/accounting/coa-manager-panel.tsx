@@ -1,3 +1,4 @@
+import { ActionMenu, RowAction } from '../../components/ui/action-menu';
 import { useState } from 'react';
 import type { ParseKeys } from 'i18next';
 import { Pencil, Plus, Search } from 'lucide-react';
@@ -111,7 +112,7 @@ export function CoaManagerPanel() {
               <th className="px-4 py-2.5 text-start">{t('coa.columns.accountSection')}</th>
               <th className="px-4 py-2.5 text-start">{t('coa.columns.typeFlags')}</th>
               <th className="px-4 py-2.5 text-end">{t('coa.columns.liveBalance')}</th>
-              <th className="px-4 py-2.5 text-end">{t('common:fields.actions')}</th>
+              <th className="ui-actions" aria-label={t('common:fields.actions')} />
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
@@ -123,7 +124,7 @@ export function CoaManagerPanel() {
               </tr>
             ) : (
               rows.map((acct) => (
-                <tr key={acct.id} className={acct.status === 'inactive' ? 'opacity-50' : ''}>
+                <tr key={acct.id} className={acct.status === 'inactive' ? 'text-ui-muted' : ''}>
                   <td className="px-4 py-2.5 font-mono-num text-xs font-semibold text-zinc-950 dark:text-white">
                     {acct.code}
                   </td>
@@ -146,10 +147,10 @@ export function CoaManagerPanel() {
                     {formatDisplayCurrency(acct.balance, currencyPrefix)}
                   </td>
                   <td className="px-4 py-2.5 text-end">
-                    <Button size="xs" variant="outline" onClick={() => openEdit(acct)}>
+                    <ActionMenu><RowAction onClick={() => openEdit(acct)}>
                       <Pencil className="size-3" />
                       <span>{t('common:actions.edit')}</span>
-                    </Button>
+                    </RowAction></ActionMenu>
                   </td>
                 </tr>
               ))

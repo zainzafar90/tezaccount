@@ -25,7 +25,7 @@ export interface PosHandheldViewProps {
 }
 
 const HANDHELD_RESULT_LIMIT = 20;
-const IN_STOCK = { inStock: true };
+const IN_STOCK = { includeServices: true, inStock: true };
 
 export function PosHandheldView(props: PosHandheldViewProps) {
   const { cartQtyById, currencyPrefix, searchInputRef, catalogNavRef, saleEpoch, isOffline, cart, onAdd } = props;
@@ -88,6 +88,10 @@ export function PosHandheldView(props: PosHandheldViewProps) {
   };
 
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.nativeEvent.isComposing) {
+      return;
+    }
+
     if (event.key === 'Escape' && search) {
       event.preventDefault();
       setSearch('');
@@ -103,7 +107,7 @@ export function PosHandheldView(props: PosHandheldViewProps) {
 
   return (
     <div data-pos-handheld="true" className="flex flex-col gap-3">
-      <div className="sticky top-[57px] z-20 -mx-4 bg-white/95 px-4 py-2 backdrop-blur sm:-mx-6 sm:px-6 dark:bg-zinc-900/95">
+      <div className="sticky top-[57px] z-20 -mx-3 bg-white/95 px-3 py-2 backdrop-blur dark:bg-zinc-900/95">
         <div className="relative">
           <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-zinc-400" />
           <input

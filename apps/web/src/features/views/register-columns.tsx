@@ -121,11 +121,19 @@ export function useRegisterColumns(surface: Register, { sortBy, sortDir, onSort,
   const fields = fieldsFor(surface, hideCost);
   const { settings, visible, editor } = useColumnLayout(surface, fields);
   const combined = surface === 'sales-all' || surface === 'purchases-all';
-  const fixed = visible.some(field => settings[field.key]?.width);
-  const flexible = visible.some(field => !settings[field.key]?.width);
+  const widths = visible.map(({ key, label }) => {
+    const title = settings[key]?.label || label;
+    const document = key === 'number' || key === 'voucherNo' || (key === 'date' && surface.startsWith('sales-') && !combined);
+    const base = document ? 208 : 136;
+    const longest = Math.max(...title.split(/\s+/).map(word => word.length));
+    const minimum = 48 + Math.min(longest, 14) * 8;
+
+    return Math.max(settings[key]?.width ?? Math.max(base, title.length * 7 + 48), minimum);
+  });
+  const flexible = visible.find(({ key }) => !settings[key]?.width && ['customer', 'supplier', 'party'].includes(key))
+    ?? visible.find(({ key }) => !settings[key]?.width);
   const padding = surface === 'supplier-bills' || surface === 'purchase-payments' ? 'px-3 py-2.5' : 'px-4 py-3';
-  const defaultWidth = combined ? 126 : 156;
-  const minWidth = visible.reduce((width, field) => width + (settings[field.key]?.width ?? defaultWidth), combined ? 0 : 240);
+  const minWidth = widths.reduce((total, width) => total + width, combined ? 0 : 64);
 
   return {
     editor,
@@ -133,19 +141,17 @@ export function useRegisterColumns(surface: Register, { sortBy, sortDir, onSort,
     label: (key: string) => settings[key]?.label || undefined,
     hidden: (key: string) => !visible.some(field => field.key === key),
     span: visible.length + (combined ? 0 : 1),
-    wrap: fixed
-      ? '[&_td:not(:last-child)]:whitespace-normal [&_td:not(:last-child)]:wrap-anywhere [&_td:not(:last-child)_*]:whitespace-normal [&_td:not(:last-child)_*]:max-w-full [&_td:not(:last-child)>div]:flex-wrap'
-      : '',
-    style: fixed ? { tableLayout: 'fixed' as const, minWidth, width: combined && !flexible ? minWidth : '100%' } : undefined,
-    widths: fixed && (
+    wrap: visible.some(field => settings[field.key]?.width) ? 'ui-fixed custom-widths' : 'ui-fixed',
+    style: { tableLayout: 'fixed' as const, minWidth, width: flexible ? '100%' : minWidth },
+    widths: (
       <colgroup className={combined ? 'max-lg:hidden' : undefined}>
-        {visible.map(({ key }) => <col key={key} style={{ width: settings[key]?.width }} />)}
-        {!combined && <col style={{ width: flexible ? 240 : undefined }} />}
+        {visible.map(({ key }, i) => <col key={key} style={{ width: key === flexible?.key ? undefined : widths[i] }} />)}
+        {!combined && <col style={{ width: 64 }} />}
       </colgroup>
     ),
     headers: visible.map(({ key, label, align, sortable }) => {
       const name = settings[key]?.label || label;
-      const className = padding + ' whitespace-normal wrap-anywhere [&>button]:max-w-full';
+      const className = padding + ' [&>button]:max-w-full';
 
       if (!onSort || sortable === false) {
         return <th key={key} className={className + (align === 'end' ? ' text-end' : ' text-start')}>{name}</th>;

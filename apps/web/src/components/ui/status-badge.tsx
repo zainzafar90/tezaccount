@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
-import { Badge, type BadgeColor } from './badge';
+import { cn } from './cn';
+import type { BadgeColor } from './badge';
 import { STATUS_MAP, type StatusKey } from './status-badge-map';
 
 type StatusTranslate = (key: StatusKey) => string;
@@ -28,11 +29,15 @@ export interface StatusBadgeProps {
 
 export function StatusBadge({ status, className }: StatusBadgeProps) {
   const { t } = useTranslation('common');
-  const resolved = resolveStatusBadge(status, t);
 
+  return <StatusLabel {...resolveStatusBadge(status, t)} className={className} />;
+}
+
+export function StatusLabel({ label, color, className }: { label: string; color: BadgeColor; className?: string }) {
   return (
-    <Badge color={resolved.color} className={className}>
-      {resolved.label}
-    </Badge>
+    <span className={cn('ui-status', className)}>
+      <span aria-hidden="true" data-color={color} />
+      {label}
+    </span>
   );
 }

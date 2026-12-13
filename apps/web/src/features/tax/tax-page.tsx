@@ -1,3 +1,4 @@
+import { ActionMenu, RowAction } from '../../components/ui/action-menu';
 import { useState } from 'react';
 import { Landmark, Plus } from 'lucide-react';
 import type { ParseKeys } from 'i18next';
@@ -108,7 +109,7 @@ export function TaxPage() {
                 <th className="px-4 py-2.5 text-end">{t('page.columns.rate')}</th>
                 <th className="px-4 py-2.5 text-end">{t('page.columns.nonFiler')}</th>
                 <th className="px-4 py-2.5 text-start">{t('common:fields.status')}</th>
-                <th className="px-4 py-2.5 text-end">{t('common:fields.actions')}</th>
+                <th className="ui-actions" aria-label={t('common:fields.actions')} />
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
@@ -130,9 +131,9 @@ export function TaxPage() {
                     </td>
                     <td className="px-4 py-2.5"><StatusBadge status={r.status} /></td>
                     <td className="px-4 py-2.5 text-end">
-                      <Button size="xs" variant="outline" disabled={updateRate.isPending} onClick={() => void handleToggleRate(r.id, r.status)}>
+                      <ActionMenu><RowAction disabled={updateRate.isPending} onClick={() => void handleToggleRate(r.id, r.status)}>
                         {r.status === 'active' ? t('page.archive') : t('page.activate')}
-                      </Button>
+                      </RowAction></ActionMenu>
                     </td>
                   </tr>
                 ))

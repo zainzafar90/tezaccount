@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { NOMINAL_CODES } from '../apps/api/src/modules/ledger/nominal-codes.js';
 import type { BankingOverviewDto } from '../apps/web/src/features/banking/banking.types';
-import { attachBrowserErrorGuards } from './e2e-helpers.js';
+import { rowAction, attachBrowserErrorGuards } from './e2e-helpers.js';
 
 test('choose PDC settlement date, cancel or post once', async ({ page, request }, info) => {
   const guard = attachBrowserErrorGuards(page);
@@ -34,14 +34,14 @@ test('choose PDC settlement date, cancel or post once', async ({ page, request }
   await page.getByLabel('Cheque, bank or party').fill(number);
 
   const row = page.getByRole('row').filter({ hasText: number });
-  const open = row.getByRole('button', { name: 'Clear & Post' });
+  const open = () => rowAction(row, 'Clear & Post');
   const dialog = page.getByRole('dialog');
 
-  await open.click();
+  await (await open()).click();
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   await expect(dialog).toHaveCount(0);
   expect(posted).toHaveLength(0);
-  await open.click();
+  await (await open()).click();
   await dialog.getByRole('button', { name: 'Clearing date' }).click();
 
   if (today.endsWith('-01')) {

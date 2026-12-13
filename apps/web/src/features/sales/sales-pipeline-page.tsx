@@ -77,7 +77,7 @@ export function SalesPipelinePage({
 
   if (!data) {
     return (
-      <div className="space-y-4">
+      <div className="ui-register ui-card">
         <SalesRegisterFilters filters={filters} />
         <QueryErrorState title={t('pipeline.loadFailed')} error={orders.error} onRetry={() => void orders.refetch()} />
       </div>
@@ -85,7 +85,7 @@ export function SalesPipelinePage({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="ui-register ui-card">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-zinc-950 dark:text-white">

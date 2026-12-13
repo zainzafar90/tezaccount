@@ -4,6 +4,7 @@ import { requestJson } from '../../app/http-client';
 import { queryKeys } from '../../app/query-keys';
 import { useUrlParam } from '../../app/url-state';
 import { useUrlPagedList } from '../../app/use-url-paged-list';
+import { ActionMenu } from '../../components/ui/action-menu';
 import { Button } from '../../components/ui/button';
 import { DateText } from '../../components/ui/date-text';
 import { Input } from '../../components/ui/input';
@@ -109,7 +110,7 @@ function DocumentRegister({ kinds, first }: { kinds: Kind[]; first: Kind }) {
                   <p className="text-zinc-600 dark:text-zinc-300">{row.reference}</p>
                   {row.shipment && <p className="font-mono-num text-xs">{t('documents.shipment')} · {row.shipment}</p>}
                 </div>
-                {print.button(kind, row.id, row.number)}
+                <ActionMenu>{print.action(kind, row.id, row.number)}</ActionMenu>
               </li>
             ))}
           </ul>

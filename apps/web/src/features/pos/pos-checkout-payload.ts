@@ -1,4 +1,4 @@
-import { minorToNumber, type PosQuote } from '@tezaccount/shared';
+import { minorToNumber, toMinor, type PosQuote } from '@tezaccount/shared';
 import { ApiHttpError } from '../../app/http-client';
 import { toPriceListOverride } from '../sales/sales-preview.api';
 import type { PosCheckoutPayload } from './pos.api';
@@ -15,16 +15,10 @@ export function isInvalidPosTender(value: string): boolean {
   return trimmed.length > 0 && !VALID_TENDER_RE.test(trimmed);
 }
 
-export function parsePosTendered(value: string): number {
+export function posTenderMinor(value: string): bigint {
   const trimmed = value.trim();
 
-  if (!trimmed || !VALID_TENDER_RE.test(trimmed)) {
-    return 0;
-  }
-
-  const parsed = Number(trimmed);
-
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+  return VALID_TENDER_RE.test(trimmed) ? toMinor(trimmed) : 0n;
 }
 
 export function isDefinitivePosClientError(error: unknown): boolean {
@@ -76,7 +70,10 @@ export function buildPosCheckoutPayload(
     clientOfflineId,
     ...(acceptedQuote ? { acceptedQuote } : {}),
     ...(capturedOffline && !isCredit ? { capturedOffline: true as const } : {}),
-    lines: cart.map((c) => ({ productId: c.productId, qty: c.qty, taxRatePct: draft.taxRatePct })),
+    lines: cart.map(c => ({
+      productId: c.productId, qty: c.qty, taxRatePct: draft.taxRatePct,
+      ...(c.manualRateMinor !== undefined ? { unitPriceMinor: c.manualRateMinor } : {}),
+    })),
   };
 }
 

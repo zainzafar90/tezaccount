@@ -71,7 +71,8 @@ async function returnFromLedger({ page, request }: Pick<PlaywrightTestArgs, 'pag
     await ledger.locator('button[aria-expanded="true"]').first().click();
   }
 
-  await sold.getByRole('button', { name: 'Return or claim' }).click();
+  await sold.getByRole('button', { name: 'Actions' }).click();
+  await page.getByRole('menuitem', { name: 'Return or claim' }).click();
 
   const drawer = page.getByRole('dialog', { name: /Quick Return/ });
 
@@ -115,7 +116,9 @@ async function returnFromLedger({ page, request }: Pick<PlaywrightTestArgs, 'pag
     await expect(row).toContainText('Counter test ' + suffix);
     await expect(row).toContainText('Display ' + suffix);
     await expect(row).not.toContainText('Panel ' + suffix);
-    await expect(row.getByRole('button', { name: 'Wapasi ya claim' }).first()).toBeVisible();
+    await row.getByRole('button', { name: 'Actions' }).first().click();
+    await expect(page.getByRole('menuitem', { name: 'Wapasi ya claim' })).toBeVisible();
+    await page.keyboard.press('Escape');
     await expect(roman.getByRole('link', { name: /Invoice credit/ })).toContainText('900.00');
   }
 

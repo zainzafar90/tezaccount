@@ -1,3 +1,4 @@
+import { RowAction } from '../../components/ui/action-menu';
 import { useRef, useState } from 'react';
 import type { BillingAction, BillingPolicy } from '@tezaccount/shared';
 import { useTranslation } from 'react-i18next';
@@ -65,23 +66,31 @@ function BillingDialog({ quote, close }: { quote?: Target; close: () => void }) 
   );
 }
 
-export function QuotationBillingButton({ quote }: { quote?: Target }) {
+export function useQuotationBillingRequest() {
+  const { t } = useTranslation('sales');
+  const [quote, setQuote] = useState<Target>();
+  const { data: session } = useSessionQuery();
+  const canRequest = hasSessionPermission(session, 'sales_quotations', 'modify') || hasSessionPermission(session, 'sales_quotations', 'approve');
+
+  return {
+    action: (row: Target) => canRequest && <RowAction onClick={() => setQuote(row)}>{t('billing.title')}</RowAction>,
+    dialog: quote && <BillingDialog quote={quote} close={() => setQuote(undefined)} />,
+  };
+}
+
+export function QuotationBillingButton() {
   const { t } = useTranslation('sales');
   const [open, setOpen] = useState(false);
   const { data: session } = useSessionQuery();
-  const canRequest = hasSessionPermission(session, 'sales_quotations', 'modify') || hasSessionPermission(session, 'sales_quotations', 'approve');
-  const admin = session?.isOrgAdmin || session?.actorRole === 'owner';
 
-  if (quote ? !canRequest : !admin) {
+  if (!session?.isOrgAdmin && session?.actorRole !== 'owner') {
     return null;
   }
 
   return (
     <>
-      <Button size={quote ? 'xs' : 'sm'} variant="outline" onClick={() => setOpen(true)}>
-        {quote ? t('billing.title') : t('billing.policy')}
-      </Button>
-      {open && <BillingDialog quote={quote} close={() => setOpen(false)} />}
+      <Button onClick={() => setOpen(true)}>{t('billing.policy')}</Button>
+      {open && <BillingDialog close={() => setOpen(false)} />}
     </>
   );
 }

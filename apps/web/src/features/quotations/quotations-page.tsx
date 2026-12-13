@@ -94,7 +94,7 @@ export function QuotationsPage({ onNavigate, initialAction, onConsumeAction }: Q
   const busy = approveMut.isPending || actionMut.isPending;
 
   return (
-    <div className="space-y-5">
+    <div className="ui-register ui-card">
       <SectionHeader
         title={t('pipeline.quotations')}
         subtitle={t('pipeline.quotationCount', { count: total })}

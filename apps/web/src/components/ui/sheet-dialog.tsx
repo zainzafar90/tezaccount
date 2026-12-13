@@ -45,12 +45,12 @@ export function SheetDialog({
           <DialogPanel
             transition={layout !== 'page'}
             className={cn(
-              'flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl ring-1 ring-zinc-950/10 transition-[transform,opacity] duration-200 [transition-timing-function:var(--ease-drawer)] data-closed:translate-y-full data-closed:opacity-0 sm:max-h-[90dvh] sm:rounded-2xl sm:data-closed:translate-y-0 sm:data-closed:scale-95 dark:bg-zinc-900 dark:ring-white/10',
+              'flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-lg bg-ui-base shadow-flyout ring-1 ring-zinc-950/10 transition-[transform,opacity] duration-200 [transition-timing-function:var(--ease-drawer)] data-closed:translate-y-full data-closed:opacity-0 sm:max-h-[90dvh] sm:rounded-lg sm:data-closed:translate-y-0 sm:data-closed:scale-95 dark:ring-white/10',
               layout === 'page' && 'h-[92dvh]',
               SIZE_CLASSES[size]
             )}
           >
-            <div className="shrink-0 border-b border-zinc-950/10 bg-white px-5 pt-4 pb-3.5 sm:px-6 sm:pt-5 dark:border-white/10 dark:bg-zinc-900">
+            <div className="shrink-0 border-b border-zinc-950/10 bg-ui-base px-5 pt-4 pb-3.5 sm:px-6 sm:pt-5 dark:border-white/10">
               <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-zinc-300 sm:hidden dark:bg-zinc-700" />
               <div className="flex items-start justify-between gap-4">
                 <div className="min-w-0">

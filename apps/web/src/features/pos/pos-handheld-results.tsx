@@ -40,7 +40,7 @@ export function PosHandheldResults({ items, query, isSearching, cartQtyById, cur
                 <span className="line-clamp-2 break-words text-sm font-semibold text-zinc-950 dark:text-white">{prod.name}</span>
                 <span className="mt-0.5 block truncate text-xs text-zinc-500 dark:text-zinc-400">
                   <span className="font-mono-num">{prod.code}</span>
-                  <span> · {t('pos:page.inStock', { stock: prod.stockOnHand })}</span>
+                  <span> · {prod.productType === 'service' ? t('pos:rapid.service') : t('pos:page.inStock', { stock: prod.stockOnHand })}</span>
                   {inCart > 0 && <span className="font-semibold text-emerald-700 dark:text-emerald-400"> · ×{inCart}</span>}
                 </span>
               </span>

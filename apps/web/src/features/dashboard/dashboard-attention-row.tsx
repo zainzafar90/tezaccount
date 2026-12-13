@@ -1,12 +1,12 @@
 import { useIsolatedDemo } from '../../app/review-mode';
 import { useTranslation } from 'react-i18next';
-import type { AppSection } from '../../app/nav-items';
+import type { AppSection, NavigateFn } from '../../app/nav-items';
 import type { DashboardOverviewResponse } from './dashboard.api';
 
 export interface DashboardAttentionRowProps {
   kpis: DashboardOverviewResponse['kpis'];
   offlineCount: number;
-  onOpen: (section: AppSection) => void;
+  onOpen: NavigateFn;
 }
 
 export function DashboardAttentionRow({ kpis, offlineCount, onOpen }: DashboardAttentionRowProps) {
@@ -14,7 +14,7 @@ export function DashboardAttentionRow({ kpis, offlineCount, onOpen }: DashboardA
   const demo = useIsolatedDemo();
   const items: Array<{ key: string; count: number; text: string; section: AppSection }> = [
     { key: 'overdue', count: kpis.overdueCustomersCount, text: t('attention.overdueCustomers', { count: kpis.overdueCustomersCount }), section: 'khata' },
-    { key: 'claims', count: kpis.openClaimsCount ?? 0, text: t('attention.claimsDue', { count: kpis.openClaimsCount ?? 0 }), section: 'warranty' },
+    { key: 'claims', count: kpis.openClaimsCount ?? 0, text: t('attention.claimsDue', { count: kpis.openClaimsCount ?? 0 }), section: 'sales-returns' },
     { key: 'offline', count: offlineCount, text: t('attention.offlineSales', { count: offlineCount }), section: 'pos' },
     { key: 'approvals', count: kpis.pendingApprovalsCount ?? 0, text: t('attention.approvals', { count: kpis.pendingApprovalsCount ?? 0 }), section: 'governance' },
   ];
@@ -28,7 +28,7 @@ export function DashboardAttentionRow({ kpis, offlineCount, onOpen }: DashboardA
         <button
           key={item.key}
           type="button"
-          onClick={() => onOpen(item.section)}
+          onClick={() => onOpen(item.section, item.key === 'claims' ? { tab: 'claims', claimStatus: 'open' } : undefined)}
           className="inline-flex h-7 cursor-pointer items-center rounded-lg border border-amber-500/20 bg-amber-500/10 px-2.5 font-medium text-amber-800 dark:text-amber-300"
         >
           {item.text}

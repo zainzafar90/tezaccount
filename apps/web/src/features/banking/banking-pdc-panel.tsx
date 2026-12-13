@@ -1,3 +1,4 @@
+import { ActionMenu, RowAction } from '../../components/ui/action-menu';
 import { useState } from 'react';
 import { useUrlParam } from '../../app/url-state';
 import { useTranslation } from 'react-i18next';
@@ -12,6 +13,7 @@ import { PdcClearDialog } from './pdc-clear-dialog';
 import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
 import { Badge } from '../../components/ui/badge';
+import { StatusLabel } from '../../components/ui/status-badge';
 import { Button } from '../../components/ui/button';
 import { TableContainer } from '../../components/ui/table-container';
 import { useBankingMutations } from './banking.queries';
@@ -140,7 +142,7 @@ export function BankingPdcPanel({ pdcs, today, currencyPrefix }: BankingPdcPanel
               <th className="px-4 py-3 text-start">{t('banking:pdc.depositDate')}</th>
               <th className="px-4 py-3 text-end">{t('common:fields.amount')}</th>
               <th className="px-4 py-3 text-start">{t('common:fields.status')}</th>
-              <th className="px-4 py-3 text-end">{t('common:fields.actions')}</th>
+              <th className="ui-actions" aria-label={t('common:fields.actions')} />
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
@@ -166,40 +168,40 @@ export function BankingPdcPanel({ pdcs, today, currencyPrefix }: BankingPdcPanel
                     {formatDisplayCurrency(pdc.amount, currencyPrefix)}
                   </td>
                   <td className="px-4 py-3">
-                    <Badge color={PDC_BADGE_COLORS[pdc.status] ?? 'zinc'}>{statusLabel(pdc.status)}</Badge>
+                    <StatusLabel color={PDC_BADGE_COLORS[pdc.status] ?? 'zinc'} label={statusLabel(pdc.status)} />
                   </td>
                   <td className="px-4 py-3 text-end">
-                    <div className="inline-flex flex-wrap items-center justify-end gap-1">
+                    <ActionMenu>
                       {canPrint && pdc.printable && (
-                        <Button size="xs" disabled={transitionPdc.isPending} onClick={() => setPreview(pdc)}>{t('banking:printing.print')}</Button>
+                        <RowAction disabled={transitionPdc.isPending} onClick={() => setPreview(pdc)}>{t('banking:printing.print')}</RowAction>
                       )}
                       {(pdc.status === 'received' || pdc.status === 'returned') && (
                         <>
-                          <Button size="xs" variant="outline" disabled={transitionPdc.isPending} onClick={() => void handleAction(pdc.id, 'PRESENT')}>
+                          <RowAction disabled={transitionPdc.isPending} onClick={() => void handleAction(pdc.id, 'PRESENT')}>
                             {t('banking:pdc.present')}
-                          </Button>
-                          <Button size="xs" variant="ghost" disabled={transitionPdc.isPending} onClick={() => void handleAction(pdc.id, 'STOP')}>
+                          </RowAction>
+                          <RowAction disabled={transitionPdc.isPending} onClick={() => void handleAction(pdc.id, 'STOP')}>
                             {t('banking:pdc.stop')}
-                          </Button>
-                          <Button size="xs" variant="ghost" disabled={transitionPdc.isPending} onClick={() => void handleAction(pdc.id, 'VOID')}>
+                          </RowAction>
+                          <RowAction disabled={transitionPdc.isPending} onClick={() => void handleAction(pdc.id, 'VOID')}>
                             {t('common:actions.void')}
-                          </Button>
+                          </RowAction>
                         </>
                       )}
                       {pdc.status === 'presented' && (
                         <>
-                          <Button size="xs" disabled={transitionPdc.isPending} onClick={() => setClearing(pdc)}>
+                          <RowAction disabled={transitionPdc.isPending} onClick={() => setClearing(pdc)}>
                             {t('banking:pdc.clearPost')}
-                          </Button>
-                          <Button size="xs" variant="outline" disabled={transitionPdc.isPending} onClick={() => void handleAction(pdc.id, 'BOUNCE')}>
+                          </RowAction>
+                          <RowAction disabled={transitionPdc.isPending} onClick={() => void handleAction(pdc.id, 'BOUNCE')}>
                             {t('banking:pdc.bounce')}
-                          </Button>
-                          <Button size="xs" variant="ghost" disabled={transitionPdc.isPending} onClick={() => void handleAction(pdc.id, 'STOP')}>
+                          </RowAction>
+                          <RowAction disabled={transitionPdc.isPending} onClick={() => void handleAction(pdc.id, 'STOP')}>
                             {t('banking:pdc.stop')}
-                          </Button>
+                          </RowAction>
                         </>
                       )}
-                    </div>
+                    </ActionMenu>
                   </td>
                 </tr>
               ))

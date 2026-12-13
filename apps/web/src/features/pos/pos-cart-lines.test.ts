@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { SearchProductHit } from '../masters/masters-search.api';
-import { addCartLine, changeCartLineQty, removeCartLine } from './pos-cart-lines';
+import { computePosCartTotals } from './pos-cart-totals';
+import { applyCustomerPriceRates } from './use-pos-customer-prices';
+import { addCartLine, changeCartLineQty, rapidRateMinor, removeCartLine } from './pos-cart-lines';
 
 const charger = { id: 'p1', name: 'Charger', salePrice: 2000 } as SearchProductHit;
 const battery = { id: 'p2', name: 'Battery', salePrice: 2500 } as SearchProductHit;
@@ -26,4 +28,22 @@ describe('pos cart lines', () => {
     expect(changeCartLineQty(cart, 'p2', -1).find((l) => l.productId === 'p2')?.qty).toBe(1);
     expect(removeCartLine(cart, 'p2').map((l) => l.productId)).toEqual(['p1']);
   });
+});
+
+it('applies the tier discount to an exact manual rate and leaves other prices automatic', () => {
+  expect(rapidRateMinor('')).toBeUndefined();
+  expect(rapidRateMinor('1.005')).toBeNull();
+  expect(rapidRateMinor('-1')).toBeNull();
+  const manual = rapidRateMinor('999999999999.99');
+  const cart = addCartLine(addCartLine([], charger, 1000, manual ?? undefined), battery, 2);
+  const rates = applyCustomerPriceRates(cart, {
+    p1: { unitPriceMinor: '1000', defaultDiscountBps: 1000 },
+    p2: { unitPriceMinor: '1001', defaultDiscountBps: 500 },
+  });
+  const { quote } = computePosCartTotals(rates, 'amount', '', 0, 'tier');
+
+  expect(quote.priceListId).toBe('tier');
+  expect(quote.lines[0]).toMatchObject({ unitPriceMinor: '99999999999999', lineTotalMinor: '89999999999999100' });
+  expect(quote.lines[1]).toMatchObject({ unitPriceMinor: '1001', lineTotalMinor: '1902' });
+  expect(quote.totalMinor).toBe('90000000000001002');
 });

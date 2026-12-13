@@ -19,9 +19,7 @@ import { useSessionQuery } from '../../auth/auth.queries';
 import type { ClaimResolutionKind, ClaimSurplusMode } from '../../khata/khata.types';
 import type { SearchPartyHit } from '../../masters/masters-search.api';
 import { CASH_ACCOUNT_CODE } from '../payment-method-account';
-import {
-  fetchReturnableLines, postQuickSalesReturn, postQuickWarrantyClaim, type ReturnableLineDto,
-} from './quick-return.api';
+import { fetchReturnableLines, postQuickSalesReturn, postQuickWarrantyClaim, type ReturnableLineDto } from './quick-return.api';
 import { QuickReturnForm } from './quick-return-form';
 import { estimateSingleLineReturnSurplus, resolveDrawerRefundMode } from './return-refund-picker';
 import { ReturnableLineList } from './returnable-line-list';
@@ -32,10 +30,11 @@ export interface QuickReturnDrawerProps {
   initialInvoiceId?: string;
   initialLineId?: string;
   onClose: () => void;
+  onPostedClaim?: (number: string) => void;
   onPostedCredit?: (creditId: string) => void;
 }
 
-export function QuickReturnDrawer({ isOpen, initialCustomerId = '', initialInvoiceId = '', initialLineId, onClose, onPostedCredit }: QuickReturnDrawerProps) {
+export function QuickReturnDrawer({ isOpen, initialCustomerId = '', initialInvoiceId = '', initialLineId, onClose, onPostedClaim, onPostedCredit }: QuickReturnDrawerProps) {
   const { t } = useTranslation(['sales', 'common']);
   const { currencyPrefix } = useLocale();
   const qc = useQueryClient();
@@ -142,6 +141,7 @@ export function QuickReturnDrawer({ isOpen, initialCustomerId = '', initialInvoi
         await Promise.all([invalidateLedgerQueries(qc), qc.invalidateQueries({ queryKey: ['returnable-lines'] })]);
         toast.success(t('quickReturn.toast.claimed', { claimNumber: res.claimNumber, invoice: selectedLine.invoiceNumber }));
         onClose();
+        onPostedClaim?.(res.claimNumber);
       }
     } catch (err) {
       toast.error(apiErrorMessage(err));

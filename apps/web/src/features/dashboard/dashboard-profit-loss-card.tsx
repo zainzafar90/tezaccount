@@ -34,7 +34,7 @@ export function DashboardProfitLossCard({
   const maxDriver = expenseBreakdown[0]?.amount ?? 0;
 
   return (
-    <div className="@container flex flex-col justify-between rounded-xl border border-zinc-950/10 bg-white p-5 dark:border-white/10 dark:bg-zinc-900/60">
+    <div className="@container flex flex-col justify-between ui-card p-4 sm:px-6 sm:py-5">
       <div>
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">

@@ -1,3 +1,4 @@
+import { ActionMenu, RowAction } from '../../components/ui/action-menu';
 import { useReviewMode } from '../../app/review-mode';
 import { useEffect, useState } from 'react';
 import { Banknote, FileText, Pencil, Plus } from 'lucide-react';
@@ -79,7 +80,7 @@ export function PurchaseSuppliersPage({
   const { suppliers, totalSuppliers, totalPayables, showBalance } = directory.data;
 
   return (
-    <div className="space-y-5">
+    <div className="ui-register ui-card">
       <SectionHeader
         title={t('suppliers.title')}
         subtitle={showBalance
@@ -104,7 +105,7 @@ export function PurchaseSuppliersPage({
       <PartyFilters filters={filters} placeholder={t('suppliers.searchPlaceholder')} balance={showBalance} />
 
       <div className="overflow-x-auto rounded-xl border border-zinc-950/10 bg-white dark:border-white/10 dark:bg-zinc-900/60">
-        <table className="w-full text-start text-xs">
+        <table className="ui-fixed w-full min-w-[1040px] text-start text-xs">
           <thead>
             <tr className="border-b border-zinc-950/10 bg-zinc-50/70 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:border-white/10 dark:bg-white/[3%] dark:text-zinc-400">
               <SortableHeader {...sort} label={t('suppliers.columns.accountNo')} sortKey="code" />
@@ -112,7 +113,7 @@ export function PurchaseSuppliersPage({
               <SortableHeader {...sort} label={t('common:fields.phone')} sortKey="phone" />
               {showBalance && <SortableHeader {...sort} label={t('suppliers.columns.payableBalance')} sortKey="balance" align="end" />}
               <SortableHeader {...sort} label={t('common:fields.status')} sortKey="status" />
-              <th className="px-4 py-3 text-end">{t('common:fields.actions')}</th>
+              <th className="ui-actions" aria-label={t('common:fields.actions')} />
             </tr>
           </thead>
           <tbody aria-busy={pending} className="divide-y divide-zinc-950/5 dark:divide-white/5">
@@ -121,7 +122,6 @@ export function PurchaseSuppliersPage({
               <tr key={s.id} className="hover:bg-zinc-950/[2%] dark:hover:bg-white/[2%]">
                 <td className="px-4 py-3 text-zinc-500">
                   <span className="block font-mono-num">{s.accountNumber}</span>
-                  {cards.button('suppliers', s.id, s.accountNumber)}
                 </td>
                 <td className="px-4 py-3">
                   <button
@@ -139,17 +139,18 @@ export function PurchaseSuppliersPage({
                 {showBalance && <td className="px-4 py-3 text-end"><Money amount={s.balanceDue} prefix={currencyPrefix} mode="signed" /></td>}
                 <td className="px-4 py-3"><StatusBadge status={s.status} /></td>
                 <td className="px-4 py-3 text-end">
-                  <div className="inline-flex items-center gap-1.5">
-                    <Button size="xs" variant="outline" disabled={review} onClick={() => setEditor({ mode: 'edit', id: s.id })}>
+                  <ActionMenu>
+                    <RowAction disabled={review} onClick={() => setEditor({ mode: 'edit', id: s.id })}>
                       <Pencil className="size-3" /> {t('common:actions.edit')}
-                    </Button>
-                    <Button size="xs" variant="outline" onClick={() => setStatementId(s.id)}>
+                    </RowAction>
+                    <RowAction onClick={() => setStatementId(s.id)}>
                       <FileText className="size-3" /> {t('actions.statement')}
-                    </Button>
-                    <Button size="xs" variant="outline" disabled={review} onClick={() => setPaySupplierId(s.id)}>
+                    </RowAction>
+                    <RowAction disabled={review} onClick={() => setPaySupplierId(s.id)}>
                       <Banknote className="size-3" /> {t('actions.pay')}
-                    </Button>
-                  </div>
+                    </RowAction>
+                    {cards.action('suppliers', s.id, s.accountNumber)}
+                  </ActionMenu>
                 </td>
               </tr>
             ))}

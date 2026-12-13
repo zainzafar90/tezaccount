@@ -1,4 +1,4 @@
-import type { APIRequestContext, Page } from '@playwright/test';
+import type { APIRequestContext, Locator, Page } from '@playwright/test';
 import { expect } from '@playwright/test';
 import { createDb } from '../packages/db/src/index.js';
 import { assertTenantInvariants } from '../apps/api/src/__tests__/tenant-invariants.oracle.js';
@@ -99,4 +99,10 @@ export async function assertE2eTenantInvariants(request: APIRequestContext, stag
   const orgId = await getActiveOrgId(request);
 
   await assertTenantInvariants(getE2eAppDb(), orgId, stage);
+}
+
+export async function rowAction(row: Locator, name: string) {
+  await row.getByRole('button', { name: 'Actions', exact: true }).press('Enter');
+
+  return row.page().getByRole('menuitem', { name, exact: true });
 }

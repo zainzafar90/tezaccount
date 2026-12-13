@@ -1,3 +1,4 @@
+import { Settings } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { OrganizationSwitcher } from '../features/organizations/organization-switcher';
 import { Sidebar, SidebarBody, SidebarHeader, SidebarItem, SidebarSection } from '../components/ui/sidebar';
@@ -127,6 +128,12 @@ export function DesktopSidebar({
         </SidebarSection>
       </SidebarBody>
 
+      <div className="p-3">
+        <SidebarItem onClick={() => onSelectSection('settings')} aria-label={t('settingsMenu.ariaLabel')} title={t('settingsMenu.title')}>
+          <Settings className="size-4 shrink-0" />
+          <span className={railFade(isRail)}>{t('groups.settings')}</span>
+        </SidebarItem>
+      </div>
       <DesktopSidebarFooter
         userEmail={userEmail} canSignOut={canSignOut} isRail={isRail}
         onSignOut={onSignOut} onToggleRail={onToggleRail}

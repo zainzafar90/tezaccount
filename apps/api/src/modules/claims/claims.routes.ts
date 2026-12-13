@@ -1,13 +1,33 @@
-import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
+import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
 import type { TezAccountDb } from '@tezaccount/db';
 import { logWarrantyClaimSchema, settleQuarantineLotSchema, settleSupplierRmaSchema } from '@tezaccount/shared';
 import { requirePermission, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
+import { listClaims } from './claims.query.js';
 import { settleQuarantineLot } from './quarantine-lot-rma.service.js';
 import { settleSupplierRma } from './supplier-rma.service.js';
 import { logWarrantyClaim } from './warranty-claim.service.js';
 
 export function createClaimsRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
+
+  router.openapi(
+    createRoute({
+      method: 'get',
+      path: '/api/claims',
+      tags: ['Warranty & Claims RMA'],
+      middleware: [requirePermission('customer_claims', 'view')] as const,
+      request: {
+        query: z.object({
+          status: z.enum(['all', 'open', 'settled', 'rejected']).optional(),
+          q: z.string().trim().max(120).optional(),
+          limit: z.coerce.number().int().min(1).max(200).optional(),
+          offset: z.coerce.number().int().min(0).max(1_000_000).optional(),
+        }),
+      },
+      responses: { 200: { description: 'Customer Warranty Claims and Supplier RMA status' } },
+    }),
+    async c => c.json(await listClaims(db, c.get('organizationId'), c.req.valid('query')))
+  );
 
   router.post('/api/claims', requireRoles('owner', 'manager', 'clerk'), requirePermission('customer_claims', 'add'));
   router.post('/api/claims/settle-rma', requireRoles('owner', 'manager'), requirePermission('supplier_rma', 'approve'));

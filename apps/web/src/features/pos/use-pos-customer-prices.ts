@@ -17,13 +17,15 @@ export function applyCustomerPriceRates(
   const next = cart.map((line) => {
     const price = prices[line.productId];
 
-    if (!price || (price.unitPriceMinor === line.unitPriceMinor && price.defaultDiscountBps === line.defaultDiscountBps)) {
+    const unitPriceMinor = line.manualRateMinor ?? price?.unitPriceMinor;
+
+    if (!price || !unitPriceMinor || (unitPriceMinor === line.unitPriceMinor && price.defaultDiscountBps === line.defaultDiscountBps && !price.name)) {
       return line;
     }
 
     changed = true;
 
-    return { ...line, ...price, unitPrice: minorToNumber(minorStringToBigInt(price.unitPriceMinor)) };
+    return { ...line, ...price, unitPriceMinor, unitPrice: minorToNumber(minorStringToBigInt(unitPriceMinor)) };
   });
 
   return changed ? next : cart;

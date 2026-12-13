@@ -31,6 +31,9 @@ export function PosTaxSelect({ taxRatePct, onTaxRateChange }: PosTaxSelectProps)
 }
 
 export interface PosPageHeaderProps {
+  rapid: boolean;
+  editing: boolean;
+  onRapidChange: (rapid: boolean) => void;
   showShortcuts: boolean;
   taxRatePct: number;
   isOffline: boolean;
@@ -46,7 +49,7 @@ export interface PosPageHeaderProps {
 }
 
 export function PosPageHeader({
-  showShortcuts,
+  rapid, editing, onRapidChange, showShortcuts,
   taxRatePct,
   isOffline,
   cartCount,
@@ -68,6 +71,15 @@ export function PosPageHeader({
           {t('page.title')}
         </h1>
         <BranchPicker />
+        <div role="group" aria-label={t('rapid.mode')} className="flex gap-1 rounded-lg bg-zinc-100 p-1 dark:bg-white/5">
+          {[true, false].map(value => (
+            <button key={String(value)} type="button" aria-pressed={rapid === value}
+              disabled={editing || isBusy} onClick={() => onRapidChange(value)}
+              className="cursor-pointer rounded-md px-2.5 py-1 font-medium text-ui-muted aria-pressed:bg-ui-base aria-pressed:text-ui-fg aria-pressed:shadow-control disabled:cursor-default">
+              {value ? t('rapid.title') : t('rapid.catalog')}
+            </button>
+          ))}
+        </div>
         {isOffline && (
           <Badge color="amber">
             <WifiOff className="size-3.5" />
@@ -85,7 +97,7 @@ export function PosPageHeader({
           </Button>
         )}
         {cartCount > 0 && (
-          <Button size="sm" variant="outline" disabled={isBusy} onClick={onClearCart}>
+          <Button size="sm" variant="outline" disabled={isBusy || editing} onClick={onClearCart}>
             {t('page.clearCart')}
           </Button>
         )}

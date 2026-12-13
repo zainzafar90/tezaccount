@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { assertE2eTenantInvariants, attachBrowserErrorGuards, enableModulesForE2e } from './e2e-helpers.js';
+import { assertE2eTenantInvariants, attachBrowserErrorGuards, enableModulesForE2e, rowAction } from './e2e-helpers.js';
 
 for (const width of [375, 1440]) {
   const theme = width === 375 ? 'dark' : 'light';
@@ -39,14 +39,15 @@ for (const width of [375, 1440]) {
         customerId: customer.id, docType: 'SO', docDate: today, reference, lines: [{ productId: product.id, qty: 6 }],
       });
       await page.goto('/sales/orders?q=' + reference);
-      const dispatch = page.getByRole('button', { name: 'Dispatch', exact: true });
+      const orders = page.locator('[data-order=sale]');
+      const dispatch = () => rowAction(orders, 'Dispatch');
       const issue = page.getByRole('dialog', { name: 'Issue Goods Dispatch Note' });
       const qty = issue.getByLabel(/Dispatch quantity for line 1/);
       const confirm = issue.getByRole('button', { name: 'Confirm dispatch' });
-      const invoice = page.getByRole('button', { name: 'Invoice dispatched items', exact: true });
+      const invoice = () => rowAction(orders, 'Invoice dispatched items');
       const review = page.getByRole('dialog', { name: 'Invoice dispatched items' });
 
-      await dispatch.press('Enter');
+      await (await dispatch()).press('Enter');
       await expect(qty).toHaveValue('6');
 
       for (const value of ['', '0', '7', '0.00001', '4'.repeat(320)]) {
@@ -66,7 +67,7 @@ for (const width of [375, 1440]) {
       await expect(drafts.getByRole('heading')).toBeHidden();
       await issue.getByRole('button', { name: 'Cancel' }).click();
       await expect(qty).toBeHidden();
-      await dispatch.click();
+      await (await dispatch()).click();
       await issue.getByRole('button', { name: 'Drafts' }).click();
       await drafts.getByRole('listitem').filter({ hasText: reference }).getByText('Resume').click();
       await drafts.getByRole('button', { name: 'Confirm' }).click();
@@ -81,31 +82,41 @@ for (const width of [375, 1440]) {
       await expect(page.getByText('Partly dispatched', { exact: true })).toBeVisible();
       expect(requests).toBe(1);
       await page.reload();
-      await dispatch.click();
+      await (await dispatch()).click();
       await expect(qty).toHaveValue('4');
       await qty.fill('1');
       await confirm.click();
       await expect(page.getByText('Ordered 6 · Dispatched 3 · Invoiced 0')).toBeVisible();
       await page.reload();
-      await invoice.click();
+      await (await invoice()).click();
       await shot('notes');
+      await page.evaluate(() => {
+        history.pushState(history.state, '', '?q=missing-' + crypto.randomUUID());
+        window.dispatchEvent(new PopStateEvent('popstate'));
+      });
+      await expect(review.getByRole('alert')).toContainText('Sales Order changed or left the list');
+      await expect(review.getByRole('button', { name: 'Invoice all open notes' })).toHaveCount(0);
       await review.getByRole('button', { name: 'Cancel' }).press('Escape');
       await expect(review.getByRole('heading')).toBeHidden();
-      await invoice.click();
+      await page.goBack();
+      await (await invoice()).click();
       const first = review.getByRole('listitem').filter({ has: page.getByText('2', { exact: true }) });
 
       await first.getByRole('button').click();
       await expect(page.getByText('Ordered 6 · Dispatched 3 · Invoiced 2')).toBeVisible();
-      await dispatch.click();
+      await (await dispatch()).click();
       await expect(qty).toHaveValue('3');
       await confirm.click();
       await expect(page.getByText('Ordered 6 · Dispatched 6 · Invoiced 2')).toBeVisible();
-      await expect(dispatch).toHaveCount(0);
-      await invoice.click();
+      await expect(await dispatch()).toHaveCount(0);
+      await page.keyboard.press('Escape');
+      await (await invoice()).click();
       await review.getByRole('button', { name: 'Invoice all open notes' }).press('Enter');
       await expect(page.getByText('Ordered 6 · Dispatched 6 · Invoiced 6')).toBeVisible();
-      await expect(invoice).toHaveCount(0);
-      await expect(page.getByRole('button', { name: 'Void dispatch' })).toHaveCount(0);
+      await expect(await invoice()).toHaveCount(0);
+      await page.keyboard.press('Escape');
+      await expect(await rowAction(page.locator('[data-order=dispatch]').first(), 'Void dispatch')).toHaveCount(0);
+      await page.keyboard.press('Escape');
       expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true);
       await assertE2eTenantInvariants(request, 'partial dispatch ' + width);
       errors.assertClean();

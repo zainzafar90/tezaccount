@@ -1,7 +1,7 @@
 import type { RefObject } from 'react';
 import { ScanBarcode, ShoppingCart } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { formatDisplayCurrency } from '../../app/format-currency';
+import { formatMinor } from '@tezaccount/shared';
 import { useLocale } from '../../app/locale-context';
 import type { SearchPartyHit } from '../masters/masters-search.api';
 import type { PriceListOptionDto } from '../masters/masters.types';
@@ -10,7 +10,7 @@ import { PosCartCustomer } from './pos-cart-customer';
 import { PosCartDiscount } from './pos-cart-discount';
 import type { PosCheckoutDraft } from './pos-cart-storage';
 import { PosCartLines, PosCheckoutFooter } from './pos-checkout-footer';
-import { isInvalidPosTender, parsePosTendered } from './pos-checkout-payload';
+import { isInvalidPosTender, posTenderMinor } from './pos-checkout-payload';
 import { PosHandheldPayment } from './pos-handheld-payment';
 import { PosPaymentSection } from './pos-payment-section';
 
@@ -19,6 +19,7 @@ export interface PosCartLine {
   name: string;
   unitPrice: number;
   unitPriceMinor?: string;
+  manualRateMinor?: string;
   defaultDiscountBps?: number;
   qty: number;
 }
@@ -28,7 +29,7 @@ export interface PosCartPanelProps {
   cart: PosCartLine[];
   cartSubtotal: number;
   cartDiscount: number;
-  cartTotal: number;
+  totalMinor: bigint;
   draft: PosCheckoutDraft;
   activeBankCode: string;
   bankAccounts: Array<{ code: string; name: string }>;
@@ -43,6 +44,7 @@ export interface PosCartPanelProps {
   overrideCreditLimit: boolean;
   hasPendingRetry: boolean;
   pendingRetryIsCredit: boolean;
+  hasDraftLine?: boolean;
   isBusy: boolean;
   pricingState?: 'loading' | 'unavailable' | 'ready';
   tenderInputRef?: RefObject<HTMLInputElement | null>;
@@ -60,7 +62,7 @@ const HANDHELD_FOOTER_CLS = 'sticky bottom-[calc(67px+env(safe-area-inset-bottom
 
 export function PosCartPanel(props: PosCartPanelProps) {
   const {
-    layout, cart, cartSubtotal, cartDiscount, cartTotal, draft, activeBankCode, bankAccounts, priceLists, activePriceListName,
+    layout, cart, cartSubtotal, cartDiscount, totalMinor, draft, activeBankCode, bankAccounts, priceLists, activePriceListName,
     allowPosCreditSales = true, isNamedCustomer, isOffline, openBalance, creditLimit, blockZeroCreditLimit, overrideCreditLimit,
     hasPendingRetry, pendingRetryIsCredit, isBusy, tenderInputRef,
     onCustomerChange, onPatchDraft, onOverrideCreditLimitChange, onChangeQty, onRemoveItem, onCartEmptied, onCheckout,
@@ -71,13 +73,13 @@ export function PosCartPanel(props: PosCartPanelProps) {
   const isCredit = draft.saleType === 'credit';
   const showTopTill = !isCredit && bankAccounts.length > 0;
   const invalidTender = isInvalidPosTender(draft.tendered);
-  const paidNow = parsePosTendered(draft.tendered);
-  const changeDue = !isCredit && !invalidTender && cartTotal > 0 && paidNow > cartTotal ? paidNow - cartTotal : 0;
-  const fullPaidOnCredit = isCredit && !invalidTender && cartTotal > 0 && paidNow >= cartTotal;
+  const paidNow = posTenderMinor(draft.tendered);
+  const changeMinor = !isCredit && !invalidTender && totalMinor > 0n && paidNow > totalMinor ? paidNow - totalMinor : 0n;
+  const fullPaidOnCredit = isCredit && !invalidTender && totalMinor > 0n && paidNow >= totalMinor;
   const creditBlockedOffline = hasPendingRetry ? (pendingRetryIsCredit && isOffline) : (isCredit && isOffline);
   const creditNeedsCustomer = isCredit && !isNamedCustomer;
   const waitingForPrices = !hasPendingRetry && props.pricingState && props.pricingState !== 'ready';
-  const disableCheckout = isBusy
+  const disableCheckout = isBusy || props.hasDraftLine
     || Boolean(waitingForPrices)
     || (cart.length === 0 && !hasPendingRetry)
     || creditBlockedOffline
@@ -97,7 +99,7 @@ export function PosCartPanel(props: PosCartPanelProps) {
   function renderPaymentSection(onSubmitShortcut: () => void) {
     return (
       <PosPaymentSection
-        draft={draft} activeBankCode={activeBankCode} bankAccounts={bankAccounts} cartTotal={cartTotal}
+        draft={draft} activeBankCode={activeBankCode} bankAccounts={bankAccounts} totalMinor={totalMinor}
         allowPosCreditSales={allowPosCreditSales} isNamedCustomer={isNamedCustomer} isOffline={isOffline}
         openBalance={openBalance} creditLimit={creditLimit} blockZeroCreditLimit={blockZeroCreditLimit}
         overrideCreditLimit={overrideCreditLimit} currencyPrefix={currencyPrefix} tenderInputRef={tenderInputRef}
@@ -135,7 +137,7 @@ export function PosCartPanel(props: PosCartPanelProps) {
           />
         ) : (
           <span className="font-mono-num text-sm font-bold text-zinc-950 dark:text-white" dir="ltr">
-            {formatDisplayCurrency(cartTotal, currencyPrefix)}
+            {formatMinor(totalMinor, currencyPrefix)}
           </span>
         )}
       </header>
@@ -207,7 +209,7 @@ export function PosCartPanel(props: PosCartPanelProps) {
         )}
 
         <PosCheckoutFooter
-          submitLabel={submitLabel} cartTotal={cartTotal} changeDue={changeDue} currencyPrefix={currencyPrefix}
+          submitLabel={submitLabel} totalMinor={totalMinor} changeMinor={changeMinor} currencyPrefix={currencyPrefix}
           isOfflineQueue={isOffline && !isCredit && !hasPendingRetry}
           isBusy={isBusy} disabled={disableCheckout} onCheckout={onCheckout}
         />

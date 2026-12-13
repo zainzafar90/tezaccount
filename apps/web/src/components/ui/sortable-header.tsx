@@ -55,7 +55,7 @@ export function SortableHeader({
       <button
         type="button"
         onClick={() => onSort(sortKey)}
-        className={`inline-flex cursor-pointer items-center gap-1 uppercase transition-colors hover:text-zinc-900 dark:hover:text-zinc-100 ${
+        className={`inline-flex cursor-pointer items-center gap-1 whitespace-nowrap transition-colors hover:text-zinc-900 dark:hover:text-zinc-100 ${
           align === 'end' ? 'flex-row-reverse' : ''
         } ${isActive ? 'text-zinc-900 dark:text-white' : ''}`}
       >

@@ -1,11 +1,15 @@
-import type { AppSection } from './nav-items';
-import { normalizeAppSection } from './nav-items';
+import { normalizeAppSection, type AppSection } from './nav-items';
 import { sectionFromPath, SECTION_PATHS } from './section-paths';
 
 export type StockFilterValue = 'all' | 'in_stock' | 'low_stock' | 'out_of_stock' | 'oversold';
 export type NavActionValue = 'new' | 'pay' | 'credit';
 
 export interface NavParams {
+  tab?: string;
+  claimq?: string;
+  claimStatus?: string;
+  party?: string;
+  cq?: string;
   customerId?: string;
   supplierId?: string;
   invoiceId?: string;
@@ -29,6 +33,11 @@ export interface NavParams {
 export type NavigateFn = (section: AppSection, params?: NavParams) => void;
 
 const NAV_PARAM_KEYS: Array<keyof NavParams> = [
+  'tab',
+  'claimq',
+  'claimStatus',
+  'party',
+  'cq',
   'customerId',
   'supplierId',
   'invoiceId',
@@ -90,6 +99,8 @@ export function parseNavUrl(pathname: string, search: string): ParsedNav {
   if (pathSection && !(pathSection === 'dashboard' && rawTab)) {
     return { section: pathSection, params: readNavParams(qs, {}), isLegacy: false };
   }
+
+  qs.delete('tab');
 
   const legacy = rawTab ? LEGACY_REDIRECTS[rawTab] : undefined;
   const section = legacy ? legacy.section : normalizeAppSection(rawTab ?? 'dashboard');

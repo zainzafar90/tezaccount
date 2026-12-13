@@ -36,7 +36,7 @@ export function LotWarrantyTable({ lots }: LotWarrantyTableProps) {
 
   return (
     <TableContainer>
-      <table className="w-full text-start text-sm">
+      <table className="w-full min-w-[960px] text-start text-sm">
         <thead className="border-b border-zinc-950/10 bg-zinc-50 text-xs font-medium uppercase tracking-wider text-zinc-500 dark:border-white/10 dark:bg-white/[3%] dark:text-zinc-400">
           <tr>
             <th className="whitespace-nowrap px-4 py-3">{t('lots.columns.lot')}</th>

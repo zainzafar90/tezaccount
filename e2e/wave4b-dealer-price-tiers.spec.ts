@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { attachBrowserErrorGuards, enableModulesForE2e } from './e2e-helpers.js';
+import { attachBrowserErrorGuards, enableModulesForE2e, rowAction } from './e2e-helpers.js';
 
 test.describe('Wave 4B: Dealer Price Tiers across Admin, Sales Invoice, and POS', () => {
   const sfx = `P4${String(Date.now()).slice(-5)}`;
@@ -71,18 +71,20 @@ test.describe('Wave 4B: Dealer Price Tiers across Admin, Sales Invoice, and POS'
     await expect(prodRow).toBeVisible();
     await prodRow.locator('input[type="number"]').fill('850');
     await page.getByRole('button', { name: /Save Rates/i }).click();
-    await expect(prodRow.getByRole('button', { name: new RegExp(`Remove custom rate for ${prodName}`, 'i') })).toBeVisible();
+    const removeRate = await rowAction(prodRow, `Remove custom rate for ${prodName}`);
 
-    await prodRow.getByRole('button', { name: new RegExp(`Remove custom rate for ${prodName}`, 'i') }).click();
+    await expect(removeRate).toBeVisible();
+    await removeRate.click();
     await expect(prodRow.locator('input[type="number"]')).toHaveValue('');
 
     await prodRow.locator('input[type="number"]').fill('850');
     await page.getByRole('button', { name: /Save Rates/i }).click();
-    await expect(prodRow.getByRole('button', { name: new RegExp(`Remove custom rate for ${prodName}`, 'i') })).toBeVisible();
+    await expect(await rowAction(prodRow, `Remove custom rate for ${prodName}`)).toBeVisible();
+    await page.keyboard.press('Escape');
 
     await page.goto('/pos');
-    await expect(page.getByPlaceholder(/Scan barcode or search stocked items/i)).toBeVisible();
-    await page.getByPlaceholder(/Scan barcode or search stocked items/i).fill(prodCode);
+    await expect(page.getByPlaceholder(/Scan barcode or search products and services/i)).toBeVisible();
+    await page.getByPlaceholder(/Scan barcode or search products and services/i).fill(prodCode);
     await page.getByRole('button', { name: new RegExp(prodName, 'i') }).first().click();
 
     const cartPanel = page.locator('[data-pos-cart-layout="workstation"]');

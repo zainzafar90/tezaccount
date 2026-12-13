@@ -30,13 +30,14 @@ for (const width of [320, 390]) {
       const run = page.getByRole('button', { name: 'Run Report' });
 
       await run.tap();
-      const first = page.getByRole('button', { name: 'View row 1', exact: true });
+      const first = page.locator('tbody').getByRole('button', { name: 'Actions' }).first();
+      const view = page.getByRole('menuitem', { name: 'View row 1', exact: true });
 
       await expect(first).toBeVisible();
       await first.scrollIntoViewIfNeeded();
       await page.screenshot({ path: info.outputPath('compact-' + width + '.png') });
-      await first.focus();
-      await page.keyboard.press('Enter');
+      await first.press('Enter');
+      await view.press('Enter');
 
       const detail = page.getByRole('dialog').filter({ has: page.locator('dl') });
       const next = detail.getByRole('button', { name: 'Next', exact: true });
@@ -55,7 +56,8 @@ for (const width of [320, 390]) {
       await expect(detail).toContainText('Row 1 of 2');
       await page.keyboard.press('Escape');
       await expect(detail).toHaveCount(0);
-      await first.dblclick();
+      await first.tap();
+      await view.dblclick();
       await expect(detail).toHaveCount(1);
       await page.keyboard.press('Escape');
       await expect(detail).toHaveCount(0);

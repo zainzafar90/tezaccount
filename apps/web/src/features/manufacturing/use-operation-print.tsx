@@ -1,7 +1,7 @@
 import { Printer } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '../../components/ui/button';
+import { RowAction } from '../../components/ui/action-menu';
 import { VoucherPdfModal } from '../../components/ui/voucher-pdf-modal';
 import { canViewPurchaseAmounts, hasSessionPermission } from '../auth/auth.api';
 import { useSessionQuery } from '../auth/auth.queries';
@@ -30,12 +30,12 @@ export function useOperationPrint(hidden = false) {
       && hasSessionPermission(session, view, 'view') && hasSessionPermission(session, print, 'print');
   }
 
-  function button(kind: Kind, id: string, number: string) {
+  function action(kind: Kind, id: string, number: string) {
     return allowed(kind) && (
-      <Button size="xs" variant="outline" aria-label={t('actions.print') + ' ' + number}
+      <RowAction aria-label={t('actions.print') + ' ' + number}
         onClick={() => setTarget({ kind, id, number, org, user })}>
         <Printer className="size-3.5" /> {t('actions.print')}
-      </Button>
+      </RowAction>
     );
   }
 
@@ -46,5 +46,5 @@ export function useOperationPrint(hidden = false) {
       documentType={target.kind} onClose={() => setTarget(undefined)} />
   );
 
-  return { button, preview };
+  return { action, preview };
 }

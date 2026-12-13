@@ -1,3 +1,4 @@
+import { useLineEntry } from '../../components/ui/use-line-entry';
 import { Plus, Trash2 } from 'lucide-react';
 import type { SupplierBillLineRole } from '@tezaccount/shared';
 import { useTranslation } from 'react-i18next';
@@ -84,6 +85,7 @@ export function SupplierBillLinesSection({
   onUpdateExp,
   onRemoveExp,
 }: SupplierBillLinesProps) {
+  const entry = useLineEntry<HTMLDivElement>(prodRows.length, onAddProd);
   const { t } = useTranslation(['purchases', 'common']);
   const display = (amount: number) => formatPurchaseAmount(amount, billCurrency ?? 'PKR', currencyPrefix);
 
@@ -92,13 +94,13 @@ export function SupplierBillLinesSection({
       <div className="rounded-xl border border-zinc-950/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900/60">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-semibold text-zinc-950 dark:text-white">{t('lines.productsTitle')}</h3>
-          <Button type="button" size="xs" variant="outline" className="shrink-0 whitespace-nowrap" onClick={onAddProd}>
+          <Button type="button" size="xs" variant="outline" className="shrink-0 whitespace-nowrap" onClick={entry.addRow}>
             <Plus className="size-3.5" /> {t('lines.addProduct')}
           </Button>
         </div>
-        <div className="space-y-2.5">
+        <div ref={entry.ref} onKeyDown={entry.onKeyDown} className="space-y-2.5">
           {prodRows.map((row, idx) => (
-            <div key={row.key} className="grid grid-cols-1 gap-2 rounded-lg bg-zinc-50/70 p-3 md:grid-cols-12 dark:bg-white/[2%]">
+            <div key={row.key} data-entry-row={row.productId && Number(row.qty) > 0 && row.unitCost.trim() ? 'ready' : 'empty'} className="grid grid-cols-1 gap-2 rounded-lg bg-zinc-50/70 p-3 md:grid-cols-12 dark:bg-white/[2%]">
               <div className="md:col-span-3">
                 <Combobox
                   label={t('common:fields.product')}
@@ -113,11 +115,15 @@ export function SupplierBillLinesSection({
                     const nextCost = isBaseCcy && chosen && chosen.purchaseCost > 0 ? String(chosen.purchaseCost) : row.unitCost;
 
                     onUpdateProd(idx, { productId: pid, unitCost: nextCost, serialNumber: '' });
+
+                    if (pid) {
+                      entry.focusQuantity(idx);
+                    }
                   }}
                 />
               </div>
-              <div className="md:col-span-1"><Input label={t('lines.qty')} type="number" min={0.0001} step="0.0001" inputMode="decimal" value={row.qty} onChange={(e) => onUpdateProd(idx, { qty: e.target.value })} isMono /></div>
-              <div className="md:col-span-2"><Input label={t('lines.unitCost')} value={row.unitCost} onChange={(e) => onUpdateProd(idx, { unitCost: e.target.value })} isMono /></div>
+              <div className="md:col-span-1"><Input data-quantity label={t('lines.qty')} type="number" min={0.0001} step="0.0001" inputMode="decimal" value={row.qty} onChange={(e) => onUpdateProd(idx, { qty: e.target.value })} isMono /></div>
+              <div className="md:col-span-2"><Input data-line-end label={t('lines.unitCost')} value={row.unitCost} onChange={(e) => onUpdateProd(idx, { unitCost: e.target.value })} isMono /></div>
               <div className="md:col-span-1"><Input label={t('lines.batch')} placeholder={t('lines.auto')} value={row.lotCode} onChange={(e) => onUpdateProd(idx, { lotCode: e.target.value })} isMono /></div>
               <div className="md:col-span-2"><Input label={t('lines.expiryOptional')} type="date" value={row.shelfExpiryDate ?? ''} onChange={(e) => onUpdateProd(idx, { shelfExpiryDate: e.target.value })} /></div>
               <div className="md:col-span-1"><Input label={t('lines.warrantyDays')} type="number" min={0} value={row.warrantyDays} onChange={(e) => onUpdateProd(idx, { warrantyDays: e.target.value })} isMono /></div>
@@ -126,7 +132,7 @@ export function SupplierBillLinesSection({
                 <Button type="button" size="xs" variant="outline" onClick={() => onRemoveProd(idx)}><Trash2 className="size-3.5" /></Button>
               </div>
               <div className="md:col-span-3">
-                <Input label={t('goods.serial')} value={row.serialNumber ?? ''} maxLength={120}
+                <Input data-line-end label={t('goods.serial')} value={row.serialNumber ?? ''} maxLength={120}
                   onChange={e => onUpdateProd(idx, { serialNumber: e.target.value })} isMono />
               </div>
             </div>

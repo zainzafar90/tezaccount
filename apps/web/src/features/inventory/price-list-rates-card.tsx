@@ -1,3 +1,4 @@
+import { ActionMenu, RowAction } from '../../components/ui/action-menu';
 import { Download, Save, Search, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
@@ -33,7 +34,7 @@ export function PriceListRatesCard({
   onSave,
   onRemoveRate,
 }: PriceListRatesCardProps) {
-  const { t } = useTranslation('inventory');
+  const { t } = useTranslation(['inventory', 'common']);
   const paging = usePriceListPage('rate', PAGE_SIZE);
   const [filter, setFilter] = useUrlParam('customOnly', '0');
   const customOnly = filter === '1';
@@ -87,7 +88,7 @@ export function PriceListRatesCard({
               <th className="py-2 text-end">{t('priceLists.rates.columns.standardPrice')}</th>
               <th className="py-2 text-end">{t('priceLists.rates.columns.customRate')}</th>
               <th className="py-2 text-center">{t('priceLists.rates.columns.overrideDiscounts')}</th>
-              <th className="py-2 text-end" />
+              <th className="ui-actions" aria-label={t('common:fields.actions')} />
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
@@ -131,15 +132,12 @@ export function PriceListRatesCard({
                   </td>
                   <td className="py-2 ps-2 text-end">
                     {prod.customPrice !== null && (
-                      <button
-                        type="button"
-                        disabled={locked}
-                        aria-label={t('priceLists.rates.removeRate', { product: prod.name })}
-                        onClick={() => onRemoveRate(prod.id)}
-                        className="inline-flex cursor-pointer items-center justify-center rounded p-1 text-zinc-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-50 dark:hover:bg-red-500/15 dark:hover:text-red-400"
-                      >
-                        <Trash2 className="size-3.5" />
-                      </button>
+                      <ActionMenu disabled={locked}>
+                        <RowAction danger disabled={locked} onClick={() => onRemoveRate(prod.id)}>
+                          <Trash2 className="size-3.5" />
+                          {t('priceLists.rates.removeRate', { product: prod.name })}
+                        </RowAction>
+                      </ActionMenu>
                     )}
                   </td>
                 </tr>

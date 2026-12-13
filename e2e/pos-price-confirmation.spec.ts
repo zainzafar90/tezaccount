@@ -36,7 +36,7 @@ test.describe('POS accepted prices', () => {
 
     const stock = await request.post('/api/inventory/adjustments', {
       headers: { 'Idempotency-Key': key },
-      data: { productId, direction: 'in', qty: 2, date: new Date().toISOString().slice(0, 10), unitCostMajor: '300' },
+      data: { productId, direction: 'in', qty: 3, date: new Date().toISOString().slice(0, 10), unitCostMajor: '300' },
     });
 
     expect(stock.status(), await stock.text()).toBe(201);
@@ -122,6 +122,50 @@ test.describe('POS accepted prices', () => {
     await expect.poll(() => events).toContainEqual({ ...attempt, outcome: 'success', durationMs: expect.any(Number) });
     expect(posted).toBe(1);
     guard.assertClean({ allowHttpStatuses: [429] });
+  });
+
+  test('Rapid Entry hides the base price when the default tier has no offline quote', async ({ page }) => {
+    await page.goto('/pos');
+    await page.getByRole('button', { name: 'Rapid Entry' }).click();
+    const product = page.locator('#pos-rapid-product');
+
+    await product.fill(key);
+    await expect(page.getByRole('option').first()).toContainText(key);
+    await page.context().setOffline(true);
+    await expect(page.getByText('Offline', { exact: true })).toBeVisible();
+    await product.press('Enter');
+    await expect(page.getByLabel('Qty', { exact: true })).toBeFocused();
+    await expect(page.getByLabel('Rate', { exact: true })).toHaveAttribute('placeholder', '—');
+  });
+
+  test('Rapid Entry quotes the customer tier and applies its discount to a manual rate', async ({ page }) => {
+    const guard = attachBrowserErrorGuards(page);
+
+    await page.goto('/pos');
+    await page.getByRole('button', { name: 'Rapid Entry' }).click();
+    const line = page.getByRole('region', { name: 'Rapid Entry' });
+    const product = page.locator('#pos-rapid-product');
+    const pay = page.locator('[data-pos-checkout-btn="true"]');
+
+    await line.getByLabel('Edit rate').check();
+    await page.locator('#pos-customer-input').fill(member);
+    await page.getByRole('option', { name: new RegExp(member) }).click();
+    await product.fill(key);
+    await expect(page.getByRole('option').first()).toContainText(key);
+    await product.press('Enter');
+    await line.getByLabel('Qty').press('Tab');
+    const rate = line.getByLabel('Rate', { exact: true });
+
+    await expect(rate).toHaveAttribute('placeholder', '850.00');
+    await rate.fill('800.10');
+    await rate.press('Tab');
+    await expect(pay).toBeEnabled();
+    await expect(pay).toContainText('720.09');
+    const [response] = await Promise.all([checkout(page), page.keyboard.press('Control+Enter')]);
+
+    expect(response.status(), await response.text()).toBe(201);
+    expect((await response.json()).receipt.totalMinor).toBe('72009');
+    guard.assertClean();
   });
 
   test('stale offline price needs explicit confirmation and replays the revised quote once', async ({ page, request }) => {

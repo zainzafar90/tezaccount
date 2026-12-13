@@ -35,8 +35,8 @@ describe('PosCheckoutFooter', () => {
       <I18nextProvider i18n={i18n}>
         <PosCheckoutFooter
           submitLabel="Complete Sale"
-          cartTotal={5880}
-          changeDue={120}
+          totalMinor={588000n}
+          changeMinor={12000n}
           currencyPrefix="PKR "
           isOfflineQueue={false}
           isBusy={false}
@@ -47,7 +47,7 @@ describe('PosCheckoutFooter', () => {
     );
 
     expect(html).toContain('data-pos-checkout-btn="true"');
-    expect(html).toContain('bg-emerald-600');
+    expect(html).toContain('bg-emerald-700');
     expect(html).toContain('h-14');
     expect(html).not.toContain('<kbd');
     expect(html).toContain('data-pos-change-due="true"');

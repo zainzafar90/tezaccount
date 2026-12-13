@@ -159,7 +159,7 @@ export function PurchasesPage({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="ui-register ui-card">
       <PurchasesPageHeader
         tab={tab}
         currencyPrefix={currencyPrefix}

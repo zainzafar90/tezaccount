@@ -1,3 +1,4 @@
+import { ActionMenu, RowAction } from '../../components/ui/action-menu';
 import { useReviewMode } from '../../app/review-mode';
 import { useEffect, useState } from 'react';
 import { FileText, Pencil, Plus, Receipt } from 'lucide-react';
@@ -77,7 +78,7 @@ export function SalesCustomersPage({
   const totalOpen = custQuery.data?.totalOpenBalance ?? 0;
 
   return (
-    <div className="space-y-5">
+    <div className="ui-register ui-card">
       <SectionHeader
         title={t('customers.title')}
         subtitle={t('customers.subtitle', { count: totalCustomers, total: totalCustomers.toLocaleString(), balance: isolateLtr(formatDisplayCurrency(totalOpen, currencyPrefix)) })}
@@ -95,7 +96,7 @@ export function SalesCustomersPage({
       <PartyFilters filters={filters} placeholder={t('customers.searchPlaceholder')} />
 
       <div className="overflow-x-auto rounded-xl border border-zinc-950/10 bg-white dark:border-white/10 dark:bg-zinc-900/60">
-        <table className="w-full text-start text-xs">
+        <table className="ui-fixed w-full min-w-[1040px] text-start text-xs">
           <thead>
             <tr className="border-b border-zinc-950/10 bg-zinc-50/70 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:border-white/10 dark:bg-white/[3%] dark:text-zinc-400">
               <SortableHeader {...sort} label={t('customers.columns.accountNo')} sortKey="code" />
@@ -104,7 +105,7 @@ export function SalesCustomersPage({
               <SortableHeader {...sort} label={t('customers.columns.creditLimit')} sortKey="creditLimit" align="end" />
               <SortableHeader {...sort} label={t('common:fields.balance')} sortKey="balance" align="end" />
               <SortableHeader {...sort} label={t('common:fields.status')} sortKey="status" />
-              <th className="px-4 py-3 text-end">{t('common:fields.actions')}</th>
+              <th className="ui-actions" aria-label={t('common:fields.actions')} />
             </tr>
           </thead>
           <tbody aria-busy={pending} className="divide-y divide-zinc-950/5 dark:divide-white/5">
@@ -113,7 +114,6 @@ export function SalesCustomersPage({
               <tr key={c.id} className="hover:bg-zinc-950/[2%] dark:hover:bg-white/[2%]">
                 <td className="px-4 py-3 text-zinc-500">
                   <span className="block font-mono-num">{c.accountNumber}</span>
-                  {cards.button('customers', c.id, c.accountNumber)}
                 </td>
                 <td className="px-4 py-3">
                   <button
@@ -134,17 +134,18 @@ export function SalesCustomersPage({
                 </td>
                 <td className="px-4 py-3"><StatusBadge status={c.status} /></td>
                 <td className="px-4 py-3 text-end">
-                  <div className="inline-flex items-center gap-1.5">
-                    <Button size="xs" variant="outline" disabled={review} onClick={() => setEditor({ mode: 'edit', id: c.id })}>
+                  <ActionMenu>
+                    <RowAction disabled={review} onClick={() => setEditor({ mode: 'edit', id: c.id })}>
                       <Pencil className="size-3" /> {t('common:actions.edit')}
-                    </Button>
-                    <Button size="xs" variant="outline" onClick={() => setStatementId(c.id)}>
+                    </RowAction>
+                    <RowAction onClick={() => setStatementId(c.id)}>
                       <FileText className="size-3" /> {t('customers.statement')}
-                    </Button>
-                    <Button size="xs" variant="outline" disabled={review} onClick={() => onNavigate('record-receipt', { customerId: c.id })}>
+                    </RowAction>
+                    <RowAction disabled={review} onClick={() => onNavigate('record-receipt', { customerId: c.id })}>
                       <Receipt className="size-3" /> {t('customers.receipt')}
-                    </Button>
-                  </div>
+                    </RowAction>
+                    {cards.action('customers', c.id, c.accountNumber)}
+                  </ActionMenu>
                 </td>
               </tr>
             ))}

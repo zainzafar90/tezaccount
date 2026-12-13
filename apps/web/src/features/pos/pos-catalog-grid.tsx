@@ -160,7 +160,7 @@ export function PosCatalogGrid({
             <div className="flex w-full items-baseline justify-between gap-1.5">
               <p className="min-w-0 flex-1 truncate text-[11px] text-zinc-500 dark:text-zinc-400">
                 <span className="font-mono-num">{prod.code}</span>
-                <span> · {t('page.inStock', { stock: prod.stockOnHand })}</span>
+                <span> · {prod.productType === 'service' ? t('rapid.service') : t('page.inStock', { stock: prod.stockOnHand })}</span>
               </p>
               <span className="font-mono-num shrink-0 whitespace-nowrap text-[13px] font-bold text-emerald-600 dark:text-emerald-400" dir="ltr">
                 {formatDisplayCurrency(prod.salePrice, currencyPrefix)}

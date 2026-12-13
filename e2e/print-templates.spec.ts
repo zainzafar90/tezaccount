@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type APIRequestContext } from '@playwright/test';
-import { attachBrowserErrorGuards, enableModulesForE2e } from './e2e-helpers.js';
+import { rowAction, attachBrowserErrorGuards, enableModulesForE2e } from './e2e-helpers.js';
 
 const settings = '/api/settings/smart';
 
@@ -54,7 +54,7 @@ test('name, edit, choose and archive an 80 mm Supplier Bill template without rep
   };
   const preview = async () => {
     await page.goto('/purchases/bills?q=' + bill.billNumber);
-    await page.getByRole('row').filter({ hasText: bill.billNumber }).getByRole('button', { name: 'PDF', exact: true }).click();
+    await (await rowAction(page.getByRole('row').filter({ hasText: bill.billNumber }), 'PDF')).click();
     await expect(dialog.getByRole('button', { name: 'Download PDF' })).toBeEnabled();
 
     if (await page.evaluate(() => navigator.pdfViewerEnabled === false)) {
@@ -132,7 +132,7 @@ test.describe('Invoice print styles on a phone', () => {
       const row = page.getByRole('row').filter({ hasText: invoice.invoiceNumber });
       const dialog = page.getByRole('dialog');
 
-      await row.getByRole('button', { name: 'Print', exact: true }).tap();
+      await (await rowAction(row, 'Print')).tap();
       await expect(dialog.getByRole('button', { name: 'Print template' })).toContainText('Bilingual');
       await expect(dialog.getByRole('button', { name: 'Download PDF' })).toBeEnabled();
       await page.screenshot({ path: info.outputPath('templates-phone.png'), animations: 'disabled' });

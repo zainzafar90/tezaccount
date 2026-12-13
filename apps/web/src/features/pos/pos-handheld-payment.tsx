@@ -2,11 +2,11 @@ import { useState, type ReactNode } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { ParseKeys } from 'i18next';
-import { formatDisplayCurrency } from '../../app/format-currency';
+import { formatMinor } from '@tezaccount/shared';
 import { Button } from '../../components/ui/button';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
 import type { PosCheckoutDraft } from './pos-cart-storage';
-import { isInvalidPosTender, parsePosTendered } from './pos-checkout-payload';
+import { isInvalidPosTender, posTenderMinor } from './pos-checkout-payload';
 import { PAYMENT_MODE_KEYS } from './pos-payment-modes';
 
 export interface PosHandheldPaymentProps {
@@ -27,7 +27,7 @@ export function PosHandheldPayment({ draft, currencyPrefix, needsAttention, disa
   const isCredit = draft.saleType === 'credit';
   const modeKey: ParseKeys<'pos'> = isCredit ? 'cart.payment.credit' : (PAYMENT_MODE_KEYS[draft.paymentMode] ?? 'cart.payment.cash');
   const hasAmount = draft.tendered.trim() !== '' && !isInvalidPosTender(draft.tendered);
-  const amountText = hasAmount ? formatDisplayCurrency(parsePosTendered(draft.tendered), currencyPrefix) : t('cart.exactAmount');
+  const amountText = hasAmount ? formatMinor(posTenderMinor(draft.tendered), currencyPrefix) : t('cart.exactAmount');
 
   return (
     <>

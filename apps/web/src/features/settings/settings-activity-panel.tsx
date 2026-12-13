@@ -1,3 +1,4 @@
+import { ActionMenu, RowAction } from '../../components/ui/action-menu';
 import { useState } from 'react';
 import { useUrlParam } from '../../app/url-state';
 import { History } from 'lucide-react';
@@ -15,7 +16,7 @@ import { useAuditLogs } from '../governance/governance.queries';
 const AUDIT_PAGE_SIZE = 50;
 
 export function SettingsActivityPanel() {
-  const { t } = useTranslation(['settings', 'reports']);
+  const { t } = useTranslation(['settings', 'reports', 'common']);
   const labels = useAuditLabels();
   const [auditUserId, setUserRaw] = useUrlParam('auser', '');
   const [entityType, setEntityTypeRaw] = useUrlParam('aentity', '');
@@ -99,7 +100,7 @@ export function SettingsActivityPanel() {
                 <th className="px-4 py-2.5 text-start">{t('activity.columns.user')}</th>
                 <th className="px-4 py-2.5 text-start">{t('activity.columns.action')}</th>
                 <th className="px-4 py-2.5 text-start">{t('activity.columns.record')}</th>
-                <th className="px-4 py-2.5 text-end">{t('activity.columns.details')}</th>
+                <th className="ui-actions" aria-label={t('common:fields.actions')} />
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
@@ -132,13 +133,11 @@ export function SettingsActivityPanel() {
                       </td>
                       <td className="px-4 py-2.5 text-end">
                         {row.diffJson && (
-                          <button
-                            type="button"
-                            onClick={() => setExpandedId(isOpen ? null : row.id)}
-                            className="cursor-pointer text-xs font-medium text-emerald-600 hover:underline dark:text-emerald-400"
-                          >
-                            {isOpen ? t('activity.hide') : t('activity.view')}
-                          </button>
+                          <ActionMenu>
+                            <RowAction onClick={() => setExpandedId(isOpen ? null : row.id)}>
+                              {isOpen ? t('activity.hide') : t('activity.view')} {t('activity.columns.details')}
+                            </RowAction>
+                          </ActionMenu>
                         )}
                       </td>
                     </tr>

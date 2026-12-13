@@ -91,7 +91,7 @@ export function SalesRegisterFilters({ filters, bankAccounts = [] }: SalesRegist
             placeholder={t(orders ? 'pipeline.searchOrders' : searchKey)} hasLeadingIcon
           />
         </div>
-        <div className="w-56">
+        <div className="w-56 max-sm:flex-1">
           <AsyncMultiSelect
             ariaLabel={t('invoices.filters.customerPlaceholder')}
             entityType="customers"
@@ -104,10 +104,10 @@ export function SalesRegisterFilters({ filters, bankAccounts = [] }: SalesRegist
             onChange={filters.onCustomersChange}
           />
         </div>
-        <div className="w-36">
+        <div className="w-36 max-sm:flex-1">
           <DatePicker value={params.dateFrom ?? ''} placeholder={t('invoices.filters.dateFrom')} ariaLabel={t('invoices.filters.dateFrom')} onChange={filters.setFrom} />
         </div>
-        <div className="w-36">
+        <div className="w-36 max-sm:flex-1">
           <DatePicker value={params.dateTo ?? ''} placeholder={t('invoices.filters.dateTo')} ariaLabel={t('invoices.filters.dateTo')} onChange={filters.setTo} />
         </div>
         {filters.controls}
@@ -121,7 +121,7 @@ export function SalesRegisterFilters({ filters, bankAccounts = [] }: SalesRegist
         {receipts && (
           <>
             <Select
-              compact className="w-40" ariaLabel={t('register.mode')} value={params.paymentMode ?? 'all'} onChange={filters.setMode}
+              compact className="w-40 max-sm:w-36" ariaLabel={t('register.mode')} value={params.paymentMode ?? 'all'} onChange={filters.setMode}
               options={[
                 { value: 'all', label: t('register.anyMode') },
                 ...PAYMENT_MODES.map(value => {
@@ -132,7 +132,7 @@ export function SalesRegisterFilters({ filters, bankAccounts = [] }: SalesRegist
               ]}
             />
             <Select
-              compact className="w-52" ariaLabel={t('common:fields.account')} value={params.bankAccountId ?? ''} onChange={filters.setBank}
+              compact className="w-52 max-sm:flex-1" ariaLabel={t('common:fields.account')} value={params.bankAccountId ?? ''} onChange={filters.setBank}
               options={[
                 { value: '', label: t('register.anyAccount') },
                 ...bankAccounts.map(a => ({ value: a.id, label: a.code + ' · ' + a.name })),
@@ -141,7 +141,7 @@ export function SalesRegisterFilters({ filters, bankAccounts = [] }: SalesRegist
           </>
         )}
         <Select
-          compact className="w-36" ariaLabel={t('common:fields.status')} options={statuses}
+          compact className="w-36 max-sm:flex-1" ariaLabel={t('common:fields.status')} options={statuses}
           value={params.statusFilter ?? params.documentStatus ?? 'all'} onChange={filters.onStatusChange}
         />
         {filters.hasFilters && (
@@ -150,7 +150,7 @@ export function SalesRegisterFilters({ filters, bankAccounts = [] }: SalesRegist
           </Button>
         )}
         <div className="ms-auto flex items-center gap-1">
-          <Select compact searchable={false} className="w-40" ariaLabel={t('register.sortBy')} options={sorts} value={sortBy} onChange={handleSort} />
+          <Select compact searchable={false} className="w-40 max-sm:w-36" ariaLabel={t('register.sortBy')} options={sorts} value={sortBy} onChange={handleSort} />
           <Button
             type="button" size="xs" variant="outline" onClick={() => handleSort(sortBy)}
             aria-label={t(sortDir === 'asc' ? 'register.descending' : 'register.ascending')}

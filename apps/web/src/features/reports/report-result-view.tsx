@@ -1,3 +1,4 @@
+import { ActionMenu, RowAction } from '../../components/ui/action-menu';
 import { ChevronLeft, ChevronRight, Maximize2 } from 'lucide-react';
 import { queryKeys } from '../../app/query-keys';
 import { useQuery } from '@tanstack/react-query';
@@ -34,7 +35,7 @@ export function ReportResultView({ result, sort, onSort, variance }: ResultProps
   const [position, setPosition] = useState<number>();
   const compact = useMediaQuery('(width < 48rem)');
   const rows = useMemo(() => sortReportRows(result.rows, sort), [result.rows, sort]);
-  const { t } = useTranslation('reports');
+  const { t } = useTranslation(['reports', 'common']);
   const { t: ui } = useTranslation('ui');
   const labels = useReportLabels();
   const rt = useMemo(() => createReportTranslator((key, defaultValue, params) => t(key as ReportsKey, { defaultValue, ...params })), [t]);
@@ -100,10 +101,10 @@ export function ReportResultView({ result, sort, onSort, variance }: ResultProps
         </div>
       ) : (
         <div className="max-h-80 overflow-auto rounded-lg border border-zinc-950/10 dark:border-white/10">
-          <table className="w-full text-start text-xs">
+          <table className="ui-fixed w-full text-start" style={{ minWidth: result.columns.length * 184 + (compact ? 72 : 0) }}>
             <thead className="sticky top-0 z-10 bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
               <tr>
-                {compact && <th className="sticky start-0 w-12 bg-zinc-100 dark:bg-zinc-800" scope="col">#</th>}
+                {compact && <th className="sticky start-0 w-18 bg-zinc-100 dark:bg-zinc-800" aria-label={t('common:fields.actions')} scope="col" />}
                 {result.columns.map((c) => (
                   <SortableHeader
                     key={c.key} sortKey={c.key} label={rt.column(c)} onSort={changeSort}
@@ -117,14 +118,12 @@ export function ReportResultView({ result, sort, onSort, variance }: ResultProps
               {rows.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE).map((row, idx) => (
                 <tr key={idx} className={typeof row.groupTotal === 'number' ? 'bg-emerald-50 font-medium dark:bg-emerald-500/10' : 'hover:bg-zinc-50 dark:hover:bg-white/[3%]'}>
                   {compact && (
-                    <td className="sticky start-0 w-12 bg-white shadow-sm dark:bg-zinc-900">
-                      <button
-                        type="button" aria-label={t('result.openRow', { number: page * PAGE_SIZE + idx + 1 })}
-                        className="flex size-12 items-center justify-center rounded-md text-emerald-700 focus-visible:ring-2 dark:text-emerald-400"
-                        onClick={() => inspect(page * PAGE_SIZE + idx)}
-                      >
-                        <Maximize2 className="size-4" />
-                      </button>
+                    <td className="sticky start-0 w-18 bg-white shadow-sm dark:bg-zinc-900">
+                      <ActionMenu>
+                        <RowAction onClick={() => inspect(page * PAGE_SIZE + idx)}>
+                          <Maximize2 className="size-4" /> {t('result.openRow', { number: page * PAGE_SIZE + idx + 1 })}
+                        </RowAction>
+                      </ActionMenu>
                     </td>
                   )}
                   {result.columns.map((c) => (
@@ -172,7 +171,7 @@ export function ReportResultView({ result, sort, onSort, variance }: ResultProps
 }
 
 function VarianceTransactions({ scope, customerId, close }: { scope: RunReportPayload; customerId: string; close: () => void }) {
-  const { t } = useTranslation('reports');
+  const { t } = useTranslation(['reports', 'common']);
   const [sort, setSort] = useState<ReportSort>();
   const payload = { ...scope, partyId: undefined, customerIds: [customerId], varianceDetail: true };
   const detail = useQuery({

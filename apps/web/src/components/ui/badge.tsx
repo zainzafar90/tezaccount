@@ -22,7 +22,7 @@ export function Badge({ color = 'zinc', children, className }: BadgeProps) {
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-x-1.5 rounded-md px-2 py-0.5 text-sm/5 font-medium sm:text-xs/5',
+        'inline-flex items-center gap-x-1.5 rounded-md px-1.5 text-xs/5 font-medium ring-1 ring-current/10 ring-inset',
         COLOR_CLASSES[color],
         className
       )}

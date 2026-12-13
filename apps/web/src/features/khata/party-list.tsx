@@ -65,6 +65,7 @@ export function PartyList({
           return (
             <button
               key={customer.id}
+              aria-current={isSelected || undefined}
               type="button"
               onClick={() => onSelectCustomer(customer.id)}
               className={cn(

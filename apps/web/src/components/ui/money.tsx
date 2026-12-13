@@ -58,7 +58,7 @@ export function Money({ amount, prefix = '', mode = 'plain', className }: MoneyP
       {meta.prefix && <span>{meta.prefix}</span>}
       <bdi dir="ltr">{meta.numberText}</bdi>
       {meta.suffixKey && (
-        <span className="text-[10px] font-medium uppercase tracking-wide opacity-80">{t(meta.suffixKey)}</span>
+        <span className="text-[10px] font-medium uppercase tracking-wide">{t(meta.suffixKey)}</span>
       )}
     </span>
   );

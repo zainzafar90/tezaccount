@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import type { PosQuote } from '@tezaccount/shared';
+import { minorStringToBigInt, type PosQuote } from '@tezaccount/shared';
 import { ApiHttpError, isActiveWorkspace } from '../../app/http-client';
 import { apiErrorMessage } from '../../app/api-error-message';
 import { invalidateLedgerQueries } from '../../app/query-keys';
@@ -15,7 +15,7 @@ import {
   freezeSubmittedSale,
   isDefinitivePosClientError,
   isInvalidPosTender,
-  parsePosTendered,
+  posTenderMinor,
 } from './pos-checkout-payload';
 import type { QueuedPosOrder } from './pos-offline-queue';
 
@@ -99,7 +99,9 @@ export function usePosCheckout(params: UsePosCheckoutParams) {
         return blocked(t('page.toast.creditOfflineBlocked'));
       }
 
-      if (params.draft.saleType === 'credit' && params.cartTotal > 0 && parsePosTendered(params.draft.tendered) >= params.cartTotal) {
+      const totalMinor = minorStringToBigInt(params.quote.totalMinor);
+
+      if (params.draft.saleType === 'credit' && totalMinor > 0n && posTenderMinor(params.draft.tendered) >= totalMinor) {
         return blocked(t('cart.creditFullAmountHint'));
       }
     } else if (pendingPayload.saleType === 'credit' && params.isOffline) {

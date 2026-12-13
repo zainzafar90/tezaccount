@@ -1,8 +1,10 @@
+import { ActionMenu, RowAction } from '../../components/ui/action-menu';
 import { useState } from 'react';
 import { Pencil, ShieldCheck, UserPlus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { ParseKeys } from 'i18next';
 import { Badge } from '../../components/ui/badge';
+import { StatusLabel } from '../../components/ui/status-badge';
 import { useCanDeliver } from '../../app/review-mode';
 import { Button } from '../../components/ui/button';
 import { MemberLockLabel } from './member-lock-label';
@@ -109,7 +111,7 @@ export function SettingsUsersRolesPanel() {
                 <th className="px-1.5 py-2 text-start">{t('users.columns.dateLock')}</th>
                 <th className="px-1.5 py-2 text-start">{t('users.columns.billingPrivacy')}</th>
                 <th className="px-1.5 py-2 text-start">{t('common:fields.status')}</th>
-                {isOrgAdmin && <th className="py-2 ps-1.5 pe-3 text-end">{t('users.columns.action')}</th>}
+                {isOrgAdmin && <th className="ui-actions" aria-label={t('common:fields.actions')} />}
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
@@ -133,16 +135,14 @@ export function SettingsUsersRolesPanel() {
                     {controlsLabel(m)}
                   </td>
                   <td className="px-1.5 py-2 whitespace-nowrap">
-                    <Badge color={m.status === 'active' ? 'emerald' : 'zinc'}>
-                      {m.status === 'active' ? t('common:status.active') : t('users.suspended')}
-                    </Badge>
+                    <StatusLabel color={m.status === 'active' ? 'emerald' : 'zinc'} label={m.status === 'active' ? t('common:status.active') : t('users.suspended')} />
                   </td>
                   {isOrgAdmin && (
                     <td className="py-2 ps-1.5 pe-3 text-end whitespace-nowrap">
-                      <Button size="xs" variant="outline" className="whitespace-nowrap" onClick={() => openEdit(m)}>
+                      <ActionMenu><RowAction onClick={() => openEdit(m)}>
                         <Pencil className="size-3" />
                         <span>{t('users.editAccess')}</span>
-                      </Button>
+                      </RowAction></ActionMenu>
                     </td>
                   )}
                 </tr>

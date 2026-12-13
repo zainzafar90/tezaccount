@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type APIRequestContext, type Page, type TestInfo } from '@playwright/test';
-import { attachBrowserErrorGuards } from './e2e-helpers.js';
+import { rowAction, attachBrowserErrorGuards } from './e2e-helpers.js';
 
 const settings = '/api/settings/smart';
 
@@ -14,7 +14,7 @@ async function createRecord(request: APIRequestContext, name: string, data: obje
 
 async function printCard(page: Page, path: string, entity: string, code: string, id: string, template: string) {
   await page.goto(path + '?q=' + encodeURIComponent(code));
-  const button = page.getByRole('button', { name: 'Print card ' + code, exact: true });
+  const button = await rowAction(page.getByRole('row').filter({ hasText: code }), 'Print card ' + code);
 
   await expect(button).toBeInViewport();
   await page.screenshot({ path: test.info().outputPath('cards-' + entity + '-list.png'), animations: 'disabled' });
@@ -80,7 +80,7 @@ test('Customer card uses the named default and a one-copy A4 override', async ({
     await download(page, info, 'cards-customer', 'CUS-' + code, '595.28');
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
-    await page.getByRole('button', { name: 'Print card ' + code }).click();
+    await (await rowAction(page.getByRole('row').filter({ hasText: code }), 'Print card ' + code)).click();
     await expect(dialog.getByRole('button', { name: '80mm Thermal Roll' })).toHaveAttribute('aria-pressed', 'true');
     guard.assertClean();
   } finally {

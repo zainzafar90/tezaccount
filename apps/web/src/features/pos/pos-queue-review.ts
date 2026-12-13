@@ -12,7 +12,7 @@ export async function repriceQueuedOrder(order: QueuedPosOrder) {
     payload.priceListId
   );
   const cart = applyCustomerPriceRates(
-    payload.lines.map((line) => ({ productId: line.productId, qty: line.qty, name: line.productId, unitPrice: 0 })),
+    payload.lines.map((line) => ({ productId: line.productId, qty: line.qty, manualRateMinor: line.unitPriceMinor, name: line.productId, unitPrice: 0 })),
     prices
   );
   const { quote, total } = computePosCartTotals(

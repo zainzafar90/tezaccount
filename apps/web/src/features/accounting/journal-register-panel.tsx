@@ -1,3 +1,4 @@
+import { ActionMenu, RowAction } from '../../components/ui/action-menu';
 import { useState, type FormEvent } from 'react';
 import { Eye, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
@@ -5,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import type { UrlPagedList } from '../../app/use-url-paged-list';
-import { Badge } from '../../components/ui/badge';
+import { StatusLabel } from '../../components/ui/status-badge';
 import { Button } from '../../components/ui/button';
 import { DateText } from '../../components/ui/date-text';
 import { Input } from '../../components/ui/input';
@@ -81,7 +82,7 @@ export function JournalRegisterPanel({ register, list }: JournalRegisterPanelPro
               <th className="px-4 py-2.5 text-start">{t('common:fields.memo')}</th>
               <th className="px-4 py-2.5 text-end">{t('common:fields.amount')}</th>
               <th className="px-4 py-2.5 text-start">{t('common:fields.status')}</th>
-              <th className="px-4 py-2.5 text-end">{t('common:fields.actions')}</th>
+              <th className="ui-actions" aria-label={t('common:fields.actions')} />
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
@@ -93,17 +94,15 @@ export function JournalRegisterPanel({ register, list }: JournalRegisterPanelPro
                 <td className="px-4 py-2.5 font-mono-num text-xs text-zinc-500"><DateText value={entry.entryDate} /></td>
                 <td className="max-w-xs truncate px-4 py-2.5 text-xs text-zinc-700 dark:text-zinc-300">{entry.memo}</td>
                 <td className="px-4 py-2.5 text-end font-mono-num text-xs">{formatDisplayCurrency(entry.totalDebit, currencyPrefix)}</td>
-                <td className="px-4 py-2.5"><Badge color={entry.status === 'posted' ? 'emerald' : 'zinc'}>{journalStatusLabel(t, entry.status)}</Badge></td>
+                <td className="px-4 py-2.5"><StatusLabel color={entry.status === 'posted' ? 'emerald' : 'zinc'} label={journalStatusLabel(t, entry.status)} /></td>
                 <td className="px-4 py-2.5 text-end">
-                  <div className="inline-flex items-center gap-1.5">
-                    <Button size="xs" variant="ghost" onClick={() => setDetailId(entry.id)}>
+                  <ActionMenu>
+                    <RowAction onClick={() => setDetailId(entry.id)}>
                       <Eye className="size-3.5" />
                       <span>{t('journal.view')}</span>
-                    </Button>
+                    </RowAction>
                     {entry.status === 'posted' && !entry.reversalOfEntryId && REVERSIBLE_TYPES.has(entry.voucherType) && (
-                      <Button
-                        size="xs"
-                        variant="outline"
+                      <RowAction
                         onClick={() => {
                           setReverseTarget({ id: entry.id, voucherNo: entry.voucherNo });
                           setReversalDate(register.today);
@@ -112,9 +111,9 @@ export function JournalRegisterPanel({ register, list }: JournalRegisterPanelPro
                       >
                         <RotateCcw className="size-3.5" />
                         <span>{t('journal.reverse')}</span>
-                      </Button>
+                      </RowAction>
                     )}
-                  </div>
+                  </ActionMenu>
                 </td>
               </tr>
             ))}

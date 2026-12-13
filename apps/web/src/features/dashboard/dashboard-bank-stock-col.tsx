@@ -46,9 +46,9 @@ export function DashboardBankStockCol({
   ];
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-3">
       {showBank && (
-        <div className="@container rounded-xl border border-zinc-950/10 bg-white p-5 dark:border-white/10 dark:bg-zinc-900/60">
+        <div className="@container ui-card p-4 sm:px-6 sm:py-5">
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
               <h3 className="truncate text-sm font-semibold text-zinc-950 dark:text-white">{t('bank.title')}</h3>
@@ -107,7 +107,7 @@ export function DashboardBankStockCol({
       )}
 
       {showStock && (
-        <div className="@container rounded-xl border border-zinc-950/10 bg-white p-5 dark:border-white/10 dark:bg-zinc-900/60">
+        <div className="@container ui-card p-4 sm:px-6 sm:py-5">
           <div className="flex items-baseline justify-between gap-2">
             <div className="min-w-0">
               <h3 className="truncate text-sm font-semibold text-zinc-950 dark:text-white">{t('stock.title')}</h3>

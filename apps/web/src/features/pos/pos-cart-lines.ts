@@ -1,14 +1,24 @@
+import { minorStringToBigInt, minorToNumber, toMinor } from '@tezaccount/shared';
 import type { SearchProductHit } from '../masters/masters-search.api';
 import type { PosCartLine } from './pos-cart-panel';
 
-export function addCartLine(cart: PosCartLine[], prod: SearchProductHit, qty: number): PosCartLine[] {
+export function rapidRateMinor(rate: string) {
+  if (!rate.trim()) {
+    return undefined;
+  }
+
+  return /^\d{1,12}(\.\d{1,2})?$/.test(rate.trim()) ? toMinor(rate.trim()).toString() : null;
+}
+
+export function addCartLine(cart: PosCartLine[], prod: SearchProductHit, qty: number, manualRateMinor?: string): PosCartLine[] {
   const step = Math.max(1, Math.floor(qty));
   const idx = cart.findIndex((line) => line.productId === prod.id);
 
   if (idx < 0) {
     return [...cart, {
-      productId: prod.id, name: prod.name, unitPrice: prod.salePrice, qty: step,
-      unitPriceMinor: prod.salePriceMinor, defaultDiscountBps: prod.itemDiscountBps,
+      productId: prod.id, name: prod.name, qty: step, manualRateMinor,
+      unitPrice: manualRateMinor ? minorToNumber(minorStringToBigInt(manualRateMinor)) : prod.salePrice,
+      unitPriceMinor: manualRateMinor ?? prod.salePriceMinor, defaultDiscountBps: prod.itemDiscountBps,
     }];
   }
 

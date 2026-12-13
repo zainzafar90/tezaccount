@@ -112,12 +112,30 @@ test.describe('Warranty Claims, Quarantine Stock & Supplier RMA', () => {
     await expect(page.getByText(/Logged warranty claim:/i)).toBeVisible({ timeout: 15_000 });
 
     await assertE2eTenantInvariants(request, 'e2e-claims-rma-open');
-    await page.goto('/inventory/warranty');
+    const open = '/sales/returns?tab=claims&claimStatus=open&claimq=' + suffix;
+    const row = page.getByRole('row').filter({ hasText: customerName });
+    const actions = row.getByRole('button', { name: 'Actions' });
+
+    await page.goto(open);
+    await expect(row).toContainText(productName);
+    const claimNumber = (await row.innerText()).match(/CLM-[A-Z0-9-]+/)?.[0];
+
+    expect(claimNumber).toBeTruthy();
+    await actions.click();
+    await page.getByRole('menuitem', { name: 'Customer Ledger' }).click();
+    await expect(page).toHaveURL('/khata?party=' + customerId);
+    await expect(page.getByText(customerName, { exact: true }).first()).toBeVisible();
+    await page.goBack();
+    await actions.click();
+    await page.getByRole('menuitem', { name: 'Supplier RMA' }).click();
+    await expect(page).toHaveURL('/inventory/warranty?cq=' + claimNumber);
     await expect(page.getByRole('heading', { name: 'Stock Warranty & Supplier Claims' })).toBeVisible();
 
     const claimCard = page.getByRole('group', { name: /^CLM-/ }).filter({ hasText: productName });
 
     await expect(claimCard).toContainText('Keep original receipt');
+    await expect(claimCard).toHaveAttribute('aria-current', 'true');
+    await expect(claimCard).toBeInViewport();
     await claimCard.getByRole('textbox', { name: 'Notes', exact: true }).fill('Replacement received');
     await claimCard.getByRole('button', { name: 'Supplier Replaced Stock' }).click();
     await expect(page.getByText(/Settled supplier claim:/i)).toBeVisible({ timeout: 15_000 });
@@ -126,6 +144,13 @@ test.describe('Warranty Claims, Quarantine Stock & Supplier RMA', () => {
     await expect(claimCard).toContainText('Replacement received');
     await expect(claimCard).toContainText('Supplier replacement');
 
+    await page.goto(open);
+    await expect(page.getByText('No matching Warranty Claims.')).toBeVisible();
+    await page.getByRole('button', { name: 'Status', exact: true }).click();
+    await page.getByRole('option', { name: 'Settled' }).click();
+    await expect(row).toContainText('Settled');
+    await page.getByRole('button', { name: 'Credit Notes', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Warranty Claims', exact: true })).toHaveAttribute('aria-pressed', 'false');
     guard.assertClean();
     await assertE2eTenantInvariants(request, 'e2e-claims-rma-settled');
   });

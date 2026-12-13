@@ -1,3 +1,4 @@
+import { formatMinor, minorToDecimalString, minorToNumber, toMinor } from '@tezaccount/shared';
 import type { RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
@@ -7,7 +8,7 @@ import { Money } from '../../components/ui/money';
 import { Select } from '../../components/ui/select';
 import { CreditLimitBanner } from '../sales/invoice-header-card';
 import type { PosCheckoutDraft } from './pos-cart-storage';
-import { isInvalidPosTender, parsePosTendered } from './pos-checkout-payload';
+import { isInvalidPosTender, posTenderMinor } from './pos-checkout-payload';
 
 export interface PosCustomerCreditBadgeProps {
   openBalance?: number;
@@ -43,7 +44,7 @@ export interface PosPaymentSectionProps {
   draft: PosCheckoutDraft;
   activeBankCode: string;
   bankAccounts: Array<{ code: string; name: string }>;
-  cartTotal: number;
+  totalMinor: bigint;
   allowPosCreditSales?: boolean;
   isNamedCustomer: boolean;
   isOffline: boolean;
@@ -62,7 +63,7 @@ export function PosPaymentSection({
   draft,
   activeBankCode,
   bankAccounts,
-  cartTotal,
+  totalMinor,
   allowPosCreditSales = true,
   isNamedCustomer,
   isOffline,
@@ -77,17 +78,17 @@ export function PosPaymentSection({
   onOverrideCreditLimitChange,
 }: PosPaymentSectionProps) {
   const { t } = useTranslation('pos');
-  const paidNow = parsePosTendered(draft.tendered);
+  const paidNow = posTenderMinor(draft.tendered);
   const invalidTender = isInvalidPosTender(draft.tendered);
   const isCredit = draft.saleType === 'credit';
-  const onCreditAmount = Math.max(0, cartTotal - paidNow);
-  const fullPaidOnCredit = isCredit && !invalidTender && cartTotal > 0 && paidNow >= cartTotal;
-  const hasPartialDeposit = isCredit && isNamedCustomer && !invalidTender && paidNow > 0 && !fullPaidOnCredit;
-  const projectedExposure = (openBalance ?? 0) + onCreditAmount;
-  const creditOverPositiveLimit = creditLimit > 0 && projectedExposure > creditLimit;
-  const creditBlockedAtZero = creditLimit <= 0 && blockZeroCreditLimit && projectedExposure > 0;
+  const onCreditAmount = totalMinor > paidNow ? totalMinor - paidNow : 0n;
+  const fullPaidOnCredit = isCredit && !invalidTender && totalMinor > 0n && paidNow >= totalMinor;
+  const hasPartialDeposit = isCredit && isNamedCustomer && !invalidTender && paidNow > 0n && !fullPaidOnCredit;
+  const projectedExposure = toMinor(openBalance ?? 0) + onCreditAmount;
+  const creditOverPositiveLimit = creditLimit > 0 && projectedExposure > toMinor(creditLimit);
+  const creditBlockedAtZero = creditLimit <= 0 && blockZeroCreditLimit && projectedExposure > 0n;
   const creditLimitExceeded =
-    isCredit && isNamedCustomer && !invalidTender && !fullPaidOnCredit && onCreditAmount > 0 && (creditOverPositiveLimit || creditBlockedAtZero);
+    isCredit && isNamedCustomer && !invalidTender && !fullPaidOnCredit && onCreditAmount > 0n && (creditOverPositiveLimit || creditBlockedAtZero);
 
   const baseModes = [
     { value: 'cash', label: t('cart.payment.cash') },
@@ -104,7 +105,7 @@ export function PosPaymentSection({
           isMono
           value={draft.tendered}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && onSubmitShortcut) {
+            if (e.key === 'Enter' && !e.nativeEvent.isComposing && onSubmitShortcut) {
               e.preventDefault();
               onSubmitShortcut();
             }
@@ -126,13 +127,13 @@ export function PosPaymentSection({
             isMono
             value={draft.tendered}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && onSubmitShortcut) {
+              if (e.key === 'Enter' && !e.nativeEvent.isComposing && onSubmitShortcut) {
                 e.preventDefault();
                 onSubmitShortcut();
               }
             }}
             onChange={(e) => onPatchDraft({ tendered: e.target.value })}
-            placeholder={String(cartTotal || 0)}
+            placeholder={minorToDecimalString(totalMinor)}
           />
         </div>
       )}
@@ -165,11 +166,11 @@ export function PosPaymentSection({
         </p>
       )}
 
-      {isCredit && isNamedCustomer && !invalidTender && !fullPaidOnCredit && cartTotal > 0 && (
+      {isCredit && isNamedCustomer && !invalidTender && !fullPaidOnCredit && totalMinor > 0n && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/20 bg-amber-50/70 px-3 py-2 text-xs dark:border-amber-500/30 dark:bg-amber-500/10">
           <span className="font-medium text-amber-900 dark:text-amber-200">{t('cart.addingToCredit')}</span>
           <span className="font-mono-num font-semibold text-amber-900 dark:text-amber-200" dir="ltr">
-            {formatDisplayCurrency(onCreditAmount, currencyPrefix)}
+            {formatMinor(onCreditAmount, currencyPrefix)}
           </span>
         </div>
       )}
@@ -195,7 +196,7 @@ export function PosPaymentSection({
 
       {creditLimitExceeded && (
         <CreditLimitBanner
-          projectedExposure={projectedExposure}
+          projectedExposure={minorToNumber(projectedExposure)}
           creditLimit={creditLimit}
           currencyPrefix={currencyPrefix}
           override={overrideCreditLimit}

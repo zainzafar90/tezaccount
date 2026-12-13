@@ -329,6 +329,7 @@
     "dispatchDate": "Dispatch date",
     "openOrder": "Open Sales Order {{number}} to resume this dispatch.",
     "outdatedDraft": "The Sales Order changed after this draft was saved. Review the order and prepare a new dispatch.",
+    "outdatedInvoice": "This Sales Order changed or left the list. Reopen it to review the dispatched items before invoicing.",
     "defaultWarehouse": "Default warehouse",
     "voidDispatch": "Void dispatch",
     "voidedOn": "Voided on",
@@ -625,6 +626,20 @@
     "descending": "Sort descending"
   },
   "returnsPage": {
+    "credits": "Credit Notes",
+    "claims": "Warranty Claims",
+    "claim": "Claim",
+    "customer": "Customer",
+    "product": "Product",
+    "resolution": "Resolution",
+    "status": "Status",
+    "rma": "Supplier RMA",
+    "ledger": "Customer Ledger",
+    "all": "All statuses",
+    "open": "Open",
+    "settled": "Settled",
+    "rejected": "Rejected",
+    "empty": "No matching Warranty Claims.",
     "subtitle_one": "{{total}} Credit Note",
     "subtitle_other": "{{total}} Credit Notes",
     "title": "Returns & Claims"

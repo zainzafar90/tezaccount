@@ -1,3 +1,4 @@
+import { ActionMenu, RowAction } from '../../components/ui/action-menu';
 import { useState, type FormEvent } from 'react';
 import { CheckSquare, Plus, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -116,7 +117,7 @@ export function GovernanceOpsPanels({ subTab, data }: GovernanceOpsPanelsProps) 
               <th className="px-4 py-2.5 text-start">{t('tasks.columns.assignedTo')}</th>
               <th className="px-4 py-2.5 text-start">{t('common:fields.dueDate')}</th>
               <th className="px-4 py-2.5 text-start">{t('common:fields.status')}</th>
-              <th className="px-4 py-2.5 text-end">{t('common:fields.actions')}</th>
+              <th className="ui-actions" aria-label={t('common:fields.actions')} />
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
@@ -143,23 +144,23 @@ export function GovernanceOpsPanels({ subTab, data }: GovernanceOpsPanelsProps) 
                     </td>
                     <td className="px-4 py-2.5"><Badge color={badge.color}>{t(badge.labelKey)}</Badge></td>
                     <td className="px-4 py-2.5 text-end">
-                      <div className="inline-flex items-center gap-1.5">
+                      <ActionMenu>
                         {tk.status === 'open' && (
-                          <Button size="xs" variant="outline" onClick={() => void handleStatusChange(tk.id, 'in_progress')}>
+                          <RowAction onClick={() => void handleStatusChange(tk.id, 'in_progress')}>
                             {t('tasks.start')}
-                          </Button>
+                          </RowAction>
                         )}
                         {tk.status !== 'done' && (
-                          <Button size="xs" variant="outline" onClick={() => void handleStatusChange(tk.id, 'done')}>
+                          <RowAction onClick={() => void handleStatusChange(tk.id, 'done')}>
                             {t('tasks.markDone')}
-                          </Button>
+                          </RowAction>
                         )}
                         {canDelete && (
-                          <Button size="xs" variant="ghost" aria-label={t('tasks.deleteAria', { title: tk.title })} onClick={() => void handleDelete(tk.id)}>
-                            <Trash2 className="size-3.5 text-rose-500" />
-                          </Button>
+                          <RowAction aria-label={t('tasks.deleteAria', { title: tk.title })} onClick={() => void handleDelete(tk.id)}>
+                            <Trash2 className="size-3.5 text-rose-500" /> {t('tasks.deleteAria', { title: tk.title })}
+                          </RowAction>
                         )}
-                      </div>
+                      </ActionMenu>
                     </td>
                   </tr>
                 );

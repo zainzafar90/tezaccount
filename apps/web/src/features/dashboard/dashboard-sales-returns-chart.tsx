@@ -47,7 +47,7 @@ export function DashboardSalesReturnsChart({ series, months, currencyPrefix, onV
   const barW = Math.min(34, Math.max(12, colW * 0.48));
 
   return (
-    <div className="@container rounded-xl border border-zinc-950/10 bg-white p-5 dark:border-white/10 dark:bg-zinc-900/60">
+    <div className="@container ui-card p-4 sm:px-6 sm:py-5">
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           <h3 className="truncate text-sm font-semibold text-zinc-950 dark:text-white">{t('salesReturns.title')}</h3>

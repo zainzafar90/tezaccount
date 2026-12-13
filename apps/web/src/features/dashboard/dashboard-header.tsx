@@ -41,9 +41,9 @@ export function DashboardHeader({ d, onNavigate, branchId, setBranchId, period, 
   const pendingCheques = (d.kpis.pendingPdcr ?? 0) + (d.kpis.pendingPdcp ?? 0);
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="flex flex-wrap items-center justify-between gap-3 p-4 sm:px-6">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight text-zinc-950 dark:text-white">{d.orgName}</h1>
+        <h1 className="text-base font-medium tracking-tight text-zinc-950 dark:text-white">{d.orgName}</h1>
         <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
           {t('overview')} · {t('asOf')} <DateText value={d.today} /> ({d.baseCurrency})
         </p>

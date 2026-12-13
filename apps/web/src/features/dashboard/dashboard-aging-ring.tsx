@@ -59,7 +59,7 @@ export function DashboardAgingRing({
   const activePct = activeBucket && total > 0 ? Math.round((activeBucket.amount / total) * 1000) / 10 : null;
 
   return (
-    <div className="@container flex flex-col rounded-xl border border-zinc-950/10 bg-white p-5 dark:border-white/10 dark:bg-zinc-900/60">
+    <div className="@container flex flex-col ui-card p-4 sm:px-6 sm:py-5">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <h3 className="truncate text-sm font-semibold text-zinc-950 dark:text-white">{title}</h3>
@@ -82,7 +82,7 @@ export function DashboardAgingRing({
           <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">{t('aging.allSettledHint')}</p>
         </div>
       ) : (
-        <div className="mt-4 flex flex-1 flex-col gap-5">
+        <div className="mt-4 flex flex-1 flex-col gap-3">
           <div>
             <div className="flex h-5 items-center justify-between gap-2">
               <p className="min-w-0 truncate text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
@@ -167,7 +167,7 @@ export function DashboardAgingRing({
                   className={cn(
                     'flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1 text-xs',
                     isActive ? 'bg-zinc-950/[5%] dark:bg-white/10' : 'hover:bg-zinc-950/[3%] dark:hover:bg-white/5',
-                    !hasBalance && 'opacity-45'
+                    !hasBalance && 'text-ui-muted'
                   )}
                 >
                   <span className={cn('size-2 shrink-0 rounded-full', barCls)} />

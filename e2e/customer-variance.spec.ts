@@ -69,7 +69,8 @@ for (const width of [375, 1440]) {
     await expect(drill.getByRole('cell', { name: customer })).toBeVisible();
     await expect(drill.getByRole('cell', { name: '100.45' })).toBeVisible();
     if (width === 375) {
-      await drill.getByRole('button', { name: 'View row 1' }).click();
+      await drill.locator('tbody').getByRole('button', { name: 'Actions' }).first().click();
+      await page.getByRole('menuitem', { name: 'View row 1' }).click();
       await expect(page.getByText('Row 1 of 1', { exact: true })).toBeVisible();
     }
 

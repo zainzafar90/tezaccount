@@ -35,6 +35,7 @@ const mastersSearchQuery = z.object({
   q: z.string().max(120).optional(),
   limit: z.coerce.number().int().min(1).max(100).optional(),
   offset: z.coerce.number().int().min(0).optional(),
+  includeServices: z.literal('1').optional(),
   inStock: z.enum(['0', '1', 'true', 'false']).optional(),
   includeInactive: z.enum(['0', '1', 'true', 'false']).optional(),
   categoryId: z
@@ -86,6 +87,7 @@ export function createEntityCrudRoutes(db: TezAccountDb) {
             q: q.q,
             limit: q.limit,
             offset: q.offset,
+            includeServices: q.includeServices === '1',
             inStock: q.inStock === '1' || q.inStock === 'true',
             includeInactive: q.includeInactive === '1' || q.includeInactive === 'true',
             categoryIds: q.categoryId ? q.categoryId.split(',').map((s) => s.trim()).slice(0, 50) : undefined,

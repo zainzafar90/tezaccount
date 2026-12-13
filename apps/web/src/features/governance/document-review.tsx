@@ -1,3 +1,4 @@
+import { RowAction } from '../../components/ui/action-menu';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CURRENCY_BY_CODE, formatMinor, type ReviewCommand, type ReviewTarget } from '@tezaccount/shared';
 import { useRef, useState } from 'react';
@@ -26,10 +27,6 @@ interface Review {
   items: { product: string; code: string; quantity: string; amountMinor: string }[];
 }
 
-interface Props extends ReviewTarget {
-  status: string;
-}
-
 export function ReviewOption({ checked, onChange }: { checked: boolean; onChange: (value: boolean) => void }) {
   const { t } = useTranslation('common');
 
@@ -44,20 +41,20 @@ export function ReviewOption({ checked, onChange }: { checked: boolean; onChange
   );
 }
 
-export function DocumentReviewButton({ id, type, status }: Props) {
+export function canReviewDocument(status: string, type: ReviewTarget['type']) {
+  return ['pending_approval', 'awaiting_acceptance', 'review_rejected', 'accepted', 'customer_declined'].includes(status) || (status === 'rejected' && type !== 'SQ');
+}
+
+export function useDocumentReview() {
   const { t } = useTranslation('common');
-  const [open, setOpen] = useState(false);
+  const [target, setTarget] = useState<ReviewTarget>();
 
-  if (!['pending_approval', 'awaiting_acceptance', 'review_rejected', 'accepted', 'customer_declined'].includes(status) && !(status === 'rejected' && type !== 'SQ')) {
-    return null;
-  }
-
-  return (
-    <>
-      <Button size="xs" variant="outline" onClick={() => setOpen(true)}>{t('review.title')}</Button>
-      {open && <ReviewDialog target={{ type, id }} onClose={() => setOpen(false)} />}
-    </>
-  );
+  return {
+    action: (type: ReviewTarget['type'], id: string) => (
+      <RowAction onClick={() => setTarget({ type, id })}>{t('review.title')}</RowAction>
+    ),
+    dialog: target && <ReviewDialog target={target} onClose={() => setTarget(undefined)} />,
+  };
 }
 
 function ReviewDialog({ target, onClose }: { target: ReviewTarget; onClose: () => void }) {

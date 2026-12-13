@@ -1,8 +1,8 @@
+import { ActionMenu, RowAction } from '../../components/ui/action-menu';
 import { useReviewMode } from '../../app/review-mode';
 import { ArrowRightLeft, Pencil } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
-import { Button } from '../../components/ui/button';
 import { SortableHeader, type SortDir } from '../../components/ui/sortable-header';
 import { StatusBadge } from '../../components/ui/status-badge';
 import { TableContainer } from '../../components/ui/table-container';
@@ -41,7 +41,7 @@ export function MastersDirectoryTable({
 
   return (
     <TableContainer>
-      <table className="min-w-full divide-y divide-zinc-950/10 text-sm dark:divide-white/10">
+      <table className="ui-fixed w-full min-w-[1040px] divide-y divide-zinc-950/10 text-sm dark:divide-white/10">
         <thead className="bg-zinc-50 text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:bg-white/5 dark:text-zinc-400">
           <tr>
             {sortable && onSort ? (
@@ -82,7 +82,7 @@ export function MastersDirectoryTable({
             ) : (
               <th className="px-4 py-3 text-start">{t('common:fields.status')}</th>
             )}
-            <th className="px-4 py-3 text-end">{t('masters:table.action')}</th>
+            <th className="ui-actions" aria-label={t('common:fields.actions')} />
           </tr>
         </thead>
         <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
@@ -97,7 +97,6 @@ export function MastersDirectoryTable({
               <tr key={row.id}>
                 <td className="px-4 py-3 text-xs text-zinc-500">
                   <span className="block font-mono-num">{row.code}</span>
-                  {cards.button(row.entity, row.id, row.code)}
                 </td>
                 <td className="px-4 py-3 font-medium text-zinc-950 dark:text-white">{row.name}</td>
                 {isProducts ? (
@@ -115,19 +114,20 @@ export function MastersDirectoryTable({
                 )}
                 <td className="px-4 py-3"><StatusBadge status={row.status} /></td>
                 <td className="px-4 py-3 text-end">
-                  <div className="inline-flex items-center gap-1.5">
-                    <Button size="xs" variant="outline" disabled={review} onClick={() => onEdit(row)}>
+                  <ActionMenu>
+                    <RowAction disabled={review} onClick={() => onEdit(row)}>
                       <Pencil className="size-3" /> {t('common:actions.edit')}
-                    </Button>
+                    </RowAction>
                     {isProducts && onTransfer && row.entity === 'products' && (
-                      <Button size="xs" variant="outline" disabled={review} onClick={() => onTransfer(row)}>
+                      <RowAction disabled={review} onClick={() => onTransfer(row)}>
                         <ArrowRightLeft className="size-3" /> {t('masters:table.transfer')}
-                      </Button>
+                      </RowAction>
                     )}
-                    <Button size="xs" variant="ghost" disabled={review} onClick={() => onToggleStatus(row)}>
+                    <RowAction disabled={review} onClick={() => onToggleStatus(row)}>
                       {row.status === 'active' ? t('masters:table.archive') : t('masters:table.unarchive')}
-                    </Button>
-                  </div>
+                    </RowAction>
+                    {cards.action(row.entity, row.id, row.code)}
+                  </ActionMenu>
                 </td>
               </tr>
             ))

@@ -26,7 +26,7 @@ function renderPayment(overrides: {
         draft={{ ...EMPTY_POS_DRAFT, ...overrides.draft }}
         activeBankCode="110201"
         bankAccounts={banks}
-        cartTotal={overrides.cartTotal ?? 5000}
+        totalMinor={BigInt(overrides.cartTotal ?? 5000) * 100n}
         isNamedCustomer={overrides.isNamedCustomer ?? true}
         isOffline={overrides.isOffline ?? false}
         openBalance={overrides.openBalance}
@@ -70,7 +70,7 @@ describe('POS credit UI and receipt preview', () => {
             cart={[]}
             cartSubtotal={0}
             cartDiscount={0}
-            cartTotal={0}
+            totalMinor={0n}
             draft={EMPTY_POS_DRAFT}
             activeBankCode="110201"
             bankAccounts={banks}

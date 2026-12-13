@@ -1,3 +1,4 @@
+import { useLineEntry } from '../../components/ui/use-line-entry';
 import { useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Plus, Trash2 } from 'lucide-react';
@@ -38,6 +39,9 @@ export function PurchaseOrderDrawer({ isOpen, data, onClose }: PurchaseOrderDraw
   const [lines, setLines] = useState<PoLineDraft[]>([
     { key: 'po-1', productId: '', qty: '1', unitCostMajor: '' },
   ]);
+  const entry = useLineEntry<HTMLDivElement>(lines.length, () => {
+    setLines(prev => [...prev, { key: crypto.randomUUID(), productId: '', qty: '1', unitCostMajor: '' }]);
+  });
   const [submitting, setSubmitting] = useState(false);
   const idemKeyRef = useRef(crypto.randomUUID());
 
@@ -102,20 +106,20 @@ export function PurchaseOrderDrawer({ isOpen, data, onClose }: PurchaseOrderDraw
           <Input label={t('common:fields.notes')} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t('order.memoPlaceholder')} />
         </div>
 
-        <div className="space-y-2">
+        <div ref={entry.ref} onKeyDown={entry.onKeyDown} className="space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">{t('order.orderLines')}</span>
             <Button
               type="button"
               size="xs"
               variant="outline"
-              onClick={() => setLines((prev) => [...prev, { key: `po-${Date.now()}`, productId: '', qty: '1', unitCostMajor: '' }])}
+              onClick={entry.addRow}
             >
               <Plus className="size-3" /> {t('actions.addLine')}
             </Button>
           </div>
           {lines.map((line, idx) => (
-            <div key={line.key} className="grid grid-cols-12 items-end gap-2">
+            <div key={line.key} data-entry-row={line.productId && Number(line.qty) > 0 && Number(line.unitCostMajor) > 0 ? 'ready' : 'empty'} className="grid grid-cols-12 items-end gap-2">
               <div className="col-span-6">
                 <Combobox
                   ariaLabel={t('order.productAria', { number: idx + 1 })}
@@ -127,14 +131,18 @@ export function PurchaseOrderDrawer({ isOpen, data, onClose }: PurchaseOrderDraw
                     setLines((prev) =>
                       prev.map((row, i) => (i === idx ? { ...row, productId, unitCostMajor: p?.purchaseCost ? String(p.purchaseCost) : row.unitCostMajor } : row))
                     );
+
+                    if (productId) {
+                      entry.focusQuantity(idx);
+                    }
                   }}
                 />
               </div>
               <div className="col-span-2">
-                <Input type="number" min="1" step="1" inputMode="numeric" value={line.qty} onChange={(e) => setLines((prev) => prev.map((r, i) => (i === idx ? { ...r, qty: e.target.value } : r)))} isMono />
+                <Input data-quantity type="number" min="1" step="1" inputMode="numeric" value={line.qty} onChange={(e) => setLines((prev) => prev.map((r, i) => (i === idx ? { ...r, qty: e.target.value } : r)))} isMono />
               </div>
               <div className="col-span-3">
-                <Input placeholder={t('order.unitCost')} value={line.unitCostMajor} onChange={(e) => setLines((prev) => prev.map((r, i) => (i === idx ? { ...r, unitCostMajor: e.target.value } : r)))} isMono />
+                <Input data-line-end placeholder={t('order.unitCost')} value={line.unitCostMajor} onChange={(e) => setLines((prev) => prev.map((r, i) => (i === idx ? { ...r, unitCostMajor: e.target.value } : r)))} isMono />
               </div>
               <div className="col-span-1 text-end">
                 <Button type="button" size="xs" variant="ghost" disabled={lines.length === 1} onClick={() => setLines((prev) => prev.filter((_, i) => i !== idx))}>

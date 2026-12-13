@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { attachBrowserErrorGuards, enableModulesForE2e } from './e2e-helpers.js';
+import { rowAction, attachBrowserErrorGuards, enableModulesForE2e } from './e2e-helpers.js';
 
 for (const sample of [
   { currencyCode: 'JPY', unitCostMajor: '100', exchangeRate: '2', display: 'JPY 100', preview: '200.00', totalMinor: '20000' },
@@ -28,7 +28,7 @@ for (const sample of [
     const row = page.getByRole('row').filter({ hasText: suffix });
 
     await expect(row.getByRole('cell', { name: display, exact: true })).toBeVisible();
-    await row.getByRole('button', { name: 'Convert to Bill' }).click();
+    await (await rowAction(row, 'Convert to Bill')).click();
     await expect(page.getByLabel('Unit Cost', { exact: true })).toHaveValue(unitCostMajor);
     await expect(page.getByText('Bill Total: ' + display, { exact: true })).toBeVisible();
     await expect(page.getByText('≈ PKR ' + preview, { exact: true })).toBeVisible();

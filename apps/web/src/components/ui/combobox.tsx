@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { type RefObject, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Combobox as HeadlessCombobox, ComboboxButton, ComboboxInput, ComboboxOption as HeadlessComboboxOption, ComboboxOptions } from '@headlessui/react';
 import { useTranslation } from 'react-i18next';
 import { Check, ChevronDown, Plus, Search, X } from 'lucide-react';
@@ -9,6 +9,7 @@ export type { ComboboxOption } from './combobox-filter';
 
 export interface ComboboxProps {
   id?: string;
+  inputRef?: RefObject<HTMLInputElement | null>;
   label?: string;
   ariaLabel?: string;
   value: string;
@@ -30,7 +31,7 @@ export interface ComboboxProps {
 const MAX_VISIBLE_OPTIONS = 80;
 
 export function Combobox({
-  id, label, ariaLabel, value, options, placeholder, compact = false, clearable = true,
+  id, inputRef: providedRef, label, ariaLabel, value, options, placeholder, compact = false, clearable = true,
   disabled = false, loading = false, totalCount, serverFiltered = false, className,
   createLabel, onCreate, onSearchChange, onChange,
 }: ComboboxProps) {
@@ -39,7 +40,8 @@ export function Combobox({
   const fallbackId = useId();
   const inputId = id ?? fallbackId;
   const tabCommitBlockedRef = useRef(false);
-  const inputRef = useRef<HTMLInputElement | null>(null);
+  const localRef = useRef<HTMLInputElement | null>(null);
+  const inputRef = providedRef ?? localRef;
   const [query, setQuery] = useState('');
   const selected = useMemo(() => options.find((opt) => opt.value === value) ?? null, [options, value]);
   const { visible, totalMatches } = useMemo(() => {
@@ -59,7 +61,7 @@ export function Combobox({
     if (input && input !== document.activeElement) {
       input.value = selectedLabel;
     }
-  }, [selectedLabel]);
+  }, [selectedLabel, inputRef]);
 
   const showClear = clearable && !disabled && Boolean(value);
   const compactPad = showClear ? 'h-8 py-1 ps-7 pe-12 text-xs font-medium' : 'h-8 py-1 ps-7 pe-7 text-xs font-medium';
@@ -72,7 +74,7 @@ export function Combobox({
       disabled={disabled}
       value={value}
       onChange={(next) => {
-        if (tabCommitBlockedRef.current || next === null) {
+        if (tabCommitBlockedRef.current || loading || next === null) {
           return;
         }
 
@@ -93,6 +95,10 @@ export function Combobox({
             displayValue={() => (selected ? selected.label : '')}
             onFocus={e => e.currentTarget.select()}
             onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing) {
+                return;
+              }
+
               /* Prevent Tab auto-commit and accidental Enter submit */
               if (e.key === 'Tab' && open) {
                 tabCommitBlockedRef.current = true;
@@ -101,7 +107,7 @@ export function Combobox({
                 });
               }
 
-              if (e.key === 'Enter' && !open) {
+              if (e.key === 'Enter' && (loading || !open || e.ctrlKey || e.metaKey)) {
                 e.preventDefault();
               }
             }}
@@ -113,7 +119,7 @@ export function Combobox({
             }}
             placeholder={resolvedPlaceholder}
             className={cn(
-              'w-full rounded-lg border border-zinc-950/10 bg-white text-zinc-950 shadow-2xs transition-colors placeholder:text-zinc-400 hover:border-zinc-950/20 focus:border-emerald-500 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:bg-zinc-900/90 dark:text-zinc-100 dark:hover:border-white/20',
+              'w-full rounded-md border border-transparent bg-ui-field text-ui-fg shadow-control transition-colors placeholder:text-ui-muted hover:bg-ui-hover focus:border-emerald-500 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50',
               inputPad
             )}
           />

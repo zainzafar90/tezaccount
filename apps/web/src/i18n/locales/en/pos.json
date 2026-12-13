@@ -1,4 +1,20 @@
 {
+  "rapid": {
+    "mode": "Entry mode",
+    "title": "Rapid Entry",
+    "catalog": "Catalog",
+    "service": "Service",
+    "product": "Product",
+    "qty": "Qty",
+    "rate": "Rate",
+    "amount": "Amount",
+    "edit": "Edit rate",
+    "add": "Add",
+    "discard": "Discard line",
+    "pending": "Add or discard this line before checkout.",
+    "invalid": "Enter a whole quantity and a rate with up to two decimal places.",
+    "duplicate": "Remove the existing line before changing its rate."
+  },
   "page": {
     "title": "Point of Sale Counter",
     "taxRateLabel": "Counter tax rate",
@@ -10,7 +26,7 @@
     "offlineBadge": "Offline",
     "syncQueue": "Sync Queue ({{count}})",
     "clearCart": "Clear Cart",
-    "searchPlaceholder": "Scan barcode or search stocked items...",
+    "searchPlaceholder": "Scan barcode or search products and services...",
     "categoryAria": "Filter by product category",
     "allCategories": "All Categories",
     "inStock": "{{stock}} in stock",

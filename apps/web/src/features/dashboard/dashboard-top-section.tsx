@@ -28,7 +28,7 @@ export function DashboardTopSection({ kpis, currencyPrefix, branchScoped, onNavi
 
   return (
     <section className="space-y-3">
-      {showSummary && <DashboardSummaryCards kpis={kpis} currencyPrefix={currencyPrefix} branchScoped={branchScoped} onOpen={(section) => onNavigate(section)} />}
+      {showSummary && <DashboardSummaryCards kpis={kpis} currencyPrefix={currencyPrefix} branchScoped={branchScoped} onOpen={onNavigate} />}
 
       <div className="flex flex-wrap gap-2">
         <Button size="sm" variant="primary" onClick={() => onNavigate('pos')}>
@@ -45,7 +45,7 @@ export function DashboardTopSection({ kpis, currencyPrefix, branchScoped, onNavi
         </Button>
       </div>
 
-      <DashboardAttentionRow kpis={kpis} offlineCount={offlineCount} onOpen={(section) => onNavigate(section)} />
+      <DashboardAttentionRow kpis={kpis} offlineCount={offlineCount} onOpen={onNavigate} />
 
       {drawer === 'receive' && <ReceivePaymentDrawer open onClose={close} />}
       {drawer === 'expense' && <QuickExpenseDrawer open onClose={close} />}

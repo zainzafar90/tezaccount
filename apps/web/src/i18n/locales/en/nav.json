@@ -172,25 +172,9 @@
   "settingsMenu": {
     "ariaLabel": "Open Settings",
     "title": "Settings & Smart Modules",
-    "headings": {
-      "chartOfAccounts": "Chart of Accounts",
-      "usersRoles": "Users & Roles",
-      "settings": "Settings"
-    },
     "items": {
-      "journalsLedger": "Journals & Ledger",
       "chartOfAccounts": "Chart of Accounts",
-      "bankCashAccounts": "Bank & Cash Accounts",
-      "taxesYearEnd": "Taxes & Year End",
-      "usersManagement": "Users Management",
-      "rolesPermissions": "Roles & Permissions",
-      "lockDates": "Lock Dates",
-      "activity": "Activity Log",
       "missed": "Missed Recurrence",
-      "columns": "Columns Management",
-      "smartSettings": "Smart Settings",
-      "businessInfo": "Business Information",
-      "importPlan": "Import Data & Plan",
       "warehouses": "Warehouses",
       "taskCenter": "Task Center"
     }

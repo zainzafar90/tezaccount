@@ -1,3 +1,4 @@
+import { useLineEntry } from '../../../components/ui/use-line-entry';
 import { useMemo, useState } from 'react';
 import { Plus, SlidersHorizontal } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -53,6 +54,7 @@ export function SalesLinesEditor({
   onRemoveLine,
 }: SalesLinesEditorProps) {
   const { t } = useTranslation(['sales', 'common']);
+  const entry = useLineEntry<HTMLTableSectionElement>(lines.length, onAddLine);
   const [showAdvancedCols, setShowAdvancedCols] = useState(false);
 
   const validPreviewIndexByRow = useMemo(() => {
@@ -84,7 +86,7 @@ export function SalesLinesEditor({
               <SlidersHorizontal className="size-3.5" /> {showAdvancedCols ? t('lines.hideAdvanced') : t('lines.showAdvanced')}
             </Button>
           )}
-          <Button type="button" size="xs" variant="outline" onClick={onAddLine}>
+          <Button type="button" size="xs" variant="outline" onClick={entry.addRow}>
             <Plus className="size-3.5" /> {t('lines.addLine')}
           </Button>
         </div>
@@ -105,7 +107,7 @@ export function SalesLinesEditor({
               <th className="w-16 px-2 py-2.5" />
             </tr>
           </thead>
-          <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
+          <tbody ref={entry.ref} onKeyDown={entry.onKeyDown} className="divide-y divide-zinc-950/5 dark:divide-white/5">
             {lines.map((line, idx) => {
               const validIdx = validPreviewIndexByRow.get(idx);
 
@@ -129,7 +131,13 @@ export function SalesLinesEditor({
                   showDiscount={showDiscount}
                   showTax={showTax}
                   onCreateProduct={onCreateProduct}
-                  onSelectProduct={onSelectProduct}
+                  onSelectProduct={(index, id, product) => {
+                    onSelectProduct(index, id, product);
+
+                    if (id) {
+                      entry.focusQuantity(index);
+                    }
+                  }}
                   onUpdateLine={onUpdateLine}
                   onRemoveLine={onRemoveLine}
                 />

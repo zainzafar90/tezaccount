@@ -1,5 +1,5 @@
 import { and, eq } from 'drizzle-orm';
-import { describe, expect, it } from 'vitest';
+import { assert, describe, expect, it } from 'vitest';
 import {
   claims, fulfillmentNotes, priceLists, salesInvoices, salesOrders, salesReceipts, supplierBills, withTenantTx,
 } from '@tezaccount/db';
@@ -55,7 +55,30 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Cross-screen workflow contracts', ()
 
     const [stored] = await withTenantTx(db, orgId, tx => tx.select().from(claims).where(eq(claims.id, claimId)));
 
+    assert(stored);
     expect(stored).toMatchObject({ resolution: 'invoice_credit', supplierRmaOutcome: 'supplier_replacement', claimStatus: 'settled' });
+    const settled = await request('claims?status=settled&q=Faulty&limit=1');
+
+    expect(await settled.json()).toMatchObject({
+      totalClaims: 1, claims: [{ id: claimId, customerId, supplierRmaStatus: 'supplier_replacement', approvedAmountMinor: expect.any(String) }],
+    });
+    expect(await (await request('claims?status=open')).json()).toMatchObject({ totalClaims: 1, claims: [{ claimStatus: 'approved' }] });
+    expect(await (await request('claims?offset=2')).json()).toMatchObject({ totalClaims: 2, claims: [] });
+    expect((await request('claims?status=invalid')).status).toBe(400);
+
+    const other = await shop();
+
+    expect(await (await other.request('claims')).json()).toEqual({ totalClaims: 0, claims: [] });
+    await withTenantTx(db, orgId, tx => tx.insert(claims).values({
+      organizationId: orgId, customerId, businessUnitId: stored.businessUnitId, productId: line.productId,
+      claimNumber: 'CLM-TEST-REJECTED', claimDate: today, qtyBase: '1', claimStatus: 'rejected',
+      warrantyStatusAtClaim: stored.warrantyStatusAtClaim, reason: 'Faulty', resolution: stored.resolution,
+    }));
+    expect(await (await request('claims?status=rejected')).json()).toMatchObject({
+      totalClaims: 1, claims: [{ claimStatus: 'rejected' }],
+    });
+    expect(await (await request('claims?status=open')).json()).toMatchObject({ totalClaims: 1 });
+    expect(await (await request('claims?status=settled')).json()).toMatchObject({ totalClaims: 1 });
     expect(stored?.notes).toContain('Original note');
     expect(stored?.notes).toContain('Replacement received');
     await assertTenantInvariants(db, orgId, 'one settled, one still open');
@@ -82,6 +105,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Cross-screen workflow contracts', ()
     expect((await request('claims/settle-rma', settle)).status).toBe(409);
     const [stored] = await withTenantTx(db, orgId, tx => tx.select().from(claims).where(eq(claims.id, claimId)));
 
+    assert(stored);
     expect(stored).toMatchObject({ resolution: 'invoice_credit', supplierRmaOutcome: outcome, claimStatus: 'settled' });
 
     const credits = await withTenantTx(db, orgId, tx => tx.select().from(supplierBills).where(eq(supplierBills.docType, 'VC')));

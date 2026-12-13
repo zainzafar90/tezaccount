@@ -1,3 +1,4 @@
+import { ActionMenu, RowAction } from '../../components/ui/action-menu';
 import { useState } from 'react';
 import { formatStatementLine, type ReturnTarget } from '@tezaccount/shared';
 import { useTranslation } from 'react-i18next';
@@ -99,13 +100,11 @@ export function CustomerStatementLedger({ data, currencyPrefix }: CustomerStatem
                               : `${labels.quantity} ${item.qty} · ${formatCurrency(item.lineTotal, '')}`)}
                           </bdi>
                           {item.kind === 'invoice' && item.returnTarget && (
-                            <button
-                              type="button"
-                              className="cursor-pointer rounded px-1 max-lg:min-h-12 py-1 font-semibold text-emerald-700 underline underline-offset-2 hover:bg-emerald-500/10 dark:text-emerald-400"
-                              onClick={() => setTarget(item.returnTarget ?? null)}
-                            >
-                              {t('quickReturn.fromLine')}
-                            </button>
+                            <ActionMenu>
+                              <RowAction onClick={() => setTarget(item.returnTarget ?? null)}>
+                                {t('quickReturn.fromLine')}
+                              </RowAction>
+                            </ActionMenu>
                           )}
                         </li>
                       ))}

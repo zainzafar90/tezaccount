@@ -30,7 +30,7 @@ export async function resolvePosSearchHit(
   }
 
   if (term && term !== debouncedTerm) {
-    const fresh = await fetchMastersSearch<SearchProductHit>('products', term, 8, 0, { inStock: true, categoryIds }).catch(() => null);
+    const fresh = await fetchMastersSearch<SearchProductHit>('products', term, 8, 0, { includeServices: true, inStock: true, categoryIds }).catch(() => null);
     const hit = fresh ? (findExactBarcodeHit(fresh.items, term) ?? fresh.items[0]) : undefined;
 
     return hit ? { product: hit, matchedTerm: true } : null;
@@ -63,7 +63,7 @@ export function searchCachedProducts(lists: SearchProductHit[][], term: string, 
   for (const prod of lists.flat()) {
     const haystack = `${prod.name} ${prod.code} ${prod.sku ?? ''}`.toLowerCase();
 
-    if (!seen.has(prod.id) && prod.stockOnHand > 0 && haystack.includes(needle)) {
+    if (!seen.has(prod.id) && (prod.productType === 'service' || prod.stockOnHand > 0) && haystack.includes(needle)) {
       seen.set(prod.id, prod);
     }
   }

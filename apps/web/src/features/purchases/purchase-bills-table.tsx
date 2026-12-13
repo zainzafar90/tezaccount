@@ -1,7 +1,7 @@
+import { ActionMenu, RowAction } from '../../components/ui/action-menu';
 import { Ban, FileText, PackageCheck } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
-import { Button } from '../../components/ui/button';
 import { DateText } from '../../components/ui/date-text';
 import type { SortDir } from '../../components/ui/sortable-header';
 import { useRegisterColumns } from '../views/register-columns';
@@ -50,7 +50,7 @@ export function PurchaseBillsTable({
           <thead className="bg-zinc-50 text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:bg-white/5 dark:text-zinc-400">
             <tr>
               {columns.headers}
-              <th className="px-3 py-2.5 text-end">{t('common:fields.actions')}</th>
+              <th className="ui-actions" aria-label={t('common:fields.actions')} />
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
@@ -69,10 +69,7 @@ export function PurchaseBillsTable({
                 const displayDue = isForeign ? (bill.balanceDueTxn ?? bill.balanceDue) : bill.balanceDue;
                 const receiptTitle = t('goods.billReceipt', { number: bill.billNumber });
                 const receipt = bill.canPrintGoodsReceipt && (
-                  <Button
-                    size="xs"
-                    variant="ghost"
-                    className="-ms-1.5 px-1.5 font-sans"
+                  <RowAction
                     aria-label={receiptTitle}
                     onClick={() => onOpenPdf({
                       title: receiptTitle,
@@ -83,11 +80,11 @@ export function PurchaseBillsTable({
                     })}
                   >
                     <PackageCheck className="size-3.5" /> {t('goods.receipt')}
-                  </Button>
+                  </RowAction>
                 );
 
                 return (
-                  <tr key={bill.id} className={bill.status === 'voided' ? 'opacity-55' : ''}>
+                  <tr key={bill.id} className={bill.status === 'voided' ? 'text-ui-muted' : ''}>
                     <td hidden={columns.hidden('number')} className="whitespace-nowrap px-3 py-2.5 font-mono-num text-xs font-semibold text-zinc-950 dark:text-white">
                       <div className="flex items-center gap-1">
                         <span>{bill.billNumber}</span>
@@ -100,7 +97,6 @@ export function PurchaseBillsTable({
                       {bill.shipmentRef && <p className="mt-0.5 text-[10px] font-normal text-zinc-400">{bill.shipmentRef}</p>}
                       {bill.reference && <p className="mt-0.5 max-w-[200px] truncate text-[10px] font-normal text-zinc-400" title={bill.reference}>{bill.reference}</p>}
                       {bill.notes && <p className="mt-0.5 max-w-[220px] truncate font-sans text-[11px] font-normal text-zinc-500 dark:text-zinc-400" title={bill.notes}>{bill.notes}</p>}
-                      {!columns.hidden('number') && receipt}
                     </td>
                     <td hidden={columns.hidden('supplier')} className="max-w-[190px] truncate px-3 py-2.5 text-zinc-900 dark:text-zinc-100" title={bill.supplierName}>{bill.supplierName}</td>
                     <td hidden={columns.hidden('date')} className="whitespace-nowrap px-3 py-2.5 font-mono-num text-xs text-zinc-500 dark:text-zinc-400"><DateText value={bill.billDate} /></td>
@@ -118,13 +114,11 @@ export function PurchaseBillsTable({
                     )}
                     <td hidden={columns.hidden('status')} className="whitespace-nowrap px-3 py-2.5"><StatusBadge status={bill.status} /></td>
                     <td className="whitespace-nowrap px-3 py-2.5 text-end">
-                      <div className="inline-flex items-center gap-1.5">
-                        {columns.hidden('number') && receipt}
+                      <ActionMenu>
+                        {receipt}
                         {!hideCost && (
                           <>
-                            <Button
-                              size="xs"
-                              variant="outline"
+                            <RowAction
                               onClick={() =>
                                 onOpenPdf({
                                   title: t('bills.pdfTitle', { number: bill.billNumber }),
@@ -143,10 +137,8 @@ export function PurchaseBillsTable({
                               }
                             >
                               <FileText className="size-3.5" /> {t('actions.pdf')}
-                            </Button>
-                            <Button
-                              size="xs"
-                              variant="outline"
+                            </RowAction>
+                            <RowAction
                               onClick={() =>
                                 onOpenPdf({
                                   title: t('bills.statementTitle', { supplier: bill.supplierName }),
@@ -158,13 +150,12 @@ export function PurchaseBillsTable({
                               }
                             >
                               {t('actions.statement')}
-                            </Button>
+                            </RowAction>
                           </>
                         )}
                         {canVoid && bill.docType === 'VI' && bill.status === 'approved' && bill.paid === 0 && (
-                          <Button
-                            size="xs"
-                            variant="dangerOutline"
+                          <RowAction
+                            danger
                             onClick={() =>
                               onOpenVoid({
                                 title: t('bills.voidTitle', { number: bill.billNumber }),
@@ -175,9 +166,9 @@ export function PurchaseBillsTable({
                             }
                           >
                             <Ban className="size-3" /> {t('common:actions.void')}
-                          </Button>
+                          </RowAction>
                         )}
-                      </div>
+                      </ActionMenu>
                     </td>
                   </tr>
                 );

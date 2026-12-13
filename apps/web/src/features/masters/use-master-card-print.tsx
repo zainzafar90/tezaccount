@@ -1,7 +1,7 @@
 import { Printer } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '../../components/ui/button';
+import { RowAction } from '../../components/ui/action-menu';
 import { VoucherPdfModal } from '../../components/ui/voucher-pdf-modal';
 import { hasSessionPermission } from '../auth/auth.api';
 import { useSessionQuery } from '../auth/auth.queries';
@@ -16,18 +16,17 @@ export function useMasterCardPrint() {
   const labels = usePrintTemplateLabels();
   const [card, setCard] = useState<{ entity: keyof typeof types; id: string; code: string }>();
 
-  function button(entity: ApiEntity, id: string, code: string) {
+  function action(entity: ApiEntity, id: string, code: string) {
     if (entity === 'business-units' || !hasSessionPermission(session, entity, 'view')) {
       return null;
     }
 
     return (
-      <Button size="xs" variant="ghost" aria-label={t('printCard') + ' ' + code}
-        className="-ms-2.5 whitespace-nowrap"
+      <RowAction aria-label={t('printCard') + ' ' + code}
         onClick={() => setCard({ entity, id, code })}>
         <Printer className="size-3.5 text-emerald-700 dark:text-emerald-400" />
         {t('printCard')}
-      </Button>
+      </RowAction>
     );
   }
 
@@ -42,5 +41,5 @@ export function useMasterCardPrint() {
     />
   );
 
-  return { button, preview };
+  return { action, preview };
 }

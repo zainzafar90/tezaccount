@@ -49,7 +49,11 @@ test('Price Lists keep draft rates across filters and edit only the chosen Custo
     await rate(second).fill('900.05');
     await expect(rate(first)).toHaveCount(0);
     await page.getByRole('button', { name: 'Save Rates' }).click();
-    await expect(page.getByRole('button', { name: 'Remove custom rate for Panel ' + second })).toBeVisible();
+    const remove = page.getByRole('row').filter({ hasText: 'Panel ' + second }).getByRole('button', { name: 'Actions' });
+
+    await remove.click();
+    await expect(page.getByRole('menuitem', { name: 'Remove custom rate for Panel ' + second })).toBeVisible();
+    await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Custom rates only' }).click();
     await filter.clear();
     await expect(rate(first)).toHaveValue('850.75');
@@ -70,8 +74,6 @@ test('Price Lists keep draft rates across filters and edit only the chosen Custo
     expect(updated.status()).toBe(200);
     await expect(buyer(first)).not.toBeChecked();
     await expect(buyer(first)).toBeEnabled();
-
-    const remove = page.getByRole('button', { name: 'Remove custom rate for Panel ' + second });
 
     await expect(remove).toBeEnabled();
     await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 1000)));

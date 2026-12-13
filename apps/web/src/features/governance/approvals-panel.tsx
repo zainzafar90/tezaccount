@@ -1,3 +1,4 @@
+import { ActionMenu, RowAction } from '../../components/ui/action-menu';
 import { documentReviewTypes, isDocumentReview, type ReviewTarget } from '@tezaccount/shared';
 import { useState } from 'react';
 import { Check, X } from 'lucide-react';
@@ -5,11 +6,11 @@ import type { ParseKeys } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { Badge } from '../../components/ui/badge';
-import { Button } from '../../components/ui/button';
+import { StatusLabel } from '../../components/ui/status-badge';
 import { TableContainer } from '../../components/ui/table-container';
 import { useSessionQuery } from '../auth/auth.queries';
 import type { GovernanceApprovalDto } from './governance.api';
-import { DocumentReviewButton } from './document-review';
+import { useDocumentReview } from './document-review';
 import { useGovernanceMutations } from './governance.queries';
 import { apiErrorMessage } from '../../app/api-error-message';
 
@@ -33,6 +34,7 @@ function reviewType(name: string): ReviewTarget['type'] {
 
 export function ApprovalsPanel({ approvals }: ApprovalsPanelProps) {
   const { t } = useTranslation(['governance', 'common']);
+  const review = useDocumentReview();
   const [decisionNotes, setDecisionNotes] = useState<Record<string, string>>({});
   const { decideApproval } = useGovernanceMutations();
   const session = useSessionQuery();
@@ -81,11 +83,11 @@ export function ApprovalsPanel({ approvals }: ApprovalsPanelProps) {
                 <td className="px-4 py-2.5">{a.requestedByName}</td>
                 <td className="px-4 py-2.5 text-zinc-500">{a.notes ?? '—'}</td>
                 <td className="px-4 py-2.5">
-                  <Badge color={a.status === 'approved' ? 'emerald' : 'amber'}>{statusLabel(a.status)}</Badge>
+                  <StatusLabel color={a.status === 'approved' ? 'emerald' : 'amber'} label={statusLabel(a.status)} />
                 </td>
                 <td className="px-4 py-2.5 text-end">
                   {a.status === 'pending' && isDocumentReview(a.entityType) && (
-                    <DocumentReviewButton type={reviewType(a.entityType)} id={a.entityId} status="pending_approval" />
+                    <ActionMenu>{review.action(reviewType(a.entityType), a.entityId)}</ActionMenu>
                   )}
                   {a.status === 'pending' && !isDocumentReview(a.entityType) && canDecide && (
                     <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
@@ -95,12 +97,14 @@ export function ApprovalsPanel({ approvals }: ApprovalsPanelProps) {
                         placeholder={t('approvals.notePlaceholder')}
                         className="w-36 rounded-md border border-zinc-950/10 bg-white px-2 py-1 text-xs dark:border-white/10 dark:bg-zinc-900"
                       />
-                      <Button size="xs" onClick={() => void decide(a.id, 'approved')}>
-                        <Check className="size-3.5" /> {t('approvals.approve')}
-                      </Button>
-                      <Button size="xs" variant="outline" onClick={() => void decide(a.id, 'rejected')}>
-                        <X className="size-3.5" /> {t('approvals.reject')}
-                      </Button>
+                      <ActionMenu>
+                        <RowAction onClick={() => void decide(a.id, 'approved')}>
+                          <Check className="size-3.5" /> {t('approvals.approve')}
+                        </RowAction>
+                        <RowAction onClick={() => void decide(a.id, 'rejected')}>
+                          <X className="size-3.5" /> {t('approvals.reject')}
+                        </RowAction>
+                      </ActionMenu>
                     </div>
                   )}
                   {a.status === 'pending' && !isDocumentReview(a.entityType) && !canDecide && <Badge color="zinc">{t('approvals.awaitingManager')}</Badge>}
@@ -110,6 +114,7 @@ export function ApprovalsPanel({ approvals }: ApprovalsPanelProps) {
           )}
         </tbody>
       </table>
+      {review.dialog}
     </TableContainer>
   );
 }

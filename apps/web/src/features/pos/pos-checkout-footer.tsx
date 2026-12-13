@@ -1,7 +1,7 @@
+import { formatMinor, minorStringToBigInt, mulQtyMinor, toMinor } from '@tezaccount/shared';
 import { useRef } from 'react';
 import { CheckCircle2, Loader2, Minus, Plus, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { formatDisplayCurrency } from '../../app/format-currency';
 import { Button } from '../../components/ui/button';
 import type { PosCartLine } from './pos-cart-panel';
 
@@ -95,7 +95,7 @@ export function PosCartLines({ cart, currencyPrefix, onChangeQty, onRemoveItem, 
             className={`font-mono-num shrink-0 whitespace-nowrap font-semibold text-zinc-900 dark:text-zinc-100 ${cls.amount}`}
             dir="ltr"
           >
-            {formatDisplayCurrency(item.unitPrice * item.qty, currencyPrefix)}
+            {formatMinor(mulQtyMinor(item.qty, item.unitPriceMinor ? minorStringToBigInt(item.unitPriceMinor) : toMinor(item.unitPrice)), currencyPrefix)}
           </span>
 
           <button
@@ -115,8 +115,8 @@ export function PosCartLines({ cart, currencyPrefix, onChangeQty, onRemoveItem, 
 
 export interface PosCheckoutFooterProps {
   submitLabel: string;
-  cartTotal: number;
-  changeDue: number;
+  totalMinor: bigint;
+  changeMinor: bigint;
   currencyPrefix: string;
   isOfflineQueue: boolean;
   isBusy: boolean;
@@ -126,8 +126,8 @@ export interface PosCheckoutFooterProps {
 
 export function PosCheckoutFooter({
   submitLabel,
-  cartTotal,
-  changeDue,
+  totalMinor,
+  changeMinor,
   currencyPrefix,
   isOfflineQueue,
   isBusy,
@@ -138,14 +138,14 @@ export function PosCheckoutFooter({
 
   return (
     <div className="space-y-2.5 pt-1">
-      {changeDue > 0 && (
+      {changeMinor > 0n && (
         <div
           data-pos-change-due="true"
           className="flex items-center justify-between rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-800 dark:border-emerald-400/30 dark:text-emerald-300"
         >
           <span>{t('cart.changeDue')}</span>
           <span className="font-mono-num text-sm font-bold" dir="ltr">
-            {formatDisplayCurrency(changeDue, currencyPrefix)}
+            {formatMinor(changeMinor, currencyPrefix)}
           </span>
         </div>
       )}
@@ -161,7 +161,7 @@ export function PosCheckoutFooter({
         <span className="truncate">{isOfflineQueue ? t('cart.queueOffline') : submitLabel}</span>
         <span className="h-4 w-px shrink-0 bg-white/30" aria-hidden="true" />
         <span className="font-mono-num shrink-0 text-base font-extrabold tracking-tight" dir="ltr">
-          {formatDisplayCurrency(cartTotal, currencyPrefix)}
+          {formatMinor(totalMinor, currencyPrefix)}
         </span>
       </Button>
     </div>

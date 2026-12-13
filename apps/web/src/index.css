@@ -1,4 +1,6 @@
+@import "@fontsource-variable/inter/index.css";
 @import "tailwindcss";
+@import "./surfaces.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -9,7 +11,7 @@
   }
 
   html {
-    font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+    font-family: "Inter Variable", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
   }
 
   .font-mono-num {

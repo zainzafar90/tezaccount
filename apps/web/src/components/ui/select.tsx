@@ -91,7 +91,7 @@ export function Select({
           id={id}
           aria-label={ariaLabel ?? label ?? resolvedPlaceholder}
           className={cn(
-            'group relative flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-zinc-950/10 bg-white text-start text-zinc-950 shadow-2xs transition-colors hover:border-zinc-950/20 focus:outline-none data-focus:border-zinc-950 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:bg-zinc-900/90 dark:text-zinc-100 dark:hover:border-white/20 dark:data-focus:border-white/40',
+            'group relative flex w-full cursor-pointer items-center justify-between gap-2 rounded-md border border-transparent bg-ui-field text-start text-ui-fg shadow-control transition-colors hover:bg-ui-hover focus:outline-none data-focus:border-emerald-600 disabled:cursor-not-allowed disabled:opacity-50',
             triggerSize
           )}
         >

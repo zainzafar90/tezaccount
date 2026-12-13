@@ -172,25 +172,9 @@
   "settingsMenu": {
     "ariaLabel": "Settings kholein",
     "title": "Settings & Smart Modules",
-    "headings": {
-      "chartOfAccounts": "Chart of Accounts",
-      "usersRoles": "Users & Roles",
-      "settings": "Settings"
-    },
     "items": {
-      "journalsLedger": "Journals & Ledger",
       "chartOfAccounts": "Chart of Accounts",
-      "bankCashAccounts": "Bank & Cash Accounts",
-      "taxesYearEnd": "Taxes & Saal ka Ikhtitaam",
-      "usersManagement": "Users Management",
-      "rolesPermissions": "Roles & Ijazatein",
-      "lockDates": "Lock ki Tareekhein",
-      "activity": "Activity Log",
       "missed": "Reh Gayi Entries",
-      "columns": "Columns ka Intizam",
-      "smartSettings": "Smart Settings",
-      "businessInfo": "Karobari Maloomat",
-      "importPlan": "Data Import & Plan",
       "warehouses": "Warehouses",
       "taskCenter": "Task Center"
     }

@@ -16,14 +16,14 @@ export function usePosCart(initial: PosCartLine[], { isLocked, onChange }: PosCa
   const cartQtyById = useMemo(() => new Map(cart.map((line) => [line.productId, line.qty])), [cart]);
 
   /* Late lookups from a finished sale are dropped */
-  function add(prod: SearchProductHit, qty = 1, epoch = saleEpochRef.current) {
+  function add(prod: SearchProductHit, qty = 1, epoch = saleEpochRef.current, manualRateMinor?: string) {
     if (isLocked() || epoch !== saleEpochRef.current) {
       return;
     }
 
     lastAddedIdRef.current = prod.id;
     onChange();
-    setCart((prev) => addCartLine(prev, prod, qty));
+    setCart((prev) => addCartLine(prev, prod, qty, manualRateMinor));
   }
 
   function changeQty(productId: string, delta: number) {

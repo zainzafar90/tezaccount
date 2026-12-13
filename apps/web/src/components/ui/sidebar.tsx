@@ -7,7 +7,7 @@ export function Sidebar({ children, className }: { children: ReactNode; classNam
 
 export function SidebarHeader({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div className={cn('flex flex-col border-b border-zinc-950/5 p-4 dark:border-white/5', className)}>
+    <div className={cn('flex flex-col border-b border-zinc-950/5 p-3 dark:border-white/5', className)}>
       {children}
     </div>
   );
@@ -15,7 +15,7 @@ export function SidebarHeader({ children, className }: { children: ReactNode; cl
 
 export function SidebarBody({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div className={cn('flex flex-1 flex-col gap-6 overflow-y-auto p-4', className)}>
+    <div className={cn('flex flex-1 flex-col gap-6 overflow-y-auto p-3', className)}>
       {children}
     </div>
   );
@@ -23,7 +23,7 @@ export function SidebarBody({ children, className }: { children: ReactNode; clas
 
 export function SidebarFooter({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div className={cn('flex flex-col border-t border-zinc-950/5 p-4 dark:border-white/5', className)}>
+    <div className={cn('flex flex-col border-t border-zinc-950/5 p-3 dark:border-white/5', className)}>
       {children}
     </div>
   );
@@ -62,9 +62,9 @@ export function SidebarItem({
       <button
         type="button"
         className={cn(
-          'flex h-11 w-full cursor-pointer items-center gap-3 rounded-lg px-2.5 text-start text-base font-medium transition-colors duration-150 sm:h-9 sm:text-sm',
+          'flex h-11 w-full cursor-pointer items-center gap-3 rounded-lg px-2.5 text-start text-base font-medium transition-colors duration-150 sm:h-8 sm:text-sm',
           isCurrent
-            ? 'bg-zinc-950/5 text-zinc-950 dark:bg-white/10 dark:text-white'
+            ? 'bg-ui-base shadow-control text-ui-fg'
             : 'text-zinc-700 hover:bg-zinc-950/5 hover:text-zinc-950 dark:text-zinc-300 dark:hover:bg-white/5 dark:hover:text-white',
           className
         )}

@@ -56,7 +56,8 @@ test('sales detail filters and sorts every page and preserves that order in the 
   await expect(rows.first().locator('td').last()).toHaveText('101');
 
   await page.setViewportSize({ width: 375, height: 812 });
-  await page.getByRole('button', { name: 'View row 50', exact: true }).click();
+  await rows.last().getByRole('button', { name: 'Actions' }).click();
+  await page.getByRole('menuitem', { name: 'View row 50', exact: true }).click();
 
   const detail = page.getByRole('dialog').filter({ has: page.locator('dl') });
 
@@ -71,7 +72,7 @@ test('sales detail filters and sorts every page and preserves that order in the 
   await expect(detail).toHaveCount(0);
   await expect(rows.first().locator('td').last()).toHaveText('51');
   await page.setViewportSize({ width: 768, height: 960 });
-  await expect(page.getByRole('button', { name: 'View row 51', exact: true })).toHaveCount(0);
+  await expect(rows.first().getByRole('button', { name: 'Actions' })).toHaveCount(0);
   await page.setViewportSize({ width: 1440, height: 900 });
 
   const file = page.waitForEvent('download');

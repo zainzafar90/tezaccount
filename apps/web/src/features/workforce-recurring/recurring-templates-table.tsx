@@ -1,8 +1,8 @@
+import { ActionMenu, RowAction } from '../../components/ui/action-menu';
 import { Pause, Play } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { ParseKeys } from 'i18next';
-import { Badge } from '../../components/ui/badge';
-import { Button } from '../../components/ui/button';
+import { StatusLabel } from '../../components/ui/status-badge';
 import { TableContainer } from '../../components/ui/table-container';
 import type { RecurringOverviewDto } from './workforce-recurring.api';
 
@@ -62,7 +62,7 @@ export function RecurringTemplatesTable({ templates, today, runPending, togglePe
             <th className="px-4 py-2.5 text-start">{t('recurringTable.schedule')}</th>
             <th className="px-4 py-2.5 text-start">{t('recurringTable.nextRun')}</th>
             <th className="px-4 py-2.5 text-start">{t('common:fields.status')}</th>
-            <th className="px-4 py-2.5 text-end">{t('common:fields.actions')}</th>
+            <th className="ui-actions" aria-label={t('common:fields.actions')} />
           </tr>
         </thead>
         <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
@@ -76,21 +76,21 @@ export function RecurringTemplatesTable({ templates, today, runPending, togglePe
                   <p className="text-[11px] text-zinc-500">{templateTypeLabel(tpl.templateType)} · {patternLabel(tpl.pattern)}</p>
                 </td>
                 <td className="px-4 py-2.5 font-mono-num">{tpl.nextRunDate ?? '—'}</td>
-                <td className="px-4 py-2.5"><Badge color={tpl.status === 'active' ? 'emerald' : 'zinc'}>{statusLabel(tpl.status)}</Badge></td>
+                <td className="px-4 py-2.5"><StatusLabel color={tpl.status === 'active' ? 'emerald' : 'zinc'} label={statusLabel(tpl.status)} /></td>
                 <td className="px-4 py-2.5 text-end">
-                  <div className="inline-flex items-center gap-1">
+                  <ActionMenu>
                     {onRun && tpl.status === 'active' && tpl.nextRunDate && tpl.nextRunDate <= today && (
-                      <Button size="xs" variant="outline" disabled={runPending} onClick={() => onRun(tpl.id)}>
+                      <RowAction disabled={runPending} onClick={() => onRun(tpl.id)}>
                         <Play className="size-3" /> {t('recurringTable.run')}
-                      </Button>
+                      </RowAction>
                     )}
                     {onToggle && (tpl.status === 'active' || tpl.status === 'paused') && (
-                      <Button size="xs" variant="ghost" disabled={togglePending} onClick={() => onToggle(tpl.id, tpl.status)}>
+                      <RowAction disabled={togglePending} onClick={() => onToggle(tpl.id, tpl.status)}>
                         {tpl.status === 'active' ? <Pause className="size-3" /> : <Play className="size-3" />}
                         <span>{tpl.status === 'active' ? t('recurringTable.pause') : t('recurringTable.resume')}</span>
-                      </Button>
+                      </RowAction>
                     )}
-                  </div>
+                  </ActionMenu>
                 </td>
               </tr>
             ))

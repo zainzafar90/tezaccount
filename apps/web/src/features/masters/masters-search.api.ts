@@ -41,6 +41,7 @@ export interface MastersSearchResponse<T> {
 
 export interface MastersSearchExtraOpts {
   inStock?: boolean;
+  includeServices?: boolean;
   ids?: string[];
   categoryIds?: string[];
 }
@@ -57,6 +58,10 @@ export function fetchMastersSearch<T>(
 
   if (opts?.inStock) {
     qs.set('inStock', '1');
+  }
+
+  if (opts?.includeServices) {
+    qs.set('includeServices', '1');
   }
 
   if (opts?.ids && opts.ids.length > 0) {
@@ -81,7 +86,7 @@ export function useMastersSearch<T = SearchProductHit>(
   const idsKey = opts?.ids?.join(',') ?? '';
 
   return useQuery({
-    queryKey: ['masters-search', type, q.trim(), limit, offset, opts?.inStock ? 1 : 0, idsKey, opts?.categoryIds?.join(',') ?? ''],
+    queryKey: ['masters-search', type, q.trim(), limit, offset, opts?.inStock ? 1 : 0, idsKey, opts?.categoryIds?.join(',') ?? '', Boolean(opts?.includeServices)],
     queryFn: ({ signal }) => fetchMastersSearch<T>(type, q.trim(), limit, offset, opts, signal),
     enabled,
     staleTime: 20_000,

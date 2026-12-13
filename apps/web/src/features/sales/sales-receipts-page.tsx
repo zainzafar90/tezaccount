@@ -1,3 +1,4 @@
+import { ActionMenu, RowAction } from '../../components/ui/action-menu';
 import { useReviewMode } from '../../app/review-mode';
 import { useState } from 'react';
 import { Ban, CheckCircle2, FileText, Plus, RotateCcw } from 'lucide-react';
@@ -54,7 +55,7 @@ export function SalesReceiptsPage({ onNavigate }: SalesReceiptsPageProps) {
   const totalReceipts = query.data?.totalReceipts ?? rows.length;
 
   return (
-    <div className="space-y-5">
+    <div className="ui-register ui-card">
       <SectionHeader
         title={t('receipts.title')}
         subtitle={t('receipts.subtitle', { count: totalReceipts, total: totalReceipts.toLocaleString(), collected: isolateLtr(formatDisplayCurrency(query.data?.totalCollected ?? 0, currencyPrefix)) })}
@@ -77,7 +78,7 @@ export function SalesReceiptsPage({ onNavigate }: SalesReceiptsPageProps) {
           <thead>
             <tr className="border-b border-zinc-950/10 bg-zinc-50/70 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:border-white/10 dark:bg-white/[3%] dark:text-zinc-400">
               {columns.headers}
-              <th className="px-4 py-3 text-end">{t('common:fields.actions')}</th>
+              <th className="ui-actions" aria-label={t('common:fields.actions')} />
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
@@ -95,7 +96,7 @@ export function SalesReceiptsPage({ onNavigate }: SalesReceiptsPageProps) {
                 const extraInvCount = Math.max(0, r.allocatedInvoices.length - 3);
 
                 return (
-                  <tr key={r.id} className={`hover:bg-zinc-950/[2%] dark:hover:bg-white/[2%] ${isVoided ? 'opacity-55' : ''}`}>
+                  <tr key={r.id} className={`hover:bg-zinc-950/[2%] dark:hover:bg-white/[2%] ${isVoided ? 'text-ui-muted' : ''}`}>
                     <td hidden={columns.hidden('date')} className="px-4 py-3">
                       <div className="flex items-center gap-1.5">
                         <span className="font-mono-num font-semibold text-zinc-950 dark:text-white">{r.voucherNo}</span>
@@ -127,26 +128,26 @@ export function SalesReceiptsPage({ onNavigate }: SalesReceiptsPageProps) {
                     </td>
                     <td hidden={columns.hidden('totalSettled')} className="px-4 py-3 text-end"><Money amount={r.totalSettled} prefix={currencyPrefix} mode="signed" /></td>
                     <td className="px-4 py-3 text-end">
-                      <div className="inline-flex flex-wrap justify-end gap-1">
-                        <Button size="xs" variant="outline" onClick={() => setPdfReceipt({ id: r.id, voucherNo: r.voucherNo, customerName: r.customerName, customerPhone: r.customerPhone, totalSettled: r.totalSettled })}>
+                      <ActionMenu>
+                        <RowAction onClick={() => setPdfReceipt({ id: r.id, voucherNo: r.voucherNo, customerName: r.customerName, customerPhone: r.customerPhone, totalSettled: r.totalSettled })}>
                           <FileText className="size-3.5" /> {t('receipts.pdf')}
-                        </Button>
+                        </RowAction>
                         {!review && !isVoided && r.unallocated > 0 && (
-                          <Button size="xs" variant="outline" onClick={() => setAllocateTarget({ receiptId: r.id, voucherNo: r.voucherNo, customerName: r.customerName, unallocated: r.unallocated, defaultDate: r.receiptDate })}>
+                          <RowAction onClick={() => setAllocateTarget({ receiptId: r.id, voucherNo: r.voucherNo, customerName: r.customerName, unallocated: r.unallocated, defaultDate: r.receiptDate })}>
                             <CheckCircle2 className="size-3" /> {t('receipts.apply')}
-                          </Button>
+                          </RowAction>
                         )}
                         {!review && !isVoided && r.unallocated > 0 && (
-                          <Button size="xs" variant="outline" onClick={() => setRefundTarget({ receiptId: r.id, voucherNo: r.voucherNo, customerName: r.customerName, defaultDate: r.receiptDate, suggestedAmount: r.unallocated })}>
+                          <RowAction onClick={() => setRefundTarget({ receiptId: r.id, voucherNo: r.voucherNo, customerName: r.customerName, defaultDate: r.receiptDate, suggestedAmount: r.unallocated })}>
                             <RotateCcw className="size-3" /> {t('receipts.refund')}
-                          </Button>
+                          </RowAction>
                         )}
                         {!review && !isVoided && (
-                          <Button size="xs" variant="dangerOutline" onClick={() => setVoidTarget({ title: t('receipts.voidTitle', { voucherNo: r.voucherNo }), endpoint: `/api/sales/receipts/${encodeURIComponent(r.id)}/void`, voucherNo: r.voucherNo, defaultDate: r.receiptDate })}>
+                          <RowAction danger onClick={() => setVoidTarget({ title: t('receipts.voidTitle', { voucherNo: r.voucherNo }), endpoint: `/api/sales/receipts/${encodeURIComponent(r.id)}/void`, voucherNo: r.voucherNo, defaultDate: r.receiptDate })}>
                             <Ban className="size-3" /> {t('common:actions.void')}
-                          </Button>
+                          </RowAction>
                         )}
-                      </div>
+                      </ActionMenu>
                     </td>
                   </tr>
                 );

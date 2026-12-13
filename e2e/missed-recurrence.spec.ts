@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
-import { attachBrowserErrorGuards, getActiveOrgId } from './e2e-helpers.js';
+import { rowAction, attachBrowserErrorGuards, getActiveOrgId } from './e2e-helpers.js';
 
 async function seedSchedule(request: APIRequestContext, name: string) {
   const settings = await request.get('/api/settings/smart');
@@ -34,7 +34,7 @@ for (const width of [1440, 375]) {
 
     test('reviews one pending occurrence, creates a single draft and restores filtered history', async ({ page, request }, info) => {
       const guard = attachBrowserErrorGuards(page);
-      const name = width === 375 ? 'Delivery allowance' : 'Shop maintenance';
+      const name = (width === 375 ? 'Delivery allowance ' : 'Shop maintenance ') + crypto.randomUUID().slice(0, 6);
       const { id, start } = await seedSchedule(request, name);
       const organization = await getActiveOrgId(request);
       const file = (label: string) => info.outputPath('recurrence-' + label + '-' + width + '.png');
@@ -47,8 +47,19 @@ for (const width of [1440, 375]) {
       });
       await page.addInitScript(value => localStorage.setItem('tezaccount-theme', value), theme);
       await page.goto('/sales/invoices');
+      const drawer = page.getByRole('button', { name: 'Open navigation' });
+
+      if (width < 1024) {
+        await drawer.click();
+      }
+
       await page.getByRole('button', { name: 'Open Settings' }).click();
-      await page.getByRole('menuitem', { name: 'Missed Recurrence', exact: true }).click();
+
+      if (width < 1024) {
+        await drawer.click();
+      }
+
+      await page.getByRole('button', { name: 'Missed Recurrence', exact: true }).click();
       await expect(page).toHaveURL(/accounts\/staff\/recurring/);
       await expect(page.getByRole('button', { name: 'Missed Recurrence' })).toHaveAttribute('aria-pressed', 'true');
       await expect(page.getByText(/first 12 dates/)).toBeVisible();
@@ -105,7 +116,7 @@ for (const width of [1440, 375]) {
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await page.screenshot({ path: file('history') });
       await page.getByRole('button', { name: 'Schedules', exact: true }).click();
-      await expect(page.getByRole('row').filter({ hasText: name })).toContainText('Pause');
+      await expect(await rowAction(page.getByRole('row').filter({ hasText: name }), 'Pause')).toBeVisible();
       expect((await request.patch('/api/recurring/templates/' + id + '/status', { data: { status: 'paused' } })).status()).toBe(200);
       guard.assertClean();
     });

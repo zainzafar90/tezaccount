@@ -13,6 +13,7 @@ export interface SidebarLayoutProps {
   mobileHeader: ReactNode;
   renderSidebar: (isRail: boolean, onToggleRail?: () => void) => ReactNode;
   mobileBottomNav?: ReactNode;
+  settings?: boolean;
   fillViewport?: boolean;
   children: ReactNode;
 }
@@ -23,22 +24,24 @@ export function SidebarLayout({
   mobileHeader,
   renderSidebar,
   mobileBottomNav,
+  settings,
   fillViewport = false,
   children,
 }: SidebarLayoutProps) {
   const { t } = useTranslation('ui');
-  const { isRail, toggleRail } = useSidebarRail();
+  const { isRail: collapsed, toggleRail } = useSidebarRail();
+  const isRail = collapsed && !settings;
 
   return (
     <div
       className={cn(
-        'relative isolate flex min-h-dvh w-full bg-white max-lg:flex-col lg:bg-zinc-100 dark:bg-zinc-900 dark:lg:bg-zinc-950',
+        'relative isolate flex min-h-dvh w-full bg-ui-subtle max-lg:flex-col',
         fillViewport && 'lg:h-dvh'
       )}
     >
       <div
         data-sidebar-rail={isRail ? 'collapsed' : 'expanded'}
-        className={cn('fixed inset-y-0 start-0 overflow-hidden max-lg:hidden', RAIL_MOTION, 'transition-[width]', isRail ? 'w-16' : 'w-64')}
+        className={cn('fixed inset-y-0 start-0 overflow-hidden border-e border-ui max-lg:hidden', RAIL_MOTION, 'transition-[width]', isRail ? 'w-16' : 'w-64')}
       >
         <div className="h-full w-64">{renderSidebar(isRail, toggleRail)}</div>
       </div>
@@ -46,7 +49,8 @@ export function SidebarLayout({
       <Dialog
         open={isMobileSidebarOpen}
         onClose={() => onMobileSidebarChange(false)}
-        className="relative z-50 lg:hidden"
+        aria-label={t('nav.open')}
+        className="fixed inset-0 z-50 lg:hidden"
       >
         <DialogBackdrop
           transition
@@ -61,6 +65,7 @@ export function SidebarLayout({
               <div className="flex justify-end px-3 pt-3">
                 <button
                   type="button"
+                  data-autofocus
                   onClick={() => onMobileSidebarChange(false)}
                   aria-label={t('nav.close')}
                   className="relative rounded-lg p-2 text-zinc-500 hover:bg-zinc-950/5 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/10 dark:hover:text-white"
@@ -90,7 +95,7 @@ export function SidebarLayout({
 
       <main
         className={cn(
-          'flex min-w-0 flex-1 flex-col pb-20 transition-[padding] lg:pe-2 lg:pt-2 lg:pb-2',
+          'flex min-w-0 flex-1 flex-col pb-20 transition-[padding] lg:pb-0',
           RAIL_MOTION,
           isRail ? 'lg:ps-16' : 'lg:ps-64',
           fillViewport && 'lg:min-h-0'
@@ -98,15 +103,15 @@ export function SidebarLayout({
       >
         <div
           className={cn(
-            'min-w-0 grow px-4 py-5 sm:px-6 lg:rounded-lg lg:bg-white lg:shadow-xs lg:ring-1 lg:ring-zinc-950/5 dark:lg:bg-zinc-900 dark:lg:ring-white/10',
-            fillViewport ? 'lg:flex lg:min-h-0 lg:flex-col lg:p-5' : 'lg:p-8'
+            'min-w-0 grow px-3 pb-3',
+            fillViewport ? 'lg:flex lg:min-h-0 lg:flex-col lg:pt-3' : ''
           )}
         >
           <div
             className={
               fillViewport
                 ? 'min-w-0 lg:flex lg:min-h-0 lg:w-full lg:flex-1 lg:flex-col'
-                : 'mx-auto min-w-0 max-w-6xl'
+                : 'mx-auto min-w-0 max-w-[1600px]'
             }
           >
             {children}

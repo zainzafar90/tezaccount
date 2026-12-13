@@ -12,6 +12,12 @@ function escapeRe(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+function catalogStops(page: Page) {
+  return page.getByRole('button', { name: 'Next', exact: true }).isVisible().then(paged =>
+    paged ? [/^Filter by product category$/, /^Next$/] : [/^Filter by product category$/]
+  );
+}
+
 async function openPos(page: Page) {
   await page.goto('/pos');
   const tiles = page.locator('[data-pos-product-id]');
@@ -49,7 +55,7 @@ test.describe('POS selling by keyboard', () => {
         new RegExp(`^Decrease ${escapeRe(name)}`), new RegExp(`^Increase ${escapeRe(name)}`), /^Remove item$/,
       ]);
       const stops = [
-        /^Filter by product category$/, /^Cash$/, /^Customer/, /^Till/, ...lineStops, /^PKR$/, /^%$/, /^Counter Discount$/, /^Notes$/, /^Payment Method$/, /^Amount Received$/,
+        ...await catalogStops(page), /^Cash$/, /^Customer/, /^Till/, ...lineStops, /^PKR$/, /^%$/, /^Counter Discount$/, /^Notes$/, /^Payment Method$/, /^Amount Received$/,
       ];
 
       await tabThrough(page, 'Tab', stops);
@@ -126,7 +132,7 @@ test.describe('POS selling by keyboard', () => {
     await search.pressSequentially(codes[0] ?? '');
     await page.keyboard.press('Enter');
 
-    await tabThrough(page, 'Tab', [/^Filter by product category$/, /^Cash$/]);
+    await tabThrough(page, 'Tab', [...await catalogStops(page), /^Cash$/]);
     await page.keyboard.press('ArrowRight');
     await expectFocusStop(page, /^Credit$/);
     await expect(page.getByRole('radio', { name: 'Credit' })).toHaveAttribute('aria-checked', 'true');

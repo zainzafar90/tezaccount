@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
+import { SETTINGS_LINKS } from '../app/settings-menu';
 import { ERP_NAV_MENUS, getQuickCreateColumns, SECTION_LABELS } from '../app/nav-items';
-import { SETTINGS_COLUMNS } from '../app/settings-menu';
 import { FALLBACK_SMART_SETTINGS } from '../features/settings/smart-settings.api';
 import { formatLocaleDate, formatLocaleMoney, formatLocaleNumber, getCurrencyPrefix } from './format';
 import { APP_LOCALES, i18n, LOCALE_META, LOCALE_STORAGE_KEY, nextLocaleInCycle, normalizeLocale, type AppLocale } from './index';
@@ -106,7 +106,7 @@ describe('navigation keys resolve in every locale', () => {
     ...ERP_NAV_MENUS.flatMap((m) => [m.labelKey, ...(m.children ?? []).map((c) => c.labelKey)]),
     ...Object.values(SECTION_LABELS).flatMap((s) => [s.groupKey, s.titleKey]),
     ...getQuickCreateColumns(FALLBACK_SMART_SETTINGS.modules).flatMap((c) => [c.headingKey, ...c.items.map((i) => i.labelKey)]),
-    ...SETTINGS_COLUMNS.flatMap((c) => [c.headingKey, ...c.items.map((i) => i.labelKey)]),
+    ...SETTINGS_LINKS.map(item => item.labelKey.replace('nav:', '')),
   ];
 
   it.each(APP_LOCALES)('%s resolves every nav, section, quick-create, and settings key', (locale) => {

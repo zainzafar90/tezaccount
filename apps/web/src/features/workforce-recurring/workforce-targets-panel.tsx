@@ -1,7 +1,7 @@
+import { ActionMenu, RowAction } from '../../components/ui/action-menu';
 import { useTranslation } from 'react-i18next';
 import { formatCurrency } from '../../app/format-currency';
 import { Badge } from '../../components/ui/badge';
-import { Button } from '../../components/ui/button';
 import { TableContainer } from '../../components/ui/table-container';
 import type { WorkforceOverviewDto } from './workforce-recurring.api';
 
@@ -62,7 +62,7 @@ export function WorkforceTargetsPanel({ targets, payouts, onPayCommission }: Wor
                   <td className="px-4 py-2.5 text-end font-mono-num font-semibold">{formatCurrency(p.commission)}</td>
                   <td className="px-4 py-2.5 text-end">
                     {p.status === 'accrued' ? (
-                      <Button size="xs" variant="outline" onClick={() => onPayCommission(p.id)}>{t('targets.pay')}</Button>
+                      <ActionMenu><RowAction onClick={() => onPayCommission(p.id)}>{t('targets.pay')}</RowAction></ActionMenu>
                     ) : (
                       <Badge color="emerald">{t('common:status.paid')}</Badge>
                     )}

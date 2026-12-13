@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import { Trans, useTranslation } from 'react-i18next';
-import type { ParseKeys } from 'i18next';
+import { SupplierRmaStatus } from './supplier-rma-status';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import type { UrlPagedList } from '../../app/use-url-paged-list';
@@ -27,17 +27,6 @@ export interface SupplierRmaQueueProps {
   onSettleRma: (payload: SettleRmaPayload) => void;
 }
 
-const RMA_STATUS_KEYS: Record<string, ParseKeys<'warranty'>> = {
-  open_with_supplier: 'rma.status.openWithSupplier',
-  unrecoverable: 'rma.status.unrecoverable',
-  supplier_replacement: 'rma.status.supplierReplacement',
-  supplier_credit: 'rma.status.supplierCredit',
-  written_off: 'rma.status.writtenOff',
-  not_required: 'rma.status.notRequired',
-  needs_review: 'rma.status.needsReview',
-  customer_logged: 'rma.status.customerLogged',
-};
-
 const mapSupplierOption = (s: SearchPartyHit) => ({
   value: s.id,
   label: s.businessName,
@@ -59,14 +48,15 @@ export function SupplierRmaQueue({
   const [notesByClaim, setNotesByClaim] = useState<Record<string, string>>({});
   const [supplierByClaim, setSupplierByClaim] = useState<Record<string, string>>({});
 
-  function rmaStatusLabel(status: string): string {
-    const key = RMA_STATUS_KEYS[status];
+  const match = useRef<HTMLDivElement>(null);
+  const target = claims.find(row => row.claimNumber === list.search.trim());
 
-    return key ? t(key) : status.replace(/_/g, ' ');
-  }
+  useEffect(() => {
+    match.current?.scrollIntoView({ block: 'center' });
+  }, [target?.id]);
 
   return (
-    <div className="rounded-xl border border-zinc-950/10 bg-white p-5 dark:border-white/10 dark:bg-zinc-900/60">
+    <div className="ui-card p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
           {t('rma.heading', { count: total })}
@@ -89,7 +79,9 @@ export function SupplierRmaQueue({
             const hasSupplier = Boolean(claim.supplierId || pickedSupplierId);
 
             return (
-              <div key={claim.id} role="group" aria-label={claim.claimNumber} className="flex flex-wrap items-center justify-between gap-4 py-3.5">
+              <div key={claim.id} ref={target === claim ? match : undefined} role="group" aria-label={claim.claimNumber}
+                aria-current={target === claim || undefined}
+                className="flex flex-wrap items-center justify-between gap-4 py-3.5 aria-current:bg-emerald-500/10 aria-current:ring-2 aria-current:ring-emerald-500">
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-mono-num text-sm font-semibold text-zinc-950 dark:text-white">
@@ -102,7 +94,7 @@ export function SupplierRmaQueue({
                     <Badge color={claim.supplierName ? 'sky' : 'rose'}>
                       {claim.supplierName ?? t('rma.unassignedSupplier')}
                     </Badge>
-                    <Badge color="amber">{rmaStatusLabel(claim.supplierRmaStatus)}</Badge>
+                    <SupplierRmaStatus status={claim.supplierRmaStatus} />
                   </div>
                   <p className="text-xs text-zinc-500 dark:text-zinc-400">
                     <DateText value={claim.claimDate} />

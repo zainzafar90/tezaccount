@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
-import { evaluateLotDualClockRisk } from '@tezaccount/accounting-core';
+import { evaluateLotDualClockRisk, claimMachine } from '@tezaccount/accounting-core';
 import {
   accounts, businessUnits, claims, customers, interUnitClearingEntries, invoiceUnitSlices,
   journalEntries, journalLines, organizations, products, receiptUnitAllocations,
@@ -188,7 +188,7 @@ export async function getKhataOverview(
 
       const youWillGet = mappedCustomers.reduce((sum, cust) => sum + cust.openReceivable, 0);
       const cashCollected = receiptRows.filter((rec) => rec.status !== 'voided').reduce((sum, rec) => sum + minorToNumber(rec.cashAmountMinor), 0);
-      const activeClaims = claimRows.filter((c) => c.claimStatus !== 'settled').length;
+      const activeClaims = claimRows.filter((c) => !claimMachine.terminalStates.some(state => state === c.claimStatus)).length;
 
       return {
         org: {

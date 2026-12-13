@@ -94,8 +94,7 @@
     "columns": {
       "number": "Order #",
       "orderDate": "Order Date",
-      "orderedBilled": "Ordered / Received / Billed",
-      "action": "Action"
+      "orderedBilled": "Ordered / Received / Billed"
     },
     "empty": "No purchase orders created yet."
   },

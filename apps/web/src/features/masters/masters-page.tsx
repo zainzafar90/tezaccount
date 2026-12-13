@@ -145,10 +145,10 @@ export function MastersPage({
   const title = lockedTab ? t(`masters:tabs.${lockedTab}`) : t('masters:directory');
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="ui-register ui-card">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ui pb-4">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-zinc-950 dark:text-white">{title}</h1>
+          <h1 className="text-base font-medium tracking-tight text-zinc-950 dark:text-white">{title}</h1>
           <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">{t('masters:page.recordCount', { count: tabTotal })}</p>
         </div>
 

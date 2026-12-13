@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { NOMINAL_CODES } from '../apps/api/src/modules/ledger/nominal-codes.js';
 import type { BankingOverviewDto } from '../apps/web/src/features/banking/banking.types';
-import { attachBrowserErrorGuards } from './e2e-helpers.js';
+import { rowAction, attachBrowserErrorGuards } from './e2e-helpers.js';
 
 test('saves cheque formats and rechecks a PKR Supplier cheque at print time', async ({ request, page }) => {
   const guard = attachBrowserErrorGuards(page);
@@ -20,7 +20,7 @@ test('saves cheque formats and rechecks a PKR Supplier cheque at print time', as
 
   const { pdc } = await create.json() as { pdc: { id: string } };
   const row = page.getByRole('row').filter({ hasText: number });
-  const open = row.getByRole('button', { name: 'Print cheque' });
+  const open = row.getByRole('button', { name: 'Actions' });
   const dialog = page.getByRole('dialog');
   const print = dialog.getByRole('button', { name: 'Print cheque', exact: true });
   const reprint = dialog.getByRole('button', { name: 'Confirm reprint' });
@@ -41,7 +41,7 @@ test('saves cheque formats and rechecks a PKR Supplier cheque at print time', as
   await expect(dialog.getByRole('button', { name: 'Update format' })).toBeVisible();
   await page.reload();
   await expect(search).toHaveValue(number.toLowerCase());
-  await open.click();
+  await (await rowAction(row, 'Print cheque')).click();
   await dialog.getByRole('button', { name: 'Open format' }).click();
   await page.getByRole('option', { name: /Local bank/ }).click();
   await expect(dialog.getByLabel('Leaf width')).toHaveValue('185');
@@ -105,6 +105,6 @@ test('saves cheque formats and rechecks a PKR Supplier cheque at print time', as
   await expect(frame).toHaveAttribute('data-prints', '2');
   await page.reload();
   await expect(row).toBeVisible();
-  await expect(open).toHaveCount(0);
+  await expect(await rowAction(row, 'Print cheque')).toHaveCount(0);
   guard.assertClean({ allowHttpStatuses: [409] });
 });

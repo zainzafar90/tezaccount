@@ -1,9 +1,11 @@
+import { ActionMenu, RowAction } from '../../components/ui/action-menu';
 import { useState, type FormEvent } from 'react';
 import { Factory, Plus, Ship } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { CURRENCY_BY_CODE } from '@tezaccount/shared';
+import { StatusBadge } from '../../components/ui/status-badge';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
@@ -147,13 +149,13 @@ function ManufacturingOverview() {
                   <th className="px-3 py-2 text-start">{t('common:fields.supplier')}</th>
                   <th className="px-3 py-2 text-end">{t('page.lc.columns.baseAmount')}</th>
                   <th className="px-3 py-2 text-end">{t('common:fields.status')}</th>
+                  <th className="ui-actions" aria-label={t('common:fields.actions')} />
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
                 {data.lettersOfCredit.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="px-3 py-5 text-center text-zinc-500">
-                      {t('page.lc.empty')}
+                    <td colSpan={5} className="px-3 py-5 text-center text-zinc-500">{t('page.lc.empty')}
                     </td>
                   </tr>
                 ) : (
@@ -169,10 +171,11 @@ function ManufacturingOverview() {
                         <div className="text-[10px] text-zinc-400">{cost(lc.baseAmount)}</div>
                       </td>
                       <td className="px-3 py-2 text-end">
-                        {lc.status !== 'settled' && lc.status !== 'cancelled' ? (
-                          <Button size="sm" variant="outline" onClick={() => openSettleLc(lc)}>{t('page.lc.settle')}</Button>
-                        ) : (
-                          <Badge color={lc.status === 'settled' ? 'emerald' : 'zinc'}>{lc.status === 'settled' ? t('common:status.settled') : t('common:status.cancelled')}</Badge>
+                        <StatusBadge status={lc.status} />
+                      </td>
+                      <td className="text-end">
+                        {lc.status !== 'settled' && lc.status !== 'cancelled' && (
+                          <ActionMenu><RowAction onClick={() => openSettleLc(lc)}>{t('page.lc.settle')}</RowAction></ActionMenu>
                         )}
                       </td>
                     </tr>

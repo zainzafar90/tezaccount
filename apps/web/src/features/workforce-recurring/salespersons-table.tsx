@@ -1,3 +1,4 @@
+import { ActionMenu, RowAction } from '../../components/ui/action-menu';
 import { useState, type FormEvent } from 'react';
 import { Pencil } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -80,7 +81,7 @@ export function SalespersonsTable({ employees }: SalespersonsTableProps) {
               <th className="px-3 py-2 text-start">{t('common:fields.phone')}</th>
               <th className="px-3 py-2 text-end">{t('salespersons.commissionPct')}</th>
               <th className="px-3 py-2 text-start">{t('common:fields.status')}</th>
-              <th className="px-3 py-2 text-end">{t('common:fields.actions')}</th>
+              <th className="ui-actions" aria-label={t('common:fields.actions')} />
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
@@ -95,14 +96,14 @@ export function SalespersonsTable({ employees }: SalespersonsTableProps) {
                   <td className="px-3 py-2 text-end font-mono-num">{emp.commissionRatePct}%</td>
                   <td className="px-3 py-2"><StatusBadge status={emp.status} /></td>
                   <td className="px-3 py-2 text-end">
-                    <div className="inline-flex items-center gap-1.5">
-                      <Button size="xs" variant="outline" onClick={() => openEdit(emp)}>
+                    <ActionMenu>
+                      <RowAction onClick={() => openEdit(emp)}>
                         <Pencil className="size-3" /> {t('common:actions.edit')}
-                      </Button>
-                      <Button size="xs" variant="outline" disabled={updateEmployee.isPending} onClick={() => void handleToggle(emp)}>
+                      </RowAction>
+                      <RowAction disabled={updateEmployee.isPending} onClick={() => void handleToggle(emp)}>
                         {emp.status === 'active' ? t('salespersons.archive') : t('salespersons.activate')}
-                      </Button>
-                    </div>
+                      </RowAction>
+                    </ActionMenu>
                   </td>
                 </tr>
               ))

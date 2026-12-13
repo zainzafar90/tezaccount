@@ -1,4 +1,20 @@
 {
+  "rapid": {
+    "mode": "Entry ka tareeqa",
+    "title": "Rapid Entry",
+    "catalog": "Catalog",
+    "service": "Service",
+    "product": "Product",
+    "qty": "Qty",
+    "rate": "Rate",
+    "amount": "Amount",
+    "edit": "Rate badlein",
+    "add": "Shamil karein",
+    "discard": "Line hataein",
+    "pending": "Checkout se pehle line shamil karein ya hataein.",
+    "invalid": "Puri tadaad aur do ashariya tak rate likhein.",
+    "duplicate": "Rate badalne se pehle purani line hataein."
+  },
   "page": {
     "title": "Point of Sale Counter",
     "taxRateLabel": "Counter tax rate",

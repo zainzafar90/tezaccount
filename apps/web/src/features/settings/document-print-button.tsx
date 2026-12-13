@@ -1,3 +1,4 @@
+import { RowAction } from '../../components/ui/action-menu';
 import { useDocumentPrintLabels } from './document-print-labels';
 import { Printer } from 'lucide-react';
 import { useState } from 'react';
@@ -40,13 +41,28 @@ function DocumentPreview({ template, id, number, onClose }: PrintTarget & { onCl
   );
 }
 
+export function useDocumentPrint() {
+  const { t } = useTranslation('common');
+  const [target, setTarget] = useState<PrintTarget>();
+
+  return {
+    action: (template: PrintTarget['template'], id: string, number: string) => (
+      <RowAction aria-label={t('actions.print') + ' ' + number} onClick={() => setTarget({ template, id, number })}>
+        <Printer className="size-3.5" />
+        {t('actions.print')}
+      </RowAction>
+    ),
+    preview: target && <DocumentPreview {...target} onClose={() => setTarget(undefined)} />,
+  };
+}
+
 export function DocumentPrintButton(target: PrintTarget) {
   const { t } = useTranslation('common');
   const [open, setOpen] = useState(false);
 
   return (
     <>
-      <Button size="xs" variant="outline" aria-label={t('actions.print') + ' ' + target.number} onClick={() => setOpen(true)}>
+      <Button size="xs" aria-label={t('actions.print') + ' ' + target.number} onClick={() => setOpen(true)}>
         <Printer className="size-3.5" />
         {t('actions.print')}
       </Button>

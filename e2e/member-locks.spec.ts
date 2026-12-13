@@ -1,5 +1,5 @@
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
-import { attachBrowserErrorGuards } from './e2e-helpers.js';
+import { rowAction, attachBrowserErrorGuards } from './e2e-helpers.js';
 
 const path = '/api/governance/members/lock-dates';
 
@@ -42,8 +42,11 @@ for (const width of [1440, 375]) {
     }
 
     await page.goto('/settings');
-    await page.getByRole('button', { name: 'Open Settings' }).click();
-    await page.getByRole('menuitem', { name: 'Lock Dates', exact: true }).click();
+    if (width < 1024) {
+      await page.getByRole('button', { name: 'Open navigation' }).click();
+    }
+
+    await page.getByRole('button', { name: 'Lock Dates', exact: true }).click();
     await expect(page).toHaveURL(/settingsTab=lock-dates/);
 
     const edit = page.getByRole('button', { name: 'Edit lock (2)' });
@@ -94,7 +97,7 @@ for (const width of [1440, 375]) {
     await page.getByRole('option', { name: new RegExp(names[0]) }).click();
     await expect(page.getByText('No backdating')).toHaveCount(1);
     await page.goto('/settings?settingsTab=users-roles');
-    await page.getByRole('row').filter({ hasText: names[0] }).getByRole('button', { name: 'Edit Access' }).click();
+    await (await rowAction(page.getByRole('row').filter({ hasText: names[0] }), 'Edit Access')).click();
     await expect(page.getByRole('spinbutton')).toHaveValue('0');
     await page.keyboard.press('Escape');
     await page.goto('/settings?settingsTab=lock-dates');

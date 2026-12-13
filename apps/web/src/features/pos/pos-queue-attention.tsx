@@ -30,7 +30,7 @@ export function PosQueueAttention({ items, legacyItems, onReview, onDiscard, onA
   }
 
   return (
-    <div role="alert" className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm dark:border-amber-500/40 dark:bg-amber-500/10">
+    <div role="alert" className="max-h-32 shrink-0 overflow-y-auto space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm dark:border-amber-500/40 dark:bg-amber-500/10">
       <p className="font-semibold">{t('attention.heading', { count })}</p>
       <ul className="space-y-2">
         {failed.map((item) => (
