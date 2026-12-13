@@ -142,9 +142,14 @@ export async function repriceQueuedOrder(order: QueuedPosOrder) {
 
 export async function confirmAndRepriceQueuedOrder(
   item: QueuedPosOrder,
-  t: TFunction<'pos'>
+  t: TFunction<'pos'>,
+  isStillPending?: () => boolean
 ): Promise<QueuedPosOrder | null> {
   const { revised, changes, tenderShortfall, tenderRefund, zeroTotalBlocked } = await repriceQueuedOrder(item);
+
+  if (isStillPending && !isStillPending()) {
+    return null;
+  }
 
   if (zeroTotalBlocked) {
     toast.error(t('attention.zeroTotalBlocked'));
@@ -164,7 +169,7 @@ export async function confirmAndRepriceQueuedOrder(
 
   const approved = window.confirm(t('attention.confirmPrices', { before: item.summaryTotal, after: revised.summaryTotal, changes }));
 
-  if (!approved) {
+  if (!approved || (isStillPending && !isStillPending())) {
     return null;
   }
 
@@ -174,7 +179,7 @@ export async function confirmAndRepriceQueuedOrder(
       required: tenderShortfall.requiredMajor,
     }));
 
-    if (!cashConfirmed) {
+    if (!cashConfirmed || (isStillPending && !isStillPending())) {
       return null;
     }
 
@@ -189,7 +194,7 @@ export async function confirmAndRepriceQueuedOrder(
       refund: tenderRefund.refundMajor,
     }));
 
-    if (!refundConfirmed) {
+    if (!refundConfirmed || (isStillPending && !isStillPending())) {
       return null;
     }
   }

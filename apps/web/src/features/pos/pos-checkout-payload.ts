@@ -1,4 +1,4 @@
-import { minorToNumber, type PosQuote } from '@tezaccount/shared';
+import { minorStringToBigInt, minorToNumber, toMinor, type PosQuote } from '@tezaccount/shared';
 import { ApiHttpError } from '../../app/http-client';
 import { toPriceListOverride } from '../sales/sales-preview.api';
 import type { PosCheckoutPayload } from './pos.api';
@@ -91,4 +91,29 @@ export function freezeSubmittedSale(
   activeBranchId: string | null
 ): SubmittedPosSale {
   return existing ?? { ...build(), branchId: activeBranchId };
+}
+
+export function offlineEnqueueErrorKey(
+  payload: PosCheckoutPayload,
+  summaryTotal: number
+): 'page.toast.creditOfflineBlocked' | 'cart.zeroTotalPaidBlocked' | 'cart.invalidAmountHint' | null {
+  if (payload.saleType === 'credit') {
+    return 'page.toast.creditOfflineBlocked';
+  }
+
+  const totalMinor = payload.acceptedQuote ? minorStringToBigInt(payload.acceptedQuote.totalMinor) : toMinor(summaryTotal);
+
+  if (totalMinor <= 0n) {
+    return 'cart.zeroTotalPaidBlocked';
+  }
+
+  const rawTender = payload.tenderedMajor?.trim() ?? '';
+
+  if (rawTender) {
+    if (!VALID_TENDER_RE.test(rawTender) || toMinor(rawTender) < totalMinor) {
+      return 'cart.invalidAmountHint';
+    }
+  }
+
+  return null;
 }

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { toMinor } from '@tezaccount/shared';
+import { minorStringToBigInt, toMinor } from '@tezaccount/shared';
 import { apiErrorMessage } from '../../app/api-error-message';
 import { todayPktIsoDate } from '../../app/format-date';
 import type { NavigateFn } from '../../app/nav-items';
@@ -169,14 +169,15 @@ export function useQuotationWorkbench(onNavigate: NavigateFn, quoteId?: string, 
 
   async function handleApproveAndPost() {
     try {
-      const expectedTotalMinor = toMinor(totals.estimatedTotal);
       const saved = await saveDocument();
 
       if (!saved) {
         return;
       }
 
-      if (toMinor(saved.total) !== expectedTotalMinor) {
+      const savedTotalMinor = saved.totalMinor ? minorStringToBigInt(saved.totalMinor) : toMinor(saved.total);
+
+      if (savedTotalMinor !== totals.estimatedTotalMinor) {
         toast.error(t('quotations.toast.priceChanged', { before: totals.estimatedTotal.toFixed(2), after: saved.total.toFixed(2) }));
 
         if (!activeQuoteId) {

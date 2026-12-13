@@ -1,50 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { fetchMastersSearch, type MastersSearchResponse, type SearchProductHit } from '../masters/masters-search.api';
-import type { PendingSearchHandle } from './use-pos-pending-search';
-
-export function cachedPosProductLists(qc: QueryClient): SearchProductHit[][] {
-  return qc
-    .getQueriesData<MastersSearchResponse<SearchProductHit>>({ queryKey: ['masters-search', 'products'] })
-    .map(([, page]) => page?.items ?? []);
-}
-
-export async function runPendingPosScan(params: {
-  items: SearchProductHit[];
-  term: string;
-  debouncedTerm: string;
-  categoryIds: string[];
-  pickIndex: number;
-  isStale: boolean;
-  options: ResolvePosSearchOptions;
-  pendingSearch?: PendingSearchHandle;
-  onUnavailable?: () => void;
-}): Promise<PosSearchHit | null> {
-  const pending = params.pendingSearch?.begin();
-
-  try {
-    const hit = await resolvePosSearchHit(
-      params.items, params.term, params.debouncedTerm, params.categoryIds, params.pickIndex, params.isStale, params.options
-    );
-
-    if (pending && !params.pendingSearch?.isCurrent(pending.cancelEpoch)) {
-      return null;
-    }
-
-    if (!hit.product) {
-      if (hit.failed && params.term) {
-        params.onUnavailable?.();
-      }
-
-      return null;
-    }
-
-    return hit;
-  } finally {
-    if (pending) {
-      params.pendingSearch?.end(pending.token);
-    }
-  }
-}
 
 export interface PosSearchHit {
   product: SearchProductHit;
@@ -66,6 +21,20 @@ export interface ResolvePosSearchOptions {
   cachedLists?: SearchProductHit[][];
 }
 
+export function cachedPosProductLists(qc: QueryClient): SearchProductHit[][] {
+  return qc
+    .getQueriesData<MastersSearchResponse<SearchProductHit>>({ queryKey: ['masters-search', 'products'] })
+    .map(([, page]) => page?.items ?? []);
+}
+
+export function isExactProductCode(p: SearchProductHit, needle: string): boolean {
+  return (
+    p.code.toLowerCase() === needle
+    || (p.sku ?? '').toLowerCase() === needle
+    || (p.barcode ?? '').toLowerCase() === needle
+  );
+}
+
 export function findExactBarcodeHit(items: SearchProductHit[], term: string): SearchProductHit | undefined {
   const needle = term.trim().toLowerCase();
 
@@ -73,7 +42,7 @@ export function findExactBarcodeHit(items: SearchProductHit[], term: string): Se
     return undefined;
   }
 
-  return items.find((p) => p.code.toLowerCase() === needle || (p.sku ?? '').toLowerCase() === needle);
+  return items.find((p) => isExactProductCode(p, needle));
 }
 
 function findCachedExactHit(
@@ -114,6 +83,24 @@ export async function resolvePosSearchHit(
     }
   }
 
+  if (isOffline && term) {
+    const cachedHit = findCachedExactHit(cachedLists, term, categoryIds) ?? (!isStale ? findExactBarcodeHit(items, term) : undefined);
+
+    if (cachedHit) {
+      return { product: cachedHit, matchedTerm: true };
+    }
+
+    if (!isStale && items.length > 0) {
+      const picked = items[Math.min(pickIndex, items.length - 1)];
+
+      if (picked) {
+        return { product: picked, matchedTerm: false };
+      }
+    }
+
+    return { product: null, matchedTerm: false, failed: true };
+  }
+
   if (!isStale) {
     const exactLocal = findExactBarcodeHit(items, term);
 
@@ -123,20 +110,7 @@ export async function resolvePosSearchHit(
   }
 
   if (term && (term !== debouncedTerm || isStale)) {
-    if (isOffline) {
-      const cachedHit = findCachedExactHit(cachedLists, term, categoryIds) ?? findExactBarcodeHit(items, term);
-
-      return cachedHit
-        ? { product: cachedHit, matchedTerm: true }
-        : { product: null, matchedTerm: false, failed: true };
-    }
-
-    let networkFailed = false;
-    const fresh = await fetchMastersSearch<SearchProductHit>('products', term, 16, 0, { posSellable: true, categoryIds }).catch(() => {
-      networkFailed = true;
-
-      return null;
-    });
+    const fresh = await fetchMastersSearch<SearchProductHit>('products', term, 16, 0, { posSellable: true, categoryIds }).catch(() => null);
 
     if (fresh) {
       const exactFresh = findExactBarcodeHit(fresh.items, term);
@@ -149,25 +123,25 @@ export async function resolvePosSearchHit(
         return { product: fresh.items[0], matchedTerm: false };
       }
 
-      return { product: null, matchedTerm: false, failed: false };
+      return { product: null, matchedTerm: false, failed: true };
     }
 
-    const fallback = findCachedExactHit(cachedLists, term, categoryIds) ?? findExactBarcodeHit(items, term);
+    const fallback = findCachedExactHit(cachedLists, term, categoryIds) ?? (!isStale ? findExactBarcodeHit(items, term) : undefined);
 
     return fallback
       ? { product: fallback, matchedTerm: true }
-      : { product: null, matchedTerm: false, failed: networkFailed };
+      : { product: null, matchedTerm: false, failed: true };
   }
 
   if (isStale) {
-    return { product: null, matchedTerm: false, failed: false };
+    return { product: null, matchedTerm: false, failed: Boolean(term) };
   }
 
   const picked = items[Math.min(pickIndex, Math.max(items.length - 1, 0))];
 
   return picked
     ? { product: picked, matchedTerm: false }
-    : { product: null, matchedTerm: false, failed: false };
+    : { product: null, matchedTerm: false, failed: Boolean(term) };
 }
 
 /* Typed names need a tap; only exact or single hits auto-add */
@@ -181,21 +155,47 @@ export function pickHandheldHit(items: SearchProductHit[], term: string): Search
   return items.length === 1 ? items[0] : undefined;
 }
 
-export function searchCachedProducts(lists: SearchProductHit[][], term: string, limit: number): SearchProductHit[] {
+export function searchCachedProducts(
+  lists: SearchProductHit[][],
+  term: string,
+  limit: number,
+  categoryIds: string[] = []
+): SearchProductHit[] {
   const needle = term.trim().toLowerCase();
-  const seen = new Map<string, SearchProductHit>();
-
-  if (!needle) {
-    return [];
-  }
+  const allowed = categoryIds.length > 0 ? new Set(categoryIds) : null;
+  const exact: SearchProductHit[] = [];
+  const partial: SearchProductHit[] = [];
+  const seen = new Set<string>();
 
   for (const prod of lists.flat()) {
-    const haystack = `${prod.name} ${prod.code} ${prod.sku ?? ''}`.toLowerCase();
+    if (seen.has(prod.id)) {
+      continue;
+    }
 
-    if (!seen.has(prod.id) && (prod.productType === 'service' || prod.stockOnHand > 0) && haystack.includes(needle)) {
-      seen.set(prod.id, prod);
+    if (prod.productType !== 'service' && prod.stockOnHand <= 0) {
+      continue;
+    }
+
+    if (allowed && (!prod.categoryId || !allowed.has(prod.categoryId))) {
+      continue;
+    }
+
+    if (!needle) {
+      seen.add(prod.id);
+      partial.push(prod);
+      continue;
+    }
+
+    const haystack = `${prod.name} ${prod.code} ${prod.sku ?? ''} ${prod.barcode ?? ''}`.toLowerCase();
+
+    if (isExactProductCode(prod, needle)) {
+      seen.add(prod.id);
+      exact.push(prod);
+    } else if (haystack.includes(needle)) {
+      seen.add(prod.id);
+      partial.push(prod);
     }
   }
 
-  return [...seen.values()].slice(0, limit);
+  return [...exact, ...partial].slice(0, limit);
 }

@@ -167,6 +167,7 @@ export async function updateSalesQuotation(
         status: nextStatus,
         version: nextVersion,
         total: minorToNumber(totalMinor),
+        totalMinor: totalMinor.toString(),
       },
     };
   });

@@ -44,7 +44,7 @@ export function computeSalesDraftTotals(
   lines: readonly SalesDraftLine[],
   selectedProducts: ReadonlyMap<string, Pick<SearchProductHit, 'salePrice'> & { salePriceMinor?: string }>,
   defaultCustomerDiscountPct = 0
-): { lineTotals: number[]; totalQty: number; estimatedTotal: number } {
+): { lineTotals: number[]; totalQty: number; estimatedTotal: number; estimatedTotalMinor: bigint } {
   let totalQty = 0;
   let totalMinor = 0n;
   const customerDiscountBps = pctToBps(Math.min(100, Math.max(0, defaultCustomerDiscountPct)));
@@ -85,5 +85,5 @@ export function computeSalesDraftTotals(
     return minorToNumber(priced.lineTotalMinor);
   });
 
-  return { lineTotals, totalQty, estimatedTotal: minorToNumber(totalMinor) };
+  return { lineTotals, totalQty, estimatedTotal: minorToNumber(totalMinor), estimatedTotalMinor: totalMinor };
 }

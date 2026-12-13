@@ -28,6 +28,7 @@ export function usePosOfflineSync(orgId: string, userId: string, onReceipt: (rec
   const [isSyncing, setIsSyncing] = useState(false);
   const [isOnline, setIsOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine));
   const running = useRef(false);
+  const reviewingIdsRef = useRef<Set<string>>(new Set());
   const notifyRef = useRef<(result: PosSyncResult) => void>(() => undefined);
 
   notifyRef.current = (result) => {
@@ -157,22 +158,32 @@ export function usePosOfflineSync(orgId: string, userId: string, onReceipt: (rec
   }, [sync, refresh]);
 
   async function review(id: string) {
-    const item = queue.list().find(order => order.clientOfflineId === id && order.reviewPrices);
-
-    if (!item || running.current) {
+    if (running.current || reviewingIdsRef.current.has(id)) {
       return;
     }
 
-    try {
-      const revised = await confirmAndRepriceQueuedOrder(item, t);
-      const pending = queue.list().some(order => order.clientOfflineId === id && order.reviewPrices);
+    const item = queue.list().find(order => order.clientOfflineId === id && order.reviewPrices);
 
-      if (revised && pending) {
+    if (!item) {
+      return;
+    }
+
+    reviewingIdsRef.current.add(id);
+    const isStillPending = () => !running.current && queue.list().some(
+      order => order.clientOfflineId === id && order.reviewPrices && order.queuedAt === item.queuedAt && order.summaryTotal === item.summaryTotal
+    );
+
+    try {
+      const revised = await confirmAndRepriceQueuedOrder(item, t, isStillPending);
+
+      if (revised && isStillPending()) {
         enqueue(revised);
         await sync(id);
       }
     } catch (error) {
       toast.error(apiErrorMessage(error));
+    } finally {
+      reviewingIdsRef.current.delete(id);
     }
   }
 

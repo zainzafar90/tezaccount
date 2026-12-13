@@ -5,6 +5,7 @@ export interface SearchProductHit {
   id: string;
   code: string;
   sku: string | null;
+  barcode?: string | null;
   name: string;
   productType: string;
   categoryId?: string | null;

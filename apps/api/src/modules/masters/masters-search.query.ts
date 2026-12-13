@@ -150,8 +150,8 @@ export async function searchMastersEntity(
       const orderCols = q
         ? [
             asc(sql<number>`CASE
-              WHEN LOWER(${products.code}) = ${qLower} OR LOWER(COALESCE(${products.sku}, '')) = ${qLower} THEN 0
-              WHEN LOWER(${products.code}) LIKE ${qPrefix} ESCAPE '\\' OR LOWER(COALESCE(${products.sku}, '')) LIKE ${qPrefix} ESCAPE '\\' THEN 1
+              WHEN LOWER(${products.code}) = ${qLower} OR LOWER(COALESCE(${products.sku}, '')) = ${qLower} OR LOWER(COALESCE(${products.barcode}, '')) = ${qLower} THEN 0
+              WHEN LOWER(${products.code}) LIKE ${qPrefix} ESCAPE '\\' OR LOWER(COALESCE(${products.sku}, '')) LIKE ${qPrefix} ESCAPE '\\' OR LOWER(COALESCE(${products.barcode}, '')) LIKE ${qPrefix} ESCAPE '\\' THEN 1
               WHEN LOWER(${products.name}) LIKE ${qPrefix} ESCAPE '\\' THEN 2
               ELSE 3
             END`),
@@ -192,7 +192,7 @@ export async function searchMastersEntity(
       return {
         type: 'products' as const, query: q, total: cnt?.cnt ?? 0, limit, offset,
         items: rows.map((p) => ({
-          id: p.id, code: p.code, sku: p.sku, name: p.name, productType: p.productType,
+          id: p.id, code: p.code, sku: p.sku, barcode: p.barcode, name: p.name, productType: p.productType,
           categoryId: p.categoryId,
           defaultBusinessUnitId: p.defaultBusinessUnitId,
           salePrice: minorToNumber(p.salePriceMinor),

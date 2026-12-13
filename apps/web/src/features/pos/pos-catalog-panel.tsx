@@ -10,8 +10,8 @@ import { useMastersSearch, type SearchProductHit } from '../masters/masters-sear
 import { categoryOptionLabel, orderedCategoriesOf } from '../masters/category-options';
 import { useCategoryOptions } from '../masters/masters.queries';
 import { PosCatalogGrid } from './pos-catalog-grid';
-import { cachedPosProductLists, runPendingPosScan } from './pos-product-search';
-import type { PendingSearchHandle } from './use-pos-pending-search';
+import { cachedPosProductLists, searchCachedProducts } from './pos-product-search';
+import { runPendingPosScan, type PendingSearchHandle } from './use-pos-pending-search';
 import { measureGridColumns, parsePosSearchQuery, stepGridIndex, type GridNavDirection, type PosCatalogKeyboardHandle } from './pos-keyboard-utils';
 
 export interface PosCatalogPanelProps {
@@ -50,8 +50,11 @@ export function PosCatalogPanel({
   const catalogQuery = useMastersSearch<SearchProductHit>('products', debouncedTerm, !isOffline, POS_PAGE_SIZE, { posSellable: true, categoryIds }, page * POS_PAGE_SIZE);
   const queryMatches = !isOffline && !catalogQuery.isPlaceholderData
     && (catalogQuery.data?.query.trim().toLowerCase() ?? '') === parsed.term.trim().toLowerCase();
-  const catalog = catalogQuery.data?.items ?? [];
-  const totalCatalog = catalogQuery.data?.total ?? catalog.length;
+  const cachedLists = isOffline ? cachedPosProductLists(qc) : [];
+  const catalog = isOffline
+    ? searchCachedProducts(cachedLists, parsed.term, POS_PAGE_SIZE, categoryIds)
+    : (catalogQuery.data?.items ?? []);
+  const totalCatalog = isOffline ? catalog.length : (catalogQuery.data?.total ?? catalog.length);
 
   useEffect(() => {
     setPage(0);

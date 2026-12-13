@@ -15,6 +15,7 @@ import {
   freezeSubmittedSale,
   isDefinitivePosClientError,
   isInvalidPosTender,
+  offlineEnqueueErrorKey,
 } from './pos-checkout-payload';
 import type { QueuedPosOrder } from './pos-offline-queue';
 
@@ -158,8 +159,10 @@ export function usePosCheckout(params: UsePosCheckoutParams) {
     savePosCart(params.orgId, { cart: params.cart, clientOfflineId, draft: params.draft, submitted: sale });
 
     if (params.isOffline) {
-      if (sale.payload.saleType === 'credit') {
-        return blocked(t('page.toast.creditOfflineBlocked'));
+      const blockKey = offlineEnqueueErrorKey(sale.payload, sale.summaryTotal);
+
+      if (blockKey) {
+        return blocked(t(blockKey));
       }
 
       if (!params.userId) {

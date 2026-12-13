@@ -5,8 +5,8 @@ import { toast } from 'sonner';
 import { useDebouncedValue } from '../../app/use-debounced-value';
 import { useMastersSearch, type SearchProductHit } from '../masters/masters-search.api';
 import { parsePosSearchQuery, type PosCatalogKeyboardHandle } from './pos-keyboard-utils';
-import { cachedPosProductLists, runPendingPosScan, searchCachedProducts } from './pos-product-search';
-import type { PendingSearchHandle } from './use-pos-pending-search';
+import { cachedPosProductLists, searchCachedProducts } from './pos-product-search';
+import { runPendingPosScan, type PendingSearchHandle } from './use-pos-pending-search';
 
 const RAPID_PAGE_SIZE = 16;
 

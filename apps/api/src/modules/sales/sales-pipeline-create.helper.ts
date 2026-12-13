@@ -175,6 +175,7 @@ export async function createSalesPipelineDocTx(
     docNumber,
     reference: doc.reference ?? null,
     total: minorToNumber(totalMinor),
+    totalMinor: totalMinor.toString(),
     status: doc.status,
     version: doc.version,
   };

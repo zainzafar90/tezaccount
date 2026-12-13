@@ -1,15 +1,23 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import * as mastersSearchApi from '../masters/masters-search.api';
 import type { SearchProductHit } from '../masters/masters-search.api';
-import { resolvePosSearchHit } from './pos-product-search';
+import { offlineEnqueueErrorKey } from './pos-checkout-payload';
+import { resolvePosSearchHit, searchCachedProducts } from './pos-product-search';
 
-function makeProduct(id: string, code: string, name: string, categoryId: string | null = null): SearchProductHit {
+function makeProduct(
+  id: string,
+  code: string,
+  name: string,
+  extra: Partial<SearchProductHit> = {}
+): SearchProductHit {
   return {
     id,
     code,
     sku: code,
+    barcode: null,
     name,
     productType: 'inventory',
-    categoryId,
+    categoryId: null,
     defaultBusinessUnitId: null,
     salePrice: 100,
     salePriceMinor: '10000',
@@ -18,10 +26,11 @@ function makeProduct(id: string, code: string, name: string, categoryId: string 
     stockOnHand: 10,
     lots: [],
     status: 'active',
+    ...extra,
   };
 }
 
-describe('resolvePosSearchHit', () => {
+describe('resolvePosSearchHit & offline guards', () => {
   it('respects explicit ArrowDown keyboard selection over an exact barcode match', async () => {
     const p1 = makeProduct('p1', '0011', 'Cable 0011');
     const p2 = makeProduct('p2', '00112', 'Cable 00112');
@@ -31,27 +40,64 @@ describe('resolvePosSearchHit', () => {
     expect(result.matchedTerm).toBe(false);
   });
 
-  it('marks exact barcode matches with matchedTerm=true and resolves cached barcodes offline', async () => {
-    const p1 = makeProduct('p1', '0011', 'Cable 0011', 'cat-a');
-    const onlineExact = await resolvePosSearchHit([p1], '0011', '0011', [], 0, false);
+  it('matches genuine product barcodes as exact hits and ranks exact cached matches before pagination', async () => {
+    const withBarcode = makeProduct('pb', 'WID-A', 'Widget A', { barcode: '12345' });
+    const exactBarcode = await resolvePosSearchHit([withBarcode], '12345', '12345', [], 0, false);
 
-    expect(onlineExact.product?.id).toBe('p1');
-    expect(onlineExact.matchedTerm).toBe(true);
+    expect(exactBarcode.product?.id).toBe('pb');
+    expect(exactBarcode.matchedTerm).toBe(true);
 
-    const offlineHit = await resolvePosSearchHit([], '0011', '', ['cat-a'], 0, true, {
-      isOffline: true,
-      cachedLists: [[p1]],
+    const prefixed = Array.from({ length: 16 }, (_, idx) => makeProduct(`p-${idx}`, `AB${idx}`, `Item AB${idx}`));
+    const exactCode = makeProduct('p-exact', 'AB', 'Exact AB');
+    const cached = searchCachedProducts([[...prefixed, exactCode]], 'AB', 16);
+
+    expect(cached[0]?.id).toBe('p-exact');
+  });
+
+  it('surfaces unsuccessful online scans and blocks offline stale/unknown scans', async () => {
+    const fetchSpy = vi.spyOn(mastersSearchApi, 'fetchMastersSearch').mockResolvedValueOnce({
+      type: 'products', query: 'MISSING', total: 0, limit: 16, offset: 0, items: [],
+    });
+    const onlineMiss = await resolvePosSearchHit([], 'MISSING', '', [], 0, true, { isOffline: false });
+
+    expect(onlineMiss.product).toBeNull();
+    expect(onlineMiss.failed).toBe(true);
+    fetchSpy.mockRestore();
+
+    const p1 = makeProduct('p1', 'ABC', 'Item ABC', { categoryId: 'cat-a' });
+    const offlineHit = await resolvePosSearchHit([], 'ABC', '', ['cat-a'], 0, true, {
+      isOffline: true, cachedLists: [[p1]],
     });
 
     expect(offlineHit.product?.id).toBe('p1');
     expect(offlineHit.matchedTerm).toBe(true);
 
-    const offlineMiss = await resolvePosSearchHit([], '9999', '', ['cat-a'], 0, true, {
-      isOffline: true,
-      cachedLists: [[p1]],
+    const offlineUnknown = await resolvePosSearchHit([], 'ZZZ', 'ZZZ', [], 0, false, {
+      isOffline: true, cachedLists: [[p1]],
     });
 
-    expect(offlineMiss.product).toBeNull();
-    expect(offlineMiss.failed).toBe(true);
+    expect(offlineUnknown.product).toBeNull();
+    expect(offlineUnknown.failed).toBe(true);
+  });
+
+  it('blocks frozen underpaid and zero-total submissions before offline enqueue', () => {
+    const basePayload = {
+      saleDate: '2026-12-13',
+      paymentMode: 'cash',
+      clientOfflineId: 'off-retry-1',
+      acceptedQuote: {
+        priceListId: null,
+        totalMinor: '10000',
+        lines: [{ productId: 'p1', unitPriceMinor: '10000', discountMinor: '0', lineTotalMinor: '10000' }],
+      },
+      lines: [{ productId: 'p1', qty: 1, taxRatePct: 0 }],
+    };
+
+    expect(offlineEnqueueErrorKey({ ...basePayload, tenderedMajor: '50.00' }, 100)).toBe('cart.invalidAmountHint');
+    expect(offlineEnqueueErrorKey({ ...basePayload, tenderedMajor: '100.00' }, 100)).toBeNull();
+    expect(offlineEnqueueErrorKey({
+      ...basePayload,
+      acceptedQuote: { ...basePayload.acceptedQuote, totalMinor: '0' },
+    }, 0)).toBe('cart.zeroTotalPaidBlocked');
   });
 });

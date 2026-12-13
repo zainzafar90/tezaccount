@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { SearchProductHit } from '../masters/masters-search.api';
+import { resolvePosSearchHit, type PosSearchHit, type ResolvePosSearchOptions } from './pos-product-search';
 
 export interface PendingSearchHandle {
   begin: () => { token: number; cancelEpoch: number };
@@ -6,6 +8,44 @@ export interface PendingSearchHandle {
   isCurrent: (cancelEpoch: number) => boolean;
   cancelAll: () => void;
   hasActive: () => boolean;
+}
+
+export async function runPendingPosScan(params: {
+  items: SearchProductHit[];
+  term: string;
+  debouncedTerm: string;
+  categoryIds: string[];
+  pickIndex: number;
+  isStale: boolean;
+  options: ResolvePosSearchOptions;
+  pendingSearch?: PendingSearchHandle;
+  onUnavailable?: () => void;
+}): Promise<PosSearchHit | null> {
+  const pending = params.pendingSearch?.begin();
+
+  try {
+    const hit = await resolvePosSearchHit(
+      params.items, params.term, params.debouncedTerm, params.categoryIds, params.pickIndex, params.isStale, params.options
+    );
+
+    if (pending && !params.pendingSearch?.isCurrent(pending.cancelEpoch)) {
+      return null;
+    }
+
+    if (!hit.product) {
+      if (hit.failed && params.term) {
+        params.onUnavailable?.();
+      }
+
+      return null;
+    }
+
+    return hit;
+  } finally {
+    if (pending) {
+      params.pendingSearch?.end(pending.token);
+    }
+  }
 }
 
 export function usePosPendingSearch(saleEpoch: number) {
