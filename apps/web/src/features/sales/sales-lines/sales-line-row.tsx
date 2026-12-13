@@ -11,7 +11,7 @@ import { stockLotLabel } from '../stock-lot-label';
 import { InvoiceLineContext } from './invoice-line-context';
 import { InvoicePriceWarnings } from './invoice-price-warnings';
 import { ProductCostInsightPopover } from './product-cost-insight-popover';
-import type { SalesDraftLine } from './sales-line-draft.reducer';
+import { isSalesLineQtyOutOfRange, MAX_SALES_LINE_QTY, type SalesDraftLine } from './sales-line-draft.reducer';
 
 export interface SalesLineRowProps {
   index: number;
@@ -39,6 +39,10 @@ export interface SalesLineRowProps {
   onRemoveLine: (idx: number) => void;
 }
 
+export function isSalesRowImeEvent(e: { keyCode?: number; nativeEvent: { isComposing?: boolean; keyCode?: number } }): boolean {
+  return Boolean(e.nativeEvent.isComposing || e.keyCode === 229 || e.nativeEvent.keyCode === 229);
+}
+
 const cellInputCls ='font-mono-num h-8 w-full rounded-md border border-[var(--ui-border-base)] bg-[var(--ui-bg-field)] px-2 text-end text-[13px]/5 text-[var(--ui-fg-base)] outline-none transition-[background-color,border-color,box-shadow] hover:bg-[var(--ui-bg-field-hover)] focus:border-emerald-600 focus:bg-[var(--ui-bg-base)] focus:shadow-[var(--ui-shadow-focus)] dark:focus:border-emerald-500';
 
 export function SalesLineRow({
@@ -51,8 +55,14 @@ export function SalesLineRow({
   const qtyRef = useRef<HTMLInputElement | null>(null);
   const lots = product?.lots ?? [];
   const qtyNum = Number(line.qty) || 0;
-  const isOversold = kind === 'invoice' && warnOnOversale && product !== undefined && qtyNum > product.stockOnHand;
-  const lineTotal = previewLine ? previewLine.lineTotal : fallbackTotal;
+  const qtyTooLarge = isSalesLineQtyOutOfRange(line.qty);
+  const isOversold = kind === 'invoice' && warnOnOversale && product !== undefined && !qtyTooLarge && qtyNum > product.stockOnHand;
+  let lineTotal: number | undefined;
+
+  if (!qtyTooLarge) {
+    lineTotal = previewLine ? previewLine.lineTotal : fallbackTotal;
+  }
+
   let lastEditable: 'rate' | 'disc' | 'tax' = 'rate';
 
   if (showTax) {
@@ -62,7 +72,7 @@ export function SalesLineRow({
   }
 
   function handleCellKeyDown(field: 'qty' | 'rate' | 'disc' | 'tax', e: KeyboardEvent<HTMLInputElement>) {
-    if (e.nativeEvent.isComposing) {
+    if (isSalesRowImeEvent(e)) {
       return;
     }
 
@@ -96,23 +106,14 @@ export function SalesLineRow({
     <tr className="transition-colors hover:bg-[var(--ui-bg-base-hover)]">
       <td className="px-3 py-1.5">
         <AsyncEntityCombobox<SearchProductHit>
-          ariaLabel={t('lines.productAria', { n: index + 1 })}
-          entityType="products"
-          value={line.productId}
-          fallbackOption={fallbackOption}
-          placeholder={t('lines.productPlaceholder')}
-          compact
-          inputRef={registerProductInput}
+          ariaLabel={t('lines.productAria', { n: index + 1 })} entityType="products" value={line.productId}
+          fallbackOption={fallbackOption} placeholder={t('lines.productPlaceholder')} compact inputRef={registerProductInput}
           createLabel={onCreateProduct ? t('lines.addProductInline') : undefined}
           onCreate={onCreateProduct ? (q) => onCreateProduct(index, q) : undefined}
           mapOption={(p) => ({
-            value: p.id,
-            label: `${p.code} · ${p.name}`,
-            description: t('lines.stockQty', { qty: p.stockOnHand }),
-            keywords: `${p.code} ${p.name}`,
+            value: p.id, label: `${p.code} · ${p.name}`, description: t('lines.stockQty', { qty: p.stockOnHand }), keywords: `${p.code} ${p.name}`,
           })}
-          onCommitSelect={handleProductCommitted}
-          onSelect={(prodId, hit) => onSelectProduct(index, prodId, hit)}
+          onCommitSelect={handleProductCommitted} onSelect={(prodId, hit) => onSelectProduct(index, prodId, hit)}
         />
         {kind === 'invoice' && line.productId && (
           <InvoiceLineContext productId={line.productId} customerId={customerId} onUseLastRate={(unitPrice) => onUpdateLine(index, { unitPrice })} />
@@ -128,18 +129,18 @@ export function SalesLineRow({
             <AlertTriangle className="size-3 shrink-0" /> {t('lines.oversold', { stock: product.stockOnHand })}
           </p>
         )}
+        {qtyTooLarge && (
+          <p role="alert" className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+            {t('lines.qtyTooLarge', { max: MAX_SALES_LINE_QTY.toLocaleString() })}
+          </p>
+        )}
       </td>
 
       {kind === 'invoice' && showAdvancedCols && (
         <td className="px-2 py-1.5">
           <Select
-            ariaLabel={t('lines.lotAria', { n: index + 1 })}
-            compact
-            value={line.lotId}
-            options={[
-              { value: '', label: t('lines.autoFifo') },
-              ...lots.map((lot) => ({ value: lot.id, label: `${stockLotLabel(lot)} (${lot.qtyRemaining})` })),
-            ]}
+            ariaLabel={t('lines.lotAria', { n: index + 1 })} compact value={line.lotId}
+            options={[{ value: '', label: t('lines.autoFifo') }, ...lots.map((lot) => ({ value: lot.id, label: `${stockLotLabel(lot)} (${lot.qtyRemaining})` }))]}
             onChange={(val) => onUpdateLine(index, { lotId: val })}
           />
         </td>
@@ -148,13 +149,8 @@ export function SalesLineRow({
       {kind === 'invoice' && showAdvancedCols && (
         <td className="px-2 py-1.5">
           <Select
-            ariaLabel={t('lines.divisionAria', { n: index + 1 })}
-            compact
-            value={line.businessUnitId}
-            options={[
-              { value: '', label: t('lines.defaultDivision') },
-              ...businessUnits.map((u) => ({ value: u.id, label: u.name })),
-            ]}
+            ariaLabel={t('lines.divisionAria', { n: index + 1 })} compact value={line.businessUnitId}
+            options={[{ value: '', label: t('lines.defaultDivision') }, ...businessUnits.map((u) => ({ value: u.id, label: u.name }))]}
             onChange={(val) => onUpdateLine(index, { businessUnitId: val })}
           />
         </td>
@@ -162,15 +158,14 @@ export function SalesLineRow({
 
       <td className="px-2 py-1.5">
         <input
-          ref={qtyRef} type="number" step="any" min="0.0001" inputMode="decimal" value={line.qty}
-          onFocus={(e) => e.currentTarget.select()}
-          onKeyDown={(e) => handleCellKeyDown('qty', e)}
+          ref={qtyRef} type="number" step="any" min="0.0001" max={MAX_SALES_LINE_QTY} inputMode="decimal" value={line.qty}
+          aria-invalid={qtyTooLarge} onFocus={(e) => e.currentTarget.select()} onKeyDown={(e) => handleCellKeyDown('qty', e)}
           onChange={(e) => {
             if (/^\d*(\.\d{0,4})?$/.test(e.target.value)) {
               onUpdateLine(index, { qty: e.target.value });
             }
           }}
-          className={cellInputCls}
+          className={qtyTooLarge ? `${cellInputCls} border-rose-500 focus:border-rose-500` : cellInputCls}
         />
       </td>
       <td className="px-2 py-1.5">

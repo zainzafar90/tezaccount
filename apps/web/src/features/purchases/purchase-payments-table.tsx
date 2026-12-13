@@ -77,6 +77,11 @@ export function PurchasePaymentsTable({
                 const isForeign = Boolean(pay.currencyCode && pay.currencyCode !== 'PKR');
                 const payPrefix = isForeign ? (pay.currencyCode ?? currencyPrefix) : currencyPrefix;
                 const fxGl = pay.realizedFxGainLoss ?? 0;
+                const cashPrimaryText = formatDisplayCurrency(isForeign ? (pay.cashAmountTxn ?? pay.cashAmount) : pay.cashAmount, payPrefix);
+                const cashBaseText = isForeign ? formatDisplayCurrency(pay.cashAmount, currencyPrefix) : '';
+                const whtText = pay.whtAmount > 0 ? formatCurrency(pay.whtAmount, '') : '—';
+                const settledText = formatDisplayCurrency(pay.totalSettled, currencyPrefix);
+                const fxText = fxGl !== 0 ? `FX ${fxGl > 0 ? '+' : ''}${formatDisplayCurrency(fxGl, currencyPrefix)}` : '';
                 const subNote = pay.notes || pay.reference;
                 const menuItems: ActionMenuItem[] = [];
 
@@ -114,18 +119,18 @@ export function PurchasePaymentsTable({
                     </td>
                     {!hideCost && (
                       <>
-                        <td hidden={columns.hidden('cashAmount')} className="font-mono-num whitespace-nowrap px-3.5 py-2 text-end text-[var(--ui-fg-base)]">
-                          <div>{formatDisplayCurrency(isForeign ? (pay.cashAmountTxn ?? pay.cashAmount) : pay.cashAmount, payPrefix)}</div>
-                          {isForeign && <div className="text-[11px] text-[var(--ui-fg-muted)]">{formatDisplayCurrency(pay.cashAmount, currencyPrefix)}</div>}
+                        <td hidden={columns.hidden('cashAmount')} title={cashBaseText ? `${cashPrimaryText} (${cashBaseText})` : cashPrimaryText} className="font-mono-num px-3.5 py-2 text-end text-[var(--ui-fg-base)] [overflow-wrap:anywhere]">
+                          <div title={cashPrimaryText}>{cashPrimaryText}</div>
+                          {isForeign && <div title={cashBaseText} className="text-[11px] text-[var(--ui-fg-muted)]">{cashBaseText}</div>}
                         </td>
-                        <td hidden={columns.hidden('wht')} className="font-mono-num whitespace-nowrap px-3.5 py-2 text-end text-[var(--ui-fg-muted)]">
-                          {pay.whtAmount > 0 ? formatCurrency(pay.whtAmount, '') : '—'}
+                        <td hidden={columns.hidden('wht')} title={pay.whtAmount > 0 ? whtText : undefined} className="font-mono-num px-3.5 py-2 text-end text-[var(--ui-fg-muted)] [overflow-wrap:anywhere]">
+                          {whtText}
                         </td>
-                        <td hidden={columns.hidden('totalSettled')} className="font-mono-num whitespace-nowrap px-3.5 py-2 text-end font-medium text-emerald-700 dark:text-emerald-400">
-                          <div>{formatDisplayCurrency(pay.totalSettled, currencyPrefix)}</div>
+                        <td hidden={columns.hidden('totalSettled')} title={fxText ? `${settledText} (${fxText})` : settledText} className="font-mono-num px-3.5 py-2 text-end font-medium text-emerald-700 dark:text-emerald-400 [overflow-wrap:anywhere]">
+                          <div title={settledText}>{settledText}</div>
                           {fxGl !== 0 && (
-                            <div className={`text-[11px] font-normal ${fxGl > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
-                              FX {fxGl > 0 ? '+' : ''}{formatDisplayCurrency(fxGl, currencyPrefix)}
+                            <div title={fxText} className={`text-[11px] font-normal ${fxGl > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                              {fxText}
                             </div>
                           )}
                         </td>

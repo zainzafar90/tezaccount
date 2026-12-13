@@ -115,7 +115,7 @@ export function Combobox({
             displayValue={() => (selected ? selected.label : '')}
             onFocus={e => e.currentTarget.select()}
             onKeyDown={(e) => {
-              if (e.nativeEvent.isComposing) {
+              if (e.nativeEvent.isComposing || e.keyCode === 229 || e.nativeEvent.keyCode === 229) {
                 return;
               }
 

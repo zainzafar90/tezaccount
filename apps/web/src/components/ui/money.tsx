@@ -55,9 +55,9 @@ export function Money({ amount, prefix = '', mode = 'plain', className }: MoneyP
   const fullLabel = meta.suffixKey ? `${meta.formatted} ${t(meta.suffixKey)}` : meta.formatted;
 
   return (
-    <span title={fullLabel} className={cn('font-mono-num inline-flex flex-wrap items-baseline justify-end gap-x-1 font-semibold', TONE_CLASSES[meta.tone], className)}>
+    <span title={fullLabel} className={cn('font-mono-num inline-flex max-w-full flex-wrap items-baseline justify-end gap-x-1 font-semibold', TONE_CLASSES[meta.tone], className)}>
       {meta.prefix && <span>{meta.prefix}</span>}
-      <bdi dir="ltr">{meta.numberText}</bdi>
+      <bdi dir="ltr" className="min-w-0 [overflow-wrap:anywhere]">{meta.numberText}</bdi>
       {meta.suffixKey && (
         <span className="text-[10px] font-medium uppercase tracking-wide opacity-80">{t(meta.suffixKey)}</span>
       )}

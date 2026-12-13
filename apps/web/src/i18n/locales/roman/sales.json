@@ -108,6 +108,7 @@
     "requiredPrice": "Aap ke account ke liye {{price}} ka rate zaroori hai.",
     "belowPurchaseCost": "Discount ke baad aur tax se pehle rate khareed ki qeemat se kam hai.",
     "oversold": "Stock mein sirf {{stock}} hain (zyada bechne ki tanbeeh)",
+    "qtyTooLarge": "Miqdaar {{max}} se zyada nahi ho sakti",
     "autoFifo": "Auto FIFO",
     "defaultDivision": "Default",
     "auto": "Auto",
@@ -456,6 +457,7 @@
       "approvedInvoice": "Approve ho kar Invoice {{invoiceNumber}} post ho gaya",
       "pricesPending": "Customer ki qeematein load ho rahi hain ya dastiyab nahi. Dobara koshish karein.",
       "priceChanged": "Save shuda total ({{after}}) preview ({{before}}) se mukhtalif hai. Approve se pehle naye rate dekh lein.",
+      "priceChangedSaved": "{{docNumber}} save ho gaya, magar total {{before}} se {{after}} ho gaya. Band ya print karne se pehle naye rate dekh lein.",
       "reject": "{{docNumber}} mustarad ho gaya",
       "reopen": "{{docNumber}} dobara khul gaya",
       "convert": "{{docNumber}} Sales Order mein tabdeel ho gaya"

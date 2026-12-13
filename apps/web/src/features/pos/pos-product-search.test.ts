@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import * as mastersSearchApi from '../masters/masters-search.api';
 import type { SearchProductHit } from '../masters/masters-search.api';
 import { offlineEnqueueErrorKey } from './pos-checkout-payload';
-import { resolvePosSearchHit, searchCachedProducts } from './pos-product-search';
+import { expandCategorySubtree, paginateCachedCatalogPage } from './pos-offline-catalog';
+import { pickHandheldHit, resolvePosSearchHit, searchCachedProducts } from './pos-product-search';
 
 function makeProduct(
   id: string,
@@ -138,5 +139,44 @@ describe('resolvePosSearchHit & offline guards', () => {
       ...basePayload,
       acceptedQuote: { ...basePayload.acceptedQuote, totalMinor: '0' },
     }, 0)).toBe('cart.zeroTotalPaidBlocked');
+  });
+
+  it('requires unique exact match for offline handheld scans and expands category subtrees with full offline pagination', async () => {
+    const barcodeProd = makeProduct('p-long', 'SKU-L', 'Long Barcode Item', { barcode: '123456' });
+
+    expect(pickHandheldHit([barcodeProd], '1234', true)).toBeUndefined();
+    expect(pickHandheldHit([barcodeProd], '123456', true)?.id).toBe('p-long');
+    expect(pickHandheldHit([barcodeProd], '1234', false)?.id).toBe('p-long');
+
+    const tree = [
+      { id: 'cat-root', parentId: null },
+      { id: 'cat-child', parentId: 'cat-root' },
+      { id: 'cat-grand', parentId: 'cat-child' },
+      { id: 'cat-other', parentId: null },
+    ];
+    const expanded = expandCategorySubtree(['cat-root'], tree);
+
+    expect(expanded.sort()).toEqual(['cat-child', 'cat-grand', 'cat-root']);
+
+    const grandProd = makeProduct('p-grand', 'G-1', 'Grandchild Item', { categoryId: 'cat-grand', barcode: '998877' });
+    const otherProd = makeProduct('p-other', 'O-1', 'Other Item', { categoryId: 'cat-other' });
+    const offlineCatScan = await resolvePosSearchHit([], '998877', '', ['cat-root'], 0, true, {
+      isOffline: true,
+      cachedLists: [[grandProd, otherProd]],
+      offlineCategoryIds: expanded,
+    });
+
+    expect(offlineCatScan.product?.id).toBe('p-grand');
+
+    const many = Array.from({ length: 48 }, (_, i) => makeProduct(`p-${i}`, `C-${i}`, `Item ${i}`, { categoryId: 'cat-child' }));
+    const page0 = paginateCachedCatalogPage([many], '', 24, 0, expanded);
+    const page1 = paginateCachedCatalogPage([many], '', 24, 1, expanded);
+    const clamped = paginateCachedCatalogPage([many], '', 24, 5, expanded);
+
+    expect(page0.total).toBe(48);
+    expect(page0.items).toHaveLength(24);
+    expect(page1.items).toHaveLength(24);
+    expect(page1.items[0]?.id).toBe('p-24');
+    expect(clamped.activePage).toBe(1);
   });
 });

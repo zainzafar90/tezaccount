@@ -18,7 +18,7 @@ import { TableContainer } from '../../components/ui/table-container';
 import { hasAnySessionPermission } from '../auth/auth.api';
 import { useSessionQuery } from '../auth/auth.queries';
 import { useSmartSettings } from '../settings/smart-settings.queries';
-import { CLAIM_RESOLUTION_KEYS, CLAIM_RMA_STATUS_BADGE, parseClaimStatusFilter, useWarrantyClaims, type ClaimStatusFilter } from './sales-claims.api';
+import { CLAIM_RESOLUTION_KEYS, CLAIM_RMA_STATUS_BADGE, parseClaimStatusFilter, resolveClaimsEmptyKey, useWarrantyClaims, type ClaimStatusFilter } from './sales-claims.api';
 
 export interface SalesClaimsTableProps {
   highlightClaimNumber?: string | null;
@@ -89,13 +89,14 @@ export function SalesClaimsTable({ highlightClaimNumber, onClearHighlight, onNav
   };
 
   const isFiltered = status !== 'all' || Boolean(debouncedQ.trim()) || Boolean(highlightClaimNumber);
-  let emptyStateMessage: string | null = null;
-
-  if (claimsQuery.isPending && !claimsQuery.data) {
-    emptyStateMessage = t('returnsPage.claims.loading');
-  } else if (rows.length === 0) {
-    emptyStateMessage = isFiltered ? t('returnsPage.claims.noMatches') : t('returnsPage.claims.empty');
-  }
+  const emptyKey = resolveClaimsEmptyKey({
+    isPending: claimsQuery.isPending,
+    hasData: Boolean(claimsQuery.data),
+    isStaleQuery,
+    rowCount: rows.length,
+    isFiltered,
+  });
+  const emptyStateMessage = emptyKey ? t(emptyKey) : null;
 
   return (
     <div className="space-y-3" data-claims-register="true">
@@ -126,7 +127,7 @@ export function SalesClaimsTable({ highlightClaimNumber, onClearHighlight, onNav
         />
       </div>
 
-      {claimsQuery.isError && !claimsQuery.data ? (
+      {claimsQuery.isError && (!claimsQuery.data || claimsQuery.isPlaceholderData) ? (
         <QueryErrorState title={t('invoices.loadFailed')} error={claimsQuery.error} onRetry={() => void claimsQuery.refetch()} />
       ) : (
         <>

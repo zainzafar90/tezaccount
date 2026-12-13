@@ -155,13 +155,13 @@ export function SalesReceiptsPage({ onNavigate }: SalesReceiptsPageProps) {
                         )}
                       </div>
                     </td>
-                    <td hidden={columns.hidden('cashAmount')} className="whitespace-nowrap px-3 py-2 text-end">
+                    <td hidden={columns.hidden('cashAmount')} className="px-3 py-2 text-end">
                       <Money amount={r.cashAmount} prefix={currencyPrefix} className="font-medium text-[var(--ui-fg-base)]" />
                     </td>
-                    <td hidden={columns.hidden('whtAmount')} className="font-mono-num whitespace-nowrap px-3.5 py-2 text-end text-[var(--ui-fg-muted)]">
+                    <td hidden={columns.hidden('whtAmount')} title={r.whtAmount > 0 ? formatCurrency(r.whtAmount, '') : undefined} className="font-mono-num px-3.5 py-2 text-end text-[var(--ui-fg-muted)] [overflow-wrap:anywhere]">
                       {r.whtAmount > 0 ? formatCurrency(r.whtAmount, '') : '—'}
                     </td>
-                    <td hidden={columns.hidden('totalSettled')} className="whitespace-nowrap px-3.5 py-2 text-end">
+                    <td hidden={columns.hidden('totalSettled')} className="px-3.5 py-2 text-end">
                       <Money amount={r.totalSettled} prefix={currencyPrefix} mode="signed" />
                     </td>
                     <td className="whitespace-nowrap px-3.5 py-2 text-end">

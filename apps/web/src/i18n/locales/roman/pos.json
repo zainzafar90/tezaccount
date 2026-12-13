@@ -22,7 +22,8 @@
       "syncFailed_other": "{{count}} offline sales par tawajjuh darkar hai",
       "creditOfflineBlocked": "Khata sale ke liye online hona zaroori hai — internet jorein ya Cash chunein",
       "synced_one": "{{count}} offline sale sync ho gayi",
-      "synced_other": "{{count}} offline sales sync ho gayin"
+      "synced_other": "{{count}} offline sales sync ho gayin",
+      "maxQtyExceeded": "Ek line mein tadaad {{max}} units se zyada nahi ho sakti"
     },
     "categoriesCount": "{{count}} categories",
     "clearCategories": "Tamam categories dikhayein",

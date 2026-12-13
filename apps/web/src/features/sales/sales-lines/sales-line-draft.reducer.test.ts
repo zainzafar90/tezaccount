@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { computeDocumentLinePricing } from '@tezaccount/accounting-core';
 import { minorToNumber } from '@tezaccount/shared';
-import { computeSalesDraftTotals, createEmptySalesLine, parseExactDecimalInput } from './sales-line-draft.reducer';
+import {
+  computeSalesDraftTotals,
+  createEmptySalesLine,
+  isSalesLineQtyOutOfRange,
+  MAX_SALES_LINE_QTY,
+  parseExactDecimalInput,
+} from './sales-line-draft.reducer';
+import { isSalesRowImeEvent } from './sales-line-row';
 
 describe('parseExactDecimalInput and computeSalesDraftTotals', () => {
   it('normalizes shorthand decimals identically for preview and save', () => {
@@ -46,5 +53,20 @@ describe('parseExactDecimalInput and computeSalesDraftTotals', () => {
 
     expect(res.totalQty).toBe(1);
     expect(res.lineTotals[0]).toBe(minorToNumber(expected.lineTotalMinor));
+  });
+
+  it('guards unsafe pasted quantities without crashing render and detects IME keyCode 229', () => {
+    const products = new Map([['p1', { salePrice: 100, salePriceMinor: '10000' }]]);
+    const hugeLine = { ...createEmptySalesLine('huge'), productId: 'p1', qty: '95000000000001', unitPrice: '100' };
+    const res = computeSalesDraftTotals([hugeLine], products, 0);
+
+    expect(isSalesLineQtyOutOfRange('95000000000001')).toBe(true);
+    expect(isSalesLineQtyOutOfRange(String(MAX_SALES_LINE_QTY))).toBe(false);
+    expect(res.totalQty).toBe(0);
+    expect(res.lineTotals[0]).toBe(0);
+    expect(isSalesRowImeEvent({ keyCode: 229, nativeEvent: { isComposing: false } })).toBe(true);
+    expect(isSalesRowImeEvent({ keyCode: 13, nativeEvent: { isComposing: false, keyCode: 229 } })).toBe(true);
+    expect(isSalesRowImeEvent({ keyCode: 13, nativeEvent: { isComposing: true } })).toBe(true);
+    expect(isSalesRowImeEvent({ keyCode: 13, nativeEvent: { isComposing: false, keyCode: 13 } })).toBe(false);
   });
 });

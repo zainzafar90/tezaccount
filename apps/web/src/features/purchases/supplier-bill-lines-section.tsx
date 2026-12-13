@@ -167,7 +167,8 @@ export function SupplierBillLinesSection({
                 <Input
                   label={t('goods.serial')} value={row.serialNumber ?? ''} maxLength={120}
                   onKeyDown={(e) => {
-                    const unmodified = !e.nativeEvent.isComposing && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey;
+                    const ime = e.nativeEvent.isComposing || e.keyCode === 229 || e.nativeEvent.keyCode === 229;
+                    const unmodified = !ime && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey;
 
                     if (unmodified && (e.key === 'Tab' || e.key === 'Enter') && row.productId && idx === prodRows.length - 1) {
                       e.preventDefault();

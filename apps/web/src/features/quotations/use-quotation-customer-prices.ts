@@ -1,10 +1,67 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { minorStringToBigInt, toMinor } from '@tezaccount/shared';
 import type { SearchProductHit } from '../masters/masters-search.api';
 import { fetchPosCustomerPrices } from '../pos/pos.api';
-import { parseExactDecimalInput, type SalesDraftLine } from '../sales/sales-lines/sales-line-draft.reducer';
+import {
+  isSalesLineQtyOutOfRange,
+  isValidSalesLineQty,
+  parseExactDecimalInput,
+  type SalesDraftLine,
+} from '../sales/sales-lines/sales-line-draft.reducer';
 
 export type QuotationPricingState = 'ready' | 'loading' | 'unavailable';
+export type QuotationDraftErrorKey = 'lines.qtyTooLarge' | 'newInvoice.selectCustomerAndLine' | 'quotations.toast.pricesPending';
+
+export function validateQuotationDraft(
+  customerId: string,
+  lines: readonly SalesDraftLine[],
+  isEditable: boolean,
+  pricingState: QuotationPricingState
+): { ok: true; valid: SalesDraftLine[] } | { ok: false; errorKey: QuotationDraftErrorKey } {
+  if (lines.some((l) => l.productId && isSalesLineQtyOutOfRange(l.qty))) {
+    return { ok: false, errorKey: 'lines.qtyTooLarge' };
+  }
+
+  const valid = lines.filter((l) => l.productId && isValidSalesLineQty(l.qty));
+  const hasBadRate = valid.some((l) => l.unitPrice.trim() && !parseExactDecimalInput(l.unitPrice));
+
+  if (!customerId || valid.length === 0 || hasBadRate) {
+    return { ok: false, errorKey: 'newInvoice.selectCustomerAndLine' };
+  }
+
+  if (isEditable && valid.some((l) => !l.unitPrice.trim()) && pricingState !== 'ready') {
+    return { ok: false, errorKey: 'quotations.toast.pricesPending' };
+  }
+
+  return { ok: true, valid };
+}
+
+export function resolveQuotationPricingState(
+  needsLookup: boolean,
+  isPending: boolean,
+  isFetching: boolean,
+  isError: boolean
+): QuotationPricingState {
+  if (!needsLookup) {
+    return 'ready';
+  }
+
+  if (isPending || isFetching) {
+    return 'loading';
+  }
+
+  return isError ? 'unavailable' : 'ready';
+}
+
+export function didSavedQuotationTotalChange(
+  saved: { total: number; totalMinor?: string },
+  estimatedTotalMinor: bigint
+): boolean {
+  const savedTotalMinor = saved.totalMinor ? minorStringToBigInt(saved.totalMinor) : toMinor(saved.total);
+
+  return savedTotalMinor !== estimatedTotalMinor;
+}
 
 export function buildQuotationCreateLines(lines: readonly SalesDraftLine[]) {
   return lines.map((l) => ({
@@ -45,13 +102,12 @@ export function useQuotationCustomerPrices(
     enabled: needsLookup,
     staleTime: 0,
   });
-  let pricingState: QuotationPricingState = 'ready';
-
-  if (needsLookup && priceListQuery.isPending) {
-    pricingState = 'loading';
-  } else if (needsLookup && priceListQuery.isError) {
-    pricingState = 'unavailable';
-  }
+  const pricingState = resolveQuotationPricingState(
+    needsLookup,
+    priceListQuery.isPending,
+    priceListQuery.isFetching,
+    priceListQuery.isError
+  );
 
   const effectiveProducts = useMemo(() => {
     const prices = priceListQuery.data?.prices;

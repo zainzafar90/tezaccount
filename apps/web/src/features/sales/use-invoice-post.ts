@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '../../app/api-error-message';
 import { beginWorkflow } from '../../app/workflow-events';
-import type { SalesDraftLine } from './sales-lines/sales-line-draft.reducer';
+import { MAX_SALES_LINE_QTY, type SalesDraftLine } from './sales-lines/sales-line-draft.reducer';
 import type { PostedInvoice } from './invoice-post-save';
 import { buildInvoiceLines, checkInvoicePost, type ReceiptDraft } from './invoice-post-payload';
 import { toPriceListOverride } from './sales-preview.api';
@@ -43,7 +43,7 @@ export function useInvoicePost(draft: InvoicePostDraft, idemKeyRef: MutableRefOb
 
     if (!check.ok) {
       finish('blocked');
-      toast.error(t(check.errorKey));
+      toast.error(t(check.errorKey, { max: MAX_SALES_LINE_QTY.toLocaleString() }));
 
       return;
     }

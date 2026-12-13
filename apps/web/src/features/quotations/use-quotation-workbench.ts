@@ -1,15 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { minorStringToBigInt, toMinor } from '@tezaccount/shared';
 import { apiErrorMessage } from '../../app/api-error-message';
 import { todayPktIsoDate } from '../../app/format-date';
 import type { NavigateFn } from '../../app/nav-items';
 import { fetchMastersSearch, type SearchPartyHit, type SearchProductHit } from '../masters/masters-search.api';
-import { computeSalesDraftTotals, createEmptySalesLine, parseExactDecimalInput, type SalesDraftLine } from '../sales/sales-lines/sales-line-draft.reducer';
+import { computeSalesDraftTotals, createEmptySalesLine, MAX_SALES_LINE_QTY, type SalesDraftLine } from '../sales/sales-lines/sales-line-draft.reducer';
 import { useCustomerStatement, useSalesRegister } from '../sales/sales-register.queries';
 import { useApproveQuotationMutation, useCreatePipelineDocMutation, useQuotationActionMutation, useQuotationDetail, useUpdateQuotationMutation } from './quotations.queries';
-import { buildQuotationCreateLines, buildQuotationUpdateLines, useQuotationCustomerPrices } from './use-quotation-customer-prices';
+import {
+  buildQuotationCreateLines, buildQuotationUpdateLines, didSavedQuotationTotalChange,
+  useQuotationCustomerPrices, validateQuotationDraft,
+} from './use-quotation-customer-prices';
 
 export function useQuotationWorkbench(onNavigate: NavigateFn, quoteId?: string, initialDocType: 'SQ' | 'SO' = 'SQ') {
   const { t } = useTranslation('sales');
@@ -53,13 +55,10 @@ export function useQuotationWorkbench(onNavigate: NavigateFn, quoteId?: string, 
     setReference(d.quotation.reference);
     setSalespersonId(d.quotation.salespersonId);
     setNotes(d.quotation.notes);
-    setLines(
-      d.lines.map((l) => ({
-        key: l.id, productId: l.productId, lotId: '', businessUnitId: l.businessUnitId,
-        qty: String(l.qty), unitPrice: l.unitPriceMajor ?? String(l.unitPrice), discountPct: String(l.discountPct), taxRatePct: String(l.taxRatePct),
-      }))
-    );
-
+    setLines(d.lines.map((l) => ({
+      key: l.id, productId: l.productId, lotId: '', businessUnitId: l.businessUnitId,
+      qty: String(l.qty), unitPrice: l.unitPriceMajor ?? String(l.unitPrice), discountPct: String(l.discountPct), taxRatePct: String(l.taxRatePct),
+    })));
     const pIds = [...new Set(d.lines.map((l) => l.productId))];
 
     if (pIds.length > 0) {
@@ -86,18 +85,10 @@ export function useQuotationWorkbench(onNavigate: NavigateFn, quoteId?: string, 
   const activeBank = rcp.bank || regQuery.data?.bankAccounts?.[0]?.code || '230901';
 
   async function saveDocument() {
-    const valid = lines.filter((l) => l.productId && Number(l.qty) > 0);
-    const hasBadRate = valid.some((l) => l.unitPrice.trim() && !parseExactDecimalInput(l.unitPrice));
-    const needsAutoPricing = isEditable && valid.some((l) => !l.unitPrice.trim());
+    const check = validateQuotationDraft(customerId, lines, isEditable, pricingState);
 
-    if (!customerId || valid.length === 0 || hasBadRate) {
-      toast.error(t('newInvoice.selectCustomerAndLine'));
-
-      return null;
-    }
-
-    if (needsAutoPricing && pricingState !== 'ready') {
-      toast.error(t('quotations.toast.pricesPending'));
+    if (!check.ok) {
+      toast.error(t(check.errorKey, { max: MAX_SALES_LINE_QTY.toLocaleString() }));
 
       return null;
     }
@@ -108,7 +99,7 @@ export function useQuotationWorkbench(onNavigate: NavigateFn, quoteId?: string, 
         payload: {
           expectedVersion: d.quotation.version, customerId, salespersonId: salespersonId || null,
           docDate, dueDate: dueDate || null, reference: reference.trim() || null, notes: notes.trim() || null,
-          lines: buildQuotationUpdateLines(valid),
+          lines: buildQuotationUpdateLines(check.valid),
         },
       });
 
@@ -118,7 +109,7 @@ export function useQuotationWorkbench(onNavigate: NavigateFn, quoteId?: string, 
     const res = await createMut.mutateAsync({
       docType, requestApproval, idempotencyKey: idemRef.current, customerId, salespersonId: salespersonId || undefined,
       docDate, dueDate: dueDate || undefined, reference: reference.trim() || undefined, notes: notes.trim() || undefined,
-      lines: buildQuotationCreateLines(valid),
+      lines: buildQuotationCreateLines(check.valid),
     });
 
     idemRef.current = crypto.randomUUID();
@@ -126,11 +117,31 @@ export function useQuotationWorkbench(onNavigate: NavigateFn, quoteId?: string, 
     return res.document;
   }
 
+  function alertPriceChange(saved: { id: string; docNumber: string; total: number; totalMinor?: string }, forApprove = false) {
+    if (!didSavedQuotationTotalChange(saved, totals.estimatedTotalMinor)) {
+      return false;
+    }
+
+    const vars = { docNumber: saved.docNumber, before: totals.estimatedTotal.toFixed(2), after: saved.total.toFixed(2) };
+
+    if (forApprove) {
+      toast.error(t('quotations.toast.priceChanged', vars));
+    } else {
+      toast.warning(t('quotations.toast.priceChangedSaved', vars));
+    }
+
+    if (!activeQuoteId) {
+      onNavigate('sales-quotation-workbench', { quoteId: saved.id });
+    }
+
+    return true;
+  }
+
   async function handleSaveAndClose() {
     try {
       const saved = await saveDocument();
 
-      if (!saved) {
+      if (!saved || alertPriceChange(saved)) {
         return;
       }
 
@@ -151,7 +162,7 @@ export function useQuotationWorkbench(onNavigate: NavigateFn, quoteId?: string, 
     try {
       const saved = await saveDocument();
 
-      if (!saved) {
+      if (!saved || alertPriceChange(saved)) {
         return;
       }
 
@@ -171,19 +182,7 @@ export function useQuotationWorkbench(onNavigate: NavigateFn, quoteId?: string, 
     try {
       const saved = await saveDocument();
 
-      if (!saved) {
-        return;
-      }
-
-      const savedTotalMinor = saved.totalMinor ? minorStringToBigInt(saved.totalMinor) : toMinor(saved.total);
-
-      if (savedTotalMinor !== totals.estimatedTotalMinor) {
-        toast.error(t('quotations.toast.priceChanged', { before: totals.estimatedTotal.toFixed(2), after: saved.total.toFixed(2) }));
-
-        if (!activeQuoteId) {
-          onNavigate('sales-quotation-workbench', { quoteId: saved.id });
-        }
-
+      if (!saved || alertPriceChange(saved, true)) {
         return;
       }
 

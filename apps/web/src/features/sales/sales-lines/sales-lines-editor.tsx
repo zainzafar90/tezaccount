@@ -6,7 +6,7 @@ import { Button } from '../../../components/ui/button';
 import type { ComboboxOption } from '../../../components/ui/combobox';
 import type { SearchProductHit } from '../../masters/masters-search.api';
 import type { InvoicePreviewResponse } from '../sales-preview.api';
-import { computeSalesDraftTotals, type SalesDraftLine } from './sales-line-draft.reducer';
+import { computeSalesDraftTotals, isValidSalesLineQty, type SalesDraftLine } from './sales-line-draft.reducer';
 import { SalesLineRow } from './sales-line-row';
 
 export interface SalesLinesEditorProps {
@@ -78,7 +78,7 @@ export function SalesLinesEditor({
     let validOrdinal = 0;
 
     lines.forEach((line, idx) => {
-      if (line.productId && (Number(line.qty) || 0) > 0) {
+      if (line.productId && isValidSalesLineQty(line.qty)) {
         map.set(idx, validOrdinal);
         validOrdinal += 1;
       }

@@ -8,6 +8,24 @@ export function parseClaimStatusFilter(raw: string): ClaimStatusFilter {
   return raw === 'open' || raw === 'settled' || raw === 'rejected' ? raw : 'all';
 }
 
+export function resolveClaimsEmptyKey(params: {
+  isPending: boolean;
+  hasData: boolean;
+  isStaleQuery: boolean;
+  rowCount: number;
+  isFiltered: boolean;
+}): 'returnsPage.claims.loading' | 'returnsPage.claims.noMatches' | 'returnsPage.claims.empty' | null {
+  if ((params.isPending && !params.hasData) || params.isStaleQuery) {
+    return 'returnsPage.claims.loading';
+  }
+
+  if (params.rowCount === 0) {
+    return params.isFiltered ? 'returnsPage.claims.noMatches' : 'returnsPage.claims.empty';
+  }
+
+  return null;
+}
+
 export const CLAIM_RESOLUTION_KEYS: Record<string, 'quickReturn.resolutions.invoice_credit' | 'quickReturn.resolutions.direct_swap' | 'quickReturn.resolutions.partial_allowance'> = {
   invoice_credit: 'quickReturn.resolutions.invoice_credit',
   direct_swap: 'quickReturn.resolutions.direct_swap',

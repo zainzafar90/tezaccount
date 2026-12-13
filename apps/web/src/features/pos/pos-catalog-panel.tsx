@@ -10,26 +10,22 @@ import { useMastersSearch, type SearchProductHit } from '../masters/masters-sear
 import { categoryOptionLabel, orderedCategoriesOf } from '../masters/category-options';
 import { useCategoryOptions } from '../masters/masters.queries';
 import { PosCatalogGrid } from './pos-catalog-grid';
-import { cachedPosProductLists, searchCachedProducts } from './pos-product-search';
+import { cachedPosProductLists, expandCategorySubtree, paginateCachedCatalogPage } from './pos-offline-catalog';
 import { runPendingPosScan, type PendingSearchHandle } from './use-pos-pending-search';
 import { measureGridColumns, parsePosSearchQuery, stepGridIndex, type GridNavDirection, type PosCatalogKeyboardHandle } from './pos-keyboard-utils';
 
 export interface PosCatalogPanelProps {
-  cartQtyById: ReadonlyMap<string, number>;
-  currencyPrefix: string;
-  isOffline?: boolean;
-  searchInputRef?: RefObject<HTMLInputElement | null>;
-  catalogNavRef?: RefObject<PosCatalogKeyboardHandle | null>;
-  saleEpoch: number;
-  pendingSearch?: PendingSearchHandle;
-  onAdd: (prod: SearchProductHit, qty?: number, saleEpoch?: number) => void;
+  cartQtyById: ReadonlyMap<string, number>; currencyPrefix: string; isOffline?: boolean;
+  searchInputRef?: RefObject<HTMLInputElement | null>; catalogNavRef?: RefObject<PosCatalogKeyboardHandle | null>;
+  saleEpoch: number; pendingSearch?: PendingSearchHandle; onReserveSeq?: () => number;
+  onAdd: (prod: SearchProductHit, qty?: number, saleEpoch?: number, scanSeq?: number) => boolean | void;
   onAdjustLastQty?: (delta: number) => void;
 }
 
 const POS_PAGE_SIZE = 24;
 
 export function PosCatalogPanel({
-  cartQtyById, currencyPrefix, isOffline = false, searchInputRef, catalogNavRef, saleEpoch, pendingSearch, onAdd, onAdjustLastQty,
+  cartQtyById, currencyPrefix, isOffline = false, searchInputRef, catalogNavRef, saleEpoch, pendingSearch, onReserveSeq, onAdd, onAdjustLastQty,
 }: PosCatalogPanelProps) {
   const { t } = useTranslation('pos');
   const qc = useQueryClient();
@@ -46,13 +42,17 @@ export function PosCatalogPanel({
   const debouncedTerm = useDebouncedValue(parsed.term, 150);
 
   const mastersCatsQuery = useCategoryOptions();
-  const activeCategories = orderedCategoriesOf(mastersCatsQuery.data?.categories ?? []).filter((c) => c.status === 'active');
-
+  const allCategories = mastersCatsQuery.data?.categories ?? [];
+  const activeCategories = orderedCategoriesOf(allCategories).filter((c) => c.status === 'active');
+  const expandedCategoryIds = expandCategorySubtree(categoryIds, allCategories);
   const catalogQuery = useMastersSearch<SearchProductHit>('products', debouncedTerm, !isOffline, POS_PAGE_SIZE, { posSellable: true, categoryIds }, page * POS_PAGE_SIZE);
   const queryMatches = !isOffline && !catalogQuery.isPlaceholderData
     && (catalogQuery.data?.query.trim().toLowerCase() ?? '') === parsed.term.trim().toLowerCase();
-  const catalog = isOffline ? searchCachedProducts(cachedPosProductLists(qc), parsed.term, POS_PAGE_SIZE, categoryIds) : (catalogQuery.data?.items ?? []);
-  const totalCatalog = isOffline ? catalog.length : (catalogQuery.data?.total ?? catalog.length);
+  const cachedLists = cachedPosProductLists(qc);
+  const offlinePage = isOffline ? paginateCachedCatalogPage(cachedLists, parsed.term, POS_PAGE_SIZE, page, expandedCategoryIds) : null;
+  const activePage = offlinePage ? offlinePage.activePage : page;
+  const catalog = offlinePage ? offlinePage.items : (catalogQuery.data?.items ?? []);
+  const totalCatalog = offlinePage ? offlinePage.total : (catalogQuery.data?.total ?? catalog.length);
 
   useEffect(() => {
     setPage(0);
@@ -67,8 +67,11 @@ export function PosCatalogPanel({
     setSearch(next);
   }
 
-  function commitAdd(prod: SearchProductHit, qty: number, clearInput: boolean, epoch = saleEpoch) {
-    onAdd(prod, qty, epoch);
+  function commitAdd(prod: SearchProductHit, qty: number, clearInput: boolean, epoch = saleEpoch, scanSeq?: number) {
+    if (onAdd(prod, qty, epoch, scanSeq) === false) {
+      return;
+    }
+
     setFlashSeq((prev) => ({ id: prod.id, seq: (prev?.seq ?? 0) + 1 }));
 
     if (clearInput) {
@@ -91,6 +94,8 @@ export function PosCatalogPanel({
 
   async function submitSearchAdd() {
     const epoch = saleEpoch;
+    const submittedQty = parsed.qty;
+    const scanSeq = onReserveSeq?.();
     const submittedRaw = searchRef.current;
     const submittedTerm = parsed.term;
     const preferPickIndex = userMovedSelectionRef.current;
@@ -104,7 +109,7 @@ export function PosCatalogPanel({
 
     const hit = await runPendingPosScan({
       items: catalog, term: submittedTerm, debouncedTerm, categoryIds, pickIndex: highlightedIndex, isStale,
-      options: { preferPickIndex, isOffline, cachedLists: cachedPosProductLists(qc) }, pendingSearch,
+      options: { preferPickIndex, isOffline, cachedLists, offlineCategoryIds: expandedCategoryIds }, pendingSearch,
       onUnavailable: () => {
         if (!searchRef.current) {
           setSearchValue(submittedRaw);
@@ -115,7 +120,7 @@ export function PosCatalogPanel({
     });
 
     if (hit) {
-      commitAdd(hit.product, parsed.qty, !needsAsync && (hit.matchedTerm || Boolean(submittedRaw)), epoch);
+      commitAdd(hit.product, submittedQty, !needsAsync && (hit.matchedTerm || Boolean(submittedRaw)), epoch, scanSeq);
     }
   }
 
@@ -152,26 +157,19 @@ export function PosCatalogPanel({
       return;
     }
 
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp' || (!search && (event.key === 'ArrowLeft' || event.key === 'ArrowRight'))) {
       event.preventDefault();
-      moveHighlight(event.key === 'ArrowDown' ? 'down' : 'up');
+      const dirMap = { ArrowDown: 'down', ArrowUp: 'up', ArrowLeft: 'left', ArrowRight: 'right' } as const;
+
+      moveHighlight(dirMap[event.key as keyof typeof dirMap]);
 
       return;
     }
 
-    if (!search && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+    if (event.key === 'Enter' && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
       event.preventDefault();
-      moveHighlight(event.key === 'ArrowRight' ? 'right' : 'left');
-
-      return;
+      void submitSearchAdd();
     }
-
-    if (event.key !== 'Enter' || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
-      return;
-    }
-
-    event.preventDefault();
-    void submitSearchAdd();
   }
 
   const activeIndex = searchFocused && catalog.length > 0
@@ -212,7 +210,7 @@ export function PosCatalogPanel({
         />
       </div>
       <div className="shrink-0">
-        <PaginationBar page={page} pageSize={POS_PAGE_SIZE} total={totalCatalog} onPageChange={setPage} />
+        <PaginationBar page={activePage} pageSize={POS_PAGE_SIZE} total={totalCatalog} onPageChange={setPage} />
       </div>
     </div>
   );

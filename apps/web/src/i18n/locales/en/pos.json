@@ -22,7 +22,8 @@
       "syncFailed_other": "{{count}} offline sales need attention",
       "creditOfflineBlocked": "Credit sales require an online connection — reconnect or switch to Cash",
       "synced_one": "Synced {{count}} offline sale",
-      "synced_other": "Synced {{count}} offline sales"
+      "synced_other": "Synced {{count}} offline sales",
+      "maxQtyExceeded": "Quantity cannot exceed {{max}} units per line"
     },
     "categoriesCount": "{{count}} categories",
     "clearCategories": "Show all categories",

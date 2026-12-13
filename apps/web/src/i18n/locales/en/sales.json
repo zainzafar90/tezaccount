@@ -108,6 +108,7 @@
     "requiredPrice": "Your account requires a rate of {{price}}.",
     "belowPurchaseCost": "The price after discounts and before tax is below purchase cost.",
     "oversold": "Only {{stock}} in stock (oversale warning)",
+    "qtyTooLarge": "Quantity cannot exceed {{max}}",
     "autoFifo": "Auto FIFO",
     "defaultDivision": "Default",
     "auto": "Auto",
@@ -456,6 +457,7 @@
       "approvedInvoice": "Approved & posted Invoice {{invoiceNumber}}",
       "pricesPending": "Customer prices are still loading or unavailable. Retry before saving.",
       "priceChanged": "Saved quotation total ({{after}}) differs from preview ({{before}}). Review the saved rates before approving.",
+      "priceChangedSaved": "Saved {{docNumber}}, but its total changed from {{before}} to {{after}}. Review the updated rates before closing or printing.",
       "reject": "Rejected {{docNumber}}",
       "reopen": "Reopened {{docNumber}}",
       "convert": "Converted {{docNumber}} to Sales Order"

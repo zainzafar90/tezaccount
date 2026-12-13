@@ -1,11 +1,11 @@
 import { minorStringToBigInt, minorToDecimalString, minorToNumber, toMinor } from '@tezaccount/shared';
 import type { InvoicePreviewLineInput } from './sales-preview.api';
 import type { CreateFullSalesInvoicePayload, InvoiceReceiptInput } from './sales-register.api';
-import { parseExactDecimalInput, type SalesDraftLine } from './sales-lines/sales-line-draft.reducer';
+import { isSalesLineQtyOutOfRange, isValidSalesLineQty, parseExactDecimalInput, type SalesDraftLine } from './sales-lines/sales-line-draft.reducer';
 import { planSettlement, type Settlement, type SettlementPlan } from './settlement-plan';
 
 export function postableLines(lines: readonly SalesDraftLine[]): SalesDraftLine[] {
-  return lines.filter((l) => l.productId && Number(l.qty) > 0);
+  return lines.filter((l) => l.productId && isValidSalesLineQty(l.qty));
 }
 
 export function buildInvoiceLines(lines: readonly SalesDraftLine[]): InvoicePreviewLineInput[] {
@@ -68,9 +68,13 @@ export interface InvoicePostCheckInput {
 
 export type InvoicePostCheck =
   | { ok: true; payments: InvoiceReceiptInput[]; expectedTotalMinor: string }
-  | { ok: false; errorKey: 'newInvoice.selectCustomerAndLine' | 'inlineReceipt.selectBank' | 'newInvoice.totalUpdating' | 'inlineReceipt.invalidAmount' | 'inlineReceipt.excess' };
+  | { ok: false; errorKey: 'newInvoice.selectCustomerAndLine' | 'lines.qtyTooLarge' | 'inlineReceipt.selectBank' | 'newInvoice.totalUpdating' | 'inlineReceipt.invalidAmount' | 'inlineReceipt.excess' };
 
 export function checkInvoicePost(input: InvoicePostCheckInput): InvoicePostCheck {
+  if (input.lines.some((l) => l.productId && isSalesLineQtyOutOfRange(l.qty))) {
+    return { ok: false, errorKey: 'lines.qtyTooLarge' };
+  }
+
   if (!input.customerId || postableLines(input.lines).length === 0) {
     return { ok: false, errorKey: 'newInvoice.selectCustomerAndLine' };
   }

@@ -88,6 +88,18 @@ export function isEmptyPosSearchTarget(target: EventTarget | null): boolean {
   return target instanceof HTMLInputElement && target.dataset.posSearch === 'true' && target.value.length === 0;
 }
 
+export function canMovePosFocus(el: HTMLInputElement | null): boolean {
+  return typeof document === 'undefined' || !document.activeElement || document.activeElement === document.body || document.activeElement === el;
+}
+
+export function schedulePosFocus(check: () => boolean, run: () => void) {
+  globalThis.requestAnimationFrame(() => {
+    if (check()) {
+      run();
+    }
+  });
+}
+
 export function measureGridColumns(gridEl: HTMLElement | null): number {
   if (!gridEl || typeof window === 'undefined') {
     return 1;

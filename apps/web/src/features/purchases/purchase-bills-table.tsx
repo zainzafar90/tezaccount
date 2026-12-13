@@ -68,6 +68,10 @@ export function PurchaseBillsTable({
                 const billPrefix = isForeign ? (bill.currencyCode ?? currencyPrefix) : currencyPrefix;
                 const displayTotal = isForeign ? (bill.totalTxn ?? bill.total) : bill.total;
                 const displayDue = isForeign ? (bill.balanceDueTxn ?? bill.balanceDue) : bill.balanceDue;
+                const totalText = formatDisplayCurrency(displayTotal, billPrefix);
+                const totalBaseText = isForeign ? formatDisplayCurrency(bill.total, currencyPrefix) : '';
+                const dueText = formatDisplayCurrency(displayDue, billPrefix);
+                const dueBaseText = isForeign && bill.balanceDue > 0 ? formatDisplayCurrency(bill.balanceDue, currencyPrefix) : '';
                 const receiptTitle = t('goods.billReceipt', { number: bill.billNumber });
                 const subNote = bill.shipmentRef || bill.reference || bill.notes;
                 const menuItems: ActionMenuItem[] = [];
@@ -136,13 +140,13 @@ export function PurchaseBillsTable({
                     </td>
                     {!hideCost && (
                       <>
-                        <td hidden={columns.hidden('total')} className="font-mono-num whitespace-nowrap px-3.5 py-2 text-end text-[var(--ui-fg-base)]">
-                          <div>{formatDisplayCurrency(displayTotal, billPrefix)}</div>
-                          {isForeign && <div className="text-[11px] text-[var(--ui-fg-muted)]">{formatDisplayCurrency(bill.total, currencyPrefix)}</div>}
+                        <td hidden={columns.hidden('total')} title={totalBaseText ? `${totalText} (${totalBaseText})` : totalText} className="font-mono-num px-3.5 py-2 text-end text-[var(--ui-fg-base)] [overflow-wrap:anywhere]">
+                          <div title={totalText}>{totalText}</div>
+                          {isForeign && <div title={totalBaseText} className="text-[11px] text-[var(--ui-fg-muted)]">{totalBaseText}</div>}
                         </td>
-                        <td hidden={columns.hidden('balanceDue')} className={`font-mono-num whitespace-nowrap px-3.5 py-2 text-end font-medium ${displayDue > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-[var(--ui-fg-muted)]'}`}>
-                          <div>{formatDisplayCurrency(displayDue, billPrefix)}</div>
-                          {isForeign && bill.balanceDue > 0 && <div className="text-[11px] font-normal text-[var(--ui-fg-muted)]">{formatDisplayCurrency(bill.balanceDue, currencyPrefix)}</div>}
+                        <td hidden={columns.hidden('balanceDue')} title={dueBaseText ? `${dueText} (${dueBaseText})` : dueText} className={`font-mono-num px-3.5 py-2 text-end font-medium [overflow-wrap:anywhere] ${displayDue > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-[var(--ui-fg-muted)]'}`}>
+                          <div title={dueText}>{dueText}</div>
+                          {dueBaseText && <div title={dueBaseText} className="text-[11px] font-normal text-[var(--ui-fg-muted)]">{dueBaseText}</div>}
                         </td>
                       </>
                     )}

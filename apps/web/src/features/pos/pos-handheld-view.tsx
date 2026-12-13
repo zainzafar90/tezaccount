@@ -23,14 +23,15 @@ export interface PosHandheldViewProps {
   isOffline: boolean;
   pendingSearch?: PendingSearchHandle;
   cart: ReactNode;
-  onAdd: (prod: SearchProductHit, qty?: number, saleEpoch?: number) => void;
+  onReserveSeq?: () => number;
+  onAdd: (prod: SearchProductHit, qty?: number, saleEpoch?: number, scanSeq?: number) => void;
 }
 
 const HANDHELD_RESULT_LIMIT = 20;
 const POS_SELLABLE = { posSellable: true };
 
 export function PosHandheldView(props: PosHandheldViewProps) {
-  const { cartQtyById, currencyPrefix, searchInputRef, catalogNavRef, saleEpoch, isOffline, pendingSearch, cart, onAdd } = props;
+  const { cartQtyById, currencyPrefix, searchInputRef, catalogNavRef, saleEpoch, isOffline, pendingSearch, cart, onReserveSeq, onAdd } = props;
   const { t } = useTranslation('pos');
   const qc = useQueryClient();
   const [typed, setTyped] = useState({ epoch: saleEpoch, text: '' });
@@ -62,8 +63,8 @@ export function PosHandheldView(props: PosHandheldViewProps) {
     setTyped({ epoch: saleEpoch, text });
   }
 
-  function pick(prod: SearchProductHit, qty = parsed.qty, epoch = saleEpoch, clearInput = true) {
-    onAdd(prod, qty, epoch);
+  function pick(prod: SearchProductHit, qty = parsed.qty, epoch = saleEpoch, clearInput = true, scanSeq?: number) {
+    onAdd(prod, qty, epoch, scanSeq);
 
     if (clearInput) {
       setSearch('');
@@ -79,6 +80,7 @@ export function PosHandheldView(props: PosHandheldViewProps) {
 
     const epoch = saleEpoch;
     const qty = parsed.qty;
+    const scanSeq = onReserveSeq?.();
     const ready = isOffline || isCurrent;
     const needsAsync = !ready;
     const pending = pendingSearch?.begin();
@@ -92,10 +94,19 @@ export function PosHandheldView(props: PosHandheldViewProps) {
         return;
       }
 
-      const hit = pickHandheldHit(fresh?.items ?? items, term);
+      const usedOfflineFallback = isOffline || (needsAsync && !fresh);
+      let sourceItems = items;
+
+      if (fresh) {
+        sourceItems = fresh.items;
+      } else if (usedOfflineFallback) {
+        sourceItems = isOffline ? items : cachedMatches(term);
+      }
+
+      const hit = pickHandheldHit(sourceItems, term, usedOfflineFallback);
 
       if (hit) {
-        pick(hit, qty, epoch, true);
+        pick(hit, qty, epoch, true, scanSeq);
       } else {
         searchInputRef.current?.blur();
       }

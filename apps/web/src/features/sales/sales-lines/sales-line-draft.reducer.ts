@@ -3,6 +3,33 @@ import { minorStringToBigInt, minorToNumber, pctToBps, toMinor } from '@tezaccou
 import type { SearchProductHit } from '../../masters/masters-search.api';
 
 const EXACT_DECIMAL_RE = /^(?:\d+(?:\.\d{0,4})?|\.\d{1,4})$/;
+const MAX_SAFE_MONEY_NUM = 90_000_000_000_000;
+
+export const MAX_SALES_LINE_QTY = 999_999_999;
+
+export function isSalesLineQtyOutOfRange(raw: string): boolean {
+  const trimmed = raw.trim();
+
+  if (!trimmed) {
+    return false;
+  }
+
+  const qty = Number(trimmed);
+
+  return !Number.isFinite(qty) || qty > MAX_SALES_LINE_QTY;
+}
+
+export function isValidSalesLineQty(raw: string): boolean {
+  const trimmed = raw.trim();
+
+  if (!trimmed) {
+    return false;
+  }
+
+  const qty = Number(trimmed);
+
+  return Number.isFinite(qty) && qty > 0 && qty <= MAX_SALES_LINE_QTY;
+}
 
 export function parseExactDecimalInput(raw: string): string | null {
   const trimmed = raw.trim();
@@ -49,20 +76,23 @@ export function computeSalesDraftTotals(
   let totalMinor = 0n;
   const customerDiscountBps = pctToBps(Math.min(100, Math.max(0, defaultCustomerDiscountPct)));
   const lineTotals = lines.map((line) => {
-    const qty = Math.max(0, Number(line.qty) || 0);
-
-    if (!line.productId || qty <= 0) {
+    if (!line.productId || !isValidSalesLineQty(line.qty)) {
       return 0;
     }
 
+    const qty = Number(line.qty);
     const rawPrice = line.unitPrice.trim();
     const product = selectedProducts.get(line.productId);
     let unitPriceMinor: bigint;
 
     if (!rawPrice) {
-      unitPriceMinor = product?.salePriceMinor
-        ? minorStringToBigInt(product.salePriceMinor)
-        : toMinor(product?.salePrice ?? 0);
+      if (product?.salePriceMinor) {
+        unitPriceMinor = minorStringToBigInt(product.salePriceMinor);
+      } else {
+        const fallbackPrice = product?.salePrice ?? 0;
+
+        unitPriceMinor = Number.isFinite(fallbackPrice) && Math.abs(fallbackPrice) <= MAX_SAFE_MONEY_NUM ? toMinor(fallbackPrice) : 0n;
+      }
     } else {
       const normalized = parseExactDecimalInput(rawPrice);
 

@@ -4,27 +4,25 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { useDebouncedValue } from '../../app/use-debounced-value';
 import { useMastersSearch, type SearchProductHit } from '../masters/masters-search.api';
-import { parsePosSearchQuery, type PosCatalogKeyboardHandle } from './pos-keyboard-utils';
-import { cachedPosProductLists, searchCachedProducts } from './pos-product-search';
+import { canMovePosFocus, parsePosSearchQuery, schedulePosFocus, type PosCatalogKeyboardHandle } from './pos-keyboard-utils';
+import { cachedPosProductLists, searchCachedProducts } from './pos-offline-catalog';
 import { runPendingPosScan, type PendingSearchHandle } from './use-pos-pending-search';
 
 const RAPID_PAGE_SIZE = 16;
-const canMoveFocus = (el: HTMLInputElement | null) => typeof document === 'undefined' || !document.activeElement || document.activeElement === document.body || document.activeElement === el;
 
 export interface UsePosRapidSearchParams {
   searchInputRef: RefObject<HTMLInputElement | null>;
   catalogNavRef?: RefObject<PosCatalogKeyboardHandle | null>;
   qtyRefs: RefObject<Map<string, HTMLInputElement | null>>;
   activeRowRef: RefObject<HTMLTableRowElement | null>;
-  saleEpoch: number;
-  isOffline?: boolean;
-  pendingSearch?: PendingSearchHandle;
-  onAdd: (prod: SearchProductHit, qty?: number, saleEpoch?: number) => void;
+  saleEpoch: number; isOffline?: boolean; pendingSearch?: PendingSearchHandle;
+  onReserveSeq?: () => number;
+  onAdd: (prod: SearchProductHit, qty?: number, saleEpoch?: number, scanSeq?: number) => boolean | void;
   onAdjustLastQty?: (delta: number) => void;
 }
 
 export function usePosRapidSearch(params: UsePosRapidSearchParams) {
-  const { searchInputRef, catalogNavRef, qtyRefs, activeRowRef, saleEpoch, isOffline = false, pendingSearch, onAdd, onAdjustLastQty } = params;
+  const { searchInputRef, catalogNavRef, qtyRefs, activeRowRef, saleEpoch, isOffline = false, pendingSearch, onReserveSeq, onAdd, onAdjustLastQty } = params;
   const { t } = useTranslation('pos');
   const qc = useQueryClient();
   const [search, setSearch] = useState('');
@@ -38,11 +36,10 @@ export function usePosRapidSearch(params: UsePosRapidSearchParams) {
   const parsed = parsePosSearchQuery(search);
   const debouncedTerm = useDebouncedValue(parsed.term, 120);
   const searchQuery = useMastersSearch<SearchProductHit>('products', debouncedTerm, !isOffline, RAPID_PAGE_SIZE, { posSellable: true }, 0);
-  const queryMatches = !isOffline && !searchQuery.isPlaceholderData
-    && (searchQuery.data?.query.trim().toLowerCase() ?? '') === parsed.term.trim().toLowerCase();
+  const queryMatches = !isOffline && !searchQuery.isPlaceholderData && (searchQuery.data?.query.trim().toLowerCase() ?? '') === parsed.term.trim().toLowerCase();
   const cachedLists = cachedPosProductLists(qc);
-  const liveCatalog = queryMatches ? (searchQuery.data?.items ?? []) : [];
-  const catalog = isOffline ? searchCachedProducts(cachedLists, parsed.term, RAPID_PAGE_SIZE) : liveCatalog;
+  const liveItems = queryMatches ? (searchQuery.data?.items ?? []) : [];
+  const catalog = isOffline ? searchCachedProducts(cachedLists, parsed.term, RAPID_PAGE_SIZE) : liveItems;
   const activeOptionId = dropdownOpen && catalog.length > 0 ? `pos-rapid-opt-${Math.min(highlightedIndex, catalog.length - 1)}` : undefined;
 
   useEffect(() => {
@@ -80,31 +77,27 @@ export function usePosRapidSearch(params: UsePosRapidSearchParams) {
     setSearch(next);
   }
 
-  function commitProduct(prod: SearchProductHit, qty: number, epoch = saleEpoch, clearSearch = true, focusQty = true, expectedGen = ++inputGenRef.current) {
-    onAdd(prod, qty, epoch);
+  function commitProduct(prod: SearchProductHit, qty: number, epoch = saleEpoch, clearSearch = true, focusQty = true, expectedGen = ++inputGenRef.current, scanSeq?: number) {
+    if (onAdd(prod, qty, epoch, scanSeq) === false) {
+      return;
+    }
 
     if (clearSearch) {
       setSearchValue('');
       setHighlightedIndex(0);
     }
 
+    const canFocus = () => inputGenRef.current === expectedGen && !searchRef.current && canMovePosFocus(searchInputRef.current);
+
     if (!focusQty || qty > 1) {
-      globalThis.requestAnimationFrame(() => {
-        if (inputGenRef.current === expectedGen && !searchRef.current && canMoveFocus(searchInputRef.current)) {
-          searchInputRef.current?.focus();
-        }
-      });
+      schedulePosFocus(canFocus, () => searchInputRef.current?.focus());
 
       return;
     }
 
     setLastFocusedId(prod.id);
     setDropdownOpen(false);
-    globalThis.requestAnimationFrame(() => {
-      if (inputGenRef.current !== expectedGen || searchRef.current || !canMoveFocus(searchInputRef.current)) {
-        return;
-      }
-
+    schedulePosFocus(canFocus, () => {
       const qtyEl = qtyRefs.current.get(prod.id);
 
       if (qtyEl) {
@@ -124,6 +117,8 @@ export function usePosRapidSearch(params: UsePosRapidSearchParams) {
     }
 
     const epoch = saleEpoch;
+    const submittedQty = parsed.qty;
+    const scanSeq = onReserveSeq?.();
     const submitGen = ++inputGenRef.current;
     const submittedRaw = searchRef.current;
     const isStale = !isOffline && !queryMatches;
@@ -149,7 +144,7 @@ export function usePosRapidSearch(params: UsePosRapidSearchParams) {
     if (hit) {
       const focusQty = !hit.matchedTerm && (!needsAsync || (inputGenRef.current === submitGen && !searchRef.current));
 
-      commitProduct(hit.product, parsed.qty, epoch, !needsAsync, focusQty, submitGen);
+      commitProduct(hit.product, submittedQty, epoch, !needsAsync, focusQty, submitGen, scanSeq);
     }
   }
 
@@ -188,7 +183,9 @@ export function usePosRapidSearch(params: UsePosRapidSearchParams) {
       return;
     }
 
-    if (!search && !pendingSearch?.hasActive() && !event.ctrlKey && !event.metaKey && !event.altKey && (event.key === '+' || event.key === '=' || event.key === '-')) {
+    const unmodified = !event.ctrlKey && !event.metaKey && !event.altKey;
+
+    if (!search && !pendingSearch?.hasActive() && unmodified && (event.key === '+' || event.key === '=' || event.key === '-')) {
       event.preventDefault();
       onAdjustLastQty?.(event.key === '-' ? -1 : 1);
 
@@ -202,15 +199,15 @@ export function usePosRapidSearch(params: UsePosRapidSearchParams) {
       return;
     }
 
-    if (event.key === 'Enter' && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+    if (event.key === 'Enter' && unmodified && !event.shiftKey) {
       event.preventDefault();
       void submitSearchAdd();
     }
   }
 
   return {
-    search, parsed, catalog, dropdownOpen, setDropdownOpen, highlightedIndex, setHighlightedIndex,
-    activeOptionId, lastFocusedId, setLastFocusedId, keyboardNavRef, focusSearchInput, commitProduct, handleSearchKeyDown,
+    search, parsed, catalog, dropdownOpen, setDropdownOpen, highlightedIndex, setHighlightedIndex, activeOptionId,
+    lastFocusedId, setLastFocusedId, keyboardNavRef, focusSearchInput, commitProduct, handleSearchKeyDown,
     handleSearchChange: (next: string) => {
       setSearchValue(next, true);
       setDropdownOpen(true);

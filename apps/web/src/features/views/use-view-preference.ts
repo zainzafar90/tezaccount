@@ -26,7 +26,7 @@ export function useViewPreference<T>(surface: Register | 'dashboard', decode: (i
   const { t } = useTranslation('ui');
   const { data: session } = useSessionQuery();
   const key = session?.organization && session.user.id ? viewStorageKey(session.organization.id, session.user.id, surface) : '';
-  const raw = useSyncExternalStore(subscribe, () => stored(key));
+  const raw = useSyncExternalStore(subscribe, () => stored(key), () => null);
   const value = useMemo(() => {
     try {
       return decode(raw ? JSON.parse(raw) : null);

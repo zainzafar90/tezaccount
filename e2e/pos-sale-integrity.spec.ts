@@ -156,4 +156,44 @@ test.describe('POS sale integrity', () => {
     await expect(page.locator('[data-pos-line-control="remove"]')).toHaveCount(1);
     guard.assertClean();
   });
+
+  test('focused untouched Rapid Entry rate syncs when deferred customer pricing resolves', async ({ page }) => {
+    const guard = attachBrowserErrorGuards(page);
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/pos');
+    const search = page.locator('[data-pos-search="true"]');
+
+    await expect(search).toBeVisible();
+    let releasePrice = () => {};
+    const priceDeferred = new Promise<void>((resolve) => {
+      releasePrice = resolve;
+    });
+
+    await page.route('**/api/pos/customer-prices/**', async (route) => {
+      const response = await route.fetch();
+      const body = await response.json();
+      const prices = { ...body.prices };
+
+      for (const id of Object.keys(prices)) {
+        prices[id] = { ...prices[id], unitPriceMinor: '8000' };
+      }
+
+      await priceDeferred;
+      await route.fulfill({ response, json: { ...body, prices } });
+    }, { times: 1 });
+
+    await search.click();
+    await page.locator('#pos-rapid-search-listbox [role="option"]').first().click();
+    const rateInput = page.locator('[data-pos-line-rate]').first();
+
+    await expect(rateInput).toBeVisible();
+    await rateInput.focus();
+    releasePrice();
+    await expect(rateInput).toHaveValue('80');
+    await page.keyboard.press('Tab');
+    await expect(rateInput).toHaveValue('80');
+    await expect(page.locator('[data-pos-checkout-btn="true"]')).toContainText('80.00');
+    guard.assertClean();
+  });
 });

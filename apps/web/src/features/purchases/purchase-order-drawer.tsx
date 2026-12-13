@@ -182,7 +182,8 @@ export function PurchaseOrderDrawer({ isOpen, data, onClose }: PurchaseOrderDraw
                   placeholder={t('order.unitCost')} value={line.unitCostMajor}
                   onFocus={(e) => e.currentTarget.select()}
                   onKeyDown={(e) => {
-                    const unmodified = !e.nativeEvent.isComposing && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey;
+                    const ime = e.nativeEvent.isComposing || e.keyCode === 229 || e.nativeEvent.keyCode === 229;
+                    const unmodified = !ime && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey;
 
                     if (unmodified && (e.key === 'Tab' || e.key === 'Enter') && line.productId && idx === lines.length - 1) {
                       e.preventDefault();

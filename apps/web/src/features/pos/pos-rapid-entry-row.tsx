@@ -41,7 +41,7 @@ export function PosRapidEntryRow({
 
   useEffect(() => setQtyText(String(item.qty)), [item.qty]);
   useEffect(() => {
-    if (!editingRateRef.current) {
+    if (!editingRateRef.current || !rateDirtyRef.current) {
       rateDirtyRef.current = false;
       setRateText(item.customUnitPrice ?? String(item.unitPrice));
     }
@@ -125,6 +125,8 @@ export function PosRapidEntryRow({
     editingRateRef.current = false;
 
     if (!rateDirtyRef.current) {
+      setRateText(item.customUnitPrice ?? String(item.unitPrice));
+
       return;
     }
 

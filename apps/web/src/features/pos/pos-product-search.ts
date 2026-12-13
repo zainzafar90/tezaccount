@@ -1,5 +1,22 @@
-import type { QueryClient } from '@tanstack/react-query';
-import { fetchMastersSearch, type MastersSearchResponse, type SearchProductHit } from '../masters/masters-search.api';
+import { fetchMastersSearch, type SearchProductHit } from '../masters/masters-search.api';
+import {
+  cachedPosProductLists,
+  collectEligibleCached,
+  expandCategorySubtree,
+  isExactProductCode,
+  isPosSellableProduct,
+  paginateCachedProducts,
+  searchCachedProducts,
+} from './pos-offline-catalog';
+
+export {
+  cachedPosProductLists,
+  expandCategorySubtree,
+  isExactProductCode,
+  isPosSellableProduct,
+  paginateCachedProducts,
+  searchCachedProducts,
+};
 
 export interface PosSearchHit {
   product: SearchProductHit;
@@ -13,25 +30,10 @@ export interface ResolvePosSearchOptions {
   preferPickIndex?: boolean;
   isOffline?: boolean;
   cachedLists?: SearchProductHit[][];
+  offlineCategoryIds?: string[];
 }
 
 type ExactMatchLookup = { status: 'none' } | { status: 'unique'; product: SearchProductHit } | { status: 'ambiguous' };
-
-export function cachedPosProductLists(qc: QueryClient): SearchProductHit[][] {
-  return qc
-    .getQueryCache()
-    .findAll({ queryKey: ['masters-search', 'products'] })
-    .sort((a, b) => b.state.dataUpdatedAt - a.state.dataUpdatedAt)
-    .map((query) => (query.state.data as MastersSearchResponse<SearchProductHit> | undefined)?.items ?? []);
-}
-
-export function isPosSellableProduct(p: SearchProductHit): boolean {
-  return p.status === 'active' && (p.productType === 'service' || p.stockOnHand > 0);
-}
-
-export function isExactProductCode(p: SearchProductHit, needle: string): boolean {
-  return p.code.toLowerCase() === needle || (p.sku ?? '').toLowerCase() === needle || (p.barcode ?? '').toLowerCase() === needle;
-}
 
 export function resolveExactProductMatch(items: SearchProductHit[], term: string): ExactMatchLookup {
   const needle = term.trim().toLowerCase();
@@ -67,36 +69,6 @@ export function findExactBarcodeHit(items: SearchProductHit[], term: string): Se
   return res.status === 'unique' ? res.product : undefined;
 }
 
-function collectEligibleCached(lists: SearchProductHit[][] | undefined, categoryIds: string[]): SearchProductHit[] {
-  if (!lists || lists.length === 0) {
-    return [];
-  }
-
-  const allowed = categoryIds.length > 0 ? new Set(categoryIds) : null;
-  const seen = new Set<string>();
-  const out: SearchProductHit[] = [];
-
-  for (const prod of lists.flat()) {
-    if (seen.has(prod.id)) {
-      continue;
-    }
-
-    seen.add(prod.id);
-
-    if (!isPosSellableProduct(prod)) {
-      continue;
-    }
-
-    if (allowed && (!prod.categoryId || !allowed.has(prod.categoryId))) {
-      continue;
-    }
-
-    out.push(prod);
-  }
-
-  return out;
-}
-
 export function exactMatchToResult(lookup: ExactMatchLookup): PosSearchResult | null {
   if (lookup.status === 'unique') {
     return { product: lookup.product, matchedTerm: true };
@@ -115,7 +87,8 @@ export async function resolvePosSearchHit(
   isStale = false,
   options: ResolvePosSearchOptions = {}
 ): Promise<PosSearchResult> {
-  const { preferPickIndex = false, isOffline = false, cachedLists } = options;
+  const { preferPickIndex = false, isOffline = false, cachedLists, offlineCategoryIds } = options;
+  const cacheCategoryIds = offlineCategoryIds ?? categoryIds;
 
   if (preferPickIndex && !isStale && items.length > 0) {
     const picked = items[Math.min(pickIndex, items.length - 1)];
@@ -126,7 +99,7 @@ export async function resolvePosSearchHit(
   }
 
   if (isOffline && term) {
-    const pool = [...collectEligibleCached(cachedLists, categoryIds), ...(!isStale ? items.filter(isPosSellableProduct) : [])];
+    const pool = [...collectEligibleCached(cachedLists, cacheCategoryIds), ...(!isStale ? items.filter(isPosSellableProduct) : [])];
     const exactRes = exactMatchToResult(resolveExactProductMatch(pool, term));
 
     return exactRes ?? { product: null, matchedTerm: false, failed: true };
@@ -155,7 +128,7 @@ export async function resolvePosSearchHit(
         : { product: null, matchedTerm: false, failed: true };
     }
 
-    const fallbackPool = [...collectEligibleCached(cachedLists, categoryIds), ...(!isStale ? items.filter(isPosSellableProduct) : [])];
+    const fallbackPool = [...collectEligibleCached(cachedLists, cacheCategoryIds), ...(!isStale ? items.filter(isPosSellableProduct) : [])];
     const fallback = resolveExactProductMatch(fallbackPool, term);
 
     return fallback.status === 'unique'
@@ -174,46 +147,17 @@ export async function resolvePosSearchHit(
     : { product: null, matchedTerm: false, failed: Boolean(term) };
 }
 
-/* Typed names need a tap; only exact or single hits auto-add */
-export function pickHandheldHit(items: SearchProductHit[], term: string): SearchProductHit | undefined {
+/* Offline handheld requires exact match; online single hit auto-adds */
+export function pickHandheldHit(items: SearchProductHit[], term: string, requireExact = false): SearchProductHit | undefined {
   const exact = resolveExactProductMatch(items, term);
 
   if (exact.status === 'unique') {
     return exact.product;
   }
 
-  if (exact.status === 'ambiguous') {
+  if (exact.status === 'ambiguous' || requireExact) {
     return undefined;
   }
 
   return items.length === 1 ? items[0] : undefined;
-}
-
-export function searchCachedProducts(
-  lists: SearchProductHit[][],
-  term: string,
-  limit: number,
-  categoryIds: string[] = []
-): SearchProductHit[] {
-  const needle = term.trim().toLowerCase();
-  const eligible = collectEligibleCached(lists, categoryIds);
-
-  if (!needle) {
-    return eligible.slice(0, limit);
-  }
-
-  const exact: SearchProductHit[] = [];
-  const partial: SearchProductHit[] = [];
-
-  for (const prod of eligible) {
-    const haystack = `${prod.name} ${prod.code} ${prod.sku ?? ''} ${prod.barcode ?? ''}`.toLowerCase();
-
-    if (isExactProductCode(prod, needle)) {
-      exact.push(prod);
-    } else if (haystack.includes(needle)) {
-      partial.push(prod);
-    }
-  }
-
-  return [...exact, ...partial].slice(0, limit);
 }
