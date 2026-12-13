@@ -123,7 +123,7 @@ export function SalesReceiptsPage({ onNavigate }: SalesReceiptsPageProps) {
                 }
 
                 return (
-                  <tr key={r.id}>
+                  <tr key={r.id} data-voided={isVoided ? 'true' : undefined} className={isVoided ? 'opacity-65 [&_td:not(:last-child)]:line-through' : undefined}>
                     <td hidden={columns.hidden('date')} className="px-3 py-2">
                       <div className="flex items-center gap-1.5">
                         <span className={`font-mono-num truncate font-medium ${isVoided ? 'line-through text-[var(--ui-fg-muted)]' : 'text-[var(--ui-fg-base)]'}`} title={r.voucherNo}>{r.voucherNo}</span>
@@ -165,7 +165,8 @@ export function SalesReceiptsPage({ onNavigate }: SalesReceiptsPageProps) {
                       <Money amount={r.totalSettled} prefix={currencyPrefix} mode="signed" />
                     </td>
                     <td className="whitespace-nowrap px-3.5 py-2 text-end">
-                      <div className="inline-flex items-center justify-end gap-0.5">
+                      <div className="inline-flex items-center justify-end gap-1">
+                        {isVoided && columns.hidden('date') && <StatusBadge status="voided" />}
                         <button
                           type="button"
                           aria-label={t('receipts.pdf')}

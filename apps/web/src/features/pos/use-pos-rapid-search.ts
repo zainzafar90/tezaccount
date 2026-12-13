@@ -42,7 +42,7 @@ export function usePosRapidSearch(params: UsePosRapidSearchParams) {
   useEffect(() => {
     setHighlightedIndex(0);
     userMovedSelectionRef.current = false;
-  }, [debouncedTerm, saleEpoch, userMovedSelectionRef]);
+  }, [parsed.term, saleEpoch, userMovedSelectionRef]);
   useEffect(() => {
     setLastFocusedId(null);
     setDropdownOpen(false);

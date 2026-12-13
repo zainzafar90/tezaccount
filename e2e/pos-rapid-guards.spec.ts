@@ -39,6 +39,16 @@ test.describe('POS rapid entry guards', () => {
     await expect(qtyInput).toHaveAttribute('aria-invalid', 'true');
     await expect(checkoutBtn).toBeDisabled();
 
+    /* Resizing into handheld layout must keep checkout blocked until invalid qty is resolved */
+    await page.setViewportSize({ width: 700, height: 900 });
+    await expect(page.locator('[data-pos-handheld="true"]')).toBeVisible();
+    await expect(checkoutBtn).toBeDisabled();
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(qtyInput).toHaveValue('100000');
+    await expect(qtyInput).toHaveAttribute('aria-invalid', 'true');
+    await expect(checkoutBtn).toBeDisabled();
+
     await qtyInput.fill('2');
     await expect(qtyInput).toHaveAttribute('aria-invalid', 'false');
     await expect(checkoutBtn).toBeEnabled();

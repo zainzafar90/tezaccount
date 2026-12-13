@@ -100,7 +100,7 @@ export function PurchasePaymentsTable({
                 }
 
                 return (
-                  <tr key={pay.id}>
+                  <tr key={pay.id} data-voided={isVoided ? 'true' : undefined} className={isVoided ? 'opacity-65 [&_td:not(:last-child)]:line-through' : undefined}>
                     <td hidden={columns.hidden('voucherNo')} className="px-3.5 py-2">
                       <div className="flex items-center gap-1.5">
                         <span className={`font-mono-num truncate font-medium ${isVoided ? 'line-through text-[var(--ui-fg-muted)]' : 'text-[var(--ui-fg-base)]'}`} title={pay.voucherNo}>{pay.voucherNo}</span>
@@ -137,7 +137,8 @@ export function PurchasePaymentsTable({
                       </>
                     )}
                     <td className="whitespace-nowrap px-3.5 py-2 text-end">
-                      <div className="inline-flex items-center justify-end gap-0.5">
+                      <div className="inline-flex items-center justify-end gap-1">
+                        {isVoided && columns.hidden('voucherNo') && <StatusBadge status="voided" />}
                         {!hideCost && (
                           <button
                             type="button"

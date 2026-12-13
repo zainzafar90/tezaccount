@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import type { SearchProductHit } from '../masters/masters-search.api';
 import {
   MAX_POS_LINE_QTY,
@@ -8,6 +8,7 @@ import {
   tryAddCartLine,
   tryChangeCartLineQty,
   trySetCartLineQty,
+  type PosLineDraft,
 } from './pos-cart-lines';
 import type { PosCartLine } from './pos-cart-panel';
 
@@ -19,6 +20,7 @@ export interface PosCartOptions {
 
 export function usePosCart(initial: PosCartLine[], { isLocked, onChange, onQtyLimitExceeded }: PosCartOptions) {
   const [cart, setCart] = useState<PosCartLine[]>(initial);
+  const [lineDrafts, setLineDrafts] = useState<Record<string, PosLineDraft>>({});
   const [saleEpoch, setSaleEpoch] = useState(0);
   const cartRef = useRef<PosCartLine[]>(initial);
   const saleEpochRef = useRef(0);
@@ -26,6 +28,28 @@ export function usePosCart(initial: PosCartLine[], { isLocked, onChange, onQtyLi
   const lastAddedSeqRef = useRef(0);
   const lastAddedIdRef = useRef<string | null>(null);
   const cartQtyById = useMemo(() => new Map(cart.map((line) => [line.productId, line.qty])), [cart]);
+
+  const setLineDraft = useCallback((productId: string, patch: Partial<PosLineDraft>) => {
+    setLineDrafts((prev) => {
+      const merged = { ...prev[productId], ...patch };
+
+      if (merged.qtyText === undefined && merged.rateText === undefined) {
+        if (!prev[productId]) {
+          return prev;
+        }
+
+        const { [productId]: _removed, ...rest } = prev;
+
+        return rest;
+      }
+
+      return { ...prev, [productId]: merged };
+    });
+  }, []);
+
+  function clearLineDraft(productId: string) {
+    setLineDraft(productId, { qtyText: undefined, rateText: undefined });
+  }
 
   function reserveSeq(): number {
     seqRef.current += 1;
@@ -52,8 +76,8 @@ export function usePosCart(initial: PosCartLine[], { isLocked, onChange, onQtyLi
 
     lastAddedSeqRef.current = target.seq;
     lastAddedIdRef.current = target.id;
-
     cartRef.current = result.cart;
+    clearLineDraft(prod.id);
     onChange();
     setCart(result.cart);
 
@@ -76,6 +100,7 @@ export function usePosCart(initial: PosCartLine[], { isLocked, onChange, onQtyLi
     lastAddedSeqRef.current = reserveSeq();
     lastAddedIdRef.current = productId;
     cartRef.current = result.cart;
+    clearLineDraft(productId);
     onChange();
     setCart(result.cart);
   }
@@ -132,6 +157,7 @@ export function usePosCart(initial: PosCartLine[], { isLocked, onChange, onQtyLi
     }
 
     cartRef.current = next;
+    clearLineDraft(productId);
     onChange();
     setCart(next);
   }
@@ -141,9 +167,13 @@ export function usePosCart(initial: PosCartLine[], { isLocked, onChange, onQtyLi
     lastAddedSeqRef.current = reserveSeq();
     lastAddedIdRef.current = null;
     cartRef.current = [];
+    setLineDrafts({});
     setSaleEpoch(saleEpochRef.current);
     setCart([]);
   }
 
-  return { cart, saleEpoch, cartQtyById, reserveSeq, add, changeQty, setQty, setCustomPrice, adjustLastQty, remove, reset };
+  return {
+    cart, lineDrafts, setLineDraft, saleEpoch, cartQtyById, reserveSeq,
+    add, changeQty, setQty, setCustomPrice, adjustLastQty, remove, reset,
+  };
 }

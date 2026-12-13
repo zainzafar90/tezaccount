@@ -3,70 +3,69 @@ import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatMinor, minorStringToBigInt, toMinor } from '@tezaccount/shared';
 import { formatDisplayCurrency } from '../../app/format-currency';
-import { COMPLETE_RAPID_RATE_RE, MAX_POS_LINE_QTY, normalizeRapidRate, RAPID_DECIMAL_RE, validateRapidQtyInput } from './pos-cart-lines';
+import {
+  COMPLETE_RAPID_RATE_RE, MAX_POS_LINE_QTY, normalizeRapidRate, RAPID_DECIMAL_RE, validateRapidQtyInput, type PosLineDraft,
+} from './pos-cart-lines';
 import type { PosCartLine } from './pos-cart-panel';
 
 export interface PosRapidEntryRowProps {
-  index: number;
-  item: PosCartLine;
-  lineTotalMinor?: string;
-  returnToSearchOnTab: boolean;
-  currencyPrefix: string;
-  canOverridePrice: boolean;
-  locked: boolean;
+  index: number; item: PosCartLine; lineTotalMinor?: string; draft?: PosLineDraft;
+  returnToSearchOnTab: boolean; currencyPrefix: string; canOverridePrice: boolean; locked: boolean;
   registerQtyRef: (productId: string, el: HTMLInputElement | null) => void;
   onSetQty: (productId: string, qty: number) => void;
   onSetCustomPrice: (productId: string, priceStr: string) => void;
   onRemoveItem: (productId: string) => void;
   onFocusSearch: () => void;
-  onPendingEditChange?: (productId: string, pending: boolean) => void;
+  onDraftChange?: (productId: string, patch: Partial<PosLineDraft>) => void;
 }
 
 const isImeKey = (e: KeyboardEvent<HTMLInputElement>) => Boolean(e.nativeEvent.isComposing || e.keyCode === 229 || e.nativeEvent.keyCode === 229);
 const CELL_INPUT_CLS = 'font-mono-num h-7 w-full rounded-md border border-transparent bg-[var(--ui-bg-field)] px-2 text-end text-[13px] text-[var(--ui-fg-base)] outline-none ring-1 ring-[var(--ui-border-base)] transition hover:bg-[var(--ui-bg-field-hover)] focus:border-[var(--ui-accent-border)] focus:bg-[var(--ui-bg-base)] focus:ring-0 focus:shadow-[var(--ui-shadow-focus)] disabled:opacity-50';
 
 export function PosRapidEntryRow({
-  index, item, lineTotalMinor, returnToSearchOnTab, currencyPrefix, canOverridePrice, locked,
-  registerQtyRef, onSetQty, onSetCustomPrice, onRemoveItem, onFocusSearch, onPendingEditChange,
+  index, item, lineTotalMinor, draft, returnToSearchOnTab, currencyPrefix, canOverridePrice, locked,
+  registerQtyRef, onSetQty, onSetCustomPrice, onRemoveItem, onFocusSearch, onDraftChange,
 }: PosRapidEntryRowProps) {
   const { t } = useTranslation(['pos', 'common']);
-  const [qtyText, setQtyText] = useState(String(item.qty));
-  const [rateText, setRateText] = useState(item.customUnitPrice ?? String(item.unitPrice));
-  const editingRateRef = useRef(false);
-  const rateDirtyRef = useRef(false);
+  const [localQty, setLocalQty] = useState(draft?.qtyText ?? String(item.qty));
+  const [localRate, setLocalRate] = useState(draft?.rateText ?? item.customUnitPrice ?? String(item.unitPrice));
+  const rateDirtyRef = useRef(Boolean(draft?.rateText !== undefined));
+  const qtyText = draft?.qtyText !== undefined ? draft.qtyText : localQty;
+  const rateText = draft?.rateText !== undefined ? draft.rateText : localRate;
   const qtyCheck = validateRapidQtyInput(qtyText);
-  const trimmedRate = rateText.trim();
-  const hasPendingRate = canOverridePrice && rateDirtyRef.current && (!COMPLETE_RAPID_RATE_RE.test(trimmedRate) || trimmedRate !== (item.customUnitPrice ?? String(item.unitPrice)));
-  const hasPendingEdit = qtyCheck.invalid || qtyCheck.parsed === null || qtyCheck.parsed !== item.qty || hasPendingRate;
 
-  useEffect(() => setQtyText(String(item.qty)), [item.qty]);
   useEffect(() => {
-    if (!editingRateRef.current || !rateDirtyRef.current) {
-      rateDirtyRef.current = false;
-      setRateText(item.customUnitPrice ?? String(item.unitPrice));
+    if (draft?.qtyText === undefined) {
+      setLocalQty(String(item.qty));
+    }
+  }, [item.qty, draft?.qtyText]);
+  useEffect(() => {
+    if (!rateDirtyRef.current) {
+      setLocalRate(item.customUnitPrice ?? String(item.unitPrice));
     }
   }, [item.customUnitPrice, item.unitPrice]);
 
-  useEffect(() => {
-    onPendingEditChange?.(item.productId, hasPendingEdit);
-
-    return () => onPendingEditChange?.(item.productId, false);
-  }, [item.productId, hasPendingEdit, onPendingEditChange]);
-
   function handleQtyChange(raw: string) {
-    setQtyText(raw);
+    setLocalQty(raw);
     const next = validateRapidQtyInput(raw);
 
     if (!next.invalid && next.parsed !== null) {
+      onDraftChange?.(item.productId, { qtyText: undefined });
       onSetQty(item.productId, next.parsed);
+
+      return;
     }
+
+    onDraftChange?.(item.productId, { qtyText: raw });
   }
 
   function handleQtyBlur() {
     if (qtyText.trim() === '0') {
+      onDraftChange?.(item.productId, { qtyText: undefined });
       onRemoveItem(item.productId);
     } else if (qtyText.trim() === '') {
-      setQtyText(String(item.qty));
+      setLocalQty(String(item.qty));
+      onDraftChange?.(item.productId, { qtyText: undefined });
     }
   }
 
@@ -79,6 +78,7 @@ export function PosRapidEntryRow({
       event.preventDefault();
 
       if (qtyText.trim() === '0') {
+        onDraftChange?.(item.productId, { qtyText: undefined });
         onRemoveItem(item.productId);
         onFocusSearch();
       } else if (!qtyCheck.invalid && qtyCheck.parsed !== null) {
@@ -100,18 +100,22 @@ export function PosRapidEntryRow({
     }
 
     rateDirtyRef.current = true;
-    setRateText(raw);
+    setLocalRate(raw);
 
     if (raw === '' || COMPLETE_RAPID_RATE_RE.test(raw)) {
+      onDraftChange?.(item.productId, { rateText: undefined });
       onSetCustomPrice(item.productId, raw);
+
+      return;
     }
+
+    onDraftChange?.(item.productId, { rateText: raw });
   }
 
   function commitRate() {
-    editingRateRef.current = false;
-
     if (!rateDirtyRef.current) {
-      setRateText(item.customUnitPrice ?? String(item.unitPrice));
+      setLocalRate(item.customUnitPrice ?? String(item.unitPrice));
+      onDraftChange?.(item.productId, { rateText: undefined });
 
       return;
     }
@@ -119,7 +123,8 @@ export function PosRapidEntryRow({
     rateDirtyRef.current = false;
     const normalized = normalizeRapidRate(rateText);
 
-    setRateText(normalized ?? String(item.unitPrice));
+    setLocalRate(normalized ?? String(item.unitPrice));
+    onDraftChange?.(item.productId, { rateText: undefined });
     onSetCustomPrice(item.productId, normalized ?? '');
   }
 
@@ -172,10 +177,7 @@ export function PosRapidEntryRow({
           <input
             type="text" inputMode="decimal" aria-label={t('rapid.rateAria', { name: item.name })}
             data-pos-line-rate={item.productId} disabled={locked} value={rateText}
-            onFocus={(e) => {
-              editingRateRef.current = true;
-              e.currentTarget.select();
-            }}
+            onFocus={(e) => e.currentTarget.select()}
             onChange={(e) => handleRateChange(e.target.value)} onBlur={commitRate} onKeyDown={handleRateKeyDown} className={CELL_INPUT_CLS}
           />
         ) : (

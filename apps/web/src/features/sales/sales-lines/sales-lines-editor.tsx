@@ -6,13 +6,13 @@ import { Button } from '../../../components/ui/button';
 import type { ComboboxOption } from '../../../components/ui/combobox';
 import type { SearchProductHit } from '../../masters/masters-search.api';
 import type { InvoicePreviewResponse } from '../sales-preview.api';
-import { computeSalesDraftTotals, isValidSalesLineQty, type SalesDraftLine } from './sales-line-draft.reducer';
+import { computeSalesDraftTotals, isValidSalesLineQty, type PricedSalesProduct, type SalesDraftLine } from './sales-line-draft.reducer';
 import { SalesLineRow } from './sales-line-row';
 
 export interface SalesLinesEditorProps {
   kind: 'quotation' | 'invoice';
   lines: SalesDraftLine[];
-  selectedProducts: ReadonlyMap<string, SearchProductHit>;
+  selectedProducts: ReadonlyMap<string, SearchProductHit & PricedSalesProduct>;
   fallbackProductOptions?: ReadonlyMap<string, ComboboxOption>;
   businessUnits?: Array<{ id: string; code: string; name: string }>;
   currencyPrefix: string;

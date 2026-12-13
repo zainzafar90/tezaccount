@@ -1,5 +1,5 @@
 import { and, asc, eq, inArray } from 'drizzle-orm';
-import { computeDocumentLinePricing, quotationMachine, salesOrderMachine, transition } from '@tezaccount/accounting-core';
+import { computeDocumentLinePricing, defaultSalesDiscountBps, quotationMachine, salesOrderMachine, transition } from '@tezaccount/accounting-core';
 import {
   auditLogs,
   businessUnits,
@@ -74,11 +74,14 @@ export async function createSalesPipelineDocTx(
     const tierRate = priceOverrides.get(prod.id);
     const permittedPrice = tierRate ? tierRate.customPriceMinor : prod.salePriceMinor;
     const unitPriceMinor = line.unitPriceMajor !== undefined ? toMinor(line.unitPriceMajor) : permittedPrice;
+    const defaultDiscountBps = defaultSalesDiscountBps(customer.defaultDiscountBps, prod.itemDiscountBps, tierRate?.overrideDiscounts);
+    const customerDiscountBps = tierRate?.overrideDiscounts ? 0 : customer.defaultDiscountBps;
+    const enteredDiscountBps = pctToBps(line.itemDiscountPct);
     const priced = computeDocumentLinePricing({
       qty: Number(qtyOrdered),
       unitPriceMinor,
-      itemDiscountBps: pctToBps(line.itemDiscountPct),
-      customerDiscountBps: customer.defaultDiscountBps,
+      itemDiscountBps: enteredDiscountBps > 0 ? enteredDiscountBps : defaultDiscountBps,
+      customerDiscountBps,
       taxBps: pctToBps(line.taxPct),
     });
 
@@ -92,6 +95,7 @@ export async function createSalesPipelineDocTx(
       unitPriceMinor,
       permittedPrice,
       discountBps: priced.appliedDiscountBps,
+      permittedDiscountBps: defaultDiscountBps,
       taxBps: pctToBps(line.taxPct),
       lineTotalMinor: priced.lineTotalMinor,
     };
@@ -105,8 +109,8 @@ export async function createSalesPipelineDocTx(
       discountPct: l.itemDiscountPct,
       resolvedUnitPriceMinor: prepared[idx]?.unitPriceMinor,
       permittedUnitPriceMinor: prepared[idx]?.permittedPrice,
-      appliedDiscountBps: pctToBps(l.itemDiscountPct ?? 0),
-      permittedDiscountBps: 0,
+      appliedDiscountBps: prepared[idx]?.discountBps,
+      permittedDiscountBps: prepared[idx]?.permittedDiscountBps ?? 0,
     })),
   });
 

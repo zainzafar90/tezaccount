@@ -11,6 +11,7 @@ import type { KhataOverviewResponse } from '../khata/khata.types';
 import { usePriceListOptions } from '../inventory/price-lists.queries';
 import { useSmartSettings } from '../settings/smart-settings.queries';
 import type { PosReceiptDto } from './pos.api';
+import { hasInvalidPosLineDrafts } from './pos-cart-lines';
 import { PosCartPanel } from './pos-cart-panel';
 import { buildCustomerDraftPatch, loadPosCart, newSaleDraft, type PosCheckoutDraft } from './pos-cart-storage';
 import { computePosCartTotals } from './pos-cart-totals';
@@ -45,7 +46,6 @@ export function PosPage({ data }: { data: KhataOverviewResponse }) {
   const [draftState, setDraftState] = useState<PosCheckoutDraft>(restored.draft);
   const [overrideCreditLimit, setOverrideCreditLimit] = useState(false);
   const [workstationMode, setWorkstationMode] = useState<PosWorkstationMode>('rapid');
-  const [hasPendingLineEdit, setHasPendingLineEdit] = useState(false);
   const [lastReceipt, setLastReceipt] = useState<PosReceiptDto | null>(null);
   const [receiptMode, setReceiptMode] = useState<PosReceiptMode | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
@@ -70,6 +70,7 @@ export function PosPage({ data }: { data: KhataOverviewResponse }) {
   const defaultPriceListId = priceLists.find((pl) => pl.isDefault)?.id;
   const activeBankCode = draft.bankAccountCode || bankAccounts[0]?.code || '';
   const { pricedCart, priceListName, priceListId, pricingState } = usePosCustomerPrices(orgId, draft.customerId, draft.priceListId, cart, isOffline, defaultPriceListId);
+  const hasPendingLineEdit = hasInvalidPosLineDrafts(pricedCart, posCart.lineDrafts, canOverridePrice);
   const { subtotal: cartSubtotal, discount: cartDiscount, total: cartTotal, quote, discountExceedsSubtotal } = computePosCartTotals(pricedCart, draft.discountType, draft.discountValue, draft.taxRatePct, priceListId);
   const hasQueueAttention = offline.items.length > 0 || offline.legacyItems.length > 0;
 
@@ -194,7 +195,7 @@ export function PosPage({ data }: { data: KhataOverviewResponse }) {
               canOverridePrice={canOverridePrice} locked={posCheckout.hasPendingRetry} isOffline={isOffline} searchInputRef={searchInputRef}
               catalogNavRef={catalogNavRef} saleEpoch={posCart.saleEpoch} pendingSearch={pendingSearch} onReserveSeq={posCart.reserveSeq}
               onAdd={posCart.add} onSetQty={posCart.setQty} onSetCustomPrice={posCart.setCustomPrice} onRemoveItem={posCart.remove}
-              onAdjustLastQty={posCart.adjustLastQty} onPendingEditsChange={setHasPendingLineEdit}
+              onAdjustLastQty={posCart.adjustLastQty} lineDrafts={posCart.lineDrafts} onLineDraftChange={posCart.setLineDraft}
             />
           ) : (
             <PosCatalogPanel

@@ -122,7 +122,7 @@ export function PurchaseBillsTable({
                 const isVoided = bill.status === 'voided';
 
                 return (
-                  <tr key={bill.id}>
+                  <tr key={bill.id} data-voided={isVoided ? 'true' : undefined} className={isVoided ? 'opacity-65 [&_td:not(:last-child)]:line-through' : undefined}>
                     <td hidden={columns.hidden('number')} className="px-3.5 py-2">
                       <div className="flex items-center gap-1.5">
                         <span className={`font-mono-num truncate font-medium ${isVoided ? 'line-through text-[var(--ui-fg-muted)]' : 'text-[var(--ui-fg-base)]'}`} title={bill.billNumber}>{bill.billNumber}</span>
@@ -152,7 +152,8 @@ export function PurchaseBillsTable({
                     )}
                     <td hidden={columns.hidden('status')} className="whitespace-nowrap px-3.5 py-2"><StatusBadge status={bill.status} /></td>
                     <td className="whitespace-nowrap px-3.5 py-2 text-end">
-                      <div className="inline-flex items-center justify-end gap-0.5">
+                      <div className="inline-flex items-center justify-end gap-1">
+                        {isVoided && columns.hidden('number') && columns.hidden('status') && <StatusBadge status="voided" />}
                         {!hideCost && (
                           <button
                             type="button"

@@ -61,9 +61,32 @@ describe('parseExactDecimalInput and computeSalesDraftTotals', () => {
     const res = computeSalesDraftTotals([hugeLine], products, 0);
 
     expect(isSalesLineQtyOutOfRange('95000000000001')).toBe(true);
+    expect(isSalesLineQtyOutOfRange('1000000000')).toBe(false);
     expect(isSalesLineQtyOutOfRange(String(MAX_SALES_LINE_QTY))).toBe(false);
     expect(res.totalQty).toBe(0);
     expect(res.lineTotals[0]).toBe(0);
+
+    const billionLine = { ...createEmptySalesLine('b1'), productId: 'p1', qty: '1000000000', unitPrice: '0.01' };
+    const billionRes = computeSalesDraftTotals([billionLine], products, 0);
+
+    expect(billionRes.totalQty).toBe(1_000_000_000);
+    expect(billionRes.estimatedTotal).toBe(10_000_000);
+
+    const overrideMap = new Map([
+      ['p1', { salePrice: 100, salePriceMinor: '8000', resolvedDefaultDiscountBps: 0 }],
+      ['p2', { salePrice: 100, salePriceMinor: '10000', resolvedDefaultDiscountBps: 500 }],
+    ]);
+    const overrideLine = { ...createEmptySalesLine('ov'), productId: 'p1', qty: '1', unitPrice: '', discountPct: '', taxRatePct: '0' };
+    const overrideRes = computeSalesDraftTotals([overrideLine], overrideMap, 10);
+    const itemDefaultLine = { ...createEmptySalesLine('id1'), productId: 'p2', qty: '1', unitPrice: '', discountPct: '', taxRatePct: '0' };
+    const itemExplicitLine = { ...createEmptySalesLine('id2'), productId: 'p2', qty: '1', unitPrice: '', discountPct: '2', taxRatePct: '0' };
+    const itemRes = computeSalesDraftTotals([itemDefaultLine, itemExplicitLine], overrideMap, 0);
+
+    expect(overrideRes.estimatedTotalMinor).toBe(8000n);
+    expect(overrideRes.pricedLines[0]?.discountBps).toBe(0);
+    expect(itemRes.pricedLines[0]?.discountBps).toBe(500);
+    expect(itemRes.pricedLines[1]?.discountBps).toBe(200);
+
     expect(isSalesRowImeEvent({ keyCode: 229, nativeEvent: { isComposing: false } })).toBe(true);
     expect(isSalesRowImeEvent({ keyCode: 13, nativeEvent: { isComposing: false, keyCode: 229 } })).toBe(true);
     expect(isSalesRowImeEvent({ keyCode: 13, nativeEvent: { isComposing: true } })).toBe(true);

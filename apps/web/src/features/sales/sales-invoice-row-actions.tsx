@@ -3,6 +3,7 @@ import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/react';
 import { MoreHorizontal, Printer } from 'lucide-react';
 import type { ParseKeys } from 'i18next';
 import { useTranslation } from 'react-i18next';
+import { StatusBadge } from '../../components/ui/status-badge';
 import type { VoidDocumentTarget } from '../../components/ui/void-document-dialog';
 import type { PrintTemplateKind } from './invoice-print-modal';
 
@@ -29,6 +30,7 @@ export interface SalesInvoiceRowActionsProps {
     balanceDue: number;
   };
   defaultTpl: PrintTemplateKind;
+  showVoidBadge?: boolean;
   onPrint: (tpl: PrintTemplateKind, manualStyle?: boolean) => void;
   onRecordReceipt: () => void;
   onDuplicate: () => void;
@@ -41,6 +43,7 @@ export interface SalesInvoiceRowActionsProps {
 export function SalesInvoiceRowActions({
   invoice,
   defaultTpl,
+  showVoidBadge = false,
   onPrint,
   onRecordReceipt,
   onDuplicate,
@@ -58,7 +61,8 @@ export function SalesInvoiceRowActions({
 
   return (
     <td className="whitespace-nowrap px-3.5 py-2 text-end">
-      <div className="inline-flex items-center justify-end gap-0.5">
+      <div className="inline-flex items-center justify-end gap-1">
+        {showVoidBadge && <StatusBadge status="voided" />}
         <button
           type="button"
           aria-label={t('common:actions.print')}

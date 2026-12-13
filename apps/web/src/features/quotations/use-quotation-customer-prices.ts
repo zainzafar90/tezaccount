@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { minorStringToBigInt, toMinor } from '@tezaccount/shared';
+import { minorStringToBigInt, minorToNumber, toMinor } from '@tezaccount/shared';
 import type { SearchProductHit } from '../masters/masters-search.api';
 import { fetchPosCustomerPrices } from '../pos/pos.api';
 import {
@@ -128,12 +128,14 @@ export function buildQuotationUpdateLines(lines: readonly SalesDraftLine[]) {
   }));
 }
 
+export type EffectiveQuotationProduct = SearchProductHit & { resolvedDefaultDiscountBps?: number };
+
 export function useQuotationCustomerPrices(
   customerId: string,
   lines: readonly SalesDraftLine[],
   selectedProducts: ReadonlyMap<string, SearchProductHit>,
   enabled: boolean
-): { effectiveProducts: ReadonlyMap<string, SearchProductHit>; pricingState: QuotationPricingState } {
+): { effectiveProducts: ReadonlyMap<string, EffectiveQuotationProduct>; pricingState: QuotationPricingState } {
   const productIds = useMemo(
     () => [...new Set(lines.map((line) => line.productId).filter(Boolean))].sort(),
     [lines]
@@ -159,13 +161,30 @@ export function useQuotationCustomerPrices(
       return selectedProducts;
     }
 
-    const next = new Map(selectedProducts);
+    const next = new Map<string, EffectiveQuotationProduct>(selectedProducts);
 
     for (const [productId, rate] of Object.entries(prices)) {
       const existing = next.get(productId);
 
       if (existing) {
-        next.set(productId, { ...existing, salePriceMinor: rate.unitPriceMinor });
+        next.set(productId, { ...existing, salePriceMinor: rate.unitPriceMinor, resolvedDefaultDiscountBps: rate.defaultDiscountBps });
+      } else {
+        next.set(productId, {
+          id: productId,
+          code: '',
+          sku: null,
+          name: rate.name ?? '',
+          productType: 'stock',
+          defaultBusinessUnitId: null,
+          salePrice: minorToNumber(minorStringToBigInt(rate.unitPriceMinor)),
+          salePriceMinor: rate.unitPriceMinor,
+          resolvedDefaultDiscountBps: rate.defaultDiscountBps,
+          purchaseCost: 0,
+          lowStockThreshold: 0,
+          stockOnHand: 0,
+          lots: [],
+          status: 'active',
+        });
       }
     }
 

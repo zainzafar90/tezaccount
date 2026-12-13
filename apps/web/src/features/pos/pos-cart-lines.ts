@@ -175,3 +175,41 @@ export function validateRapidQtyInput(raw: string): RapidQtyValidation {
 
   return { parsed, tooLarge, invalid: tooLarge || parsed <= 0 };
 }
+
+export interface PosLineDraft {
+  qtyText?: string;
+  rateText?: string;
+}
+
+export function hasInvalidPosLineDrafts(
+  cart: readonly PosCartLine[],
+  drafts: Readonly<Record<string, PosLineDraft>>,
+  canOverridePrice: boolean
+): boolean {
+  return cart.some((item) => {
+    const draft = drafts[item.productId];
+
+    if (!draft) {
+      return false;
+    }
+
+    if (draft.qtyText !== undefined) {
+      const check = validateRapidQtyInput(draft.qtyText);
+
+      if (check.invalid || check.parsed === null || check.parsed !== item.qty) {
+        return true;
+      }
+    }
+
+    if (canOverridePrice && draft.rateText !== undefined) {
+      const trimmed = draft.rateText.trim();
+      const current = item.customUnitPrice ?? String(item.unitPrice);
+
+      if (!COMPLETE_RAPID_RATE_RE.test(trimmed) || trimmed !== current) {
+        return true;
+      }
+    }
+
+    return false;
+  });
+}

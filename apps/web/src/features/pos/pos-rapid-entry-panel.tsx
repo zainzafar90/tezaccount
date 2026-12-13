@@ -1,8 +1,9 @@
-import { useCallback, useRef, type RefObject } from 'react';
+import { useRef, type RefObject } from 'react';
 import { Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { PosQuote } from '@tezaccount/shared';
 import type { SearchProductHit } from '../masters/masters-search.api';
+import type { PosLineDraft } from './pos-cart-lines';
 import type { PosCartLine } from './pos-cart-panel';
 import type { PosCatalogKeyboardHandle } from './pos-keyboard-utils';
 import { PosRapidEntryRow } from './pos-rapid-entry-row';
@@ -28,31 +29,20 @@ export interface PosRapidEntryPanelProps {
   onSetCustomPrice: (productId: string, priceStr: string) => void;
   onRemoveItem: (productId: string) => void;
   onAdjustLastQty?: (delta: number) => void;
-  onPendingEditsChange?: (hasPending: boolean) => void;
+  lineDrafts?: Readonly<Record<string, PosLineDraft>>;
+  onLineDraftChange?: (productId: string, patch: Partial<PosLineDraft>) => void;
 }
 
 export function PosRapidEntryPanel(props: PosRapidEntryPanelProps) {
   const {
     cart, quoteLines, cartQtyById, currencyPrefix, canOverridePrice, locked, isOffline = false, searchInputRef, catalogNavRef, saleEpoch,
-    pendingSearch, onReserveSeq, onAdd, onSetQty, onSetCustomPrice, onRemoveItem, onAdjustLastQty, onPendingEditsChange,
+    pendingSearch, onReserveSeq, onAdd, onSetQty, onSetCustomPrice, onRemoveItem, onAdjustLastQty, lineDrafts, onLineDraftChange,
   } = props;
   const { t } = useTranslation('pos');
   const qtyRefs = useRef<Map<string, HTMLInputElement | null>>(new Map());
-  const pendingEditIdsRef = useRef<Set<string>>(new Set());
   const activeRowRef = useRef<HTMLTableRowElement | null>(null);
   const totalUnits = cart.reduce((sum, item) => sum + item.qty, 0);
   const rs = usePosRapidSearch({ searchInputRef, catalogNavRef, qtyRefs, activeRowRef, saleEpoch, isOffline, pendingSearch, onReserveSeq, onAdd, onAdjustLastQty });
-
-  const handlePendingEditChange = useCallback((productId: string, pending: boolean) => {
-    if (pending) {
-      pendingEditIdsRef.current.add(productId);
-    } else {
-      pendingEditIdsRef.current.delete(productId);
-    }
-
-    onPendingEditsChange?.(pendingEditIdsRef.current.size > 0);
-  }, [onPendingEditsChange]);
-
   const registerQtyRef = (id: string, el: HTMLInputElement | null) => (el ? qtyRefs.current.set(id, el) : qtyRefs.current.delete(id));
 
   return (
@@ -71,10 +61,11 @@ export function PosRapidEntryPanel(props: PosRapidEntryPanelProps) {
             {cart.map((item, idx) => (
               <PosRapidEntryRow
                 key={item.productId} index={idx} item={item} lineTotalMinor={quoteLines[idx]?.lineTotalMinor}
+                draft={lineDrafts?.[item.productId]}
                 returnToSearchOnTab={idx === cart.length - 1 || item.productId === rs.lastFocusedId}
                 currencyPrefix={currencyPrefix} canOverridePrice={canOverridePrice} locked={locked}
                 registerQtyRef={registerQtyRef} onSetQty={onSetQty} onSetCustomPrice={onSetCustomPrice}
-                onRemoveItem={onRemoveItem} onFocusSearch={rs.focusSearchInput} onPendingEditChange={handlePendingEditChange}
+                onRemoveItem={onRemoveItem} onFocusSearch={rs.focusSearchInput} onDraftChange={onLineDraftChange}
               />
             ))}
             <tr ref={activeRowRef} data-pos-entry-row="true" className="bg-[var(--ui-bg-subtle)]/50">

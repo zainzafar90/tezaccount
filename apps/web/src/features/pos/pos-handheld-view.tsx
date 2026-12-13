@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Search, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -35,6 +35,16 @@ export function PosHandheldView(props: PosHandheldViewProps) {
   const { t } = useTranslation('pos');
   const qc = useQueryClient();
   const [typed, setTyped] = useState({ epoch: saleEpoch, text: '' });
+  const inputGenRef = useRef(0);
+  const searchEpochRef = useRef(saleEpoch);
+  const searchRef = useRef('');
+
+  if (searchEpochRef.current !== saleEpoch) {
+    searchEpochRef.current = saleEpoch;
+    searchRef.current = '';
+    inputGenRef.current += 1;
+  }
+
   const search = typed.epoch === saleEpoch ? typed.text : '';
   const parsed = parsePosSearchQuery(search);
   const debouncedTerm = useDebouncedValue(parsed.term, 150);
@@ -58,6 +68,9 @@ export function PosHandheldView(props: PosHandheldViewProps) {
   }
 
   function setSearch(text: string) {
+    inputGenRef.current += 1;
+    searchEpochRef.current = saleEpoch;
+    searchRef.current = text;
     setTyped({ epoch: saleEpoch, text });
   }
 
@@ -79,6 +92,8 @@ export function PosHandheldView(props: PosHandheldViewProps) {
     const epoch = saleEpoch;
     const qty = parsed.qty;
     const scanSeq = onReserveSeq?.();
+    const submitGen = ++inputGenRef.current;
+    const submittedRaw = searchRef.current;
     const ready = isOffline || isCurrent;
     const needsAsync = !ready;
     const pending = pendingSearch?.begin();
@@ -102,10 +117,11 @@ export function PosHandheldView(props: PosHandheldViewProps) {
       }
 
       const hit = pickHandheldHit(sourceItems, term, usedOfflineFallback);
+      const isSameInput = inputGenRef.current === submitGen && searchRef.current === submittedRaw;
 
       if (hit) {
-        pick(hit, qty, epoch, true, scanSeq);
-      } else {
+        pick(hit, qty, epoch, isSameInput, scanSeq);
+      } else if (isSameInput) {
         searchInputRef.current?.blur();
       }
     } finally {
@@ -163,6 +179,7 @@ export function PosHandheldView(props: PosHandheldViewProps) {
               type="button"
               aria-label={t('page.clearSearch')}
               onClick={() => {
+                pendingSearch?.cancelAll();
                 setSearch('');
                 searchInputRef.current?.focus();
               }}

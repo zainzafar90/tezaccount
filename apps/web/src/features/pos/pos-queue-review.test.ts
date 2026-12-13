@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ApiHttpError } from '../../app/http-client';
 import * as posApi from './pos.api';
 import type { QueuedPosOrder } from './pos-offline-queue';
-import { classifyPosSyncError, repriceQueuedOrder } from './pos-queue-review';
+import { classifyPosSyncError, confirmAndRepriceQueuedOrder, repriceQueuedOrder } from './pos-queue-review';
 
 function makeOrder(
   id: string,
@@ -160,5 +160,44 @@ describe('repriceQueuedOrder', () => {
     expect(step2.tenderShortfall).toBeNull();
     expect(step2.tenderRefund).toBeNull();
     spy.mockRestore();
+  });
+
+  it('updates net till collection after a confirmed refund so a later price rise collects the difference instead of refunding twice', async () => {
+    const spy = vi.spyOn(posApi, 'fetchPosCustomerPrices')
+      .mockResolvedValueOnce({ priceListId: null, priceListName: null, prices: { p1: { unitPriceMinor: '8000', defaultDiscountBps: 0 } } })
+      .mockResolvedValueOnce({ priceListId: null, priceListName: null, prices: { p1: { unitPriceMinor: '9000', defaultDiscountBps: 0 } } });
+    const origWindow = globalThis.window;
+
+    Object.defineProperty(globalThis, 'window', {
+      configurable: true,
+      value: { confirm: vi.fn(() => true) },
+    });
+
+    try {
+      const queued = makeOrder('off-refund-twice', {
+        paymentMode: 'cash',
+        tenderedMajor: '100.00',
+        acceptedQuote: {
+          priceListId: null,
+          totalMinor: '10000',
+          lines: [{ productId: 'p1', unitPriceMinor: '10000', discountMinor: '0', lineTotalMinor: '10000' }],
+        },
+        lines: [{ productId: 'p1', qty: 1, taxRatePct: 0 }],
+      }, { summaryTotal: 100 });
+      const t = ((key: string) => key) as unknown as Parameters<typeof confirmAndRepriceQueuedOrder>[1];
+      const afterFirst = await confirmAndRepriceQueuedOrder(queued, t);
+
+      expect(afterFirst).not.toBeNull();
+      expect(afterFirst?.originalCollectedMinor).toBe('8000');
+      expect(afterFirst?.payload.tenderedMajor).toBe('80.00');
+
+      const secondPreview = await repriceQueuedOrder(afterFirst as QueuedPosOrder);
+
+      expect(secondPreview.tenderRefund).toBeNull();
+      expect(secondPreview.tenderShortfall).toEqual({ paymentMode: 'cash', currentMajor: '80.00', requiredMajor: '90.00' });
+    } finally {
+      Object.defineProperty(globalThis, 'window', { configurable: true, value: origWindow });
+      spy.mockRestore();
+    }
   });
 });

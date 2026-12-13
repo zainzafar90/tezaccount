@@ -202,6 +202,10 @@ export async function confirmAndRepriceQueuedOrder(
     if (!refundConfirmed || (isStillPending && !isStillPending())) {
       return null;
     }
+
+    /* Refund confirmed: net till balance drops to the revised total */
+    revised.payload = { ...revised.payload, tenderedMajor: tenderRefund.requiredMajor };
+    revised.originalCollectedMinor = toMinor(tenderRefund.requiredMajor).toString();
   }
 
   return revised;

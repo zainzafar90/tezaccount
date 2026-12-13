@@ -81,7 +81,7 @@ export function SalesInvoicesTable({
                 const isVoided = inv.status === 'voided';
 
                 return (
-                  <tr key={inv.id}>
+                  <tr key={inv.id} data-voided={isVoided ? 'true' : undefined} className={isVoided ? 'opacity-65 [&_td:not(:last-child)]:line-through' : undefined}>
                     <td hidden={columns.hidden('date')} className="px-3.5 py-2">
                       <div className="flex items-center gap-1.5">
                         <Badge color={inv.docType === 'SC' ? 'amber' : 'zinc'}>
@@ -132,6 +132,7 @@ export function SalesInvoicesTable({
                     <SalesInvoiceRowActions
                       invoice={inv}
                       defaultTpl={defaultTpl}
+                      showVoidBadge={isVoided && columns.hidden('status')}
                       onPrint={(tpl, manualStyle) => onPrint(inv.id, tpl, manualStyle)}
                       onRecordReceipt={() => onRecordReceipt(inv.customerId, inv.id)}
                       onDuplicate={() => onDuplicate(inv.id)}

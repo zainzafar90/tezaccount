@@ -4,6 +4,7 @@ import { handleDiscountOrNotesKeyDown } from './pos-cart-discount';
 import {
   addCartLine,
   changeCartLineQty,
+  hasInvalidPosLineDrafts,
   MAX_POS_LINE_QTY,
   removeCartLine,
   resolveExactMinor,
@@ -66,6 +67,9 @@ describe('pos cart lines', () => {
     expect(validateRapidQtyInput('1.5')).toEqual({ parsed: null, tooLarge: false, invalid: true });
     expect(validateRapidQtyInput('100000')).toEqual({ parsed: 100000, tooLarge: true, invalid: true });
     expect(validateRapidQtyInput('5')).toEqual({ parsed: 5, tooLarge: false, invalid: false });
+    expect(hasInvalidPosLineDrafts(addCartLine([], charger, 10000), { p1: { qtyText: '100000' } }, true)).toBe(true);
+    expect(hasInvalidPosLineDrafts(addCartLine([], charger, 1), { p1: { qtyText: '1.5' } }, true)).toBe(true);
+    expect(hasInvalidPosLineDrafts(addCartLine([], charger, 5), {}, true)).toBe(false);
     expect(resolveExactMinor('9000000000000100', 90000000000001)).toBe(9000000000000100n);
     expect(resolveExactMinor(undefined, 90000000000001)).toBe(9000000000000100n);
 

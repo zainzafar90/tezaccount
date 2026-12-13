@@ -56,7 +56,7 @@ export function PosCatalogPanel({
     setPage(0);
     setHighlightedIndex(0);
     userMovedSelectionRef.current = false;
-  }, [debouncedTerm, categoryIds, saleEpoch, userMovedSelectionRef]);
+  }, [parsed.term, categoryIds, saleEpoch, userMovedSelectionRef]);
   useEffect(() => searchInputRef?.current?.focus(), [saleEpoch, searchInputRef]);
 
   function commitAdd(prod: SearchProductHit, qty: number, clearInput: boolean, epoch = saleEpoch, scanSeq?: number) {

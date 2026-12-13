@@ -10,6 +10,8 @@ import {
 
 const MAX_SAFE_JSON_MONEY = 90_000_000_000_000;
 
+export const MAX_SAFE_QTY = 900_000_000_000;
+
 function isValidCalendarDate(val: string): boolean {
   const [yStr, mStr, dStr] = val.split('-');
   const y = Number(yStr);
@@ -25,7 +27,11 @@ export const isoDateSchema = z
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected YYYY-MM-DD date')
   .refine(isValidCalendarDate, 'Invalid calendar date');
 
-export const minQtySchema = z.number().finite().min(0.0001, 'Quantity must be at least 0.0001');
+export const minQtySchema = z
+  .number()
+  .finite()
+  .min(0.0001, 'Quantity must be at least 0.0001')
+  .max(MAX_SAFE_QTY, 'Quantity exceeds maximum safe limit');
 
 export const decimalMoneySchema = z.union([
   z.string().regex(/^\d+(\.\d{1,4})?$/, 'Expected non-negative decimal string'),
@@ -69,7 +75,7 @@ export const createCombinedInvoiceSchema = z
           businessUnitId: z.string().min(1).optional(),
           lotId: z.string().optional(),
           serialNumber: z.string().trim().min(1).max(120).optional(),
-          qty: z.number().positive(),
+          qty: z.number().positive().max(MAX_SAFE_QTY, 'Quantity exceeds maximum safe limit'),
           unitPriceMajor: decimalMoneySchema.optional(),
           unitPriceMinor: minorStringSchema.optional(),
           discountPct: z.number().min(0).max(100).optional(),
