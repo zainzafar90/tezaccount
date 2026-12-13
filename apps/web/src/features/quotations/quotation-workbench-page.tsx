@@ -102,7 +102,7 @@ export function QuotationWorkbenchPage({ onNavigate, quoteId, initialDocType = '
         kind="quotation" lines={wb.lines} selectedProducts={wb.effectiveProducts}
         fallbackProductOptions={wb.fallbackProducts} businessUnits={wb.regQuery.data?.businessUnits}
         currencyPrefix={currencyPrefix} defaultCustomerDiscountPct={wb.defaultDisc}
-        roundOffSales={Boolean(smartQuery.data?.preferences.roundOffSales)}
+        roundOffSales={wb.isEditable && Boolean(smartQuery.data?.preferences.roundOffSales)}
         canViewCost={Boolean(sessionQuery.data?.canViewCost)}
         onAddLine={() => wb.setLines((p) => [...p, createEmptySalesLine(`ql-${Date.now()}-${p.length}`)])}
         onSelectProduct={(idx, productId, hit) => {

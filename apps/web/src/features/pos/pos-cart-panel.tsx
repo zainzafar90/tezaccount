@@ -87,7 +87,7 @@ export function PosCartPanel(props: PosCartPanelProps) {
   const creditNeedsCustomer = isCredit && !isNamedCustomer;
   const waitingForPrices = !hasPendingRetry && props.pricingState && props.pricingState !== 'ready';
   const disableCheckout = isBusy || Boolean(waitingForPrices) || (cart.length === 0 && !hasPendingRetry) || creditBlockedOffline
-    || (!hasPendingRetry && (invalidTender || fullPaidOnCredit || creditNeedsCustomer || Boolean(props.hasPendingLineEdit)));
+    || (!hasPendingRetry && (invalidTender || fullPaidOnCredit || creditNeedsCustomer || (!isCredit && cart.length > 0 && totalMinor <= 0n) || Boolean(props.hasPendingLineEdit)));
   let submitLabel = isCredit ? t('cart.completeCreditSale') : t('cart.completeSale');
 
   if (hasPendingRetry) {

@@ -140,7 +140,7 @@ export function PosPage({ data }: { data: KhataOverviewResponse }) {
   });
 
   function handleWorkstationModeChange(mode: PosWorkstationMode) {
-    if (hasPendingLineEdit) {
+    if (hasPendingLineEdit || hasPendingSearch) {
       toast.error(t('rapid.finishEditingLine'));
 
       return;

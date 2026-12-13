@@ -4,6 +4,23 @@ import { queryKeys } from '../../app/query-keys';
 
 export type ClaimStatusFilter = 'all' | 'open' | 'settled' | 'rejected';
 
+export const CLAIM_RESOLUTION_KEYS: Record<string, 'quickReturn.resolutions.invoice_credit' | 'quickReturn.resolutions.direct_swap' | 'quickReturn.resolutions.partial_allowance'> = {
+  invoice_credit: 'quickReturn.resolutions.invoice_credit',
+  direct_swap: 'quickReturn.resolutions.direct_swap',
+  partial_allowance: 'quickReturn.resolutions.partial_allowance',
+};
+
+export const CLAIM_RMA_STATUS_BADGE: Record<string, string> = {
+  open_with_supplier: 'pending',
+  supplier_replacement: 'settled',
+  supplier_credit: 'settled',
+  written_off: 'voided',
+  not_required: 'settled',
+  needs_review: 'pending',
+  unrecoverable: 'voided',
+  customer_logged: 'open',
+};
+
 export interface ClaimRegisterRow {
   id: string;
   claimNumber: string;

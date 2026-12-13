@@ -73,27 +73,27 @@ export async function repriceQueuedOrder(order: QueuedPosOrder) {
   }
 
   const totalMinor = minorStringToBigInt(quote.totalMinor);
+  const zeroTotalBlocked = payload.saleType !== 'credit' && totalMinor <= 0n;
   let tenderShortfall: QueuedTenderShortfall | null = null;
+  let preservedTenderMajor = payload.tenderedMajor;
 
   if (payload.saleType !== 'credit') {
     const rawTender = payload.tenderedMajor?.trim() ?? '';
-    let collectedMinor: bigint | null = null;
+    const hasExplicitTender = rawTender.length > 0 && /^\d+(\.\d{1,4})?$/.test(rawTender);
+    const fallbackCollected = payload.acceptedQuote
+      ? minorStringToBigInt(payload.acceptedQuote.totalMinor)
+      : toMinor(order.summaryTotal);
+    const collectedMinor = hasExplicitTender ? toMinor(rawTender) : fallbackCollected;
 
-    if (rawTender.length > 0 && /^\d+(\.\d{1,4})?$/.test(rawTender)) {
-      collectedMinor = toMinor(rawTender);
-    } else if (payload.paymentMode !== 'cash') {
-      collectedMinor = payload.acceptedQuote
-        ? minorStringToBigInt(payload.acceptedQuote.totalMinor)
-        : toMinor(order.summaryTotal);
-    }
-
-    if (collectedMinor !== null && collectedMinor < totalMinor) {
+    if (collectedMinor < totalMinor) {
       tenderShortfall = {
         paymentMode: payload.paymentMode,
         currentMajor: minorToDecimalString(collectedMinor),
         requiredMajor: minorToDecimalString(totalMinor),
       };
       lineChanges.push(`Tender (${payload.paymentMode})    ${tenderShortfall.currentMajor} → ${tenderShortfall.requiredMajor}`);
+    } else if (!hasExplicitTender) {
+      preservedTenderMajor = minorToDecimalString(collectedMinor);
     }
   }
 
@@ -107,6 +107,7 @@ export async function repriceQueuedOrder(order: QueuedPosOrder) {
     summaryTotal: total,
     payload: {
       ...payload,
+      tenderedMajor: preservedTenderMajor,
       lines: nextLines,
       discountType: nextDiscountType,
       discountValue: nextDiscountValue,
@@ -114,14 +115,20 @@ export async function repriceQueuedOrder(order: QueuedPosOrder) {
     },
   };
 
-  return { revised, changes: lineChanges.join('\n'), tenderShortfall };
+  return { revised, changes: lineChanges.join('\n'), tenderShortfall, zeroTotalBlocked };
 }
 
 export async function confirmAndRepriceQueuedOrder(
   item: QueuedPosOrder,
   t: TFunction<'pos'>
 ): Promise<QueuedPosOrder | null> {
-  const { revised, changes, tenderShortfall } = await repriceQueuedOrder(item);
+  const { revised, changes, tenderShortfall, zeroTotalBlocked } = await repriceQueuedOrder(item);
+
+  if (zeroTotalBlocked) {
+    toast.error(t('attention.zeroTotalBlocked'));
+
+    return null;
+  }
 
   if (tenderShortfall && tenderShortfall.paymentMode !== 'cash') {
     toast.error(t('attention.nonCashShortfall', {

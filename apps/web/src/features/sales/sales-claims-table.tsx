@@ -15,7 +15,7 @@ import { QueryErrorState } from '../../components/ui/query-error-state';
 import { StatusBadge } from '../../components/ui/status-badge';
 import { TableContainer } from '../../components/ui/table-container';
 import { useSmartSettings } from '../settings/smart-settings.queries';
-import { useWarrantyClaims, type ClaimStatusFilter } from './sales-claims.api';
+import { CLAIM_RESOLUTION_KEYS, CLAIM_RMA_STATUS_BADGE, useWarrantyClaims, type ClaimStatusFilter } from './sales-claims.api';
 
 export interface SalesClaimsTableProps {
   highlightClaimNumber?: string | null;
@@ -24,19 +24,6 @@ export interface SalesClaimsTableProps {
 }
 
 const PAGE_SIZE = 50;
-
-const RESOLUTION_KEYS: Record<string, 'quickReturn.resolutions.invoice_credit' | 'quickReturn.resolutions.direct_swap' | 'quickReturn.resolutions.partial_allowance'> = {
-  invoice_credit: 'quickReturn.resolutions.invoice_credit',
-  direct_swap: 'quickReturn.resolutions.direct_swap',
-  partial_allowance: 'quickReturn.resolutions.partial_allowance',
-};
-
-const RMA_STATUS_BADGE: Record<string, string> = {
-  open_with_supplier: 'pending', supplier_replacement: 'settled',
-  supplier_credit: 'settled', written_off: 'voided',
-  not_required: 'settled', needs_review: 'pending',
-  unrecoverable: 'voided', customer_logged: 'open',
-};
 
 export function SalesClaimsTable({ highlightClaimNumber, onClearHighlight, onNavigate }: SalesClaimsTableProps) {
   const { currencyPrefix } = useLocale();
@@ -65,12 +52,19 @@ export function SalesClaimsTable({ highlightClaimNumber, onClearHighlight, onNav
   const rows = claimsQuery.data?.claims ?? [];
   const total = claimsQuery.data?.totalClaims ?? rows.length;
   const baseDigits = claimsQuery.data?.baseDigits ?? 2;
+  const isStaleQuery = claimsQuery.isPlaceholderData || (!exactDeepLink && search !== debouncedQ);
 
-  function resolutionLabel(resolution: string): string {
-    const key = RESOLUTION_KEYS[resolution];
+  useEffect(() => {
+    if (isStaleQuery || !claimsQuery.data) {
+      return;
+    }
 
-    return key ? t(key) : resolution.replace(/_/g, ' ');
-  }
+    const maxPage = Math.max(0, Math.ceil(claimsQuery.data.totalClaims / PAGE_SIZE) - 1);
+
+    if (page > maxPage) {
+      setPage(maxPage);
+    }
+  }, [claimsQuery.data, isStaleQuery, page]);
 
   const rmaLabels: Record<string, string> = {
     open_with_supplier: t('warranty:rma.status.openWithSupplier'), unrecoverable: t('warranty:rma.status.unrecoverable'),
@@ -144,6 +138,7 @@ export function SalesClaimsTable({ highlightClaimNumber, onClearHighlight, onNav
             ) : (
               rows.map((claim) => {
                 const isHighlighted = Boolean(highlightClaimNumber && claim.claimNumber === highlightClaimNumber);
+                const resolutionKey = CLAIM_RESOLUTION_KEYS[claim.resolution];
                 const actions: ActionMenuItem[] = [];
 
                 if (claim.customerId) {
@@ -185,7 +180,7 @@ export function SalesClaimsTable({ highlightClaimNumber, onClearHighlight, onNav
                     </td>
                     <td className="whitespace-nowrap px-3.5 py-2">
                       <Badge color={claim.resolution === 'direct_swap' ? 'sky' : 'emerald'}>
-                        {resolutionLabel(claim.resolution)}
+                        {resolutionKey ? t(resolutionKey) : claim.resolution.replace(/_/g, ' ')}
                       </Badge>
                     </td>
                     <td className="font-mono-num whitespace-nowrap px-3.5 py-2 text-end font-medium text-[var(--ui-fg-base)]" dir="ltr">
@@ -196,7 +191,7 @@ export function SalesClaimsTable({ highlightClaimNumber, onClearHighlight, onNav
                         <StatusBadge status="rejected" label={t('returnsPage.claims.rejected')} />
                       ) : (
                         <StatusBadge
-                          status={RMA_STATUS_BADGE[claim.supplierRmaStatus] ?? claim.claimStatus}
+                          status={CLAIM_RMA_STATUS_BADGE[claim.supplierRmaStatus] ?? claim.claimStatus}
                           label={rmaLabels[claim.supplierRmaStatus] ?? claim.supplierRmaStatus.replace(/_/g, ' ')}
                         />
                       )}
@@ -212,7 +207,7 @@ export function SalesClaimsTable({ highlightClaimNumber, onClearHighlight, onNav
         </table>
       </TableContainer>
 
-      <PaginationBar page={page} pageSize={PAGE_SIZE} total={total} onPageChange={setPage} />
+      <PaginationBar page={page} pageSize={PAGE_SIZE} total={total} disabled={isStaleQuery} onPageChange={setPage} />
       </>
       )}
     </div>

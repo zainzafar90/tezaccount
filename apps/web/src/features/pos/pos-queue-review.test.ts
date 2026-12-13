@@ -137,6 +137,52 @@ describe('repriceQueuedOrder', () => {
     expect(clampResult.revised.summaryTotal).toBe(0);
     expect(clampResult.revised.payload.discountType).toBe('amount');
     expect(clampResult.revised.payload.discountValue).toBe(50);
+    expect(clampResult.zeroTotalBlocked).toBe(true);
+    spy.mockRestore();
+  });
+
+  it('reconstructs omitted blank cash tender on price rise and preserves original tender on price drop', async () => {
+    const spy = vi.spyOn(posApi, 'fetchPosCustomerPrices')
+      .mockResolvedValueOnce({
+        priceListId: null,
+        priceListName: null,
+        prices: { p1: { unitPriceMinor: '10000', defaultDiscountBps: 0 } },
+      })
+      .mockResolvedValueOnce({
+        priceListId: null,
+        priceListName: null,
+        prices: { p1: { unitPriceMinor: '6000', defaultDiscountBps: 0 } },
+      });
+    const blankCashRise: QueuedPosOrder = {
+      clientOfflineId: 'off-5',
+      branchId: null,
+      queuedAt: '2026-12-13T00:00:00Z',
+      summaryTotal: 80,
+      payload: {
+        saleDate: '2026-12-13',
+        paymentMode: 'cash',
+        clientOfflineId: 'off-5',
+        acceptedQuote: {
+          priceListId: null,
+          totalMinor: '8000',
+          lines: [{ productId: 'p1', unitPriceMinor: '8000', discountMinor: '0', lineTotalMinor: '8000' }],
+        },
+        lines: [{ productId: 'p1', qty: 1, taxRatePct: 0 }],
+      },
+    };
+    const riseRes = await repriceQueuedOrder(blankCashRise);
+
+    expect(riseRes.tenderShortfall).toEqual({
+      paymentMode: 'cash',
+      currentMajor: '80.00',
+      requiredMajor: '100.00',
+    });
+    expect(riseRes.revised.payload.tenderedMajor).toBeUndefined();
+
+    const dropRes = await repriceQueuedOrder(blankCashRise);
+
+    expect(dropRes.tenderShortfall).toBeNull();
+    expect(dropRes.revised.payload.tenderedMajor).toBe('80.00');
     spy.mockRestore();
   });
 });

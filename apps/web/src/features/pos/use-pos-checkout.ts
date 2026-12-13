@@ -98,6 +98,10 @@ export function usePosCheckout(params: UsePosCheckoutParams) {
         return blocked(t('cart.invalidAmountHint'));
       }
 
+      if (params.draft.saleType !== 'credit' && minorStringToBigInt(params.quote.totalMinor) <= 0n) {
+        return blocked(t('cart.zeroTotalPaidBlocked'));
+      }
+
       if (params.pricingState !== 'ready') {
         return blocked(params.pricingState === 'loading' ? t('cart.checkingPrices') : t('cart.pricesUnavailable'));
       }

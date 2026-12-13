@@ -83,8 +83,9 @@ export function useQuotationWorkbench(onNavigate: NavigateFn, quoteId?: string, 
   const activeQuoteId = d?.quotation.id ?? quoteId;
   const isNew = !activeQuoteId;
   const isEditable = isNew || d?.quotation.status === 'in_progress';
-  const defaultDisc = selectedCustomer?.defaultDiscountPct
-    ?? (d?.customer.id === customerId ? (d.customer.defaultDiscountPct ?? 0) : 0);
+  const defaultDisc = isEditable
+    ? (selectedCustomer?.defaultDiscountPct ?? (d?.customer.id === customerId ? (d.customer.defaultDiscountPct ?? 0) : 0))
+    : 0;
   const effectiveProducts = useQuotationCustomerPrices(customerId, lines, selectedProducts, isEditable);
   const totals = computeSalesDraftTotals(lines, effectiveProducts, defaultDisc);
   const activeBank = rcp.bank || regQuery.data?.bankAccounts?.[0]?.code || '230901';

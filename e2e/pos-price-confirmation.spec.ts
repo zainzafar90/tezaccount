@@ -157,12 +157,44 @@ test.describe('POS accepted prices', () => {
     expect(await dismissed).toContain('1000.00 → 1150.00');
     await expect(review).toBeVisible();
 
-    page.once('dialog', dialog => dialog.accept());
+    const tenderDismissed = new Promise<string[]>((resolve) => {
+      const seen: string[] = [];
 
+      const handler = async (dialog: { message: () => string; accept: () => Promise<void>; dismiss: () => Promise<void> }) => {
+        seen.push(dialog.message());
+
+        if (seen.length === 1) {
+          await dialog.accept();
+        } else {
+          page.off('dialog', handler);
+          await dialog.dismiss();
+          resolve(seen);
+        }
+      };
+
+      page.on('dialog', handler);
+    });
+
+    await review.click();
+    const declinedSecond = await tenderDismissed;
+
+    expect(declinedSecond[0]).toContain('1000.00 → 1150.00');
+    expect(declinedSecond[1]).toContain('1000.00');
+    expect(declinedSecond[1]).toContain('1150.00');
+    await expect(review).toBeVisible();
+
+    const acceptBoth = async (dialog: { accept: () => Promise<void> }) => {
+      await dialog.accept();
+    };
+
+    page.on('dialog', acceptBoth);
     const [accepted] = await Promise.all([checkout(page), review.click()]);
+
+    page.off('dialog', acceptBoth);
 
     expect(accepted.status()).toBe(201);
     expect((await accepted.json()).receipt.totalMinor).toBe('115000');
+    expect(accepted.request().postDataJSON().tenderedMajor).toBe('1150.00');
     expect(accepted.request().postDataJSON().clientOfflineId).toBe(rejected.request().postDataJSON().clientOfflineId);
     await expect(page.getByRole('button', { name: /Sync Queue/ })).toHaveCount(0);
     await expect.poll(() => events).toEqual(expect.arrayContaining([

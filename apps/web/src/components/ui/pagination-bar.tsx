@@ -6,13 +6,14 @@ export interface PaginationBarProps {
   page: number;
   pageSize: number;
   total: number;
+  disabled?: boolean;
   onPageChange: (nextPage: number) => void;
 }
 
-export function PaginationBar({ page, pageSize, total, onPageChange }: PaginationBarProps) {
+export function PaginationBar({ page, pageSize, total, disabled = false, onPageChange }: PaginationBarProps) {
   const { t } = useTranslation('ui');
 
-  if (total <= pageSize) {
+  if (total <= pageSize && page === 0) {
     return null;
   }
 
@@ -35,10 +36,10 @@ export function PaginationBar({ page, pageSize, total, onPageChange }: Paginatio
         <span className="px-2 font-mono-num text-xs text-[var(--ui-fg-muted)]">
           {t('pagination.page', { page: safePage + 1, pages: totalPages })}
         </span>
-        <Button size="xs" variant="ghost" disabled={safePage <= 0} onClick={() => onPageChange(safePage - 1)}>
+        <Button size="xs" variant="ghost" disabled={disabled || safePage <= 0} onClick={() => onPageChange(safePage - 1)}>
           <ChevronLeft className="size-3.5 rtl:rotate-180" /> {t('pagination.previous')}
         </Button>
-        <Button size="xs" variant="ghost" disabled={safePage >= totalPages - 1} onClick={() => onPageChange(safePage + 1)}>
+        <Button size="xs" variant="ghost" disabled={disabled || safePage >= totalPages - 1} onClick={() => onPageChange(safePage + 1)}>
           {t('pagination.next')} <ChevronRight className="size-3.5 rtl:rotate-180" />
         </Button>
       </div>
