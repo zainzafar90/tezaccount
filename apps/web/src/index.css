@@ -7,6 +7,26 @@
   :root {
     --ease-out-ui: cubic-bezier(0.23, 1, 0.32, 1);
     --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
+    --ui-bg-subtle: var(--bg-subtle);
+    --ui-bg-subtle-hover: var(--bg-subtle-hover);
+    --ui-bg-base: var(--bg-base);
+    --ui-bg-base-hover: var(--bg-base-hover);
+    --ui-bg-component: var(--bg-component);
+    --ui-bg-field: var(--bg-field);
+    --ui-bg-field-hover: var(--bg-field-hover);
+    --ui-border-base: var(--border-base);
+    --ui-border-strong: var(--border-strong);
+    --ui-fg-base: var(--fg-base);
+    --ui-fg-subtle: var(--fg-subtle);
+    --ui-fg-muted: var(--fg-muted);
+    --ui-accent: var(--bg-interactive);
+    --ui-accent-text: var(--fg-interactive);
+    --ui-accent-border: var(--border-interactive);
+    --ui-elevation-card-rest: var(--elevation-card-rest);
+    --ui-elevation-flyout: var(--elevation-flyout);
+    --ui-shadow-btn-neutral: var(--buttons-neutral);
+    --ui-shadow-focus: var(--borders-interactive-with-active);
   }
 
   html {
@@ -32,6 +52,43 @@
   .font-mono-num {
     font-variant-numeric: tabular-nums;
     unicode-bidi: isolate;
+  }
+}
+
+@layer components {
+  .ui-card {
+    border-radius: 0.5rem;
+    background-color: var(--bg-base);
+    box-shadow: var(--elevation-card-rest);
+  }
+}
+
+@media (width < 64rem) {
+  table:has(th.ui-actions:last-child) th {
+    scroll-margin-top: 4.5rem;
+    scroll-margin-inline-end: 5rem;
+  }
+
+  table:has(th.ui-actions:last-child) :where(th.ui-actions, td:last-child:not([colspan])) {
+    position: sticky;
+    inset-inline-end: 0;
+    z-index: 1;
+    background-color: var(--bg-base);
+    box-shadow: -1px 0 0 var(--border-base);
+  }
+
+  :dir(rtl) table:has(th.ui-actions:last-child) :where(th.ui-actions, td:last-child:not([colspan])) {
+    box-shadow: 1px 0 0 var(--border-base);
+  }
+
+  table:has(th.ui-actions:last-child) th.ui-actions {
+    z-index: 2;
+    pointer-events: none;
+    background-color: var(--bg-subtle);
+  }
+
+  table:has(th.ui-actions:last-child) tbody tr:hover td:last-child:not([colspan]) {
+    background-color: var(--bg-base-hover);
   }
 }
 

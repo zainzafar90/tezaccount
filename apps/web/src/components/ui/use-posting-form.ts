@@ -42,14 +42,78 @@ function requestPost(form: HTMLFormElement): void {
   }
 }
 
+function isTargetInsideOwnForm(form: HTMLFormElement, target: EventTarget | null): boolean {
+  if (!target || typeof form.contains !== 'function' || !form.contains(target as Node)) {
+    return false;
+  }
+
+  const candidate = target as { closest?: (selector: string) => Element | null; parentElement?: Element | null };
+  const targetDialog = typeof candidate.closest === 'function'
+    ? candidate.closest('[role="dialog"], [aria-modal="true"]')
+    : (candidate.parentElement?.closest('[role="dialog"], [aria-modal="true"]') ?? null);
+  const formDialog = typeof form.closest === 'function' ? form.closest('[role="dialog"], [aria-modal="true"]') : null;
+
+  return targetDialog === formDialog;
+}
+
+function isImeEvent(event: KeyboardEvent<HTMLFormElement>): boolean {
+  return Boolean(event.nativeEvent.isComposing || event.keyCode === 229 || event.nativeEvent.keyCode === 229);
+}
+
+function isUnresolvedComboboxTarget(target: EventTarget | null): boolean {
+  const el = target as { getAttribute?: (name: string) => string | null; closest?: (sel: string) => Element | null } | null;
+
+  if (!el || typeof el.getAttribute !== 'function') {
+    return false;
+  }
+
+  if (el.getAttribute('aria-expanded') === 'true' || el.getAttribute('data-unresolved') === 'true') {
+    return true;
+  }
+
+  if (el.getAttribute('role') === 'combobox' && Boolean(el.getAttribute('aria-activedescendant'))) {
+    return true;
+  }
+
+  return Boolean(typeof el.closest === 'function' && el.closest('[role="listbox"], [role="option"]'));
+}
+
+export function handlePostingKeyDownCapture(event: KeyboardEvent<HTMLFormElement>): void {
+  if (event.key !== 'Enter' || isImeEvent(event) || !(event.ctrlKey || event.metaKey)) {
+    return;
+  }
+
+  if (!isTargetInsideOwnForm(event.currentTarget, event.target)) {
+    return;
+  }
+
+  if (isUnresolvedComboboxTarget(event.target)) {
+    event.preventDefault();
+    event.stopPropagation();
+
+    return;
+  }
+
+  event.preventDefault();
+  event.stopPropagation();
+  requestPost(event.currentTarget);
+}
+
 export function handlePostingKeyDown(event: KeyboardEvent<HTMLFormElement>): void {
-  if (event.key !== 'Enter' || event.nativeEvent.isComposing) {
+  if (event.key !== 'Enter' || isImeEvent(event)) {
+    return;
+  }
+
+  if (typeof event.currentTarget.contains === 'function' && !isTargetInsideOwnForm(event.currentTarget, event.target)) {
     return;
   }
 
   if (event.ctrlKey || event.metaKey) {
     event.preventDefault();
-    requestPost(event.currentTarget);
+
+    if (!isUnresolvedComboboxTarget(event.target)) {
+      requestPost(event.currentTarget);
+    }
 
     return;
   }
@@ -92,6 +156,7 @@ export function usePostingForm(onPost: () => unknown) {
   return {
     formProps: {
       onSubmit: (event: FormEvent<HTMLFormElement>) => handlePostingSubmit(event, postOnce),
+      onKeyDownCapture: handlePostingKeyDownCapture,
       onKeyDown: handlePostingKeyDown,
     },
     postButtonProps: { type: 'submit', name: 'post' } as const,

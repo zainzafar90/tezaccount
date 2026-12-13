@@ -24,18 +24,18 @@ export function PosReceiptPreview({ orgName, branch, receipt }: PosReceiptPrevie
   const paidAmount = receipt.paid ?? receipt.total;
 
   return (
-    <div className="rounded-lg border border-dashed border-ui-border-strong bg-white p-4 font-mono-num text-xs text-ui-fg-base dark:bg-zinc-900/70">
-      <div className="border-b border-dashed border-ui-border-strong pb-2">
+    <div className="rounded-xl border border-dashed border-zinc-950/20 bg-white p-4 font-mono-num text-xs text-zinc-900 dark:border-white/20 dark:bg-zinc-900/70 dark:text-zinc-100">
+      <div className="border-b border-dashed border-zinc-950/15 pb-2 dark:border-white/15">
         <p className="font-sans text-sm font-bold break-words">{orgName}</p>
         {branch && (
-          <p className="text-[11px] break-words text-ui-fg-muted">
+          <p className="text-[11px] break-words text-zinc-500 dark:text-zinc-400">
             {[branch.name, branch.phone, branch.address].filter(Boolean).join(' · ')}
           </p>
         )}
-        <p className="text-[11px] text-ui-fg-muted">{t('receipt.thermalTitle')}</p>
+        <p className="text-[11px] text-zinc-500 dark:text-zinc-400">{t('receipt.thermalTitle')}</p>
       </div>
 
-      <div className="mt-2 space-y-1 text-[11px] text-ui-fg-subtle">
+      <div className="mt-2 space-y-1 text-[11px] text-zinc-600 dark:text-zinc-400">
         <p className="break-words">
           {t('receipt.invoice')}: <span dir="ltr">{receipt.invoiceNumber}</span>
           {receipt.receiptVoucherNo && (
@@ -57,12 +57,12 @@ export function PosReceiptPreview({ orgName, branch, receipt }: PosReceiptPrevie
         {receipt.notes && <p className="break-words">{t('cart.notes')}: {receipt.notes}</p>}
       </div>
 
-      <div className="mt-3 space-y-1.5 border-y border-dashed border-ui-border-strong py-2">
+      <div className="mt-3 space-y-1.5 border-y border-dashed border-zinc-950/15 py-2 dark:border-white/15">
         {receipt.items.map((item, idx) => (
           <div key={`${item.productName}-${idx}`} className="flex items-start justify-between gap-3">
             <div className="min-w-0 flex-1">
               <p className="font-sans font-medium break-words">{item.productName}</p>
-              <p className="text-[11px] text-ui-fg-muted" dir="ltr">&times; {item.qty}</p>
+              <p className="text-[11px] text-zinc-500 dark:text-zinc-400" dir="ltr">&times; {item.qty}</p>
               {item.claimExpiresAt && (
                 <p className="text-[10px] text-emerald-600 dark:text-emerald-400">
                   {t('receipt.warrantyValid', { date: formatDisplayDate(item.claimExpiresAt, dateFormat) })}
@@ -77,7 +77,7 @@ export function PosReceiptPreview({ orgName, branch, receipt }: PosReceiptPrevie
       <div className="mt-2 space-y-1">
         {receipt.discount > 0 && (
           <>
-            <div className="flex justify-between text-ui-fg-muted">
+            <div className="flex justify-between text-zinc-500 dark:text-zinc-400">
               <span>{t('receipt.subtotal')}</span>
               <span dir="ltr">{formatDisplayCurrency(receipt.subtotal, currencyPrefix)}</span>
             </div>
@@ -93,7 +93,7 @@ export function PosReceiptPreview({ orgName, branch, receipt }: PosReceiptPrevie
         </div>
         {isCreditReceipt ? (
           <>
-            <div className="flex justify-between text-ui-fg-muted">
+            <div className="flex justify-between text-zinc-500 dark:text-zinc-400">
               <span>
                 {paidAmount > 0 ? `${t('receipt.paidNow')} (${paymentModeLabel})` : t('receipt.paidNow')}
               </span>
@@ -106,7 +106,7 @@ export function PosReceiptPreview({ orgName, branch, receipt }: PosReceiptPrevie
           </>
         ) : (
           <>
-            <div className="flex justify-between text-ui-fg-muted">
+            <div className="flex justify-between text-zinc-500 dark:text-zinc-400">
               <span>{t('receipt.tendered')} ({paymentModeLabel})</span>
               <span dir="ltr">{formatDisplayCurrency(receipt.tendered, currencyPrefix)}</span>
             </div>

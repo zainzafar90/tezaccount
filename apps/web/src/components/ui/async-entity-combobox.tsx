@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type Ref } from 'react';
 import { useDebouncedValue } from '../../app/use-debounced-value';
 import {
   useMastersSearch,
@@ -18,9 +18,13 @@ export interface AsyncEntityComboboxProps<T extends { id: string }> {
   compact?: boolean;
   clearable?: boolean;
   disabled?: boolean;
+  autoFocus?: boolean;
+  inStock?: boolean;
+  inputRef?: Ref<HTMLInputElement>;
   className?: string;
   createLabel?: string;
   onCreate?: (query: string) => void;
+  onCommitSelect?: (value: string, item?: T) => void;
   mapOption: (item: T) => ComboboxOption;
   onSelect: (value: string, item?: T) => void;
 }
@@ -57,15 +61,19 @@ export function AsyncEntityCombobox<T extends SearchProductHit | SearchPartyHit>
   compact = false,
   clearable = true,
   disabled = false,
+  autoFocus = false,
+  inStock,
+  inputRef,
   className,
   createLabel,
   onCreate,
+  onCommitSelect,
   mapOption,
   onSelect,
 }: AsyncEntityComboboxProps<T>) {
   const [searchText, setSearchText] = useState('');
   const debounced = useDebouncedValue(searchText, 160);
-  const query = useMastersSearch<T>(entityType, debounced, true, 40);
+  const query = useMastersSearch<T>(entityType, debounced, true, 40, inStock ? { inStock: true } : undefined);
   const [pinned, setPinned] = useState<T | null>(null);
   const term = searchText.trim();
   const pending = term !== debounced.trim() || query.isPlaceholderData || query.isLoading;
@@ -92,10 +100,13 @@ export function AsyncEntityCombobox<T extends SearchProductHit | SearchPartyHit>
       compact={compact}
       clearable={clearable}
       disabled={disabled}
+      autoFocus={autoFocus}
+      inputRef={inputRef}
       className={className}
       createLabel={createLabel}
       onCreate={onCreate}
       onSearchChange={setSearchText}
+      onCommitSelect={(nextId) => onCommitSelect?.(nextId, itemById.get(nextId))}
       onChange={(nextId) => {
         if (!nextId) {
           setPinned(null);

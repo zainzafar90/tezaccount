@@ -121,6 +121,8 @@ export function assertActivePosBankAccount(acctRows: AccountRow[], bankCode: str
 export interface ExecutePosCreditSaleParams {
   organizationId: string;
   actorId?: string;
+  permissions?: Record<string, string[]>;
+  isOrgAdmin?: boolean;
   payload: PosCheckoutInput;
   legacyTotalMinor?: string;
   customer: CustomerRow;
@@ -135,7 +137,7 @@ export async function executePosCreditSaleTx(
   tx: TezAccountTx,
   params: ExecutePosCreditSaleParams
 ): Promise<PosReceiptDto> {
-  const { organizationId, actorId, payload, customer, checkoutBranchId, bankCode, acctRows, discountedLines, prodById } = params;
+  const { organizationId, actorId, permissions, isOrgAdmin, payload, customer, checkoutBranchId, bankCode, acctRows, discountedLines, prodById } = params;
   const [settingsRow] = await tx
     .select({ preferencesJson: orgSmartSettings.preferencesJson })
     .from(orgSmartSettings)
@@ -168,7 +170,7 @@ export async function executePosCreditSaleTx(
   const reference = payload.clientOfflineId ? `POS:${payload.clientOfflineId}` : 'POS Counter Sale';
   const notes = payload.notes?.trim() || undefined;
   const { invoice, preparedLines, insertedLines, inlineReceiptResult } = await createCombinedInvoiceInTx(tx, {
-    organizationId, actorId, warehouseId: payload.warehouseId, branchId: checkoutBranchId,
+    organizationId, actorId, permissions, isOrgAdmin, warehouseId: payload.warehouseId, branchId: checkoutBranchId,
     customerId: customer.id, priceListId: payload.priceListId, invoiceDate: payload.saleDate, reference, notes,
     overrideCreditLimit: Boolean(payload.overrideCreditLimit),
     skipCreditLimitCheck: false,

@@ -1,8 +1,8 @@
+import { formatMinor, minorStringToBigInt } from '@tezaccount/shared';
 import { BookUser, PackageSearch } from 'lucide-react';
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DateText } from '../../../components/ui/date-text';
-import { Money } from '../../../components/ui/money';
 import { RowActionMenu } from '../../../components/ui/row-action-menu';
 import { StatusBadge } from '../../../components/ui/status-badge';
 import {
@@ -17,6 +17,7 @@ export interface WarrantyClaimsTableProps {
   rows: ClaimListItem[];
   highlightId: string;
   currencyPrefix: string;
+  baseDigits?: number;
   emptyLabel: string;
   onNavigate: NavigateFn;
 }
@@ -43,7 +44,7 @@ function CustomerLink({ customer, onNavigate }: { customer: NonNullable<ClaimLis
   );
 }
 
-export function WarrantyClaimsTable({ rows, highlightId, currencyPrefix, emptyLabel, onNavigate }: WarrantyClaimsTableProps) {
+export function WarrantyClaimsTable({ rows, highlightId, currencyPrefix, baseDigits = 2, emptyLabel, onNavigate }: WarrantyClaimsTableProps) {
   const { t } = useTranslation(['sales', 'common']);
   const { t: tLedger } = useTranslation('ledger');
   const scrollIntoView = useCallback((node: HTMLElement | null) => {
@@ -68,7 +69,7 @@ export function WarrantyClaimsTable({ rows, highlightId, currencyPrefix, emptyLa
       <TableBody>
         {rows.length === 0 && <TableEmptyRow colSpan={COLUMN_COUNT}>{emptyLabel}</TableEmptyRow>}
         {rows.map((claim) => {
-          const highlighted = claim.id === highlightId;
+          const highlighted = claim.id === highlightId || claim.claimNumber === highlightId;
           const { customer } = claim;
 
           return (
@@ -84,7 +85,11 @@ export function WarrantyClaimsTable({ rows, highlightId, currencyPrefix, emptyLa
               </TableCell>
               <TableCell isNumeric>{claim.qty.toLocaleString()}</TableCell>
               <TableCell>{tLedger(claimResolutionKey(claim.resolution))}</TableCell>
-              <TableCell isNumeric><Money amount={claim.approvedAmount} prefix={currencyPrefix} className="text-ui-fg-base" /></TableCell>
+              <TableCell isNumeric>
+                <span dir="ltr" className="font-mono-num text-ui-fg-base">
+                  {formatMinor(minorStringToBigInt(claim.approvedAmountMinor), currencyPrefix, baseDigits)}
+                </span>
+              </TableCell>
               <TableCell><StatusBadge status={claim.status} /></TableCell>
               <TableActionsCell>
                 <RowActionMenu

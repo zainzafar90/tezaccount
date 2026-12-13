@@ -43,6 +43,7 @@ export interface PosShortcutConfig {
   catalogNavRef: RefObject<PosCatalogKeyboardHandle | null>;
   customerInputId: string;
   onToggleSaleType: () => void;
+  onToggleViewMode?: () => void;
   onAdjustLastQty: (delta: number) => void;
   onClearCart: () => void;
   onCheckout: () => void;
@@ -55,20 +56,24 @@ export function usePosShortcuts(config: PosShortcutConfig): void {
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
+      if (event.isComposing || event.keyCode === 229) {
+        return;
+      }
+
       const cfg = ref.current;
       const target = event.target;
       const overlayOpen = hasOpenOverlay();
       const mod = event.metaKey || event.ctrlKey;
       const altOnly = event.altKey && !mod;
 
-      if (event.key === 'F2' || (mod && event.key === '/') || (event.key === '/' && !mod && !event.altKey && !isEditableTarget(target) && !overlayOpen)) {
-        event.preventDefault();
-        focusAndSelect(cfg.searchInputRef.current);
-
+      if (overlayOpen) {
         return;
       }
 
-      if (overlayOpen) {
+      if (event.key === 'F2' || (mod && event.key === '/') || (event.key === '/' && !mod && !event.altKey && !isEditableTarget(target))) {
+        event.preventDefault();
+        focusAndSelect(cfg.searchInputRef.current);
+
         return;
       }
 
@@ -107,6 +112,13 @@ export function usePosShortcuts(config: PosShortcutConfig): void {
       if (altOnly && event.code === 'KeyM') {
         event.preventDefault();
         cfg.onToggleSaleType();
+
+        return;
+      }
+
+      if (altOnly && event.code === 'KeyG' && cfg.onToggleViewMode) {
+        event.preventDefault();
+        cfg.onToggleViewMode();
 
         return;
       }

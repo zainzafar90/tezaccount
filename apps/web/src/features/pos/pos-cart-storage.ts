@@ -1,10 +1,14 @@
+import type { SearchPartyHit } from '../masters/masters-search.api';
+import { isWalkInCustomerName } from '../sales/default-settlement';
 import type { PosCheckoutPayload } from './pos.api';
 import type { PosCartLine } from './pos-cart-panel';
+import type { PosLineDraft } from './pos-rapid-drafts';
 
 export interface PosCheckoutDraft {
   customerId: string;
   customerName: string;
   customerCreditLimit: number;
+  customerCreditLimitMinor?: string;
   priceListId: string;
   bankAccountCode: string;
   saleType: 'paid' | 'credit';
@@ -20,10 +24,12 @@ export interface SubmittedPosSale {
   payload: PosCheckoutPayload;
   summaryTotal: number;
   branchId: string | null;
+  ambiguous?: boolean;
 }
 
 export interface PersistedPosCart {
   cart: PosCartLine[];
+  lineDrafts?: Record<string, PosLineDraft>;
   clientOfflineId: string | null;
   draft: PosCheckoutDraft;
   submitted: SubmittedPosSale | null;
@@ -46,6 +52,24 @@ export const EMPTY_POS_DRAFT: PosCheckoutDraft = {
 
 export function newSaleDraft(prev: PosCheckoutDraft): PosCheckoutDraft {
   return { ...EMPTY_POS_DRAFT, bankAccountCode: prev.bankAccountCode, taxRatePct: prev.taxRatePct, discountType: prev.discountType };
+}
+
+export function buildCustomerDraftPatch(
+  customerId: string,
+  hit: SearchPartyHit | undefined,
+  prev: PosCheckoutDraft
+): Partial<PosCheckoutDraft> {
+  const customerName = hit?.businessName ?? '';
+  const isNamed = Boolean(customerId) && Boolean(customerName) && !isWalkInCustomerName(customerName);
+
+  return {
+    customerId,
+    customerName,
+    customerCreditLimit: hit?.creditLimit ?? 0,
+    customerCreditLimitMinor: hit?.creditLimitMinor,
+    saleType: isNamed ? prev.saleType : 'paid',
+    tendered: isNamed && prev.saleType === 'credit' ? prev.tendered : '',
+  };
 }
 
 const EMPTY: PersistedPosCart = { cart: [], clientOfflineId: null, draft: EMPTY_POS_DRAFT, submitted: null };
@@ -80,8 +104,14 @@ export function loadPosCart(orgId: string, storage: Pick<Storage, 'getItem' | 'r
       return loadV1Cart(orgId, storage) ?? EMPTY;
     }
 
+    const activeIds = new Set(parsed.cart.map((line) => line.productId));
+    const restoredDrafts = parsed.lineDrafts && typeof parsed.lineDrafts === 'object'
+      ? Object.fromEntries(Object.entries(parsed.lineDrafts).filter(([id, d]) => activeIds.has(id) && d && typeof d === 'object'))
+      : {};
+
     return {
       cart: parsed.cart,
+      ...(Object.keys(restoredDrafts).length > 0 ? { lineDrafts: restoredDrafts } : {}),
       clientOfflineId: parsed.clientOfflineId ?? null,
       draft: { ...EMPTY_POS_DRAFT, ...parsed.draft },
       submitted: parsed.submitted?.payload ? { ...parsed.submitted, branchId: parsed.submitted.branchId ?? null } : null,
@@ -97,6 +127,19 @@ export function savePosCart(orgId: string, value: PersistedPosCart, storage: Pic
   } catch {
     /* Storage full or blocked; cart stays in memory */
   }
+}
+
+export function reconcileRestoredPosCart(
+  restored: PersistedPosCart,
+  queuedIds: ReadonlySet<string>
+): PersistedPosCart {
+  const id = restored.submitted?.payload.clientOfflineId ?? restored.clientOfflineId;
+
+  if (id && queuedIds.has(id)) {
+    return { cart: [], clientOfflineId: null, draft: newSaleDraft(restored.draft), submitted: null };
+  }
+
+  return restored;
 }
 
 export function reuseOrCreateClientOfflineId(current: string | null): string {

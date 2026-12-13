@@ -1,5 +1,5 @@
 import { and, asc, eq, inArray } from 'drizzle-orm';
-import { computeDocumentLinePricing, quotationMachine, salesOrderMachine, transition } from '@tezaccount/accounting-core';
+import { computeDocumentLinePricing, defaultSalesDiscountBps, quotationMachine, salesOrderMachine, transition } from '@tezaccount/accounting-core';
 import {
   auditLogs,
   businessUnits,
@@ -10,7 +10,7 @@ import {
   salesOrders,
   type TezAccountTx,
 } from '@tezaccount/db';
-import { minorToNumber, pctToBps, toMinor, type CreateSalesPipelineDocInput } from '@tezaccount/shared';
+import { isWithinPgBigIntMinor, minorStringToBigInt, minorToDecimalString, minorToNumber, pctToBps, toMinor, type CreateSalesPipelineDocInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
@@ -62,6 +62,7 @@ export async function createSalesPipelineDocTx(
     throw new DomainError('Organization requires at least one business unit', 400, 'NO_BUSINESS_UNIT');
   }
 
+  let subtotalMinor = 0n;
   let totalMinor = 0n;
   const prepared = payload.lines.map((line, idx) => {
     const prod = prodById.get(line.productId);
@@ -70,27 +71,37 @@ export async function createSalesPipelineDocTx(
       throw new NotFoundError(`Product ${line.productId} not found`);
     }
 
+    const qtyOrdered = minorToDecimalString(toMinor(line.qty, 4), 4);
     const tierRate = priceOverrides.get(prod.id);
     const permittedPrice = tierRate ? tierRate.customPriceMinor : prod.salePriceMinor;
     const unitPriceMinor = line.unitPriceMajor !== undefined ? toMinor(line.unitPriceMajor) : permittedPrice;
+    const defaultDiscountBps = defaultSalesDiscountBps(customer.defaultDiscountBps, prod.itemDiscountBps, tierRate?.overrideDiscounts);
+    const customerDiscountBps = tierRate?.overrideDiscounts ? 0 : customer.defaultDiscountBps;
+    const enteredDiscountBps = pctToBps(line.itemDiscountPct);
     const priced = computeDocumentLinePricing({
-      qty: line.qty,
+      qty: Number(qtyOrdered),
       unitPriceMinor,
-      itemDiscountBps: pctToBps(line.itemDiscountPct),
-      customerDiscountBps: customer.defaultDiscountBps,
+      itemDiscountBps: enteredDiscountBps > 0 ? enteredDiscountBps : defaultDiscountBps,
+      customerDiscountBps,
       taxBps: pctToBps(line.taxPct),
     });
 
+    subtotalMinor += priced.grossMinor;
     totalMinor += priced.lineTotalMinor;
+
+    if (!isWithinPgBigIntMinor(priced.grossMinor) || !isWithinPgBigIntMinor(subtotalMinor) || !isWithinPgBigIntMinor(priced.lineTotalMinor) || !isWithinPgBigIntMinor(totalMinor)) {
+      throw new DomainError('Document amount exceeds maximum supported value', 400, 'AMOUNT_OUT_OF_RANGE');
+    }
 
     return {
       lineNo: idx + 1,
       productId: prod.id,
       businessUnitId: line.businessUnitId ?? prod.defaultBusinessUnitId ?? fallbackUnitId,
-      qtyOrdered: line.qty.toFixed(4),
+      qtyOrdered,
       unitPriceMinor,
       permittedPrice,
       discountBps: priced.appliedDiscountBps,
+      permittedDiscountBps: defaultDiscountBps,
       taxBps: pctToBps(line.taxPct),
       lineTotalMinor: priced.lineTotalMinor,
     };
@@ -104,10 +115,26 @@ export async function createSalesPipelineDocTx(
       discountPct: l.itemDiscountPct,
       resolvedUnitPriceMinor: prepared[idx]?.unitPriceMinor,
       permittedUnitPriceMinor: prepared[idx]?.permittedPrice,
-      appliedDiscountBps: pctToBps(l.itemDiscountPct ?? 0),
-      permittedDiscountBps: 0,
+      appliedDiscountBps: prepared[idx]?.discountBps,
+      permittedDiscountBps: prepared[idx]?.permittedDiscountBps ?? 0,
     })),
   });
+
+  const mismatchTotal = payload.expectedTotalMinor !== undefined && minorStringToBigInt(payload.expectedTotalMinor) !== totalMinor;
+  const mismatchLines = payload.expectedLines !== undefined && (
+    payload.expectedLines.length !== prepared.length || payload.expectedLines.some((exp, idx) => {
+      const actual = prepared[idx];
+
+      return !actual || actual.productId !== exp.productId || actual.qtyOrdered !== exp.qtyOrdered
+        || (Boolean(exp.businessUnitId) && actual.businessUnitId !== exp.businessUnitId)
+        || actual.unitPriceMinor.toString() !== exp.unitPriceMinor || actual.discountBps !== exp.discountBps
+        || actual.taxBps !== exp.taxBps || actual.lineTotalMinor.toString() !== exp.lineTotalMinor;
+    })
+  );
+
+  if (mismatchTotal || mismatchLines) {
+    throw new DomainError('Prices or discounts changed. Review the updated totals before saving.', 412, 'PIPELINE_PRICE_CHANGED');
+  }
 
   const docNumber = await nextDocumentNumberTx(tx, organizationId, defaults.branchId, payload.docType, payload.docDate);
   let initialStatus = payload.docType === 'SQ' ? quotationMachine.initial : 'approved';
@@ -174,7 +201,17 @@ export async function createSalesPipelineDocTx(
     docNumber,
     reference: doc.reference ?? null,
     total: minorToNumber(totalMinor),
+    totalMinor: totalMinor.toString(),
     status: doc.status,
     version: doc.version,
+    lines: prepared.map((p) => ({
+      productId: p.productId,
+      businessUnitId: p.businessUnitId,
+      qtyOrdered: p.qtyOrdered,
+      unitPriceMinor: p.unitPriceMinor.toString(),
+      discountBps: p.discountBps,
+      taxBps: p.taxBps,
+      lineTotalMinor: p.lineTotalMinor.toString(),
+    })),
   };
 }

@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import { CheckCircle2, Loader2, Minus, Plus, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { formatMinor, minorStringToBigInt } from '@tezaccount/shared';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { Button } from '../../components/ui/button';
 import type { PosCartLine } from './pos-cart-panel';
@@ -16,7 +17,7 @@ export interface PosCartLinesProps {
 
 const LINE_CLS = {
   row: 'flex items-center gap-2 py-2 first:pt-0 text-xs',
-  name: 'min-w-0 flex-1 truncate font-medium text-ui-fg-base',
+  name: 'min-w-0 flex-1 truncate font-medium text-zinc-900 dark:text-zinc-100',
   amount: 'min-w-[6.25rem] text-end',
   touch: 'size-6',
 };
@@ -24,12 +25,12 @@ const LINE_CLS = {
 /* Phones need two rows and 36px touch targets */
 const STACKED_LINE_CLS = {
   row: 'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 py-3 first:pt-0 text-sm',
-  name: 'col-start-1 row-start-1 line-clamp-2 break-words font-medium text-ui-fg-base',
+  name: 'col-start-1 row-start-1 line-clamp-2 break-words font-medium text-zinc-900 dark:text-zinc-100',
   amount: 'col-start-2 row-start-1 text-end',
   touch: 'size-9',
 };
 
-const STEP_BTN_CLS = 'flex shrink-0 cursor-pointer items-center justify-center text-ui-fg-subtle transition-colors hover:bg-zinc-200/70 hover:text-ui-fg-base dark:hover:bg-white/10';
+const STEP_BTN_CLS = 'flex shrink-0 cursor-pointer items-center justify-center text-zinc-600 transition-colors hover:bg-zinc-200/70 hover:text-zinc-950 dark:text-zinc-300 dark:hover:bg-white/10 dark:hover:text-white';
 
 type LineControl = 'decrease' | 'remove';
 
@@ -63,12 +64,12 @@ export function PosCartLines({ cart, currencyPrefix, onChangeQty, onRemoveItem, 
   }
 
   return (
-    <div ref={listRef} className="divide-y divide-ui-border-base">
+    <div ref={listRef} className="divide-y divide-zinc-950/5 dark:divide-white/5">
       {cart.map((item, index) => (
         <div key={item.productId} className={cls.row}>
           <span className={cls.name}>{item.name}</span>
 
-          <div className="inline-flex shrink-0 items-center justify-self-start overflow-hidden rounded-md border border-ui-border-base bg-ui-bg-subtle">
+          <div className="inline-flex shrink-0 items-center justify-self-start overflow-hidden rounded-md border border-zinc-950/10 bg-zinc-50/70 dark:border-white/10 dark:bg-white/5">
             <button
               type="button"
               aria-label={t('cart.decrease', { name: item.name })}
@@ -78,7 +79,7 @@ export function PosCartLines({ cart, currencyPrefix, onChangeQty, onRemoveItem, 
             >
               <Minus className="size-3" />
             </button>
-            <span className="font-mono-num min-w-6 border-x border-ui-border-base px-1 text-center font-semibold text-ui-fg-base">
+            <span className="font-mono-num min-w-6 border-x border-zinc-950/10 px-1 text-center font-semibold text-zinc-950 dark:border-white/10 dark:text-white">
               {item.qty}
             </span>
             <button
@@ -92,7 +93,7 @@ export function PosCartLines({ cart, currencyPrefix, onChangeQty, onRemoveItem, 
           </div>
 
           <span
-            className={`font-mono-num shrink-0 whitespace-nowrap font-semibold text-ui-fg-base ${cls.amount}`}
+            className={`font-mono-num shrink-0 whitespace-nowrap font-semibold text-zinc-900 dark:text-zinc-100 ${cls.amount}`}
             dir="ltr"
           >
             {formatDisplayCurrency(item.unitPrice * item.qty, currencyPrefix)}
@@ -116,6 +117,7 @@ export function PosCartLines({ cart, currencyPrefix, onChangeQty, onRemoveItem, 
 export interface PosCheckoutFooterProps {
   submitLabel: string;
   cartTotal: number;
+  cartTotalMinor?: string;
   changeDue: number;
   currencyPrefix: string;
   isOfflineQueue: boolean;
@@ -127,6 +129,7 @@ export interface PosCheckoutFooterProps {
 export function PosCheckoutFooter({
   submitLabel,
   cartTotal,
+  cartTotalMinor,
   changeDue,
   currencyPrefix,
   isOfflineQueue,
@@ -155,13 +158,13 @@ export function PosCheckoutFooter({
         disabled={disabled}
         onClick={onCheckout}
         data-pos-checkout-btn="true"
-        className="h-14 w-full gap-x-2.5 rounded-lg px-5 text-base font-bold shadow-md shadow-emerald-600/20 sm:h-14 sm:px-5 sm:text-base @max-[22.5rem]:gap-x-2 @max-[22.5rem]:px-3 @max-[22.5rem]:text-sm"
+        className="h-14 w-full gap-x-2.5 rounded-xl px-5 text-base font-bold shadow-md shadow-emerald-600/20 sm:h-14 sm:px-5 sm:text-base @max-[22.5rem]:gap-x-2 @max-[22.5rem]:px-3 @max-[22.5rem]:text-sm"
       >
         {isBusy ? <Loader2 className="size-5 shrink-0 animate-spin" /> : <CheckCircle2 className="size-5 shrink-0" />}
         <span className="truncate">{isOfflineQueue ? t('cart.queueOffline') : submitLabel}</span>
         <span className="h-4 w-px shrink-0 bg-white/30" aria-hidden="true" />
         <span className="font-mono-num shrink-0 text-base font-extrabold tracking-tight" dir="ltr">
-          {formatDisplayCurrency(cartTotal, currencyPrefix)}
+          {cartTotalMinor ? formatMinor(minorStringToBigInt(cartTotalMinor), currencyPrefix) : formatDisplayCurrency(cartTotal, currencyPrefix)}
         </span>
       </Button>
     </div>

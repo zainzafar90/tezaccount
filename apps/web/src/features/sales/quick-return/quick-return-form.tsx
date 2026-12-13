@@ -1,7 +1,7 @@
 import { previewQuickReturn } from './preview-quick-return';
-import { minorToNumber, type SalesCreditRefundMode } from '@tezaccount/shared';
+import { CURRENCY_BY_CODE, formatMinor, type SalesCreditRefundMode } from '@tezaccount/shared';
 import { useTranslation } from 'react-i18next';
-import { formatDisplayCurrency, isolateLtr } from '../../../app/format-currency';
+import { isolateLtr } from '../../../app/format-currency';
 import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
 import { Select } from '../../../components/ui/select';
@@ -47,39 +47,41 @@ export function QuickReturnForm({
   onChangeQty, onChangeDate, onChangeApprovedAmount, onChangeNotes, onToggleOverrideExpired,
 }: QuickReturnFormProps) {
   const { t } = useTranslation('sales');
+  const digits = line.baseDigits ?? CURRENCY_BY_CODE.get(currencyPrefix)?.minorDigits ?? 2;
+  const stepStr = digits === 0 ? '1' : (10 ** -digits).toFixed(digits);
   const qtyNum = Math.min(Math.max(Number(qtyStr) || 0, 0), line.returnableQty);
-  const { projected, amountMinor, maxAllowance, surplusCredit, isWalkIn, isDirectSwap, isPartialAllowance } = previewQuickReturn({
-    line, qtyNum, mode, resolution, approvedAmount, surplusMode, refundMode,
+  const { projected, amountMinor, maxAllowanceMajor, surplusCredit, surplusMinor, isWalkIn, isDirectSwap, isPartialAllowance } = previewQuickReturn({
+    line, qtyNum, mode, resolution, approvedAmount, surplusMode, refundMode, baseDigits: digits,
   });
-  const money = (minor: bigint) => isolateLtr(formatDisplayCurrency(minorToNumber(minor), currencyPrefix));
+  const money = (minor: bigint) => isolateLtr(formatMinor(minor, currencyPrefix, digits));
 
   return (
-    <div className="space-y-4 rounded-lg border border-ui-border-base bg-ui-bg-subtle p-4">
+    <div className="space-y-4 rounded-xl border border-zinc-950/10 bg-zinc-50/70 p-4 dark:border-white/10 dark:bg-white/[3%]">
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <button
           type="button" disabled={!allowCredit}
           onClick={() => onChangeMode('return_good')}
-          className={`cursor-pointer rounded-lg border p-3 text-start transition disabled:cursor-not-allowed disabled:opacity-50 ${
+          className={`cursor-pointer rounded-xl border p-3 text-start transition disabled:cursor-not-allowed disabled:opacity-50 ${
             mode === 'return_good'
               ? 'border-emerald-600 bg-emerald-500/10 dark:border-emerald-500'
               : 'border-zinc-950/10 bg-white dark:border-white/10 dark:bg-zinc-950/60'
           }`}
         >
-          <p className="text-base sm:text-xs font-semibold text-ui-fg-base">{t('quickReturn.modes.returnGoodTitle')}</p>
-          <p className="mt-0.5 text-base sm:text-[11px] text-ui-fg-muted">{t('quickReturn.modes.returnGoodHint')}</p>
+          <p className="text-base sm:text-xs font-semibold text-zinc-950 dark:text-white">{t('quickReturn.modes.returnGoodTitle')}</p>
+          <p className="mt-0.5 text-base sm:text-[11px] text-zinc-500 dark:text-zinc-400">{t('quickReturn.modes.returnGoodHint')}</p>
         </button>
 
         <button
           type="button" disabled={!allowClaim}
           onClick={() => onChangeMode('warranty_claim')}
-          className={`cursor-pointer rounded-lg border p-3 text-start transition disabled:cursor-not-allowed disabled:opacity-50 ${
+          className={`cursor-pointer rounded-xl border p-3 text-start transition disabled:cursor-not-allowed disabled:opacity-50 ${
             mode === 'warranty_claim'
               ? 'border-amber-500 bg-amber-500/10 dark:border-amber-400'
               : 'border-zinc-950/10 bg-white dark:border-white/10 dark:bg-zinc-950/60'
           }`}
         >
-          <p className="text-base sm:text-xs font-semibold text-ui-fg-base">{t('quickReturn.modes.warrantyTitle')}</p>
-          <p className="mt-0.5 text-base sm:text-[11px] text-ui-fg-muted">{t('quickReturn.modes.warrantyHint')}</p>
+          <p className="text-base sm:text-xs font-semibold text-zinc-950 dark:text-white">{t('quickReturn.modes.warrantyTitle')}</p>
+          <p className="mt-0.5 text-base sm:text-[11px] text-zinc-500 dark:text-zinc-400">{t('quickReturn.modes.warrantyHint')}</p>
         </button>
       </div>
 
@@ -115,7 +117,7 @@ export function QuickReturnForm({
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div>
           <div className="mb-1 flex items-center justify-between gap-2">
-            <span className="text-base sm:text-xs font-medium text-ui-fg-subtle">{t('lines.columns.qty')}</span>
+            <span className="text-base sm:text-xs font-medium text-zinc-700 dark:text-zinc-300">{t('lines.columns.qty')}</span>
             <div className="flex items-center gap-1">
               {line.returnableQty > 1 && (
                 <Button type="button" size="xs" variant="ghost" onClick={() => onChangeQty('1')}>1</Button>
@@ -142,8 +144,8 @@ export function QuickReturnForm({
         {isPartialAllowance && (
           <Input
             type="number"
-            min={0.01} max={maxAllowance}
-            step="0.01"
+            min={stepStr} max={maxAllowanceMajor}
+            step={stepStr}
             label={t('quickReturn.allowanceAmount')}
             value={approvedAmount}
             onChange={(e) => onChangeApprovedAmount(e.target.value)}
@@ -160,9 +162,9 @@ export function QuickReturnForm({
         />
       </div>
 
-      {mode === 'return_good' && surplusCredit > 0 && (
+      {mode === 'return_good' && surplusMinor > 0n && (
         <ReturnRefundPicker
-          surplusAmount={surplusCredit}
+          surplusAmount={surplusCredit} surplusMinor={surplusMinor} baseDigits={digits}
           isWalkIn={isWalkIn}
           refundMode={refundMode}
           refundBankCode={refundBankCode}
@@ -173,7 +175,7 @@ export function QuickReturnForm({
         />
       )}
 
-      {mode === 'warranty_claim' && surplusCredit > 0 && (
+      {mode === 'warranty_claim' && surplusMinor > 0n && (
         <Select
           label={t('quickReturn.surplusLabel')}
           value={surplusMode}

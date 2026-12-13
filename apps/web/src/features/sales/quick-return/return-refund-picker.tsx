@@ -1,9 +1,8 @@
 import { prorateReturnMinor } from '@tezaccount/accounting-core';
-import { isWalkInCustomerName, minorToNumber, toMinor, type SalesCreditRefundMode } from '@tezaccount/shared';
+import { formatMinor, minorToNumber, toMinor, type SalesCreditRefundMode } from '@tezaccount/shared';
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency, isolateLtr } from '../../../app/format-currency';
 import { Select } from '../../../components/ui/select';
-import type { ReturnableLineDto } from './quick-return.api';
 
 function toScaledQty(qty: number): bigint {
   return toMinor(qty, 4);
@@ -25,31 +24,23 @@ export function estimateSingleLineReturnSurplus(params: {
   qty: number;
   unitNetRate: number;
   unitRemaining: number;
+  unitRemainingMinor?: string;
   lineTotalMinor?: string;
   qtySold?: number;
   qtyCredited?: number;
   qtyClaimed?: number;
-}): { estCredit: number; surplus: number } {
+  baseDigits?: number;
+}): { estCredit: number; surplus: number; estMinor: bigint; surplusMinor: bigint } {
+  const digits = params.baseDigits ?? 2;
   const safeQty = Number.isFinite(params.qty) && params.qty > 0 ? params.qty : 0;
   const qtyScaled = toScaledQty(safeQty);
   const estMinor = params.lineTotalMinor && params.qtySold
     ? prorateReturnMinor(BigInt(params.lineTotalMinor), toScaledQty(params.qtySold), qtyScaled, toScaledQty(params.qtyCredited ?? 0) + toScaledQty(params.qtyClaimed ?? 0))
-    : prorateReturnMinor(toMinor(params.unitNetRate), 10000n, qtyScaled);
-  const remMinor = toMinor(Math.max(0, params.unitRemaining));
+    : prorateReturnMinor(toMinor(params.unitNetRate, digits), 10000n, qtyScaled);
+  const remMinor = params.unitRemainingMinor !== undefined ? BigInt(params.unitRemainingMinor) : toMinor(Math.max(0, params.unitRemaining), digits);
   const surplusMinor = estMinor > remMinor ? estMinor - remMinor : 0n;
 
-  return { estCredit: minorToNumber(estMinor), surplus: minorToNumber(surplusMinor) };
-}
-
-export function resolveLineRefundMode(
-  line: ReturnableLineDto,
-  qty: number,
-  selectedMode: SalesCreditRefundMode
-): SalesCreditRefundMode | undefined {
-  const unitRemaining = line.unitSliceRemaining ?? line.invoiceBalanceDue;
-  const { surplus } = estimateSingleLineReturnSurplus({ ...line, qty, unitRemaining });
-
-  return resolveDrawerRefundMode(surplus, isWalkInCustomerName(line.customerName), selectedMode);
+  return { estCredit: minorToNumber(estMinor), surplus: minorToNumber(surplusMinor), estMinor, surplusMinor };
 }
 
 export function estimateCreditReturnSurplus(params: {
@@ -92,6 +83,8 @@ export function estimateCreditReturnSurplus(params: {
 
 export interface ReturnRefundPickerProps {
   surplusAmount: number;
+  surplusMinor?: bigint;
+  baseDigits?: number;
   isWalkIn: boolean;
   refundMode: SalesCreditRefundMode;
   refundBankCode: string;
@@ -103,6 +96,8 @@ export interface ReturnRefundPickerProps {
 
 export function ReturnRefundPicker({
   surplusAmount,
+  surplusMinor,
+  baseDigits = 2,
   isWalkIn,
   refundMode,
   refundBankCode,
@@ -112,22 +107,25 @@ export function ReturnRefundPicker({
   onChangeBankCode,
 }: ReturnRefundPickerProps) {
   const { t } = useTranslation('sales');
+  const effectiveMinor = surplusMinor ?? toMinor(surplusAmount, baseDigits);
 
-  if (toMinor(surplusAmount) <= 0n) {
+  if (effectiveMinor <= 0n) {
     return null;
   }
 
   const effectiveMode: SalesCreditRefundMode = isWalkIn ? 'cash_refund' : refundMode;
-  const formattedSurplus = isolateLtr(formatDisplayCurrency(surplusAmount, currencyPrefix));
+  const formattedSurplus = isolateLtr(
+    surplusMinor !== undefined ? formatMinor(surplusMinor, currencyPrefix, baseDigits) : formatDisplayCurrency(surplusAmount, currencyPrefix)
+  );
 
   return (
     <div className="space-y-2.5 rounded-lg border border-sky-500/25 bg-sky-500/[6%] p-3">
-      <p className="text-xs font-semibold text-ui-fg-base">
+      <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
         {t('quickReturn.refund.heading', { amount: formattedSurplus })}
       </p>
 
       {isWalkIn ? (
-        <p className="text-[11px] text-ui-fg-subtle">
+        <p className="text-[11px] text-zinc-600 dark:text-zinc-300">
           {t('quickReturn.refund.walkInCashOnly')}
         </p>
       ) : (
@@ -141,8 +139,8 @@ export function ReturnRefundPicker({
                 : 'border-zinc-950/10 bg-white dark:border-white/10 dark:bg-zinc-950/60'
             }`}
           >
-            <p className="text-xs font-semibold text-ui-fg-base">{t('quickReturn.refund.cashTitle')}</p>
-            <p className="mt-0.5 text-[11px] text-ui-fg-muted">{t('quickReturn.refund.cashHint')}</p>
+            <p className="text-xs font-semibold text-zinc-950 dark:text-white">{t('quickReturn.refund.cashTitle')}</p>
+            <p className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">{t('quickReturn.refund.cashHint')}</p>
           </button>
 
           <button
@@ -154,8 +152,8 @@ export function ReturnRefundPicker({
                 : 'border-zinc-950/10 bg-white dark:border-white/10 dark:bg-zinc-950/60'
             }`}
           >
-            <p className="text-xs font-semibold text-ui-fg-base">{t('quickReturn.refund.creditTitle')}</p>
-            <p className="mt-0.5 text-[11px] text-ui-fg-muted">{t('quickReturn.refund.creditHint')}</p>
+            <p className="text-xs font-semibold text-zinc-950 dark:text-white">{t('quickReturn.refund.creditTitle')}</p>
+            <p className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">{t('quickReturn.refund.creditHint')}</p>
           </button>
         </div>
       )}

@@ -7,8 +7,13 @@ import {
   TRANCHE_ALLOCATION_MODES,
   WARRANTY_CAP_POLICIES,
 } from './enums.js';
+import { isWithinPgBigIntMinor, toMinor } from './money.js';
 
 const MAX_SAFE_JSON_MONEY = 90_000_000_000_000;
+const DECIMAL_MONEY_RE = /^\d+(\.\d{1,4})?$/;
+const MINOR_STRING_RE = /^\d+$/;
+
+export const MAX_SAFE_QTY = 900_000_000_000;
 
 function isValidCalendarDate(val: string): boolean {
   const [yStr, mStr, dStr] = val.split('-');
@@ -25,22 +30,23 @@ export const isoDateSchema = z
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected YYYY-MM-DD date')
   .refine(isValidCalendarDate, 'Invalid calendar date');
 
-export const minQtySchema = z.number().finite().min(0.0001, 'Quantity must be at least 0.0001');
+export const minQtySchema = z
+  .number()
+  .finite()
+  .min(0.0001, 'Quantity must be at least 0.0001')
+  .max(MAX_SAFE_QTY, 'Quantity exceeds maximum safe limit');
 
 export const decimalMoneySchema = z.union([
-  z.string().regex(/^\d+(\.\d{1,4})?$/, 'Expected non-negative decimal string'),
+  z.string().regex(DECIMAL_MONEY_RE, 'Expected non-negative decimal string').refine((v) => !DECIMAL_MONEY_RE.test(v) || isWithinPgBigIntMinor(toMinor(v)), 'Amount exceeds maximum supported value'),
   z.number().finite().nonnegative().max(MAX_SAFE_JSON_MONEY, 'Pass exact decimal string for large amounts'),
 ]);
 
 export const positiveMoneySchema = z.union([
-  z
-    .string()
-    .regex(/^\d+(\.\d{1,4})?$/, 'Expected positive decimal string')
-    .refine((v) => Number(v) > 0, 'Amount must be strictly positive'),
+  z.string().regex(DECIMAL_MONEY_RE, 'Expected positive decimal string').refine((v) => !DECIMAL_MONEY_RE.test(v) || (toMinor(v, 4) > 0n && isWithinPgBigIntMinor(toMinor(v, 2))), 'Amount must be strictly positive and within supported bounds'),
   z.number().finite().positive().max(MAX_SAFE_JSON_MONEY, 'Pass exact decimal string for large amounts'),
 ]);
 
-export const minorStringSchema = z.string().regex(/^\d+$/, 'Expected non-negative integer minor units');
+export const minorStringSchema = z.string().regex(MINOR_STRING_RE, 'Expected non-negative integer minor units').refine((v) => !MINOR_STRING_RE.test(v) || isWithinPgBigIntMinor(BigInt(v)), 'Amount exceeds maximum supported value');
 
 const inlineReceiptSchema = z.object({
   amountMajor: positiveMoneySchema,
@@ -69,7 +75,7 @@ export const createCombinedInvoiceSchema = z
           businessUnitId: z.string().min(1).optional(),
           lotId: z.string().optional(),
           serialNumber: z.string().trim().min(1).max(120).optional(),
-          qty: z.number().positive(),
+          qty: z.number().positive().max(MAX_SAFE_QTY, 'Quantity exceeds maximum safe limit'),
           unitPriceMajor: decimalMoneySchema.optional(),
           unitPriceMinor: minorStringSchema.optional(),
           discountPct: z.number().min(0).max(100).optional(),

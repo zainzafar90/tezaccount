@@ -97,18 +97,14 @@ export function PosCatalogGrid({
         const cartQty = cartQtyById.get(prod.id) ?? 0;
         const isFlashing = flashingIds.has(prod.id);
         const isHighlighted = idx === highlightedIndex;
-        let cardTone =
-          'border-ui-border-base bg-ui-bg-base hover:border-emerald-500/50';
+        let cardTone ='border-[var(--ui-border-base)] bg-[var(--ui-bg-base)] shadow-[var(--ui-elevation-card-rest)] hover:border-emerald-500/50';
 
         if (isFlashing) {
-          cardTone =
-            'border-emerald-500 bg-emerald-500/10 ring-2 ring-emerald-500/35 dark:border-emerald-400 dark:bg-emerald-500/15';
+          cardTone ='border-emerald-500 bg-emerald-500/10 ring-2 ring-emerald-500/35 dark:border-emerald-400 dark:bg-emerald-500/15';
         } else if (isHighlighted) {
-          cardTone =
-            'border-emerald-600/70 bg-emerald-500/[0.04] ring-2 ring-emerald-500/30 dark:border-emerald-400/70 dark:bg-emerald-500/10';
+          cardTone ='border-emerald-600/70 bg-emerald-500/[0.04] ring-2 ring-emerald-500/30 dark:border-emerald-400/70 dark:bg-emerald-500/10';
         } else if (cartQty > 0) {
-          cardTone =
-            'border-emerald-500/40 bg-ui-bg-base hover:border-emerald-500/60 dark:border-emerald-400/35';
+          cardTone ='border-emerald-500/40 bg-[var(--ui-bg-base)] hover:border-emerald-500/60 dark:border-emerald-400/35';
         }
 
         return (
@@ -143,7 +139,7 @@ export function PosCatalogGrid({
               </span>
             )}
             <div className="flex w-full items-start justify-between gap-2">
-              <p className="line-clamp-2 min-w-0 flex-1 break-words text-sm font-semibold leading-snug text-ui-fg-base">
+              <p className="line-clamp-2 min-w-0 flex-1 break-words text-sm font-semibold leading-snug text-zinc-950 dark:text-white">
                 {prod.name}
               </p>
               <span
@@ -158,9 +154,9 @@ export function PosCatalogGrid({
               </span>
             </div>
             <div className="flex w-full items-baseline justify-between gap-1.5">
-              <p className="min-w-0 flex-1 truncate text-[11px] text-ui-fg-muted">
+              <p className="min-w-0 flex-1 truncate text-[11px] text-zinc-500 dark:text-zinc-400">
                 <span className="font-mono-num">{prod.code}</span>
-                <span> · {t('page.inStock', { stock: prod.stockOnHand })}</span>
+                <span> · {prod.productType === 'service' ? t('rapid.service') : t('page.inStock', { stock: prod.stockOnHand })}</span>
               </p>
               <span className="font-mono-num shrink-0 whitespace-nowrap text-[13px] font-bold text-emerald-600 dark:text-emerald-400" dir="ltr">
                 {formatDisplayCurrency(prod.salePrice, currencyPrefix)}

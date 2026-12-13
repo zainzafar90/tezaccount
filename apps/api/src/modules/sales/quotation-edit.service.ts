@@ -1,10 +1,9 @@
 import { and, asc, eq, inArray } from 'drizzle-orm';
-import { computeDocumentLinePricing, quotationMachine, transition, type QuotationDocStatus } from '@tezaccount/accounting-core';
+import { computeDocumentLinePricing, defaultSalesDiscountBps, quotationMachine, transition, type QuotationDocStatus } from '@tezaccount/accounting-core';
 import {
-  auditLogs, businessUnits, customers, employees, products,
-  salesOrderLines, salesOrders, withTenantTx, type TezAccountDb,
+  auditLogs, businessUnits, customers, employees, products, salesOrderLines, salesOrders, withTenantTx, type TezAccountDb,
 } from '@tezaccount/db';
-import { minorToNumber, pctToBps, toMinor, type UpdateQuotationInput } from '@tezaccount/shared';
+import { isWithinPgBigIntMinor, minorToDecimalString, minorToNumber, pctToBps, toMinor, type UpdateQuotationInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError, StateConflictError } from '../../infra/errors.js';
 import { lookupCustomerPriceOverridesTx } from '../inventory/price-lists-helpers.js';
 import { assertDateNotLockedTx } from '../ledger/lock-date.helper.js';
@@ -15,9 +14,7 @@ export async function updateSalesQuotation(
   input: UpdateQuotationInput & InvoicePriceActor & { organizationId: string; quoteId: string }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {
-    const [quote] = await tx
-      .select()
-      .from(salesOrders)
+    const [quote] = await tx.select().from(salesOrders)
       .where(and(eq(salesOrders.organizationId, input.organizationId), eq(salesOrders.id, input.quoteId), eq(salesOrders.docType, 'SQ')))
       .for('update');
 
@@ -44,11 +41,8 @@ export async function updateSalesQuotation(
     }
 
     if (input.salespersonId) {
-      const [emp] = await tx
-        .select({ id: employees.id })
-        .from(employees)
-        .where(and(eq(employees.id, input.salespersonId), eq(employees.organizationId, input.organizationId)))
-        .limit(1);
+      const [emp] = await tx.select({ id: employees.id }).from(employees)
+        .where(and(eq(employees.id, input.salespersonId), eq(employees.organizationId, input.organizationId))).limit(1);
 
       if (!emp) {
         throw new NotFoundError('Salesperson not found in organization');
@@ -67,6 +61,7 @@ export async function updateSalesQuotation(
       throw new DomainError('Organization requires at least one business unit', 400, 'NO_BUSINESS_UNIT');
     }
 
+    let subtotalMinor = 0n;
     let totalMinor = 0n;
     const prepared = input.lines.map((line, idx) => {
       const prod = prodById.get(line.productId);
@@ -75,27 +70,37 @@ export async function updateSalesQuotation(
         throw new NotFoundError(`Product ${line.productId} not found`);
       }
 
+      const qtyOrdered = minorToDecimalString(toMinor(line.qty, 4), 4);
       const tierRate = priceOverrides.get(prod.id);
       const permittedPrice = tierRate ? tierRate.customPriceMinor : prod.salePriceMinor;
       const unitPriceMinor = line.unitPriceMajor !== undefined ? toMinor(line.unitPriceMajor) : permittedPrice;
+      const defaultDiscountBps = defaultSalesDiscountBps(customer.defaultDiscountBps, prod.itemDiscountBps, tierRate?.overrideDiscounts);
+      const customerDiscountBps = tierRate?.overrideDiscounts ? 0 : customer.defaultDiscountBps;
+      const enteredDiscountBps = pctToBps(line.discountPct);
       const priced = computeDocumentLinePricing({
-        qty: line.qty,
+        qty: Number(qtyOrdered),
         unitPriceMinor,
-        itemDiscountBps: pctToBps(line.discountPct),
-        customerDiscountBps: customer.defaultDiscountBps,
+        itemDiscountBps: enteredDiscountBps > 0 ? enteredDiscountBps : defaultDiscountBps,
+        customerDiscountBps,
         taxBps: pctToBps(line.taxRatePct),
       });
 
+      subtotalMinor += priced.grossMinor;
       totalMinor += priced.lineTotalMinor;
+
+      if (!isWithinPgBigIntMinor(priced.grossMinor) || !isWithinPgBigIntMinor(subtotalMinor) || !isWithinPgBigIntMinor(priced.lineTotalMinor) || !isWithinPgBigIntMinor(totalMinor)) {
+        throw new DomainError('Document amount exceeds maximum supported value', 400, 'AMOUNT_OUT_OF_RANGE');
+      }
 
       return {
         lineNo: idx + 1,
         productId: prod.id,
         businessUnitId: line.businessUnitId ?? prod.defaultBusinessUnitId ?? fallbackUnitId,
-        qtyOrdered: line.qty.toFixed(4),
+        qtyOrdered,
         unitPriceMinor,
         permittedPrice,
         discountBps: priced.appliedDiscountBps,
+        permittedDiscountBps: defaultDiscountBps,
         taxBps: pctToBps(line.taxRatePct),
         lineTotalMinor: priced.lineTotalMinor,
       };
@@ -110,7 +115,7 @@ export async function updateSalesQuotation(
         resolvedUnitPriceMinor: prepared[idx]?.unitPriceMinor,
         permittedUnitPriceMinor: prepared[idx]?.permittedPrice,
         appliedDiscountBps: prepared[idx]?.discountBps,
-        permittedDiscountBps: customer.defaultDiscountBps,
+        permittedDiscountBps: prepared[idx]?.permittedDiscountBps ?? 0,
       })),
     });
 
@@ -166,6 +171,11 @@ export async function updateSalesQuotation(
         status: nextStatus,
         version: nextVersion,
         total: minorToNumber(totalMinor),
+        totalMinor: totalMinor.toString(),
+        lines: prepared.map((p) => ({
+          productId: p.productId, businessUnitId: p.businessUnitId, qtyOrdered: p.qtyOrdered,
+          unitPriceMinor: p.unitPriceMinor.toString(), discountBps: p.discountBps, taxBps: p.taxBps, lineTotalMinor: p.lineTotalMinor.toString(),
+        })),
       },
     };
   });

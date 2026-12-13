@@ -13,6 +13,7 @@ import {
 } from '@tezaccount/db';
 import { minorStringToBigInt, toMinor, type LogWarrantyClaimInput, type MinorUnits } from '@tezaccount/shared';
 import { DomainError, ForbiddenError, NotFoundError } from '../../infra/errors.js';
+import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
 import { loadReturnHistoryTx, returnQuantity, validateReturn } from '../sales/return-limits.js';
 import { resolveClaimedStockProvenanceTx } from './claim-provenance.helper.js';
 
@@ -46,7 +47,7 @@ export function resolveWarrantyStatusAtClaim(
   return 'supplier_expired';
 }
 
-function requestedAmount(input: LogWarrantyClaimInput) {
+function requestedAmount(input: LogWarrantyClaimInput, baseDigits: number) {
   if (input.resolution === 'direct_swap') {
     return 0n;
   }
@@ -55,7 +56,7 @@ function requestedAmount(input: LogWarrantyClaimInput) {
     return minorStringToBigInt(input.approvedAmountMinor);
   }
 
-  return input.approvedAmountMajor === undefined ? undefined : toMinor(input.approvedAmountMajor);
+  return input.approvedAmountMajor === undefined ? undefined : toMinor(input.approvedAmountMajor, baseDigits);
 }
 
 export async function loadAndValidateClaimTargetTx(
@@ -101,9 +102,10 @@ export async function loadAndValidateClaimTargetTx(
     throw new NotFoundError(`Product not found: ${line.productId}`);
   }
 
+  const { baseDigits } = await resolveOrgBaseCurrencyTx(tx, input.organizationId);
   const qtyScaled = returnQuantity(line, input.qty);
   const history = await loadReturnHistoryTx(tx, input.organizationId, invoice.invoiceNumber, [line]);
-  const { prior, amount } = validateReturn(line, history.get(line.id), qtyScaled, 'claim', requestedAmount(input));
+  const { prior, amount } = validateReturn(line, history.get(line.id), qtyScaled, 'claim', requestedAmount(input, baseDigits));
 
   const provenance = await resolveClaimedStockProvenanceTx(tx, {
     line,

@@ -20,7 +20,6 @@ export interface PosCheckoutPayload {
     productId: string;
     qty: number;
     unitPriceMajor?: string;
-    unitPriceMinor?: string;
     taxRatePct: number;
   }>;
 }
@@ -55,7 +54,14 @@ export interface PosReceiptDto {
 export interface PosCustomerPricesResponse {
   priceListId: string | null;
   priceListName: string | null;
-  prices: Record<string, { name?: string; unitPriceMinor: string; defaultDiscountBps: number }>;
+  customerDiscountBps?: number;
+  prices: Record<string, {
+    name?: string;
+    unitPriceMinor: string;
+    defaultDiscountBps: number;
+    customerDiscountBps?: number;
+    defaultBusinessUnitId?: string | null;
+  }>;
 }
 
 async function fetchRatePage(

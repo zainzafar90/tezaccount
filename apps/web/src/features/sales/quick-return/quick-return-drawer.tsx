@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import type { SalesCreditRefundMode } from '@tezaccount/shared';
+import { CURRENCY_BY_CODE, isWalkInCustomerName, minorToDecimalString, toMinor, type SalesCreditRefundMode } from '@tezaccount/shared';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '../../../app/api-error-message';
@@ -19,24 +19,20 @@ import { useSessionQuery } from '../../auth/auth.queries';
 import type { ClaimResolutionKind, ClaimSurplusMode } from '../../khata/khata.types';
 import type { SearchPartyHit } from '../../masters/masters-search.api';
 import { CASH_ACCOUNT_CODE } from '../payment-method-account';
-import {
-  fetchReturnableLines, postQuickSalesReturn, postQuickWarrantyClaim, type ReturnableLineDto,
-} from './quick-return.api';
+import { fetchReturnableLines, postQuickSalesReturn, postQuickWarrantyClaim, type ReturnableLineDto } from './quick-return.api';
 import { QuickReturnForm } from './quick-return-form';
-import { estimateSingleLineReturnSurplus, resolveLineRefundMode } from './return-refund-picker';
+import { estimateSingleLineReturnSurplus, resolveDrawerRefundMode } from './return-refund-picker';
 import { ReturnableLineList } from './returnable-line-list';
 
 export interface QuickReturnDrawerProps {
-  isOpen: boolean;
-  initialCustomerId?: string;
-  initialInvoiceId?: string;
-  initialLineId?: string;
+  isOpen: boolean; initialCustomerId?: string; initialInvoiceId?: string; initialLineId?: string;
   onClose: () => void;
   onPostedCredit?: (creditId: string) => void;
-  onPostedClaim?: (claimId: string) => void;
+  onPostedClaim?: (claimNumber: string) => void;
+  onViewClaim?: (claimNumber: string) => void;
 }
 
-export function QuickReturnDrawer({ isOpen, initialCustomerId = '', initialInvoiceId = '', initialLineId, onClose, onPostedCredit, onPostedClaim }: QuickReturnDrawerProps) {
+export function QuickReturnDrawer({ isOpen, initialCustomerId = '', initialInvoiceId = '', initialLineId, onClose, onPostedCredit, onPostedClaim, onViewClaim }: QuickReturnDrawerProps) {
   const { t } = useTranslation(['sales', 'common']);
   const { currencyPrefix } = useLocale();
   const qc = useQueryClient();
@@ -46,6 +42,9 @@ export function QuickReturnDrawer({ isOpen, initialCustomerId = '', initialInvoi
   const [search, setSearch] = useState('');
   const [selectedLineId, setSelectedLineId] = useState('');
   const { data: session } = useSessionQuery();
+  const orgCurrency = session?.organization?.baseCurrency;
+  const displayCurrency = orgCurrency && orgCurrency !== 'PKR' ? orgCurrency : currencyPrefix;
+  const currencyDigits = CURRENCY_BY_CODE.get(orgCurrency ?? 'PKR')?.minorDigits ?? 2;
   const allowCredit = hasSessionPermission(session, 'sales_credits', 'add');
   const allowClaim = hasSessionPermission(session, 'customer_claims', 'add');
   const [choice, setMode] = useState<'return_good' | 'warranty_claim'>('return_good');
@@ -63,7 +62,8 @@ export function QuickReturnDrawer({ isOpen, initialCustomerId = '', initialInvoi
   const [overrideExpired, setOverrideExpired] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const idemRef = useRef(crypto.randomUUID());
-  const bankAccounts = useActiveBankAccounts().data?.accounts ?? [];
+  const banksQuery = useActiveBankAccounts();
+  const bankAccounts = banksQuery.data?.accounts ?? [];
 
   const debouncedQ = useDebouncedValue(search, 160);
   const enabled = isOpen && Boolean(customerId || invoiceFilterId || debouncedQ.trim().length >= 2);
@@ -80,17 +80,18 @@ export function QuickReturnDrawer({ isOpen, initialCustomerId = '', initialInvoi
     lines.find((l) => l.lineId === selectedLineId) ?? (invoiceFilterId && lines.length === 1 ? lines[0] : undefined);
   const selectedLineKey = selectedLine?.lineId ?? '';
   const selectedLineMax = selectedLine?.returnableQty ?? 1;
-  const selectedLineRate = selectedLine
-    ? estimateSingleLineReturnSurplus({ ...selectedLine, qty: Math.min(1, selectedLineMax), unitRemaining: 0 }).estCredit : 0;
+  const effectiveDigits = selectedLine?.baseDigits ?? currencyDigits;
+  const selectedLineEstMinor = selectedLine
+    ? estimateSingleLineReturnSurplus({ ...selectedLine, qty: Math.min(1, selectedLineMax), unitRemaining: 0, baseDigits: effectiveDigits }).estMinor : 0n;
 
   useEffect(() => {
     if (selectedLineKey) {
       setReplacementLotId('');
       setQtyStr(String(Math.min(1, selectedLineMax)));
-      setApprovedAmount(selectedLineRate.toFixed(2));
+      setApprovedAmount(minorToDecimalString(selectedLineEstMinor, effectiveDigits));
       idemRef.current = crypto.randomUUID();
     }
-  }, [selectedLineKey, selectedLineMax, selectedLineRate]);
+  }, [effectiveDigits, selectedLineEstMinor, selectedLineKey, selectedLineMax]);
 
   async function handlePost() {
     if (submitting || !selectedLine || !canPost || linesQuery.isFetching) {
@@ -109,17 +110,17 @@ export function QuickReturnDrawer({ isOpen, initialCustomerId = '', initialInvoi
 
     try {
       if (mode === 'return_good') {
-        const effectiveRefund = resolveLineRefundMode(selectedLine, qty, refundMode);
+        const unitRem = selectedLine.unitSliceRemaining ?? selectedLine.invoiceBalanceDue;
+        const { surplus: surplusAmt } = estimateSingleLineReturnSurplus({ ...selectedLine, qty, unitRemaining: unitRem });
+        const effectiveRefund = resolveDrawerRefundMode(surplusAmt, isWalkInCustomerName(selectedLine.customerName), refundMode);
         const res = await postQuickSalesReturn({
-          invoiceId: selectedLine.invoiceId, creditDate: docDate, restockType: 'good_stock',
-          refundMode: effectiveRefund,
+          invoiceId: selectedLine.invoiceId, creditDate: docDate, restockType: 'good_stock', refundMode: effectiveRefund,
           refundBankAccountCode: effectiveRefund === 'cash_refund' ? (refundBankCode || undefined) : undefined,
-          notes: notes.trim() || undefined,
-          lines: [{ invoiceLineId: selectedLine.lineId, productId: selectedLine.productId, qty }],
+          notes: notes.trim() || undefined, lines: [{ invoiceLineId: selectedLine.lineId, productId: selectedLine.productId, qty }],
         }, idemRef.current);
 
         idemRef.current = crypto.randomUUID();
-        await Promise.all([invalidateLedgerQueries(qc), qc.invalidateQueries({ queryKey: ['returnable-lines'] })]);
+        await invalidateLedgerQueries(qc);
         toast.success(
           res.credit.refundVoucherNo
             ? t('quickReturn.toast.returnedWithCash', { creditNumber: res.credit.creditNumber, refundVoucherNo: res.credit.refundVoucherNo })
@@ -128,19 +129,27 @@ export function QuickReturnDrawer({ isOpen, initialCustomerId = '', initialInvoi
         onClose();
         onPostedCredit?.(res.credit.id);
       } else {
+        const trimmedAmt = approvedAmount.trim();
+        const allowanceMinor = resolution === 'partial_allowance' && /^\d+(\.\d{1,4})?$/.test(trimmedAmt)
+          ? toMinor(trimmedAmt, effectiveDigits).toString()
+          : undefined;
         const res = await postQuickWarrantyClaim({
           customerId: selectedLine.customerId, invoiceId: selectedLine.invoiceId, invoiceLineId: selectedLine.lineId,
           claimDate: docDate, qty, resolution,
           replacementLotId: resolution === 'direct_swap' ? replacementLotId || undefined : undefined,
-          approvedAmountMajor: resolution === 'partial_allowance' ? approvedAmount.trim() : undefined,
+          approvedAmountMinor: allowanceMinor,
+          approvedAmountMajor: resolution === 'partial_allowance' && !allowanceMinor ? trimmedAmt : undefined,
           surplusMode, managerOverrideExpired: overrideExpired, reason: t('quickReturn.defaultClaimReason'), notes: notes.trim() || undefined,
         }, idemRef.current);
 
         idemRef.current = crypto.randomUUID();
-        await Promise.all([invalidateLedgerQueries(qc), qc.invalidateQueries({ queryKey: ['returnable-lines'] })]);
-        toast.success(t('quickReturn.toast.claimed', { claimNumber: res.claimNumber, invoice: selectedLine.invoiceNumber }));
+        await invalidateLedgerQueries(qc);
+        toast.success(
+          t('quickReturn.toast.claimed', { claimNumber: res.claimNumber, invoice: selectedLine.invoiceNumber }),
+          onViewClaim ? { action: { label: t('quickReturn.toast.viewClaim'), onClick: () => onViewClaim(res.claimNumber) } } : undefined
+        );
         onClose();
-        onPostedClaim?.(res.claimId);
+        onPostedClaim?.(res.claimNumber);
       }
     } catch (err) {
       toast.error(apiErrorMessage(err));
@@ -155,55 +164,47 @@ export function QuickReturnDrawer({ isOpen, initialCustomerId = '', initialInvoi
   return (
     <SheetDialog isOpen={isOpen} onClose={onClose} size="2xl" title={t('quickReturn.title')} subtitle={initialLineId ? t('quickReturn.selectedLine') : t('quickReturn.subtitle')}>
       <form {...formProps} className="space-y-4">
-        {!initialLineId && <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div>
-            <label className="mb-1.5 block text-xs font-medium text-ui-fg-subtle">{t('common:fields.customer')}</label>
-            <AsyncEntityCombobox<SearchPartyHit>
-              entityType="customers"
-              value={customerId}
-              fallbackOption={customerFallback}
-              placeholder={t('header.customerPlaceholder')}
-              mapOption={(c) => ({ value: c.id, label: c.businessName, description: c.accountNumber })}
-              onSelect={(id) => {
-                setCustomerId(id);
-                setInvoiceFilterId('');
-                setSelectedLineId('');
+        {!initialLineId && (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-[var(--ui-fg-subtle)]">{t('common:fields.customer')}</label>
+              <AsyncEntityCombobox<SearchPartyHit>
+                entityType="customers" value={customerId} fallbackOption={customerFallback} placeholder={t('header.customerPlaceholder')}
+                mapOption={(c) => ({ value: c.id, label: c.businessName, description: c.accountNumber })}
+                onSelect={(id) => {
+                  setCustomerId(id); setInvoiceFilterId(''); setSelectedLineId('');
+                }}
+              />
+            </div>
+            <Input
+              label={t('quickReturn.searchLabel')} value={search} placeholder={t('quickReturn.searchPlaceholder')}
+              onChange={(e) => {
+                setSearch(e.target.value); setSelectedLineId('');
               }}
             />
           </div>
-
-          <Input
-            label={t('quickReturn.searchLabel')} value={search} placeholder={t('quickReturn.searchPlaceholder')}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setSelectedLineId('');
-            }}
-          />
-        </div>}
+        )}
 
         {!enabled ? (
-          <p className="rounded-lg border border-dashed border-ui-border-strong py-6 text-center text-xs text-ui-fg-muted">
-            {t('quickReturn.pickCustomerHint')}
-          </p>
+          <p className="rounded-lg border border-dashed border-[var(--ui-border-strong)] py-6 text-center text-xs text-[var(--ui-fg-muted)]">{t('quickReturn.pickCustomerHint')}</p>
         ) : (
           <ReturnableLineList
-            lines={lines} selectedLineId={selectedLine?.lineId ?? ''} currencyPrefix={currencyPrefix}
-            isLoading={linesQuery.isPending} historical={linesQuery.data?.historical} onSelect={line => setSelectedLineId(line.lineId)}
+            lines={lines} selectedLineId={selectedLine?.lineId ?? ''} currencyPrefix={displayCurrency}
+            isLoading={linesQuery.isPending} error={linesQuery.isError ? apiErrorMessage(linesQuery.error) : null}
+            historical={linesQuery.data?.historical} onRetry={() => void linesQuery.refetch()} onSelect={(line) => setSelectedLineId(line.lineId)}
           />
         )}
 
         {selectedLine && (
           <QuickReturnForm
-            line={selectedLine} currencyPrefix={currencyPrefix} allowCredit={allowCredit} allowClaim={allowClaim}
-            mode={mode} resolution={resolution} surplusMode={surplusMode}
-            replacementLotId={replacementLotId} onReplacementLot={setReplacementLotId}
-            refundMode={refundMode} refundBankCode={refundBankCode} bankAccounts={bankAccounts}
-            qtyStr={qtyStr} docDate={docDate} approvedAmount={approvedAmount}
-            notes={notes} managerOverrideExpired={overrideExpired}
-            onChangeMode={setMode} onChangeResolution={setResolution} onChangeSurplusMode={setSurplusMode}
-            onChangeRefundMode={setRefundMode} onChangeRefundBankCode={setRefundBankCode}
-            onChangeQty={setQtyStr} onChangeDate={setDocDate} onChangeApprovedAmount={setApprovedAmount}
-            onChangeNotes={setNotes} onToggleOverrideExpired={setOverrideExpired}
+            line={selectedLine} currencyPrefix={displayCurrency} allowCredit={allowCredit} allowClaim={allowClaim}
+            mode={mode} resolution={resolution} surplusMode={surplusMode} replacementLotId={replacementLotId}
+            onReplacementLot={setReplacementLotId} refundMode={refundMode} refundBankCode={refundBankCode}
+            bankAccounts={bankAccounts} qtyStr={qtyStr} docDate={docDate} approvedAmount={approvedAmount}
+            notes={notes} managerOverrideExpired={overrideExpired} onChangeMode={setMode}
+            onChangeResolution={setResolution} onChangeSurplusMode={setSurplusMode} onChangeRefundMode={setRefundMode}
+            onChangeRefundBankCode={setRefundBankCode} onChangeQty={setQtyStr} onChangeDate={setDocDate}
+            onChangeApprovedAmount={setApprovedAmount} onChangeNotes={setNotes} onToggleOverrideExpired={setOverrideExpired}
           />
         )}
 

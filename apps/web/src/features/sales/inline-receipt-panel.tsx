@@ -20,6 +20,7 @@ export interface InlineReceiptPanelProps {
   title?: string;
   direction?: 'receive' | 'pay';
   alwaysOpen?: boolean;
+  disabled?: boolean;
   onChangeBank: (code: string) => void;
   onChangeMode: (mode: string) => void;
   onChangeAmount: (amount: string) => void;
@@ -38,6 +39,7 @@ export function InlineReceiptPanel({
   title,
   direction = 'receive',
   alwaysOpen = false,
+  disabled = false,
   onChangeBank,
   onChangeMode,
   onChangeAmount,
@@ -51,12 +53,12 @@ export function InlineReceiptPanel({
   const accountOptions = bankAccounts.filter((b) => b.code !== cashAccountCode);
 
   return (
-    <div className="rounded-lg bg-ui-bg-base shadow-elevation-card-rest">
+    <div className="ui-card">
       <button
         type="button"
         onClick={onToggle}
-        disabled={alwaysOpen}
-        className="flex w-full cursor-pointer items-center justify-between px-4 py-3 disabled:cursor-default text-start text-xs font-semibold text-ui-fg-subtle"
+        disabled={alwaysOpen || disabled}
+        className="flex w-full cursor-pointer items-center justify-between px-4 py-3 disabled:cursor-default text-start text-xs font-semibold text-zinc-800 dark:text-zinc-200"
       >
         <span className="inline-flex items-center gap-2">
           {!alwaysOpen && (expanded ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4 rtl:rotate-180" />)}
@@ -67,13 +69,14 @@ export function InlineReceiptPanel({
         )}
       </button>
       {expanded && (
-        <div className="grid grid-cols-1 gap-3 border-t border-ui-border-base p-4 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 border-t border-zinc-950/10 p-4 md:grid-cols-3 dark:border-white/10">
           {isFixedCash ? (
             <Input label={isPay ? t('inlineReceipt.payFromAccount') : t('inlineReceipt.depositAccount')} value={t('inlineReceipt.cashAccount')} disabled readOnly />
           ) : (
             <Select
               label={isPay ? t('inlineReceipt.payFromAccount') : t('inlineReceipt.depositAccount')}
               value={activeBank}
+              disabled={disabled}
               placeholder={t('inlineReceipt.selectBank')}
               options={(cashAccountCode ? accountOptions : bankAccounts).map((b) => ({ value: b.code, label: `${b.code} · ${b.name}` }))}
               onChange={onChangeBank}
@@ -82,6 +85,7 @@ export function InlineReceiptPanel({
           <Select
             label={t('inlineReceipt.mode')}
             value={mode}
+            disabled={disabled}
             options={[
               { value: 'cash', label: t('inlineReceipt.modes.cash') },
               { value: 'bank_transfer', label: t('inlineReceipt.modes.bankTransfer') },
@@ -95,6 +99,7 @@ export function InlineReceiptPanel({
                 label={isPay ? t('inlineReceipt.amountPaidNow') : t('inlineReceipt.amountReceivedNow')}
                 placeholder={Number(estimatedTotal) > 0 ? fullAmount : ''}
                 value={amount}
+                disabled={disabled}
                 onChange={(e) => onChangeAmount(e.target.value)}
                 isMono
               />
@@ -103,7 +108,7 @@ export function InlineReceiptPanel({
               type="button"
               size="sm"
               variant="outline"
-              disabled={Number(estimatedTotal) <= 0}
+              disabled={disabled || Number(estimatedTotal) <= 0}
               onClick={() => onChangeAmount(fullAmount)}
             >
               {t('inlineReceipt.payFull')}

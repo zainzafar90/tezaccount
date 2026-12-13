@@ -54,6 +54,7 @@ export interface QuotationDetailResponse {
     phone: string;
     address: string;
     creditLimit: number;
+    defaultDiscountPct?: number;
     openBalance: number;
     liveKhataToken: string;
   };
@@ -68,6 +69,7 @@ export interface QuotationDetailResponse {
     qty: number;
     billedQty?: string;
     unitPrice: number;
+    unitPriceMajor?: string;
     discountPct: number;
     taxRatePct: number;
     lineTotal: number;
@@ -124,28 +126,21 @@ export function fetchQuotationDetail(id: string, signal?: AbortSignal): Promise<
   return requestJson<QuotationDetailResponse>(`/api/sales/quotes/${encodeURIComponent(id)}`, { signal });
 }
 
+export interface SavedQuotationLineSnapshot {
+  productId: string; businessUnitId: string; qtyOrdered: string;
+  unitPriceMinor: string; discountBps: number; taxBps: number; lineTotalMinor: string;
+}
+
 export function createPipelineDocument(payload: {
-  requestApproval?: boolean;
-  idempotencyKey?: string;
-  docType: 'SQ' | 'SO';
-  customerId: string;
-  salespersonId?: string;
-  docDate: string;
-  dueDate?: string;
-  reference?: string;
-  notes?: string;
-  lines: Array<{
-    productId: string;
-    businessUnitId?: string;
-    qty: number;
-    unitPriceMajor?: number;
-    itemDiscountPct: number;
-    taxPct: number;
-  }>;
+  requestApproval?: boolean; idempotencyKey?: string; docType: 'SQ' | 'SO'; customerId: string;
+  salespersonId?: string; docDate: string; dueDate?: string; reference?: string; notes?: string;
+  expectedTotalMinor?: string;
+  expectedLines?: Array<Omit<SavedQuotationLineSnapshot, 'businessUnitId'> & { businessUnitId?: string }>;
+  lines: Array<{ productId: string; businessUnitId?: string; qty: number; unitPriceMajor?: string | number; itemDiscountPct: number; taxPct: number }>;
 }) {
   const { idempotencyKey, ...body } = payload;
 
-  return requestJson<{ ok: boolean; document: { id: string; docType: string; docNumber: string; version: number } }>(
+  return requestJson<{ ok: boolean; document: { id: string; docType: string; docNumber: string; total: number; totalMinor?: string; version: number; lines?: SavedQuotationLineSnapshot[] } }>(
     '/api/sales/pipeline',
     {
       method: 'POST',
@@ -169,13 +164,13 @@ export function updateQuotation(
       productId: string;
       businessUnitId?: string;
       qty: number;
-      unitPriceMajor?: number;
+      unitPriceMajor?: string | number;
       discountPct: number;
       taxRatePct: number;
     }>;
   }
 ) {
-  return requestJson<{ ok: boolean; quotation: { id: string; docNumber: string; status: QuotationStatus; version: number } }>(
+  return requestJson<{ ok: boolean; quotation: { id: string; docNumber: string; status: QuotationStatus; total: number; totalMinor?: string; version: number; lines?: SavedQuotationLineSnapshot[] } }>(
     `/api/sales/quotes/${encodeURIComponent(quoteId)}`,
     {
       method: 'PATCH',

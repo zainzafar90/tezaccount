@@ -17,8 +17,8 @@ export interface PosHandheldPaymentProps {
   renderSection: (onDone: () => void) => ReactNode;
 }
 
-const SUMMARY_CLS = 'flex w-full cursor-pointer items-center gap-3 rounded-lg border bg-ui-bg-base px-3 py-2 text-start disabled:cursor-default disabled:opacity-75';
-const CALM_CLS = 'border-ui-border-base';
+const SUMMARY_CLS = 'flex w-full cursor-pointer items-center gap-3 rounded-lg border bg-white px-3 py-2 text-start disabled:cursor-default disabled:opacity-75 dark:bg-zinc-900';
+const CALM_CLS = 'border-zinc-950/10 dark:border-white/10';
 const ALERT_CLS = 'border-amber-500/60 dark:border-amber-500/50';
 
 export function PosHandheldPayment({ draft, currencyPrefix, needsAttention, disabled, renderSection }: PosHandheldPaymentProps) {
@@ -40,10 +40,10 @@ export function PosHandheldPayment({ draft, currencyPrefix, needsAttention, disa
         className={`${SUMMARY_CLS} ${needsAttention ? ALERT_CLS : CALM_CLS}`}
       >
         <span className="min-w-0 flex-1">
-          <span className="block text-[11px] text-ui-fg-muted">{t('cart.paymentHeading')}</span>
-          <span className="block truncate text-sm font-medium text-ui-fg-base">{t(modeKey)}</span>
+          <span className="block text-[11px] text-zinc-500 dark:text-zinc-400">{t('cart.paymentHeading')}</span>
+          <span className="block truncate text-sm font-medium text-zinc-950 dark:text-white">{t(modeKey)}</span>
         </span>
-        <span className="font-mono-num text-sm text-ui-fg-subtle" dir="ltr">
+        <span className="font-mono-num text-sm text-zinc-700 dark:text-zinc-300" dir="ltr">
           {isCredit && !hasAmount ? null : amountText}
         </span>
         <ChevronRight className="size-4 shrink-0 text-zinc-400 rtl:rotate-180" />

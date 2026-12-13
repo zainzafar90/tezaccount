@@ -1,6 +1,7 @@
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
 import type { TezAccountDb } from '@tezaccount/db';
-import { assertActorPermission, type ApiEnv } from '../../infra/tenant-context.js';
+import { ForbiddenError } from '../../infra/errors.js';
+import { hasActorPermission, type ApiEnv } from '../../infra/tenant-context.js';
 import { listReturnableInvoiceLines } from './returnable-lines.query.js';
 
 const returnableLinesQuerySchema = z.object({
@@ -26,7 +27,14 @@ export function createSalesReturnsRoutes(db: TezAccountDb) {
       },
     }),
     async (c) => {
-      assertActorPermission(c.get('permissions'), c.get('isOrgAdmin'), 'sales_invoices', 'view');
+      const actor = { permissions: c.get('permissions'), isOrgAdmin: c.get('isOrgAdmin') };
+      const allowed = hasActorPermission(actor, 'sales_invoices', 'view')
+        || hasActorPermission(actor, 'sales_credits', 'add')
+        || hasActorPermission(actor, 'customer_claims', 'add');
+
+      if (!allowed) {
+        throw new ForbiddenError('Permission denied: requires sales_invoices.view, sales_credits.add, or customer_claims.add');
+      }
 
       return c.json(await listReturnableInvoiceLines(db, c.get('organizationId'), c.req.valid('query')));
     }

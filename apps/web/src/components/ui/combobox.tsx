@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type Ref } from 'react';
 import { Combobox as HeadlessCombobox, ComboboxButton, ComboboxInput, ComboboxOption as HeadlessComboboxOption, ComboboxOptions } from '@headlessui/react';
 import { useTranslation } from 'react-i18next';
 import { Check, ChevronDown, Plus, Search, X } from 'lucide-react';
@@ -9,31 +9,30 @@ import { filterComboboxOptions, type ComboboxOption } from './combobox-filter';
 export type { ComboboxOption } from './combobox-filter';
 
 export interface ComboboxProps {
-  id?: string;
-  label?: string;
-  ariaLabel?: string;
-  value: string;
-  options: ComboboxOption[];
-  placeholder?: string;
-  compact?: boolean;
-  clearable?: boolean;
-  disabled?: boolean;
-  loading?: boolean;
-  totalCount?: number;
-  serverFiltered?: boolean;
-  className?: string;
-  createLabel?: string;
+  id?: string; label?: string; ariaLabel?: string; value: string; options: ComboboxOption[];
+  placeholder?: string; compact?: boolean; clearable?: boolean; disabled?: boolean; autoFocus?: boolean;
+  inputRef?: Ref<HTMLInputElement>; loading?: boolean; totalCount?: number; serverFiltered?: boolean;
+  className?: string; createLabel?: string;
   onCreate?: (query: string) => void;
   onSearchChange?: (query: string) => void;
+  onCommitSelect?: (value: string) => void;
   onChange: (value: string) => void;
 }
 
 const MAX_VISIBLE_OPTIONS = 80;
 
+function assignRef(ref: Ref<HTMLInputElement> | undefined, node: HTMLInputElement | null) {
+  if (typeof ref === 'function') {
+    ref(node);
+  } else if (ref) {
+    ref.current = node;
+  }
+}
+
 export function Combobox({
   id, label, ariaLabel, value, options, placeholder, compact = false, clearable = true,
-  disabled = false, loading = false, totalCount, serverFiltered = false, className,
-  createLabel, onCreate, onSearchChange, onChange,
+  disabled = false, autoFocus = false, inputRef: externalRef, loading = false, totalCount,
+  serverFiltered = false, className, createLabel, onCreate, onSearchChange, onCommitSelect, onChange,
 }: ComboboxProps) {
   const { t } = useTranslation(['ui', 'common']);
   const resolvedPlaceholder = placeholder ?? t('combobox.placeholder');
@@ -78,22 +77,39 @@ export function Combobox({
         }
 
         onChange(next);
+
+        if (next) {
+          onCommitSelect?.(next);
+        }
       }}
       onClose={() => {
         setQuery('');
         onSearchChange?.('');
+
+        if (inputRef.current) {
+          inputRef.current.value = selectedLabel;
+        }
       }}
     >
       {({ open }) => (
         <div className={cn('relative', className)}>
           <Search className={cn('pointer-events-none absolute top-1/2 -translate-y-1/2 text-ui-fg-muted', compact ? 'start-2 size-3.5' : 'start-2.5 size-4 sm:size-3.5')} />
           <ComboboxInput
-            ref={inputRef}
+            ref={(node: HTMLInputElement | null) => {
+              inputRef.current = node;
+              assignRef(externalRef, node);
+            }}
             id={inputId}
+            autoFocus={autoFocus}
+            data-unresolved={open || (query.trim().length > 0 && query.trim() !== selectedLabel) ? 'true' : undefined}
             aria-label={ariaLabel ?? label ?? resolvedPlaceholder}
             displayValue={() => (selected ? selected.label : '')}
             onFocus={e => e.currentTarget.select()}
             onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing || e.keyCode === 229 || e.nativeEvent.keyCode === 229) {
+                return;
+              }
+
               /* Prevent Tab auto-commit and accidental Enter submit */
               if (e.key === 'Tab' && open) {
                 tabCommitBlockedRef.current = true;

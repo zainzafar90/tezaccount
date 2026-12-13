@@ -3,9 +3,7 @@ import {
   estimateCreditReturnSurplus,
   estimateSingleLineReturnSurplus,
   resolveDrawerRefundMode,
-  resolveLineRefundMode,
 } from './return-refund-picker';
-import type { ReturnableLineDto } from './quick-return.api';
 
 describe('return refund surplus and mode rules', () => {
   it('computes surplus per division slice instead of whole-invoice balance using exact minor math', () => {
@@ -42,13 +40,5 @@ describe('return refund surplus and mode rules', () => {
     expect(resolveDrawerRefundMode(500, true, 'credit_khata')).toBe('cash_refund');
     expect(resolveDrawerRefundMode(500, false, 'credit_khata')).toBe('credit_khata');
     expect(resolveDrawerRefundMode(500, false, 'cash_refund')).toBe('cash_refund');
-  });
-
-  it('derives a single-line refund mode from the division slice balance and walk-in Customer', () => {
-    const line = { unitNetRate: 500, unitSliceRemaining: 200, invoiceBalanceDue: 900, customerName: 'Ali Traders' } as ReturnableLineDto;
-
-    expect(resolveLineRefundMode(line, 1, 'credit_khata')).toBe('credit_khata');
-    expect(resolveLineRefundMode({ ...line, unitSliceRemaining: 500 }, 1, 'cash_refund')).toBeUndefined();
-    expect(resolveLineRefundMode({ ...line, customerName: 'Walk-in Customer' }, 1, 'credit_khata')).toBe('cash_refund');
   });
 });

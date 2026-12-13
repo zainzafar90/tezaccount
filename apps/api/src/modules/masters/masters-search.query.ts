@@ -17,6 +17,7 @@ export interface MastersSearchInput {
   limit?: number;
   offset?: number;
   inStock?: boolean;
+  posSellable?: boolean;
   categoryIds?: string[];
   ids?: string[];
   includeInactive?: boolean;
@@ -71,6 +72,7 @@ export async function searchMastersEntity(
             id: c.id, accountNumber: c.accountNumber, businessName: c.businessName,
             phone: c.phone ?? '', termDays: c.termDays,
             creditLimit: minorToNumber(c.creditLimitMinor),
+            creditLimitMinor: c.creditLimitMinor.toString(),
             defaultDiscountPct: c.defaultDiscountBps / 100,
             liveKhataToken: !hideTokens && c.portalEnabled && c.status === 'active' ? c.liveKhataToken : null, status: c.status,
           })),
@@ -131,8 +133,8 @@ export async function searchMastersEntity(
         clauses.push(inArray(products.categoryId, expandedIds));
       }
 
-      if (input.inStock) {
-        clauses.push(sql`EXISTS (
+      if (input.posSellable || input.inStock) {
+        const stockExists = sql`EXISTS (
           SELECT 1 FROM inventory_cost_layers icl
           INNER JOIN warehouses w ON w.id = icl.warehouse_id
           WHERE icl.organization_id = ${organizationId}
@@ -140,12 +142,23 @@ export async function searchMastersEntity(
             AND icl.qty_remaining_base > 0
             AND w.warehouse_type <> 'quarantine_claim'
             ${branchWarehouseId ? sql`AND icl.warehouse_id = ${branchWarehouseId}` : sql``}
-        )`);
+        )`;
+
+        clauses.push(input.posSellable ? sql`(${products.productType} = 'service' OR ${stockExists})` : stockExists);
       }
 
       const whereClause = and(...clauses);
       const orderCols = q
-        ? [asc(sql<number>`CASE WHEN LOWER(${products.code}) = ${qLower} THEN 0 WHEN LOWER(${products.code}) LIKE ${qPrefix} ESCAPE '\\' THEN 1 WHEN LOWER(${products.name}) LIKE ${qPrefix} ESCAPE '\\' THEN 2 ELSE 3 END`), asc(products.code), asc(products.id)]
+        ? [
+            asc(sql<number>`CASE
+              WHEN LOWER(${products.code}) = ${qLower} OR LOWER(COALESCE(${products.sku}, '')) = ${qLower} OR LOWER(COALESCE(${products.barcode}, '')) = ${qLower} THEN 0
+              WHEN LOWER(${products.code}) LIKE ${qPrefix} ESCAPE '\\' OR LOWER(COALESCE(${products.sku}, '')) LIKE ${qPrefix} ESCAPE '\\' OR LOWER(COALESCE(${products.barcode}, '')) LIKE ${qPrefix} ESCAPE '\\' THEN 1
+              WHEN LOWER(${products.name}) LIKE ${qPrefix} ESCAPE '\\' THEN 2
+              ELSE 3
+            END`),
+            asc(products.code),
+            asc(products.id),
+          ]
         : [asc(products.code), asc(products.id)];
       const [[cnt], rows] = await Promise.all([
         tx.select({ cnt: sql<number>`COUNT(*)::int` }).from(products).where(whereClause),
@@ -180,7 +193,7 @@ export async function searchMastersEntity(
       return {
         type: 'products' as const, query: q, total: cnt?.cnt ?? 0, limit, offset,
         items: rows.map((p) => ({
-          id: p.id, code: p.code, sku: p.sku, name: p.name, productType: p.productType,
+          id: p.id, code: p.code, sku: p.sku, barcode: p.barcode, name: p.name, productType: p.productType,
           categoryId: p.categoryId,
           defaultBusinessUnitId: p.defaultBusinessUnitId,
           salePrice: minorToNumber(p.salePriceMinor),

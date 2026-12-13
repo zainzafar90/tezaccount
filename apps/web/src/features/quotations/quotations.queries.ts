@@ -1,4 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ApiHttpError } from '../../app/http-client';
 import { invalidateLedgerQueries, queryKeys } from '../../app/query-keys';
 import {
   approveQuotationToInvoice,
@@ -34,6 +35,11 @@ export function useCreatePipelineDocMutation() {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['quotations'] });
       void qc.invalidateQueries({ queryKey: queryKeys.salesPipeline });
+    },
+    onError: (err) => {
+      if (err instanceof ApiHttpError && err.status === 412) {
+        void qc.invalidateQueries({ queryKey: ['quotation-customer-prices'] });
+      }
     },
   });
 }

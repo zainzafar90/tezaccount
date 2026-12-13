@@ -16,6 +16,7 @@ export interface ResolvedTenantMembership {
   roleName: string;
   actorRole: ActorRole;
   canOverrideWarranty: boolean;
+  canOverridePrice: boolean;
   canViewCost: boolean;
   permissions: Record<string, string[]>;
 }
@@ -102,6 +103,9 @@ export async function resolveActiveMembershipTx(
       caps.actorRole === 'owner' ||
       Boolean(permissions.cost_visibility?.includes('view')) ||
       membership.showLastPurchasePrice);
+  const canOverridePrice =
+    (membership.isOrgAdmin || caps.actorRole === 'owner' || Boolean(permissions.price_override?.includes('approve'))) &&
+    (!membership.fixedSaleRate || membership.isOrgAdmin);
 
   return {
     membership,
@@ -109,6 +113,7 @@ export async function resolveActiveMembershipTx(
     roleName: roleRow?.name ?? caps.actorRole,
     actorRole: caps.actorRole,
     canOverrideWarranty: caps.canOverrideWarranty,
+    canOverridePrice,
     canViewCost,
     permissions,
   };

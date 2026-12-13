@@ -1,6 +1,6 @@
 import { useState } from 'react';
+import { CURRENCY_BY_CODE, formatMinor, minorStringToBigInt, minorToDecimalString, toMinor } from '@tezaccount/shared';
 import { Trans, useTranslation } from 'react-i18next';
-import { formatDisplayCurrency } from '../../app/format-currency';
 import { formatDisplayDate } from '../../app/format-date';
 import { useLocale } from '../../app/locale-context';
 import { Button } from '../../components/ui/button';
@@ -8,8 +8,9 @@ import { useDateFormat } from '../../components/ui/date-text';
 import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
 import { usePostingForm } from '../../components/ui/use-posting-form';
+import { useSessionQuery } from '../auth/auth.queries';
 import type { LogClaimPayload } from './khata.api';
-import type { ClaimResolutionKind, ClaimSurplusMode, InvoiceView } from './khata.types';
+import type { ClaimResolutionKind, ClaimSurplusMode, InvoiceLineView, InvoiceView } from './khata.types';
 
 export interface WarrantyClaimDrawerProps {
   customerId: string;
@@ -23,7 +24,16 @@ export interface WarrantyClaimDrawerProps {
 export function WarrantyClaimDrawer({ customerId, invoices, today, isSubmitting, onCancel, onSubmit }: WarrantyClaimDrawerProps) {
   const { t } = useTranslation(['ledger', 'common']);
   const { currencyPrefix } = useLocale();
+  const orgCurrency = useSessionQuery().data?.organization?.baseCurrency;
+  const displayCurrency = orgCurrency && orgCurrency !== 'PKR' ? orgCurrency : currencyPrefix;
+  const digits = CURRENCY_BY_CODE.get(orgCurrency ?? 'PKR')?.minorDigits ?? 2;
+  const stepStr = digits === 0 ? '1' : (10 ** -digits).toFixed(digits);
   const dateFormat = useDateFormat();
+  const lineCreditMinor = (line: InvoiceLineView) => {
+    const rawMinor = line.claimUnitCreditMinor ?? line.unitPriceMinor;
+
+    return rawMinor !== undefined ? minorStringToBigInt(rawMinor) : toMinor(line.claimUnitCredit ?? line.unitPrice, digits);
+  };
   const available = invoices.map(inv => ({ ...inv, lines: inv.lines.filter(l => (l.claimableQty ?? l.qty) >= 1) }));
   const firstInvoice = available.find(inv => inv.lines.length > 0);
   const firstLine = firstInvoice?.lines[0];
@@ -32,7 +42,7 @@ export function WarrantyClaimDrawer({ customerId, invoices, today, isSubmitting,
   const [lineId, setLineId] = useState<string>(firstLine?.id ?? '');
   const [resolution, setResolution] = useState<ClaimResolutionKind>('invoice_credit');
   const [surplusMode, setSurplusMode] = useState<ClaimSurplusMode>('cross_offset_with_clearing');
-  const [amountInput, setAmountInput] = useState<string>(firstLine ? (firstLine.claimUnitCredit ?? firstLine.unitPrice).toFixed(2) : '');
+  const [amountInput, setAmountInput] = useState<string>(firstLine ? minorToDecimalString(lineCreditMinor(firstLine), digits) : '');
   const [notes, setNotes] = useState('');
   const [reason, setReason] = useState<string>(() => t('claim.defaultReason'));
   const [isOverrideExpired, setIsOverrideExpired] = useState(false);
@@ -61,7 +71,7 @@ export function WarrantyClaimDrawer({ customerId, invoices, today, isSubmitting,
     setIdempotencyKey(crypto.randomUUID());
 
     if (line) {
-      setAmountInput((line.claimUnitCredit ?? line.unitPrice).toFixed(2));
+      setAmountInput(minorToDecimalString(lineCreditMinor(line), digits));
     }
   }
 
@@ -84,6 +94,9 @@ export function WarrantyClaimDrawer({ customerId, invoices, today, isSubmitting,
       return;
     }
 
+    const trimmed = amountInput.trim();
+    const validMinor = /^\d+(\.\d{1,4})?$/.test(trimmed) ? toMinor(trimmed, digits).toString() : undefined;
+
     onSubmit({
       customerId,
       invoiceId: targetInvoice.id,
@@ -91,7 +104,8 @@ export function WarrantyClaimDrawer({ customerId, invoices, today, isSubmitting,
       claimDate: today,
       qty: 1,
       resolution,
-      approvedAmountMajor: resolution === 'direct_swap' ? undefined : amountInput.trim(),
+      approvedAmountMinor: resolution === 'direct_swap' ? undefined : validMinor,
+      approvedAmountMajor: resolution === 'direct_swap' || validMinor ? undefined : trimmed,
       surplusMode,
       managerOverrideExpired: isOverrideExpired,
       reason, notes: notes.trim() || undefined,
@@ -101,7 +115,7 @@ export function WarrantyClaimDrawer({ customerId, invoices, today, isSubmitting,
 
   if (!firstInvoice || !firstLine) {
     return (
-      <div className="space-y-3 py-4 text-center text-sm text-ui-fg-muted">
+      <div className="space-y-3 py-4 text-center text-sm text-zinc-500 dark:text-zinc-400">
         <p>{t('claim.noInvoices')}</p>
         <p className="text-xs">{t('claim.noInvoicesHint')}</p>
       </div>
@@ -112,7 +126,7 @@ export function WarrantyClaimDrawer({ customerId, invoices, today, isSubmitting,
     inv.lines.map((line) => ({
       value: `${inv.id}::${line.id}`,
       label: [inv.invoiceNumber, line.productName, line.serialNumber].filter(Boolean).join(' · '),
-      description: formatDisplayCurrency(line.claimUnitCredit ?? line.unitPrice, currencyPrefix),
+      description: formatMinor(lineCreditMinor(line), displayCurrency, digits),
     }))
   );
 
@@ -151,8 +165,8 @@ export function WarrantyClaimDrawer({ customerId, invoices, today, isSubmitting,
         {resolution !== 'direct_swap' && (
           <>
             <Input
-              label={t('claim.approvedCredit', { currency: currencyPrefix })}
-              type="number" required min="0.01" step="0.01" max={targetLine?.claimUnitCredit ?? targetLine?.unitPrice}
+              label={t('claim.approvedCredit', { currency: displayCurrency })}
+              type="number" required min={stepStr} step={stepStr} max={targetLine ? minorToDecimalString(lineCreditMinor(targetLine), digits) : undefined}
               isMono
               value={amountInput}
               onChange={(e) => {
@@ -171,44 +185,28 @@ export function WarrantyClaimDrawer({ customerId, invoices, today, isSubmitting,
       </div>
 
       {targetLine && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-ui-border-base bg-ui-bg-subtle px-3.5 py-2.5 text-xs">
-          <span className="text-ui-fg-subtle">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-950/10 bg-zinc-50 px-3.5 py-2.5 text-xs dark:border-white/10 dark:bg-white/[4%]">
+          <span className="text-zinc-600 dark:text-zinc-300">
             <Trans
-              t={t}
-              i18nKey="claim.lotInfo"
+              t={t} i18nKey="claim.lotInfo" components={{ bold: <strong /> }}
               values={{
                 lot: targetLine.lotCode ?? t('claim.na'),
                 claimUntil: targetLine.claimExpiresAt ? formatDisplayDate(targetLine.claimExpiresAt, dateFormat) : t('claim.noWarranty'),
                 supplier: targetLine.lotSupplierWarrantyUntil ? formatDisplayDate(targetLine.lotSupplierWarrantyUntil, dateFormat) : t('claim.none'),
               }}
-              components={{ bold: <strong /> }}
             />
           </span>
           <label className="inline-flex items-center gap-2 font-medium text-rose-700 dark:text-rose-400">
-            <input
-              type="checkbox"
-              checked={isOverrideExpired}
-              onChange={(e) => setIsOverrideExpired(e.target.checked)}
-              className="size-5 rounded sm:size-4"
-            />
+            <input type="checkbox" checked={isOverrideExpired} onChange={(e) => setIsOverrideExpired(e.target.checked)} className="size-5 rounded sm:size-4" />
             {t('claim.managerOverride')}
           </label>
         </div>
       )}
 
-      <Input
-        label={t('claim.defectNote')}
-        type="text"
-        value={reason}
-        onChange={(e) => setReason(e.target.value)}
-        placeholder={t('claim.defectPlaceholder')}
-      />
-
+      <Input label={t('claim.defectNote')} type="text" value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t('claim.defectPlaceholder')} />
       <Input label={t('common:fields.notes')} value={notes} maxLength={500} onChange={(e) => setNotes(e.target.value)} />
       <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
-        <Button variant="outline" onClick={onCancel}>
-          {t('common:actions.cancel')}
-        </Button>
+        <Button variant="outline" onClick={onCancel}>{t('common:actions.cancel')}</Button>
         <Button {...postButtonProps} variant="danger" disabled={isSubmitting || !targetInvoice || !targetLine}>
           {isSubmitting ? t('common:states.posting') : t('claim.post')}
         </Button>

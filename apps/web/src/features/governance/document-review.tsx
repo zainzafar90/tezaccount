@@ -30,12 +30,12 @@ interface Props extends ReviewTarget {
   status: string;
 }
 
-export function ReviewOption({ checked, onChange }: { checked: boolean; onChange: (value: boolean) => void }) {
+export function ReviewOption({ checked, disabled = false, onChange }: { checked: boolean; disabled?: boolean; onChange: (value: boolean) => void }) {
   const { t } = useTranslation('common');
 
   return (
     <label className="flex cursor-pointer items-start gap-2 text-sm text-ui-fg-base">
-      <input className="mt-1 accent-emerald-700" type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)} />
+      <input className="mt-1 accent-emerald-700" type="checkbox" checked={checked} disabled={disabled} onChange={e => onChange(e.target.checked)} />
       <span>
         {t('review.request')}
         {checked && <span className="block text-xs text-ui-fg-subtle">{t('review.warning')}</span>}

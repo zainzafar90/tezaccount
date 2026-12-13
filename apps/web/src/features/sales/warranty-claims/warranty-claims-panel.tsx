@@ -31,7 +31,10 @@ export function WarrantyClaimsPanel({ onNavigate }: { onNavigate: NavigateFn }) 
 
   const rows = query.data?.claims ?? [];
   const counts = query.data?.counts;
-  const highlighted = rows.some((row) => row.id === claims.highlightId);
+  const orgCurrency = query.data?.baseCurrency;
+  const displayCurrency = orgCurrency && orgCurrency !== 'PKR' ? orgCurrency : currencyPrefix;
+  const baseDigits = query.data?.baseDigits ?? 2;
+  const highlighted = rows.some((row) => row.id === claims.highlightId || row.claimNumber === claims.highlightId);
   const statusOptions = CLAIM_LIST_FILTERS.map((value) => ({ value, label: t(FILTER_LABELS[value]), count: counts?.[value] }));
 
   useEffect(() => {
@@ -59,7 +62,8 @@ export function WarrantyClaimsPanel({ onNavigate }: { onNavigate: NavigateFn }) 
         <WarrantyClaimsTable
           rows={rows}
           highlightId={claims.highlightId}
-          currencyPrefix={currencyPrefix}
+          currencyPrefix={displayCurrency}
+          baseDigits={baseDigits}
           emptyLabel={query.isPending ? t('warrantyClaims.loading') : t('warrantyClaims.empty')}
           onNavigate={onNavigate}
         />

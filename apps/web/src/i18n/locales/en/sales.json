@@ -102,6 +102,7 @@
     "lotAria": "Batch or lot line {{n}}",
     "divisionAria": "Division line {{n}}",
     "productPlaceholder": "Type SKU or product...",
+    "qtyTooLarge": "Quantity cannot exceed {{max}}",
     "stockQty": "Q: {{qty}}",
     "priceListApplied": "Wholesale Price List rate applied ({{price}})",
     "requiredPrice": "Your account requires a rate of {{price}}.",
@@ -461,6 +462,10 @@
     "toast": {
       "saved": "Saved {{docNumber}}",
       "approvedInvoice": "Approved & posted Invoice {{invoiceNumber}}",
+      "clearReceiptFirst": "Clear the Immediate Receipt amount to Save & Close, or click Approve & Post Invoice to record the payment.",
+      "priceChanged": "Saved quotation total ({{after}}) differs from preview ({{before}}). Review the saved rates before approving.",
+      "priceChangedSaved": "Saved {{docNumber}}, but its total changed from {{before}} to {{after}}. Review the updated rates before closing or printing.",
+      "pricesPending": "Customer prices are still loading or unavailable. Retry before saving.",
       "reject": "Rejected {{docNumber}}",
       "reopen": "Reopened {{docNumber}}",
       "convert": "Converted {{docNumber}} to Sales Order"
@@ -583,7 +588,8 @@
     "toast": {
       "returned": "Posted {{creditNumber}} directly against {{invoice}}",
       "returnedWithCash": "Posted {{creditNumber}} and cash refund {{refundVoucherNo}}",
-      "claimed": "Logged Warranty Claim {{claimNumber}} against {{invoice}}"
+      "claimed": "Logged Warranty Claim {{claimNumber}} against {{invoice}}",
+      "viewClaim": "View Claim"
     }
   },
   "batch": {

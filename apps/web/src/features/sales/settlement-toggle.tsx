@@ -36,7 +36,7 @@ export function SettlementToggle({ value, nowLabel, laterLabel, ariaLabel, disab
       role="radiogroup"
       aria-label={ariaLabel}
       onKeyDown={handleKeyDown}
-      className="inline-flex rounded-lg border border-ui-border-base bg-ui-tag-neutral-bg p-0.5"
+      className="inline-flex rounded-lg border border-zinc-950/10 bg-zinc-100 p-0.5 dark:border-white/10 dark:bg-white/5"
     >
       {options.map((opt) => (
         <button
@@ -48,11 +48,10 @@ export function SettlementToggle({ value, nowLabel, laterLabel, ariaLabel, disab
           tabIndex={value === opt.id ? 0 : -1}
           disabled={disabled}
           onClick={() => onChange(opt.id)}
-          className={cn(
-            'cursor-pointer rounded-md px-3.5 py-1 text-xs font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50',
+          className={cn('cursor-pointer rounded-md px-3.5 py-1 text-xs font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50',
             value === opt.id
-              ? 'bg-ui-bg-base text-emerald-700 shadow-xs hover:bg-ui-bg-base dark:text-emerald-400'
-              : 'text-ui-fg-muted hover:text-ui-fg-base'
+              ? 'bg-white text-emerald-700 shadow-xs hover:bg-white dark:bg-zinc-800 dark:text-emerald-400 dark:hover:bg-zinc-800'
+              : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white'
           )}
         >
           {opt.label}

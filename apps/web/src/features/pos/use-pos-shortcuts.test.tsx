@@ -2,9 +2,32 @@ import { describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { I18nextProvider } from 'react-i18next';
 import { i18n } from '../../i18n';
-import { parsePosSearchQuery, stepGridIndex } from './pos-keyboard-utils';
+import { hasOpenOverlay, parsePosSearchQuery, stepGridIndex } from './pos-keyboard-utils';
 import { PosCheckoutFooter } from './pos-checkout-footer';
 import { PosShortcutsPopover } from './pos-shortcuts-popover';
+
+describe('hasOpenOverlay', () => {
+  it('blocks shortcuts when a modal dialog wrapper has zero intrinsic height', () => {
+    const attrs: Record<string, string> = { role: 'dialog', 'aria-modal': 'true' };
+    const fakeNode = {
+      hasAttribute: (attr: string) => attr === 'data-open',
+      getAttribute: (attr: string) => attrs[attr] ?? null,
+      getBoundingClientRect: () => ({ width: 0, height: 0 }),
+    };
+    const origDoc = globalThis.document;
+
+    Object.defineProperty(globalThis, 'document', {
+      configurable: true,
+      value: { querySelectorAll: () => [fakeNode] },
+    });
+
+    try {
+      expect(hasOpenOverlay()).toBe(true);
+    } finally {
+      Object.defineProperty(globalThis, 'document', { configurable: true, value: origDoc });
+    }
+  });
+});
 
 describe('parsePosSearchQuery', () => {
   it('parses qty*term multiplier syntax and defaults cleanly to qty 1', () => {

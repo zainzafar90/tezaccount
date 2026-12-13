@@ -1,5 +1,5 @@
 import { calculateDocumentLine, splitPosDiscount } from '@tezaccount/accounting-core';
-import { minorStringToBigInt, minorToNumber, pctToBps, toMinor, type MinorUnits, type PosQuote } from '@tezaccount/shared';
+import { isWithinPgBigIntMinor, minorStringToBigInt, minorToNumber, pctToBps, toMinor, type MinorUnits, type PosQuote } from '@tezaccount/shared';
 import type { PosCartLine } from './pos-cart-panel';
 
 export interface PosCartTotals {
@@ -7,19 +7,62 @@ export interface PosCartTotals {
   subtotal: number;
   discount: number;
   total: number;
+  discountExceedsSubtotal: boolean;
+  discountInvalid: boolean;
 }
 
-export function cartLineListRateMinor(line: PosCartLine): MinorUnits {
-  return line.unitPriceMinor === undefined ? toMinor(line.unitPrice) : minorStringToBigInt(line.unitPriceMinor);
+const RAW_DEC_RE = /^(?:\d+(?:\.\d*)?|\.\d+)$/;
+const AMOUNT_2DP_RE = /^\d+(?:\.\d{1,2})?$/;
+const PCT_4DP_RE = /^\d+(?:\.\d{1,4})?$/;
+
+export function parsePosDiscountInput(type: 'amount' | 'pct', raw: string): { valid: boolean; flatMinor: MinorUnits; pctValue: number } {
+  const trimmed = raw.trim();
+
+  if (!trimmed) {
+    return { valid: true, flatMinor: 0n, pctValue: 0 };
+  }
+
+  if (!RAW_DEC_RE.test(trimmed)) {
+    return { valid: false, flatMinor: 0n, pctValue: 0 };
+  }
+
+  const withZero = trimmed.startsWith('.') ? `0${trimmed}` : trimmed;
+  const noTrailingDot = withZero.endsWith('.') ? withZero.slice(0, -1) : withZero;
+  const normalized = noTrailingDot.includes('.')
+    ? noTrailingDot.replace(/(\.\d*?[1-9])0+$/, '$1').replace(/\.0+$/, '')
+    : noTrailingDot;
+
+  if (type === 'amount') {
+    if (!AMOUNT_2DP_RE.test(normalized)) {
+      return { valid: false, flatMinor: 0n, pctValue: 0 };
+    }
+
+    const minor = toMinor(normalized, 2);
+
+    return isWithinPgBigIntMinor(minor)
+      ? { valid: true, flatMinor: minor, pctValue: 0 }
+      : { valid: false, flatMinor: 0n, pctValue: 0 };
+  }
+
+  if (!PCT_4DP_RE.test(normalized)) {
+    return { valid: false, flatMinor: 0n, pctValue: 0 };
+  }
+
+  const pct = Number(normalized);
+
+  return Number.isFinite(pct) && pct >= 0 && pct <= 100
+    ? { valid: true, flatMinor: 0n, pctValue: pct }
+    : { valid: false, flatMinor: 0n, pctValue: 0 };
 }
 
-/* Manual rate replaces price; discounts still apply */
-export function cartLineRateMinor(line: PosCartLine): MinorUnits {
-  return line.rateOverrideMinor === undefined ? cartLineListRateMinor(line) : minorStringToBigInt(line.rateOverrideMinor);
+export function parseFlatDiscountMinor(value: string): MinorUnits {
+  const parsed = parsePosDiscountInput('amount', value);
+
+  return parsed.valid ? parsed.flatMinor : 0n;
 }
 
 function linePricing(line: PosCartLine, taxBps: number, discount: { bps?: number; minor?: MinorUnits }) {
-  const unitPriceMinor = cartLineRateMinor(line);
+  const unitPriceMinor = line.unitPriceMinor === undefined ? toMinor(line.unitPrice) : minorStringToBigInt(line.unitPriceMinor);
   const amounts = calculateDocumentLine({
     qty: line.qty,
     unitPriceMinor,
@@ -31,12 +74,6 @@ function linePricing(line: PosCartLine, taxBps: number, discount: { bps?: number
   });
 
   return { ...amounts, productId: line.productId, unitPriceMinor };
-}
-
-export function parseFlatDiscountMinor(value: string): MinorUnits {
-  const trimmed = value.trim();
-
-  return /^\d+(\.\d{1,2})?$/.test(trimmed) ? toMinor(trimmed) : 0n;
 }
 
 function flatDiscountMinor(type: 'amount' | 'pct', value: string, subtotalMinor: MinorUnits): MinorUnits {
@@ -56,10 +93,13 @@ export function computePosCartTotals(
   taxRatePct: number,
   priceListId: string | null = null
 ): PosCartTotals {
-  const parsedDiscount = Math.max(0, Number(discountValue) || 0);
+  const parsedDisc = parsePosDiscountInput(discountType, discountValue);
+  const parsedDiscount = parsedDisc.valid ? parsedDisc.pctValue : 0;
   const taxBps = pctToBps(taxRatePct);
   const grosses = cart.map((line) => linePricing(line, 0, {}).grossMinor);
   const subtotalMinor = grosses.reduce((acc, g) => acc + g, 0n);
+  const wantedFlat = discountType === 'amount' && parsedDisc.valid ? parsedDisc.flatMinor : 0n;
+  const discountExceedsSubtotal = discountType === 'amount' && parsedDisc.valid && wantedFlat > subtotalMinor;
   const flat = flatDiscountMinor(discountType, discountValue, subtotalMinor);
   const shares = flat > 0n ? splitPosDiscount(flat, grosses) : [];
   const pctBps = pctToBps(Math.min(parsedDiscount, 100));
@@ -83,5 +123,7 @@ export function computePosCartTotals(
     subtotal: minorToNumber(subtotalMinor),
     discount: minorToNumber(discountMinor),
     total: minorToNumber(totalMinor),
+    discountExceedsSubtotal,
+    discountInvalid: !parsedDisc.valid,
   };
 }

@@ -1,20 +1,14 @@
-import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
+import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
 import type { TezAccountDb } from '@tezaccount/db';
 import { logWarrantyClaimSchema, settleQuarantineLotSchema, settleSupplierRmaSchema } from '@tezaccount/shared';
+import { parseListPageQuery } from '../../infra/pagination.helper.js';
 import { requirePermission, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
-import { CLAIM_LIST_FILTERS } from './claim-list-bucket.js';
-import { listCustomerClaims } from './claim-list.query.js';
+import { listWarrantyClaims } from './claims-list.query.js';
 import { settleQuarantineLot } from './quarantine-lot-rma.service.js';
 import { settleSupplierRma } from './supplier-rma.service.js';
 import { logWarrantyClaim } from './warranty-claim.service.js';
 
-const claimListQuerySchema = z.object({
-  status: z.enum(CLAIM_LIST_FILTERS).default('all'),
-  q: z.string().trim().max(120).optional(),
-  customerId: z.string().uuid().optional(),
-  limit: z.coerce.number().int().min(1).max(200).default(50),
-  offset: z.coerce.number().int().min(0).max(1_000_000).default(0),
-});
+const CLAIM_STATUS_FILTERS = new Set(['all', 'open', 'settled', 'rejected']);
 
 export function createClaimsRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
@@ -29,14 +23,30 @@ export function createClaimsRoutes(db: TezAccountDb) {
       method: 'get',
       path: '/api/claims',
       tags: ['Warranty & Claims RMA'],
-      request: { query: claimListQuerySchema },
       responses: {
-        200: { description: 'Customer warranty Claims with open, settled and rejected bucket counts' },
-        400: { description: 'Invalid filter or paging parameters' },
-        403: { description: 'customer_claims:view permission required' },
+        200: { description: 'Tenant-scoped customer warranty claims register' },
       },
     }),
-    async (c) => c.json(await listCustomerClaims(db, c.get('organizationId'), c.req.valid('query')))
+    async (c) => {
+      const page = parseListPageQuery({
+        limit: c.req.query('limit'),
+        offset: c.req.query('offset'),
+        q: c.req.query('q'),
+        customerId: c.req.query('customerId'),
+      });
+      const rawStatus = c.req.query('status') ?? 'all';
+      const status = CLAIM_STATUS_FILTERS.has(rawStatus) ? (rawStatus as 'all' | 'open' | 'settled' | 'rejected') : 'all';
+      const claimNumber = c.req.query('claimNumber')?.trim().slice(0, 80) || undefined;
+
+      return c.json(await listWarrantyClaims(db, c.get('organizationId'), {
+        limit: page.limit,
+        offset: page.offset,
+        q: page.q,
+        claimNumber,
+        status,
+        customerId: page.customerId,
+      }));
+    }
   );
 
   router.openapi(

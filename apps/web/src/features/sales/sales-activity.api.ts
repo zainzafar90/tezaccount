@@ -55,11 +55,20 @@ export interface CustomerStatementResponse {
   fromDate?: string | null;
   toDate?: string | null;
   detailed?: boolean;
-  customer: { id: string; accountNumber: string; name: string; phone: string; creditLimit: number; termDays: number };
+  customer: {
+    id: string;
+    accountNumber: string;
+    name: string;
+    phone: string;
+    creditLimit: number;
+    creditLimitMinor?: string;
+    termDays: number;
+  };
   broughtForward: number;
   totalDebit: number;
   totalCredit: number;
   closingBalance: number;
+  closingBalanceMinor?: string;
   openByUnit: Array<{ unitId: string; unitName: string; remaining: number }>;
   rows: Array<{
     date: string;

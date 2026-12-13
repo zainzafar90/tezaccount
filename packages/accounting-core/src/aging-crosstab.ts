@@ -1,3 +1,4 @@
+import { toMinor } from '@tezaccount/shared';
 import { AccountingValidationError } from './errors.js';
 
 export interface AgingItem {
@@ -180,7 +181,7 @@ export function computeDocumentLinePricing(params: {
     throw new AccountingValidationError('Discount and tax rates must be within 0..10000 bps', 'INVALID_RATE_BPS');
   }
 
-  const qtyScaled = BigInt(Math.round(params.qty * 10_000));
+  const qtyScaled = toMinor(params.qty, 4);
   const grossMinor = roundHalfUpDiv(qtyScaled * params.unitPriceMinor, 10_000n);
   let appliedDiscountBps = 0;
   let discountSource: 'customer' | 'item' | 'none' = 'none';

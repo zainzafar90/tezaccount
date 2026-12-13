@@ -102,6 +102,7 @@
     "lotAria": "Batch ya lot line {{n}}",
     "divisionAria": "Division line {{n}}",
     "productPlaceholder": "SKU ya product likhein...",
+    "qtyTooLarge": "Miqdaar {{max}} se zyada nahi ho sakti",
     "stockQty": "Miqdaar: {{qty}}",
     "priceListApplied": "Wholesale Price List ka rate lagaya gaya ({{price}})",
     "requiredPrice": "Aap ke account ke liye {{price}} ka rate zaroori hai.",
@@ -461,6 +462,10 @@
     "toast": {
       "saved": "{{docNumber}} save ho gaya",
       "approvedInvoice": "Approve ho kar Invoice {{invoiceNumber}} post ho gaya",
+      "clearReceiptFirst": "Save & Close ke liye Immediate Receipt ki raqam khali karein, ya payment record karne ke liye Approve & Invoice Post dabayein.",
+      "priceChanged": "Save shuda total ({{after}}) preview ({{before}}) se mukhtalif hai. Approve se pehle naye rate dekh lein.",
+      "priceChangedSaved": "{{docNumber}} save ho gaya, magar total {{before}} se {{after}} ho gaya. Band ya print karne se pehle naye rate dekh lein.",
+      "pricesPending": "Customer ki qeematein load ho rahi hain ya dastiyab nahi. Dobara koshish karein.",
       "reject": "{{docNumber}} mustarad ho gaya",
       "reopen": "{{docNumber}} dobara khul gaya",
       "convert": "{{docNumber}} Sales Order mein tabdeel ho gaya"
@@ -583,7 +588,8 @@
     "toast": {
       "returned": "{{creditNumber}} seedha {{invoice}} ke khilaaf post ho gaya",
       "returnedWithCash": "{{creditNumber}} aur cash wapsi {{refundVoucherNo}} post ho gayi",
-      "claimed": "Warranty Claim {{claimNumber}} seedha {{invoice}} par darj ho gaya"
+      "claimed": "Warranty Claim {{claimNumber}} seedha {{invoice}} par darj ho gaya",
+      "viewClaim": "Claim Dekhein"
     }
   },
   "batch": {

@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, sql } from 'drizzle-orm';
 import {
   computeEffectiveSaleWarranty,
   evaluateLotDualClockRisk,
@@ -64,7 +64,11 @@ export async function getShelfWarrantyBoard(
       tx.select().from(businessUnits),
       tx.select().from(suppliers),
       tx.select().from(inventoryCostLayers),
-      tx.select().from(claims).where(claimWhere).orderBy(desc(claims.createdAt), desc(claims.id)).limit(claimLimit).offset(claimOffset),
+      tx.select().from(claims).where(claimWhere).orderBy(
+        ...(claimNeedle ? [asc(sql<number>`CASE WHEN LOWER(${claims.claimNumber}) = ${claimNeedle} THEN 0 ELSE 1 END`)] : []),
+        desc(claims.createdAt),
+        desc(claims.id)
+      ).limit(claimLimit).offset(claimOffset),
       tx.select({ cnt: sql<number>`COUNT(*)::int`, approved: sql<string>`COALESCE(SUM(${claims.approvedAmountMinor}), 0)::text` }).from(claims).where(claimWhere),
       tx.select().from(interUnitClearingEntries),
       tx.select().from(warehouses),

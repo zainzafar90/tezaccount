@@ -2,11 +2,6 @@ import { expect, test } from '@playwright/test';
 import { attachBrowserErrorGuards, enableModulesForE2e } from './e2e-helpers.js';
 
 test.describe('POS real-world keyboard selling', () => {
-  /* These flows drive the product grid */
-  test.beforeEach(async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem('tezaccount_pos_entry_mode', 'catalog'));
-  });
-
   test.beforeAll(async ({ request }) => {
     await enableModulesForE2e(request);
   });
@@ -16,6 +11,7 @@ test.describe('POS real-world keyboard selling', () => {
 
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/pos');
+    await page.locator('[data-pos-mode-btn="catalog"]').click();
 
     const search = page.locator('[data-pos-search="true"]');
     const tiles = page.locator('[data-pos-product-id]');
@@ -98,6 +94,7 @@ test.describe('POS real-world keyboard selling', () => {
 
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/pos');
+    await page.locator('[data-pos-mode-btn="catalog"]').click();
 
     const search = page.locator('[data-pos-search="true"]');
     const tiles = page.locator('[data-pos-product-id]');

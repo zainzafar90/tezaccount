@@ -83,7 +83,7 @@ export function TableActionsHeaderCell({ className }: { className?: string }) {
   const { t } = useTranslation('common');
 
   return (
-    <th scope="col" className={cn('relative h-10 w-[4.5rem] px-4 last:pe-6 sm:w-16', className)}>
+    <th scope="col" className={cn('ui-actions relative h-10 w-[4.5rem] px-4 last:pe-6 sm:w-16', className)}>
       <span className="sr-only">{t('fields.actions')}</span>
     </th>
   );

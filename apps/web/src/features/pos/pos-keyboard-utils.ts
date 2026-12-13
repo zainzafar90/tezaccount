@@ -7,17 +7,6 @@ export interface PosCatalogKeyboardHandle {
   addHighlighted: () => void;
   typeChar: (ch: string) => void;
   hasSearchText: () => boolean;
-  holdCheckout?: () => boolean;
-}
-
-export interface ImeKeyEvent {
-  keyCode: number;
-  nativeEvent: { isComposing?: boolean };
-}
-
-/* Enter/Tab inside an IME candidate window */
-export function isImeComposing(event: ImeKeyEvent): boolean {
-  return event.nativeEvent.isComposing === true || event.keyCode === 229;
 }
 
 export function isMacPlatform(): boolean {
@@ -60,14 +49,28 @@ export function hasOpenOverlay(): boolean {
     return false;
   }
 
-  const nodes = document.querySelectorAll('[role="listbox"], [role="menu"], [role="dialog"]:not([data-pos-shortcuts-popover="true"])');
+  const nodes = document.querySelectorAll(
+    '[role="listbox"], [role="menu"], [role="dialog"]:not([data-pos-shortcuts-popover="true"]), [aria-modal="true"]:not([data-pos-shortcuts-popover="true"])'
+  );
 
   for (const node of nodes) {
-    if (node.hasAttribute('data-closed') || node.hasAttribute('data-leave')) {
+    if (node.hasAttribute('data-closed') || node.hasAttribute('data-leave') || node.getAttribute('aria-hidden') === 'true' || node.hasAttribute('hidden')) {
       continue;
     }
 
-    if (node.getAttribute('role') === 'listbox' && !node.hasAttribute('data-open')) {
+    const role = node.getAttribute('role');
+
+    if (role === 'listbox' && !node.hasAttribute('data-open')) {
+      continue;
+    }
+
+    if (role === 'dialog' || node.getAttribute('aria-modal') === 'true') {
+      const style = typeof window !== 'undefined' ? window.getComputedStyle(node) : null;
+
+      if (!style || (style.display !== 'none' && style.visibility !== 'hidden')) {
+        return true;
+      }
+
       continue;
     }
 
@@ -83,6 +86,18 @@ export function hasOpenOverlay(): boolean {
 
 export function isEmptyPosSearchTarget(target: EventTarget | null): boolean {
   return target instanceof HTMLInputElement && target.dataset.posSearch === 'true' && target.value.length === 0;
+}
+
+export function canMovePosFocus(el: HTMLInputElement | null): boolean {
+  return typeof document === 'undefined' || !document.activeElement || document.activeElement === document.body || document.activeElement === el;
+}
+
+export function schedulePosFocus(check: () => boolean, run: () => void) {
+  globalThis.requestAnimationFrame(() => {
+    if (check()) {
+      run();
+    }
+  });
 }
 
 export function measureGridColumns(gridEl: HTMLElement | null): number {

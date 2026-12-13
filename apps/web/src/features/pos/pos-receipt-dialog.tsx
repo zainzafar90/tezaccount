@@ -69,10 +69,10 @@ function PosReceiptDialogPanel({ orgName, branch, receipt, mode, onClose }: PosR
   return (
     <DialogPanel
       data-pos-receipt-dialog="true"
-      className="flex max-h-full w-full max-w-sm flex-col rounded-2xl bg-ui-bg-base shadow-2xl ring-1 ring-ui-border-base"
+      className="flex max-h-full w-full max-w-sm flex-col rounded-2xl bg-white shadow-2xl ring-1 ring-zinc-950/10 dark:bg-zinc-900 dark:ring-white/10"
     >
-      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-ui-border-base px-4 py-3">
-        <DialogTitle className="flex min-w-0 items-center gap-2 text-sm font-semibold text-ui-fg-base">
+      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-zinc-950/10 px-4 py-3 dark:border-white/10">
+        <DialogTitle className="flex min-w-0 items-center gap-2 text-sm font-semibold text-zinc-950 dark:text-white">
           <CheckCircle2 className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
           <span className="truncate">{mode === 'sale' ? t('pos:receipt.saleComplete') : t('pos:receipt.lastReceipt')}</span>
         </DialogTitle>
@@ -80,7 +80,7 @@ function PosReceiptDialogPanel({ orgName, branch, receipt, mode, onClose }: PosR
           type="button"
           onClick={onClose}
           aria-label={t('ui:sheet.closeDialog')}
-          className="-me-1 cursor-pointer rounded-lg p-1.5 text-ui-fg-muted hover:bg-ui-bg-base-hover hover:text-ui-fg-base"
+          className="-me-1 cursor-pointer rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-950/5 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/10 dark:hover:text-white"
         >
           <X className="size-4" />
         </button>
@@ -90,7 +90,7 @@ function PosReceiptDialogPanel({ orgName, branch, receipt, mode, onClose }: PosR
         <PosReceiptPreview orgName={orgName} branch={branch} receipt={receipt} />
       </div>
 
-      <div className="shrink-0 space-y-2 border-t border-ui-border-base p-3">
+      <div className="shrink-0 space-y-2 border-t border-zinc-950/10 p-3 dark:border-white/10">
         <div className="grid grid-cols-2 gap-2">
           <Button variant="outline" disabled={pdf.pending !== null} onClick={pdf.print}>
             {pdf.pending === 'print' ? <Loader2 className="size-4 animate-spin" /> : <Printer className="size-4" />}

@@ -1,3 +1,4 @@
+import { toMinor } from '@tezaccount/shared';
 import { AccountingValidationError } from './errors.js';
 
 export function convertQtyToBaseUnits(qty: number, conversionFactor: number): number {
@@ -9,8 +10,8 @@ export function convertQtyToBaseUnits(qty: number, conversionFactor: number): nu
     throw new AccountingValidationError('UOM conversion factor must be strictly positive', 'INVALID_UOM_FACTOR');
   }
 
-  const qtyScaled = BigInt(Math.round(qty * 10_000));
-  const factorScaled = BigInt(Math.round(conversionFactor * 1_000_000));
+  const qtyScaled = toMinor(qty, 4);
+  const factorScaled = toMinor(conversionFactor, 6);
   const baseScaled = (qtyScaled * factorScaled + 500_000n) / 1_000_000n;
 
   if (baseScaled <= 0n) {

@@ -1,23 +1,80 @@
 import { fetchMastersSearch, type SearchProductHit } from '../masters/masters-search.api';
+import {
+  cachedPosProductLists,
+  collectEligibleCached,
+  expandCategorySubtree,
+  isExactProductCode,
+  isPosSellableProduct,
+  paginateCachedProducts,
+  searchCachedProducts,
+} from './pos-offline-catalog';
+
+export {
+  cachedPosProductLists,
+  expandCategorySubtree,
+  isExactProductCode,
+  isPosSellableProduct,
+  paginateCachedProducts,
+  searchCachedProducts,
+};
 
 export interface PosSearchHit {
   product: SearchProductHit;
   matchedTerm: boolean;
+  failed?: false;
 }
 
-/* Services carry no stock yet stay sellable */
-export function isPosSellable(prod: SearchProductHit): boolean {
-  return prod.productType === 'service' || prod.stockOnHand > 0;
+export type PosSearchResult = PosSearchHit | { product: null; matchedTerm: false; failed: boolean };
+
+export interface ResolvePosSearchOptions {
+  preferPickIndex?: boolean;
+  isOffline?: boolean;
+  cachedLists?: SearchProductHit[][];
+  offlineCategoryIds?: string[];
 }
 
-export function findExactBarcodeHit(items: SearchProductHit[], term: string): SearchProductHit | undefined {
+type ExactMatchLookup = { status: 'none' } | { status: 'unique'; product: SearchProductHit } | { status: 'ambiguous' };
+
+export function resolveExactProductMatch(items: SearchProductHit[], term: string): ExactMatchLookup {
   const needle = term.trim().toLowerCase();
 
   if (!needle) {
-    return undefined;
+    return { status: 'none' };
   }
 
-  return items.find((p) => p.code.toLowerCase() === needle || (p.sku ?? '').toLowerCase() === needle);
+  const matchedById = new Map<string, SearchProductHit>();
+
+  for (const prod of items) {
+    if (isExactProductCode(prod, needle)) {
+      matchedById.set(prod.id, prod);
+    }
+  }
+
+  if (matchedById.size === 0) {
+    return { status: 'none' };
+  }
+
+  if (matchedById.size > 1) {
+    return { status: 'ambiguous' };
+  }
+
+  const [only] = matchedById.values();
+
+  return only ? { status: 'unique', product: only } : { status: 'none' };
+}
+
+export function findExactBarcodeHit(items: SearchProductHit[], term: string): SearchProductHit | undefined {
+  const res = resolveExactProductMatch(items, term);
+
+  return res.status === 'unique' ? res.product : undefined;
+}
+
+export function exactMatchToResult(lookup: ExactMatchLookup): PosSearchResult | null {
+  if (lookup.status === 'unique') {
+    return { product: lookup.product, matchedTerm: true };
+  }
+
+  return lookup.status === 'ambiguous' ? { product: null, matchedTerm: false, failed: true } : null;
 }
 
 /* Scanners submit before the debounced query settles */
@@ -26,52 +83,75 @@ export async function resolvePosSearchHit(
   term: string,
   debouncedTerm: string,
   categoryIds: string[],
-  pickIndex: number
-): Promise<PosSearchHit | null> {
-  const exactLocal = findExactBarcodeHit(items, term);
+  pickIndex: number,
+  isStale = false,
+  options: ResolvePosSearchOptions = {}
+): Promise<PosSearchResult> {
+  const { preferPickIndex = false, isOffline = false, cachedLists, offlineCategoryIds } = options;
+  const cacheCategoryIds = offlineCategoryIds ?? categoryIds;
 
-  if (exactLocal) {
-    return { product: exactLocal, matchedTerm: true };
+  if (preferPickIndex && !isStale && items.length > 0) {
+    const picked = items[Math.min(pickIndex, items.length - 1)];
+
+    if (picked && (!isOffline || isPosSellableProduct(picked))) {
+      return { product: picked, matchedTerm: false };
+    }
   }
 
-  if (term && term !== debouncedTerm) {
-    const fresh = await fetchMastersSearch<SearchProductHit>('products', term, 8, 0, { inStock: true, categoryIds }).catch(() => null);
-    const hit = fresh ? (findExactBarcodeHit(fresh.items, term) ?? fresh.items[0]) : undefined;
+  if (isOffline && term) {
+    const pool = [...collectEligibleCached(cachedLists, cacheCategoryIds), ...(!isStale ? items.filter(isPosSellableProduct) : [])];
+    const exactRes = exactMatchToResult(resolveExactProductMatch(pool, term));
 
-    return hit ? { product: hit, matchedTerm: true } : null;
+    return exactRes ?? { product: null, matchedTerm: false, failed: true };
+  }
+
+  if (!isStale) {
+    const exactLocal = exactMatchToResult(resolveExactProductMatch(items, term));
+
+    if (exactLocal) {
+      return exactLocal;
+    }
+  }
+
+  if (term && (term !== debouncedTerm || isStale)) {
+    const fresh = await fetchMastersSearch<SearchProductHit>('products', term, 16, 0, { posSellable: true, categoryIds }).catch(() => null);
+
+    if (fresh) {
+      const exactFresh = exactMatchToResult(resolveExactProductMatch(fresh.items, term));
+
+      return exactFresh ?? { product: null, matchedTerm: false, failed: true };
+    }
+
+    const fallbackPool = [...collectEligibleCached(cachedLists, cacheCategoryIds), ...(!isStale ? items.filter(isPosSellableProduct) : [])];
+    const fallback = resolveExactProductMatch(fallbackPool, term);
+
+    return fallback.status === 'unique'
+      ? { product: fallback.product, matchedTerm: true }
+      : { product: null, matchedTerm: false, failed: true };
+  }
+
+  if (isStale) {
+    return { product: null, matchedTerm: false, failed: Boolean(term) };
   }
 
   const picked = items[Math.min(pickIndex, Math.max(items.length - 1, 0))];
 
-  return picked ? { product: picked, matchedTerm: false } : null;
+  return picked
+    ? { product: picked, matchedTerm: false }
+    : { product: null, matchedTerm: false, failed: Boolean(term) };
 }
 
-/* Typed names need a tap; only exact or single hits auto-add */
-export function pickHandheldHit(items: SearchProductHit[], term: string): SearchProductHit | undefined {
-  const exact = findExactBarcodeHit(items, term);
+/* Offline handheld requires exact match; online single hit auto-adds */
+export function pickHandheldHit(items: SearchProductHit[], term: string, requireExact = false): SearchProductHit | undefined {
+  const exact = resolveExactProductMatch(items, term);
 
-  if (exact) {
-    return exact;
+  if (exact.status === 'unique') {
+    return exact.product;
+  }
+
+  if (exact.status === 'ambiguous' || requireExact) {
+    return undefined;
   }
 
   return items.length === 1 ? items[0] : undefined;
-}
-
-export function searchCachedProducts(lists: SearchProductHit[][], term: string, limit: number): SearchProductHit[] {
-  const needle = term.trim().toLowerCase();
-  const seen = new Map<string, SearchProductHit>();
-
-  if (!needle) {
-    return [];
-  }
-
-  for (const prod of lists.flat()) {
-    const haystack = `${prod.name} ${prod.code} ${prod.sku ?? ''}`.toLowerCase();
-
-    if (!seen.has(prod.id) && isPosSellable(prod) && haystack.includes(needle)) {
-      seen.set(prod.id, prod);
-    }
-  }
-
-  return [...seen.values()].slice(0, limit);
 }

@@ -73,4 +73,11 @@ describe('Inline Sales Invoice receipts', () => {
       ok: true, expectedTotalMinor: '9007199254740993', payments: [{ amountMajor: '90071992547409.93' }],
     });
   });
+
+  it('rejects out-of-range quantities cleanly before preview or posting', () => {
+    const hugeLine = line({ productId: 'product', qty: '95000000000001' });
+
+    expect(buildInvoiceLines([hugeLine])).toEqual([]);
+    expect(checkInvoicePost({ ...draft, lines: [hugeLine] })).toEqual({ ok: false, errorKey: 'lines.qtyTooLarge' });
+  });
 });

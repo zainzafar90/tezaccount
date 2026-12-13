@@ -25,7 +25,7 @@ const productIdsQuery = z.object({
 export function createPosRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
-  router.get('/api/pos/customer-prices/:customerId', requireAnyPermission(['pos_counter', 'sales_invoices'], 'view'));
+  router.get('/api/pos/customer-prices/:customerId', requireAnyPermission(['pos_counter', 'sales_invoices', 'sales_quotations', 'sales_orders'], 'view'));
   router.get('/api/pos/price-list-rates/:priceListId', requireAnyPermission(['pos_counter', 'sales_invoices'], 'view'));
   router.post('/api/pos/*', requireRoles('owner', 'manager', 'clerk'));
 
@@ -93,6 +93,8 @@ export function createPosRoutes(db: TezAccountDb) {
         ...body,
         organizationId: c.get('organizationId'),
         actorId: c.get('actorId'),
+        permissions: c.get('permissions'),
+        isOrgAdmin: c.get('isOrgAdmin'),
         idempotencyKey: c.req.header('Idempotency-Key'),
         legacyTotalMinor: c.req.header('X-Pos-Expected-Total-Minor'),
       });

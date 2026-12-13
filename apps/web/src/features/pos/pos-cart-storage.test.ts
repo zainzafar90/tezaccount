@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { ApiHttpError } from '../../app/http-client';
 import { stubBrowserStorage } from './pos-memory-storage';
-import { EMPTY_POS_DRAFT, loadPosCart, newSaleDraft, reuseOrCreateClientOfflineId, savePosCart, type PersistedPosCart } from './pos-cart-storage';
+import { hasInvalidPosLineDrafts } from './pos-cart-lines';
+import { EMPTY_POS_DRAFT, loadPosCart, newSaleDraft, reconcileRestoredPosCart, reuseOrCreateClientOfflineId, savePosCart, type PersistedPosCart } from './pos-cart-storage';
+import { isDefinitivePosClientError } from './pos-checkout-payload';
 
 const cart = [{ productId: 'p', name: 'Cable', unitPrice: 5, qty: 2 }];
 
@@ -80,6 +83,24 @@ describe('pos cart storage', () => {
     expect(reuseOrCreateClientOfflineId(first)).toBe(first);
     expect(reuseOrCreateClientOfflineId(null)).not.toBe(first);
   });
+
+  it('persists incomplete line drafts across reloads and strips drafts for removed products', () => {
+    savePosCart('o1', {
+      ...saved,
+      lineDrafts: { p: { qtyText: '100000' }, orphan: { qtyText: '999999' } },
+    });
+    const restored = loadPosCart('o1');
+
+    expect(restored.lineDrafts).toEqual({ p: { qtyText: '100000' } });
+    expect(hasInvalidPosLineDrafts(restored.cart, restored.lineDrafts ?? {}, true)).toBe(true);
+
+    const reconciled = reconcileRestoredPosCart(saved, new Set(['pos-1']));
+
+    expect(reconciled.cart).toEqual([]);
+    expect(reconciled.clientOfflineId).toBeNull();
+    expect(reconciled.submitted).toBeNull();
+    expect(reconcileRestoredPosCart(saved, new Set(['other-id'])).clientOfflineId).toBe('pos-1');
+  });
 });
 
 describe('newSaleDraft', () => {
@@ -92,5 +113,13 @@ describe('newSaleDraft', () => {
       taxRatePct: saved.draft.taxRatePct,
       discountType: saved.draft.discountType,
     });
+  });
+
+  it('allows 412 repricing after an ambiguous transport drop while keeping 403/migration-hold/idempotency conflicts frozen', () => {
+    expect(isDefinitivePosClientError(new ApiHttpError('changed', 412, undefined, undefined, 'POS_QUOTE_CHANGED'), true)).toBe(true);
+    expect(isDefinitivePosClientError(new ApiHttpError('forbidden', 403, undefined, undefined, 'FORBIDDEN'), true)).toBe(false);
+    expect(isDefinitivePosClientError(new ApiHttpError('hold', 409, undefined, undefined, 'MIGRATION_HOLD'), true)).toBe(false);
+    expect(isDefinitivePosClientError(new ApiHttpError('in progress', 409, undefined, undefined, 'IDEMPOTENCY_IN_PROGRESS'), true)).toBe(false);
+    expect(isDefinitivePosClientError(new ApiHttpError('credit', 400, undefined, undefined, 'CREDIT_LIMIT_EXCEEDED'), true)).toBe(true);
   });
 });

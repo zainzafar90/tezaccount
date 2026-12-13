@@ -46,6 +46,7 @@ export interface LogClaimPayload {
   qty: number;
   resolution: ClaimResolutionKind;
   approvedAmountMajor?: string | number;
+  approvedAmountMinor?: string;
   surplusMode: ClaimSurplusMode;
   managerOverrideExpired: boolean;
   reason: string;
@@ -129,7 +130,7 @@ export function postOffsetSalesCredit(
 
 export function postWarrantyClaim(
   payload: LogClaimPayload
-): Promise<{ ok: boolean; claimId: string; claimNumber: string; eligibilityStatus: string }> {
+): Promise<{ ok: boolean; claimNumber: string; eligibilityStatus: string }> {
   const { idempotencyKey, ...body } = payload;
 
   return requestJson('/api/claims', {

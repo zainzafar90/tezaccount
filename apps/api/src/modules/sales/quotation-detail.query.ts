@@ -3,7 +3,7 @@ import {
   businessUnits, customers, products, quotationBillings, salesInvoiceLines, salesInvoices, salesOrderLines,
   salesOrders, withTenantTx, type TezAccountDb,
 } from '@tezaccount/db';
-import { minorToNumber } from '@tezaccount/shared';
+import { minorToDecimalString, minorToNumber } from '@tezaccount/shared';
 import { NotFoundError } from '../../infra/errors.js';
 import { canActorViewPublicKhata, hasActorPermission, type ActorRole } from '../../infra/tenant-context.js';
 import { postedSaleStatuses } from '../workforce/sales-credit-attribution.js';
@@ -75,6 +75,7 @@ export async function getSalesQuotationDetail(
           unitName: unitById.get(l.businessUnitId) ?? 'General',
           qty: Number(l.qtyOrdered), billedQty: billed.get(l.id),
           unitPrice: minorToNumber(l.unitPriceMinor),
+          unitPriceMajor: minorToDecimalString(l.unitPriceMinor),
           discountPct: l.discountBps / 100,
           taxRatePct: l.taxBps / 100,
           lineTotal: minorToNumber(l.lineTotalMinor),
@@ -109,6 +110,7 @@ export async function getSalesQuotationDetail(
           phone: cust?.phone ?? '',
           address: cust?.billingAddress ?? '',
           creditLimit: minorToNumber(cust?.creditLimitMinor ?? 0n),
+          defaultDiscountPct: (cust?.defaultDiscountBps ?? 0) / 100,
           openBalance: minorToNumber(balMap.get(quote.customerId) ?? 0n),
           liveKhataToken: canActorViewPublicKhata(actor) && cust?.portalEnabled && cust.status === 'active'
             ? (cust.liveKhataToken ?? '')

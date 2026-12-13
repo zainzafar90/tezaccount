@@ -27,4 +27,15 @@ describe('applyCustomerPriceRates', () => {
 
     expect(priced[0]?.defaultDiscountBps).toBe(1500);
   });
+
+  it('preserves Customer and Price List discounts and merges product name when a custom rate is entered', () => {
+    const customCart: PosCartLine[] = [
+      { productId: 'p1', name: 'p1', unitPrice: 100, qty: 1, unitPriceMinor: '10000', customUnitPrice: '80', defaultDiscountBps: 0 },
+    ];
+    const priced = applyCustomerPriceRates(customCart, {
+      p1: { unitPriceMinor: '10000', defaultDiscountBps: 1000, name: 'OLED Panel' } as { unitPriceMinor: string; defaultDiscountBps: number },
+    });
+
+    expect(priced[0]).toMatchObject({ name: 'OLED Panel', unitPrice: 80, unitPriceMinor: '8000', defaultDiscountBps: 1000 });
+  });
 });

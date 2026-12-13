@@ -1,135 +1,207 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import { toast } from 'sonner';
 import { useDebouncedValue } from '../../app/use-debounced-value';
-import {
-  fetchMastersSearch,
-  useMastersSearch,
-  type MastersSearchResponse,
-  type SearchProductHit,
-} from '../masters/masters-search.api';
-import { parsePosSearchQuery } from './pos-keyboard-utils';
-import { isPosSellable, searchCachedProducts } from './pos-product-search';
-import {
-  decideRapidEnter,
-  pickFreshRapidHit,
-  rapidActiveIndex,
-  stepRapidHighlight,
-  type RapidHighlight,
-  type RapidResults,
-} from './pos-rapid-search';
+import { useMastersSearch, type SearchProductHit } from '../masters/masters-search.api';
+import { canMovePosFocus, parsePosSearchQuery, schedulePosFocus, type PosCatalogKeyboardHandle } from './pos-keyboard-utils';
+import { cachedPosProductLists, searchCachedProducts } from './pos-offline-catalog';
+import { runPendingPosScan, useEpochSearchDraft, type PendingSearchHandle } from './use-pos-pending-search';
+
+const RAPID_PAGE_SIZE = 16;
 
 export interface UsePosRapidSearchParams {
-  saleEpoch: number;
-  isOffline: boolean;
-  onCommit: (prod: SearchProductHit, qty: number, epoch: number) => void;
+  searchInputRef: RefObject<HTMLInputElement | null>;
+  catalogNavRef?: RefObject<PosCatalogKeyboardHandle | null>;
+  qtyRefs: RefObject<Map<string, HTMLInputElement | null>>;
+  activeRowRef: RefObject<HTMLTableRowElement | null>;
+  saleEpoch: number; isOffline?: boolean; pendingSearch?: PendingSearchHandle;
+  onReserveSeq?: () => number;
+  onAdd: (prod: SearchProductHit, qty?: number, saleEpoch?: number, scanSeq?: number) => boolean | void;
+  onAdjustLastQty?: (delta: number) => void;
 }
 
-interface TypedSearch {
-  epoch: number;
-  text: string;
-  open: boolean;
-}
-
-const RAPID_RESULT_LIMIT = 20;
-
-export function usePosRapidSearch({ saleEpoch, isOffline, onCommit }: UsePosRapidSearchParams) {
+export function usePosRapidSearch(params: UsePosRapidSearchParams) {
+  const { searchInputRef, catalogNavRef, qtyRefs, activeRowRef, saleEpoch, isOffline = false, pendingSearch, onReserveSeq, onAdd, onAdjustLastQty } = params;
+  const { t } = useTranslation('pos');
   const qc = useQueryClient();
-  const [typed, setTyped] = useState<TypedSearch>({ epoch: saleEpoch, text: '', open: false });
-  const [highlight, setHighlight] = useState<RapidHighlight | null>(null);
-  const textRef = useRef('');
-  const current = typed.epoch === saleEpoch ? typed : { epoch: saleEpoch, text: '', open: false };
-  const parsed = parsePosSearchQuery(current.text);
-  const debouncedTerm = useDebouncedValue(parsed.term, 150);
-  const query = useMastersSearch<SearchProductHit>('products', debouncedTerm, debouncedTerm.length > 0 && !isOffline, RAPID_RESULT_LIMIT);
-  const results = isOffline ? cachedResults() : liveResults();
-  const isFresh = results !== null && results.term === parsed.term;
-  const activeIndex = isFresh ? rapidActiveIndex(results, parsed.term, highlight) : -1;
+  const { search, searchRef, userMovedSelectionRef, inputGenRef, setSearchValue } = useEpochSearchDraft(saleEpoch);
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [highlightedIndex, setHighlightedIndex] = useState(0);
+  const [lastFocusedId, setLastFocusedId] = useState<string | null>(null);
+  const keyboardNavRef = useRef(false);
+  const parsed = parsePosSearchQuery(search);
+  const debouncedTerm = useDebouncedValue(parsed.term, 120);
+  const searchQuery = useMastersSearch<SearchProductHit>('products', debouncedTerm, !isOffline, RAPID_PAGE_SIZE, { posSellable: true }, 0);
+  const queryMatches = !isOffline && !searchQuery.isPlaceholderData && (searchQuery.data?.query.trim().toLowerCase() ?? '') === parsed.term.trim().toLowerCase();
+  const cachedLists = cachedPosProductLists(qc);
+  const liveItems = queryMatches ? (searchQuery.data?.items ?? []) : [];
+  const catalog = isOffline ? searchCachedProducts(cachedLists, parsed.term, RAPID_PAGE_SIZE) : liveItems;
+  const activeOptionId = dropdownOpen && catalog.length > 0 ? `pos-rapid-opt-${Math.min(highlightedIndex, catalog.length - 1)}` : undefined;
 
-  function liveResults(): RapidResults | null {
-    const data = query.data;
+  useEffect(() => {
+    setHighlightedIndex(0);
+    userMovedSelectionRef.current = false;
+  }, [parsed.term, saleEpoch, userMovedSelectionRef]);
+  useEffect(() => {
+    setLastFocusedId(null);
+    setDropdownOpen(false);
+  }, [saleEpoch]);
+  useEffect(() => searchInputRef.current?.focus(), [searchInputRef]);
 
-    return data ? { term: data.query, items: data.items.filter(isPosSellable) } : null;
+  function focusSearchInput() {
+    setLastFocusedId(null);
+    searchInputRef.current?.focus();
+    setDropdownOpen(true);
+    activeRowRef.current?.scrollIntoView({ block: 'nearest' });
   }
 
-  /* Offline: search pages already loaded this session */
-  function cachedResults(): RapidResults {
-    const pages = qc.getQueriesData<MastersSearchResponse<SearchProductHit>>({ queryKey: ['masters-search', 'products'] });
+  function stepHighlight(delta: number) {
+    if (catalog.length === 0) {
+      return;
+    }
 
-    return { term: parsed.term, items: searchCachedProducts(pages.map(([, page]) => page?.items ?? []), parsed.term, RAPID_RESULT_LIMIT) };
+    keyboardNavRef.current = true;
+    userMovedSelectionRef.current = true;
+    setDropdownOpen(true);
+    setHighlightedIndex((idx) => (idx + delta + catalog.length) % catalog.length);
   }
 
-  function setText(text: string, open = text.length > 0) {
-    textRef.current = text;
-    setHighlight(null);
-    setTyped({ epoch: saleEpoch, text, open });
+  function commitProduct(prod: SearchProductHit, qty: number, epoch = saleEpoch, clearSearch = true, focusQty = true, expectedGen = ++inputGenRef.current, scanSeq?: number) {
+    if (onAdd(prod, qty, epoch, scanSeq) === false) {
+      return;
+    }
+
+    if (clearSearch) {
+      setSearchValue('');
+      setHighlightedIndex(0);
+    }
+
+    const canFocus = () => inputGenRef.current === expectedGen && !searchRef.current && canMovePosFocus(searchInputRef.current);
+
+    if (!focusQty || qty > 1) {
+      schedulePosFocus(canFocus, () => searchInputRef.current?.focus());
+
+      return;
+    }
+
+    setLastFocusedId(prod.id);
+    setDropdownOpen(false);
+    schedulePosFocus(canFocus, () => {
+      const qtyEl = qtyRefs.current.get(prod.id);
+
+      if (qtyEl) {
+        qtyEl.focus();
+        qtyEl.select();
+      } else {
+        focusSearchInput();
+      }
+    });
   }
 
-  function setOpen(open: boolean) {
-    setTyped({ ...current, open });
-  }
+  async function submitSearchAdd() {
+    const submittedTerm = parsed.term;
 
-  function commit(prod: SearchProductHit, qty: number, epoch: number) {
-    setText('', false);
-    onCommit(prod, qty, epoch);
-  }
+    if (!submittedTerm && !dropdownOpen) {
+      return;
+    }
 
-  async function submit() {
     const epoch = saleEpoch;
-    const raw = current.text;
-    const { qty, term } = parsed;
-    const decision = decideRapidEnter(term, results, highlight);
+    const submittedQty = parsed.qty;
+    const scanSeq = onReserveSeq?.();
+    const submitGen = ++inputGenRef.current;
+    const submittedRaw = searchRef.current;
+    const isStale = !isOffline && !queryMatches;
+    const needsAsync = Boolean(submittedTerm && !isOffline && (submittedTerm !== debouncedTerm || isStale));
 
-    if (decision.kind === 'commit') {
-      commit(decision.product, qty, epoch);
-
-      return;
+    if (needsAsync) {
+      setSearchValue('');
+      setHighlightedIndex(0);
     }
 
-    if (decision.kind === 'none') {
-      return;
-    }
+    const hit = await runPendingPosScan({
+      items: catalog, term: submittedTerm, debouncedTerm, categoryIds: [], pickIndex: highlightedIndex, isStale,
+      options: { preferPickIndex: userMovedSelectionRef.current, isOffline, cachedLists }, pendingSearch,
+      onUnavailable: () => {
+        if (inputGenRef.current === submitGen && !searchRef.current) {
+          setSearchValue(submittedRaw);
+        }
 
-    const fresh = await fetchMastersSearch<SearchProductHit>('products', term, RAPID_RESULT_LIMIT).catch(() => null);
-    const hit = fresh ? pickFreshRapidHit(fresh.items.filter(isPosSellable), term) : undefined;
+        toast.error(t('rapid.scanUnavailable', { term: submittedTerm }));
+      },
+    });
 
-    if (hit && textRef.current === raw) {
-      commit(hit, qty, epoch);
-    }
-  }
+    if (hit) {
+      const focusQty = !needsAsync && !hit.matchedTerm;
 
-  function move(delta: 1 | -1) {
-    if (!current.open && current.text) {
-      setOpen(true);
-
-      return;
-    }
-
-    if (results && isFresh) {
-      setHighlight(stepRapidHighlight(results, parsed.term, highlight, delta));
+      commitProduct(hit.product, submittedQty, epoch, !needsAsync, focusQty, submitGen, scanSeq);
     }
   }
 
-  function hover(index: number) {
-    if (results && isFresh) {
-      setHighlight({ term: results.term, index });
+  if (catalogNavRef) {
+    catalogNavRef.current = {
+      move: (dir) => {
+        stepHighlight(dir === 'up' || dir === 'left' ? -1 : 1);
+        searchInputRef.current?.focus({ preventScroll: true });
+      },
+      addHighlighted: () => void submitSearchAdd(),
+      typeChar: (ch) => {
+        searchInputRef.current?.focus({ preventScroll: true });
+        setDropdownOpen(true);
+        setSearchValue(searchRef.current + ch, true);
+      },
+      hasSearchText: () => searchRef.current.length > 0,
+    };
+  }
+
+  function handleSearchKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.nativeEvent.isComposing || event.keyCode === 229) {
+      return;
+    }
+
+    if (event.key === 'Escape' && (search || dropdownOpen || pendingSearch?.hasActive())) {
+      event.preventDefault();
+
+      if (search) {
+        setSearchValue('', true);
+        setHighlightedIndex(0);
+      } else if (dropdownOpen) {
+        setDropdownOpen(false);
+      } else {
+        pendingSearch?.cancelAll();
+      }
+
+      return;
+    }
+
+    const unmodified = !event.ctrlKey && !event.metaKey && !event.altKey;
+
+    if (!search && !pendingSearch?.hasActive() && unmodified && (event.key === '+' || event.key === '=' || event.key === '-')) {
+      event.preventDefault();
+      onAdjustLastQty?.(event.key === '-' ? -1 : 1);
+
+      return;
+    }
+
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      stepHighlight(event.key === 'ArrowDown' ? 1 : -1);
+
+      return;
+    }
+
+    if (event.key === 'Enter' && unmodified && !event.shiftKey) {
+      event.preventDefault();
+      void submitSearchAdd();
     }
   }
 
   return {
-    text: current.text,
-    qty: parsed.qty,
-    term: parsed.term,
-    isOpen: current.open,
-    isSearching: parsed.term.length > 0 && !isFresh,
-    items: parsed.term.length > 0 ? (results?.items ?? []) : [],
-    activeIndex,
-    setText,
-    setOpen,
-    submit,
-    move,
-    hover,
-    pick: (prod: SearchProductHit) => commit(prod, parsed.qty, saleEpoch),
+    search, parsed, catalog, dropdownOpen, setDropdownOpen, highlightedIndex, setHighlightedIndex, activeOptionId,
+    lastFocusedId, setLastFocusedId, keyboardNavRef, focusSearchInput, commitProduct, handleSearchKeyDown,
+    handleSearchChange: (next: string) => {
+      setSearchValue(next, true);
+      setDropdownOpen(true);
+    },
   };
 }
-
-export type PosRapidSearch = ReturnType<typeof usePosRapidSearch>;

@@ -62,10 +62,9 @@ export async function createCombinedInvoiceInTx(tx: TezAccountTx, input: CreateI
     isOrgAdmin: input.isOrgAdmin, permissions: input.permissions,
     lines: input.lines.map((l, i) => ({
       unitPriceMinor: l.unitPriceMinor, unitPriceMajor: l.unitPriceMajor, discountPct: l.discountPct, discountMinor: l.discountMinor,
-      resolvedUnitPriceMinor: prepared.preparedLines[i]?.unitPriceMinor,
-      permittedUnitPriceMinor: prepared.preparedLines[i]?.catalogueUnitPriceMinor,
-      appliedDiscountBps: prepared.preparedLines[i]?.discountBps,
-      permittedDiscountBps: prepared.preparedLines[i]?.defaultDiscountBps,
+      resolvedUnitPriceMinor: prepared.preparedLines[i]?.unitPriceMinor, permittedUnitPriceMinor: prepared.preparedLines[i]?.catalogueUnitPriceMinor,
+      appliedDiscountBps: prepared.preparedLines[i]?.discountBps, permittedDiscountBps: prepared.preparedLines[i]?.defaultDiscountBps,
+      appliedDiscountMinor: prepared.preparedLines[i]?.discountMinor, permittedDiscountMinor: prepared.preparedLines[i]?.defaultDiscountMinor,
     })),
     overrideCreditLimit: input.overrideCreditLimit, skipPriceDiscountGuard: input.skipPriceDiscountGuard,
   });
