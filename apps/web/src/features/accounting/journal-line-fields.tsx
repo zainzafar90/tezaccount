@@ -56,7 +56,7 @@ export function JournalLineFields({ line, first, canRemove, accountOptions, proj
           />
         </div>
       )}
-      <div className="col-span-2 pb-1">
+      <div className="col-span-2 flex h-10 items-center sm:h-8">
         <button
           type="button" onClick={onRemove} disabled={!canRemove} aria-label={t('manual.removeLine')}
           className="cursor-pointer rounded-lg p-1.5 text-ui-fg-muted outline-none hover:bg-ui-bg-base-hover hover:text-ui-fg-error focus-visible:shadow-borders-focus disabled:cursor-not-allowed disabled:opacity-30"

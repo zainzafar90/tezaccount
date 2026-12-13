@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { formatCurrency } from '../../../app/format-currency';
 import { AsyncEntityCombobox } from '../../../components/ui/async-entity-combobox';
 import type { ComboboxOption } from '../../../components/ui/combobox';
+import { FIELD_CLASSES } from '../../../components/ui/field-styles';
 import { Select } from '../../../components/ui/select';
 import type { SearchProductHit } from '../../masters/masters-search.api';
 import type { InvoicePreviewResponse } from '../sales-preview.api';
@@ -41,7 +42,7 @@ export function isSalesRowImeEvent(e: { keyCode?: number; nativeEvent: { isCompo
   return Boolean(e.nativeEvent.isComposing || e.keyCode === 229 || e.nativeEvent.keyCode === 229);
 }
 
-const cellInputCls ='font-mono-num h-8 w-full rounded-md border border-[var(--ui-border-base)] bg-[var(--ui-bg-field)] px-2 text-end text-[13px]/5 text-[var(--ui-fg-base)] outline-none transition-[background-color,border-color,box-shadow] hover:bg-[var(--ui-bg-field-hover)] focus:border-emerald-600 focus:bg-[var(--ui-bg-base)] focus:shadow-[var(--ui-shadow-focus)] dark:focus:border-emerald-500';
+const cellInputCls = `font-mono-num h-8 w-full px-2 text-end text-[13px]/5 placeholder:text-ui-fg-muted ${FIELD_CLASSES}`;
 
 export function SalesLineRow({
   index, isLastRow, kind, line, product, fallbackOption, businessUnits, currencyPrefix,
@@ -101,8 +102,8 @@ export function SalesLineRow({
   }
 
   return (
-    <tr className="transition-colors hover:bg-[var(--ui-bg-base-hover)]">
-      <td className="px-3 py-1.5">
+    <tr className="transition-colors hover:bg-[var(--ui-bg-base-hover)] [&>td]:align-top">
+      <td className="px-3 py-2">
         <AsyncEntityCombobox<SearchProductHit>
           ariaLabel={t('lines.productAria', { n: index + 1 })} entityType="products" value={line.productId} disabled={readOnly}
           fallbackOption={fallbackOption} placeholder={t('lines.productPlaceholder')} compact inputRef={registerProductInput}
@@ -135,7 +136,7 @@ export function SalesLineRow({
       </td>
 
       {kind === 'invoice' && showAdvancedCols && (
-        <td className="px-2 py-1.5">
+        <td className="px-2 py-2">
           <Select
             ariaLabel={t('lines.lotAria', { n: index + 1 })} compact value={line.lotId} disabled={readOnly}
             options={[{ value: '', label: t('lines.autoFifo') }, ...lots.map((lot) => ({ value: lot.id, label: `${stockLotLabel(lot)} (${lot.qtyRemaining})` }))]}
@@ -145,7 +146,7 @@ export function SalesLineRow({
       )}
 
       {kind === 'invoice' && showAdvancedCols && (
-        <td className="px-2 py-1.5">
+        <td className="px-2 py-2">
           <Select
             ariaLabel={t('lines.divisionAria', { n: index + 1 })} compact value={line.businessUnitId} disabled={readOnly}
             options={[{ value: '', label: t('lines.defaultDivision') }, ...businessUnits.map((u) => ({ value: u.id, label: u.name }))]}
@@ -154,15 +155,15 @@ export function SalesLineRow({
         </td>
       )}
 
-      <td className="px-2 py-1.5">
+      <td className="px-2 py-2">
         <input
           ref={qtyRef} type="number" step="any" min="0.0001" max={MAX_SALES_LINE_QTY} inputMode="decimal" value={line.qty} disabled={readOnly}
           aria-label={t('lines.qtyAria', { n: index + 1 })} aria-invalid={qtyTooLarge} onFocus={(e) => e.currentTarget.select()} onKeyDown={(e) => handleCellKeyDown('qty', e)}
           onChange={(e) => onUpdateLine(index, { qty: e.target.value })}
-          className={qtyTooLarge ? `${cellInputCls} border-rose-500 focus:border-rose-500` : cellInputCls}
+          className={qtyTooLarge ? `${cellInputCls} shadow-borders-error` : cellInputCls}
         />
       </td>
-      <td className="px-2 py-1.5">
+      <td className="px-2 py-2">
         <input
           value={line.unitPrice} disabled={readOnly} aria-label={t('lines.rateAria', { n: index + 1 })} aria-invalid={previewLine?.requiredUnitPriceMinor !== undefined}
           onFocus={(e) => e.currentTarget.select()} onKeyDown={(e) => handleCellKeyDown('rate', e)}
@@ -170,7 +171,7 @@ export function SalesLineRow({
         />
       </td>
       {showDiscount && (
-        <td className="px-2 py-1.5">
+        <td className="px-2 py-2">
           <input
             type="number" step="any" min="0" max="100" value={line.discountPct} disabled={readOnly} placeholder="0" className={cellInputCls}
             aria-label={t('lines.discountAria', { n: index + 1 })} onFocus={(e) => e.currentTarget.select()} onKeyDown={(e) => handleCellKeyDown('disc', e)}
@@ -179,7 +180,7 @@ export function SalesLineRow({
         </td>
       )}
       {showTax && (
-        <td className="px-2 py-1.5">
+        <td className="px-2 py-2">
           <input
             type="number" step="any" min="0" max="100" value={line.taxRatePct} disabled={readOnly} className={cellInputCls}
             aria-label={t('lines.taxAria', { n: index + 1 })} onFocus={(e) => e.currentTarget.select()} onKeyDown={(e) => handleCellKeyDown('tax', e)}
@@ -187,11 +188,11 @@ export function SalesLineRow({
           />
         </td>
       )}
-      <td className="font-mono-num whitespace-nowrap px-3 py-1.5 text-end font-medium text-[var(--ui-fg-base)]">
+      <td className="font-mono-num whitespace-nowrap px-3 py-2 text-end leading-8 font-medium text-[var(--ui-fg-base)]">
         {lineTotal === undefined ? '—' : formatCurrency(lineTotal, '')}
       </td>
-      <td className="px-2 py-1.5 text-end">
-        <div className="inline-flex items-center gap-0.5">
+      <td className="px-2 py-2 text-end">
+        <div className="inline-flex h-8 items-center gap-0.5">
           {canViewCost && line.productId && (
             <ProductCostInsightPopover productId={line.productId} currencyPrefix={currencyPrefix} />
           )}

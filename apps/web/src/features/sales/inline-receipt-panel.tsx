@@ -69,7 +69,7 @@ export function InlineReceiptPanel({
         )}
       </button>
       {expanded && (
-        <div className="grid grid-cols-1 gap-3 border-t border-zinc-950/10 p-4 md:grid-cols-3 dark:border-white/10">
+        <div className="grid grid-cols-1 items-end gap-3 border-t border-zinc-950/10 p-4 md:grid-cols-3 dark:border-white/10">
           {isFixedCash ? (
             <Input label={isPay ? t('inlineReceipt.payFromAccount') : t('inlineReceipt.depositAccount')} value={t('inlineReceipt.cashAccount')} disabled readOnly />
           ) : (

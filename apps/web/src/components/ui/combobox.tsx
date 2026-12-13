@@ -63,7 +63,7 @@ export function Combobox({
 
   const showClear = clearable && !disabled && Boolean(value);
   const compactPad = showClear ? 'h-8 py-1 ps-7 pe-12 text-xs font-medium' : 'h-8 py-1 ps-7 pe-7 text-xs font-medium';
-  const regularPad = showClear ? 'py-2.5 ps-9 pe-14 text-base/6 sm:py-1.5 sm:ps-8 sm:text-sm/5' : 'py-2.5 ps-9 pe-9 text-base/6 sm:py-1.5 sm:ps-8 sm:text-sm/5';
+  const regularPad = showClear ? 'h-10 py-1.5 ps-9 pe-14 text-base/6 sm:h-8 sm:ps-8 sm:text-sm/5' : 'h-10 py-1.5 ps-9 pe-9 text-base/6 sm:h-8 sm:ps-8 sm:text-sm/5';
   const inputPad = compact ? compactPad : regularPad;
 
   const control = (

@@ -166,10 +166,10 @@ export function PosRapidEntryRow({
     : t('rapid.qtyWholeError', { max: MAX_POS_LINE_QTY.toLocaleString() });
 
   return (
-    <tr data-pos-rapid-row={item.productId} className="border-b border-[var(--ui-border-base)] transition-colors hover:bg-[var(--ui-bg-base-hover)]">
-      <td className="font-mono-num px-3 py-2 text-xs text-[var(--ui-fg-muted)]">{index + 1}</td>
-      <td className="px-2 py-2">
-        <span className="block truncate text-[13px] font-medium text-[var(--ui-fg-base)]" title={item.name}>{item.name}</span>
+    <tr data-pos-rapid-row={item.productId} className="border-b border-[var(--ui-border-base)] transition-colors hover:bg-[var(--ui-bg-base-hover)] [&>td]:align-top">
+      <td className="font-mono-num px-3 py-1.5 text-xs leading-7 text-[var(--ui-fg-muted)]">{index + 1}</td>
+      <td className="px-2 py-1.5">
+        <span className="block truncate text-[13px] leading-7 font-medium text-[var(--ui-fg-base)]" title={item.name}>{item.name}</span>
         {qtyCheck.invalid && (
           <p role="alert" className="mt-0.5 text-[11px] font-medium text-rose-600 dark:text-rose-400">{qtyErrorText}</p>
         )}
@@ -193,7 +193,7 @@ export function PosRapidEntryRow({
             className={rateInvalid ? `${CELL_INPUT_CLS} ring-rose-500 focus:border-rose-500` : CELL_INPUT_CLS}
           />
         ) : (
-          <div className="inline-flex items-center justify-end gap-1">
+          <div className="inline-flex h-7 items-center justify-end gap-1">
             <span className="font-mono-num text-[13px] text-[var(--ui-fg-subtle)]" dir="ltr">{formatDisplayCurrency(item.unitPrice, currencyPrefix)}</span>
             {item.customUnitPrice && (
               <button
@@ -204,7 +204,7 @@ export function PosRapidEntryRow({
           </div>
         )}
       </td>
-      <td className="font-mono-num whitespace-nowrap px-3 py-2 text-end text-[13px] font-medium text-[var(--ui-fg-base)]" dir="ltr">{formatMinor(lineTotalMinorBigInt, currencyPrefix)}</td>
+      <td className="font-mono-num whitespace-nowrap px-3 py-1.5 text-end text-[13px] leading-7 font-medium text-[var(--ui-fg-base)]" dir="ltr">{formatMinor(lineTotalMinorBigInt, currencyPrefix)}</td>
       <td className="px-2 py-1.5 text-center">
         <button
           type="button" tabIndex={-1} disabled={locked} aria-label={t('cart.removeItem')} data-pos-line-control="remove"
@@ -212,7 +212,7 @@ export function PosRapidEntryRow({
             onRemoveItem(item.productId);
             onFocusSearch();
           }}
-          className="inline-flex size-6 cursor-pointer items-center justify-center rounded-md text-[var(--ui-fg-muted)] transition-colors hover:bg-rose-50 hover:text-rose-600 disabled:opacity-40 dark:hover:bg-rose-500/10 dark:hover:text-rose-400"
+          className="inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-[var(--ui-fg-muted)] transition-colors hover:bg-rose-50 hover:text-rose-600 disabled:opacity-40 dark:hover:bg-rose-500/10 dark:hover:text-rose-400"
         ><X className="size-3.5" /></button>
       </td>
     </tr>

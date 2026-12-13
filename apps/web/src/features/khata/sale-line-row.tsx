@@ -98,7 +98,7 @@ export function SaleLineRow({
 
   return (
     <div className="rounded-lg border border-ui-border-base bg-ui-bg-subtle p-3">
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-12">
+      <div className="grid grid-cols-1 items-end gap-2.5 sm:grid-cols-12">
         <div className="sm:col-span-4">
           <AsyncEntityCombobox<SearchProductHit>
             label={t('line.product', { unit: unit?.name ?? t('line.defaultUnit') })}

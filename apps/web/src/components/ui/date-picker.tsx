@@ -51,7 +51,7 @@ export function DatePicker({
   const displayLabel = selected ? formatDisplayDate(toIsoDate(selected), dateFormat) : '';
   const triggerSize = compact
     ? 'h-8 py-1 ps-2.5 pe-2.5 text-xs'
-    : 'py-2.5 ps-3 pe-3 text-base/6 sm:py-1.5 sm:text-sm/5';
+    : 'h-10 py-1.5 ps-3 pe-3 text-base/6 sm:h-8 sm:text-sm/5';
 
   const control = (
     <Popover className={cn('relative', className)}>

@@ -60,9 +60,11 @@ export function StockTransferLine({ line, data, fromId, toId, canRemove, onChang
           required
         />
         {canRemove && (
-          <Button type="button" size="xs" variant="ghost" aria-label={t('drawers.transfer.removeLine')} onClick={onRemove}>
-            <Trash2 className="size-3.5" />
-          </Button>
+          <div className="flex h-10 items-center sm:h-8">
+            <Button type="button" size="xs" variant="ghost" aria-label={t('drawers.transfer.removeLine')} onClick={onRemove}>
+              <Trash2 className="size-3.5" />
+            </Button>
+          </div>
         )}
       </div>
       <Input label={t('history.serial')} value={line.serialNumber ?? ''} maxLength={120}

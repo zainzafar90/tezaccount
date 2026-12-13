@@ -169,7 +169,7 @@ export function SalesCreditDrawer({ invoiceId, onClose, onPosted }: SalesCreditD
                       </div>
                       <Button
                         type="button"
-                        size="xs"
+                        size="sm"
                         variant="ghost"
                         onClick={() => setQtyByLine((prev) => ({ ...prev, [line.id]: String(maxQty) }))}
                       >

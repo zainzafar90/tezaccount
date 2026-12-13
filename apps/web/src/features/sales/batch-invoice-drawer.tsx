@@ -141,7 +141,7 @@ export function BatchInvoiceDrawer({ isOpen, data, onClose }: BatchInvoiceDrawer
                 <div>
                   <Input label={idx === 0 ? t('common:fields.rate') : undefined} value={row.unitPrice} onChange={(e) => updateRow(idx, { unitPrice: e.target.value })} placeholder={matchedProd ? String(matchedProd.salePrice) : t('lines.auto')} isMono />
                 </div>
-                <div className="flex items-center justify-between gap-2 pb-1.5 sm:justify-end">
+                <div className="flex h-10 items-center justify-between gap-2 sm:h-8 sm:justify-end">
                   <span className="font-mono-num text-xs font-semibold text-ui-fg-subtle sm:hidden">{formatDisplayCurrency(rowTotal, currencyPrefix)}</span>
                   {rows.length > 1 && (
                     <Button type="button" size="xs" variant="ghost" aria-label={t('batch.removeRow')} onClick={() => setRows((p) => p.filter((_, i) => i !== idx))}>
