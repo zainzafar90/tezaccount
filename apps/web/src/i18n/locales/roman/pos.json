@@ -44,6 +44,7 @@
     "noMatches": "Koi farokht ke qabil product nahi mila",
     "service": "Service",
     "finishEditingLine": "Sale mukammal karne se pehle line ki tadaad ya rate durust karein",
+    "scanUnavailable": "\"{{term}}\" offline talaash nahi ho saka. Internet check karein ya cached items mein dekhein.",
     "hint": "Enter shamil · Tab → Tadaad → Agli line · Shift+Enter sale",
     "itemsSummary_one": "{{count}} line · {{units}} unit",
     "itemsSummary_other": "{{count}} lines · {{units}} units"
@@ -52,6 +53,7 @@
     "reviewPrices": "Qeemat dekhein",
     "confirmPrices": "Pehla total {{before}}. Naya total {{after}}.\n{{changes}}\nNayi qeemat manzoor kar ke sale bhejein?",
     "confirmCashTender": "Darj shuda cash {{current}} naye total {{required}} se kam hai. Tasdeeq karein ke izafi cash wasool kar liya aur tender {{required}} par update karein?",
+    "confirmRefund": "Asal {{method}} wasooli {{collected}} naye total {{required}} se {{refund}} zyada hai. Tasdeeq karein ke aap {{refund}} wapas ya settle kareinge?",
     "nonCashShortfall": "{{method}} adaigi ko {{current}} se {{required}} par khud nahi barhaya ja sakta. Farq khud settle karein ya hata kar dobara darj karein.",
     "zeroTotalBlocked": "Sifar total wali paid sale submit nahi ho sakti. Qeemat durust karein ya hata kar dobara darj karein.",
     "heading_one": "{{count}} offline sale par tawajjuh darkar hai",

@@ -165,7 +165,11 @@ export function SalesLineRow({
           ref={qtyRef} type="number" step="any" min="0.0001" inputMode="decimal" value={line.qty}
           onFocus={(e) => e.currentTarget.select()}
           onKeyDown={(e) => handleCellKeyDown('qty', e)}
-          onChange={(e) => onUpdateLine(index, { qty: e.target.value })}
+          onChange={(e) => {
+            if (/^\d*(\.\d{0,4})?$/.test(e.target.value)) {
+              onUpdateLine(index, { qty: e.target.value });
+            }
+          }}
           className={cellInputCls}
         />
       </td>

@@ -147,7 +147,7 @@ export function createPipelineDocument(payload: {
 }) {
   const { idempotencyKey, ...body } = payload;
 
-  return requestJson<{ ok: boolean; document: { id: string; docType: string; docNumber: string; version: number } }>(
+  return requestJson<{ ok: boolean; document: { id: string; docType: string; docNumber: string; total: number; version: number } }>(
     '/api/sales/pipeline',
     {
       method: 'POST',
@@ -177,7 +177,7 @@ export function updateQuotation(
     }>;
   }
 ) {
-  return requestJson<{ ok: boolean; quotation: { id: string; docNumber: string; status: QuotationStatus; version: number } }>(
+  return requestJson<{ ok: boolean; quotation: { id: string; docNumber: string; status: QuotationStatus; total: number; version: number } }>(
     `/api/sales/quotes/${encodeURIComponent(quoteId)}`,
     {
       method: 'PATCH',

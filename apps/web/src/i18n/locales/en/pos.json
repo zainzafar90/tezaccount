@@ -44,6 +44,7 @@
     "noMatches": "No sellable products match",
     "service": "Service",
     "finishEditingLine": "Finish editing line quantity or rate before completing sale",
+    "scanUnavailable": "Could not resolve \"{{term}}\" offline. Check connection or search cached items.",
     "hint": "Enter adds · Tab → Qty → Next row · Shift+Enter sells",
     "itemsSummary_one": "{{count}} line · {{units}} unit",
     "itemsSummary_other": "{{count}} lines · {{units}} units"
@@ -52,6 +53,7 @@
     "reviewPrices": "Review prices",
     "confirmPrices": "Queued total {{before}}. New total {{after}}.\n{{changes}}\nAccept the new prices and submit this sale?",
     "confirmCashTender": "Recorded cash tender {{current}} is below the updated total {{required}}. Confirm you collected the extra cash and update tendered cash to {{required}}?",
+    "confirmRefund": "Original {{method}} collection {{collected}} exceeds the updated total {{required}} by {{refund}}. Confirm you will refund or reconcile {{refund}}?",
     "nonCashShortfall": "Cannot auto-increase {{method}} tender from {{current}} to {{required}}. Reconcile the payment difference manually or discard and re-ring.",
     "zeroTotalBlocked": "Cannot submit a zero-total paid sale. Adjust prices or discard and re-ring.",
     "heading_one": "{{count}} offline sale needs attention",

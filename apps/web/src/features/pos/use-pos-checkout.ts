@@ -15,7 +15,6 @@ import {
   freezeSubmittedSale,
   isDefinitivePosClientError,
   isInvalidPosTender,
-  parsePosTendered,
 } from './pos-checkout-payload';
 import type { QueuedPosOrder } from './pos-offline-queue';
 
@@ -112,7 +111,10 @@ export function usePosCheckout(params: UsePosCheckoutParams) {
 
       const trimmedTender = params.draft.tendered.trim();
 
-      if (params.isOffline && params.draft.saleType !== 'credit' && trimmedTender && toMinor(trimmedTender) < minorStringToBigInt(params.quote.totalMinor)) {
+      const quoteTotalMinor = minorStringToBigInt(params.quote.totalMinor);
+      const tenderedMinor = trimmedTender ? toMinor(trimmedTender) : 0n;
+
+      if (params.isOffline && params.draft.saleType !== 'credit' && trimmedTender && tenderedMinor < quoteTotalMinor) {
         return blocked(t('cart.invalidAmountHint'));
       }
 
@@ -124,7 +126,7 @@ export function usePosCheckout(params: UsePosCheckoutParams) {
         return blocked(t('page.toast.creditOfflineBlocked'));
       }
 
-      if (params.draft.saleType === 'credit' && params.cartTotal > 0 && parsePosTendered(params.draft.tendered) >= params.cartTotal) {
+      if (params.draft.saleType === 'credit' && quoteTotalMinor > 0n && tenderedMinor >= quoteTotalMinor) {
         return blocked(t('cart.creditFullAmountHint'));
       }
     } else if (pendingPayload.saleType === 'credit' && params.isOffline) {

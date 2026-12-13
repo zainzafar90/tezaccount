@@ -1,7 +1,28 @@
 import { describe, expect, it, vi } from 'vitest';
+import { ApiHttpError } from '../../app/http-client';
 import * as posApi from './pos.api';
 import type { QueuedPosOrder } from './pos-offline-queue';
-import { repriceQueuedOrder } from './pos-queue-review';
+import { classifyPosSyncError, repriceQueuedOrder } from './pos-queue-review';
+
+function makeOrder(
+  id: string,
+  payload: Partial<QueuedPosOrder['payload']> & Pick<QueuedPosOrder['payload'], 'lines'>,
+  extra: Partial<QueuedPosOrder> = {}
+): QueuedPosOrder {
+  return {
+    clientOfflineId: id,
+    branchId: null,
+    queuedAt: '2026-12-13T00:00:00Z',
+    summaryTotal: 80,
+    ...extra,
+    payload: {
+      saleDate: '2026-12-13',
+      paymentMode: 'cash',
+      clientOfflineId: id,
+      ...payload,
+    },
+  };
+}
 
 describe('repriceQueuedOrder', () => {
   it('preserves custom unit rates, merges Customer discounts, and keeps product names', async () => {
@@ -10,179 +31,92 @@ describe('repriceQueuedOrder', () => {
       priceListName: null,
       prices: { p1: { unitPriceMinor: '10000', defaultDiscountBps: 1000, name: 'USB-C Cable' } as { unitPriceMinor: string; defaultDiscountBps: number } },
     });
-    const queued: QueuedPosOrder = {
-      clientOfflineId: 'off-1',
-      branchId: null,
-      queuedAt: '2026-12-13T00:00:00Z',
-      summaryTotal: 80,
-      payload: {
-        customerId: 'c1',
-        saleDate: '2026-12-13',
-        paymentMode: 'cash',
-        clientOfflineId: 'off-1',
-        lines: [{ productId: 'p1', qty: 1, unitPriceMajor: '80', taxRatePct: 0 }],
-        acceptedQuote: {
-          priceListId: null,
-          totalMinor: '8000',
-          lines: [{ productId: 'p1', unitPriceMinor: '8000', discountMinor: '0', lineTotalMinor: '8000' }],
-        },
+    const queued = makeOrder('off-1', {
+      customerId: 'c1',
+      lines: [{ productId: 'p1', qty: 1, unitPriceMajor: '80', taxRatePct: 0 }],
+      acceptedQuote: {
+        priceListId: null, totalMinor: '8000',
+        lines: [{ productId: 'p1', unitPriceMinor: '8000', discountMinor: '0', lineTotalMinor: '8000' }],
       },
-    };
+    });
     const { revised, changes } = await repriceQueuedOrder(queued);
 
     expect(revised.summaryTotal).toBe(72);
     expect(changes).toContain('USB-C Cable');
     expect(revised.payload.acceptedQuote?.totalMinor).toBe('7200');
-    expect(revised.payload.acceptedQuote?.lines[0]).toMatchObject({
-      unitPriceMinor: '8000',
-      discountMinor: '800',
-      lineTotalMinor: '7200',
-    });
+    expect(revised.payload.acceptedQuote?.lines[0]).toMatchObject({ unitPriceMinor: '8000', discountMinor: '800', lineTotalMinor: '7200' });
     spy.mockRestore();
   });
 
-  it('strips policy-rejected custom overrides and reports cash tender shortfall without silent mutation', async () => {
+  it('strips policy-rejected overrides and reports cash shortfall without silent mutation', async () => {
     const spy = vi.spyOn(posApi, 'fetchPosCustomerPrices').mockResolvedValueOnce({
-      priceListId: null,
-      priceListName: null,
-      prices: { p1: { unitPriceMinor: '10000', defaultDiscountBps: 0 } },
+      priceListId: null, priceListName: null, prices: { p1: { unitPriceMinor: '10000', defaultDiscountBps: 0 } },
     });
-    const queued: QueuedPosOrder = {
-      clientOfflineId: 'off-2',
-      branchId: null,
-      queuedAt: '2026-12-13T00:00:00Z',
-      summaryTotal: 80,
-      stripOverridesOnReview: true,
-      payload: {
-        saleDate: '2026-12-13',
-        paymentMode: 'cash',
-        tenderedMajor: '80.00',
-        clientOfflineId: 'off-2',
-        lines: [{ productId: 'p1', qty: 1, unitPriceMajor: '80', taxRatePct: 0 }],
-      },
-    };
+    const queued = makeOrder('off-2', {
+      tenderedMajor: '80.00',
+      lines: [{ productId: 'p1', qty: 1, unitPriceMajor: '80', taxRatePct: 0 }],
+    }, { stripOverridesOnReview: true });
     const { revised, changes, tenderShortfall } = await repriceQueuedOrder(queued);
 
     expect(revised.summaryTotal).toBe(100);
     expect(revised.payload.lines[0]?.unitPriceMajor).toBeUndefined();
     expect(revised.payload.tenderedMajor).toBe('80.00');
-    expect(tenderShortfall).toEqual({
-      paymentMode: 'cash',
-      currentMajor: '80.00',
-      requiredMajor: '100.00',
-    });
+    expect(tenderShortfall).toEqual({ paymentMode: 'cash', currentMajor: '80.00', requiredMajor: '100.00' });
     expect(changes).toContain('80.00 → 100.00');
     spy.mockRestore();
   });
 
-  it('flags non-cash shortfall even when tenderedMajor was omitted, strips rejected discounts, and clamps excess flat discounts', async () => {
+  it('flags non-cash shortfall on omitted tender, strips rejected discounts, and blocks zero-total clamp', async () => {
     const spy = vi.spyOn(posApi, 'fetchPosCustomerPrices')
-      .mockResolvedValueOnce({
-        priceListId: null,
-        priceListName: null,
-        prices: { p1: { unitPriceMinor: '10000', defaultDiscountBps: 0 } },
-      })
-      .mockResolvedValueOnce({
-        priceListId: null,
-        priceListName: null,
-        prices: { p1: { unitPriceMinor: '5000', defaultDiscountBps: 0 } },
-      });
-    const cardOrder: QueuedPosOrder = {
-      clientOfflineId: 'off-3',
-      branchId: null,
-      queuedAt: '2026-12-13T00:00:00Z',
-      summaryTotal: 80,
-      stripDiscountOnReview: true,
-      payload: {
-        saleDate: '2026-12-13',
-        paymentMode: 'card',
-        discountType: 'amount',
-        discountValue: 20,
-        clientOfflineId: 'off-3',
-        acceptedQuote: {
-          priceListId: null,
-          totalMinor: '8000',
-          lines: [{ productId: 'p1', unitPriceMinor: '10000', discountMinor: '2000', lineTotalMinor: '8000' }],
-        },
-        lines: [{ productId: 'p1', qty: 1, taxRatePct: 0 }],
-      },
-    };
-    const cardResult = await repriceQueuedOrder(cardOrder);
+      .mockResolvedValueOnce({ priceListId: null, priceListName: null, prices: { p1: { unitPriceMinor: '10000', defaultDiscountBps: 0 } } })
+      .mockResolvedValueOnce({ priceListId: null, priceListName: null, prices: { p1: { unitPriceMinor: '5000', defaultDiscountBps: 0 } } });
+    const cardOrder = makeOrder('off-3', {
+      paymentMode: 'card', discountType: 'amount', discountValue: 20,
+      acceptedQuote: { priceListId: null, totalMinor: '8000', lines: [{ productId: 'p1', unitPriceMinor: '10000', discountMinor: '2000', lineTotalMinor: '8000' }] },
+      lines: [{ productId: 'p1', qty: 1, taxRatePct: 0 }],
+    }, { stripDiscountOnReview: true });
+    const cardRes = await repriceQueuedOrder(cardOrder);
 
-    expect(cardResult.revised.payload.discountType).toBeUndefined();
-    expect(cardResult.revised.payload.discountValue).toBeUndefined();
-    expect(cardResult.revised.payload.tenderedMajor).toBeUndefined();
-    expect(cardResult.tenderShortfall).toEqual({
-      paymentMode: 'card',
-      currentMajor: '80.00',
-      requiredMajor: '100.00',
-    });
+    expect(cardRes.revised.payload.discountType).toBeUndefined();
+    expect(cardRes.revised.payload.discountValue).toBeUndefined();
+    expect(cardRes.tenderShortfall).toEqual({ paymentMode: 'card', currentMajor: '80.00', requiredMajor: '100.00' });
 
-    const clampOrder: QueuedPosOrder = {
-      clientOfflineId: 'off-4',
-      branchId: null,
-      queuedAt: '2026-12-13T00:00:00Z',
-      summaryTotal: 20,
-      payload: {
-        saleDate: '2026-12-13',
-        paymentMode: 'cash',
-        discountType: 'amount',
-        discountValue: 80,
-        clientOfflineId: 'off-4',
-        lines: [{ productId: 'p1', qty: 1, taxRatePct: 0 }],
-      },
-    };
-    const clampResult = await repriceQueuedOrder(clampOrder);
+    const clampOrder = makeOrder('off-4', {
+      discountType: 'amount', discountValue: 80, lines: [{ productId: 'p1', qty: 1, taxRatePct: 0 }],
+    }, { summaryTotal: 20 });
+    const clampRes = await repriceQueuedOrder(clampOrder);
 
-    expect(clampResult.revised.summaryTotal).toBe(0);
-    expect(clampResult.revised.payload.discountType).toBe('amount');
-    expect(clampResult.revised.payload.discountValue).toBe(50);
-    expect(clampResult.zeroTotalBlocked).toBe(true);
+    expect(clampRes.revised.summaryTotal).toBe(0);
+    expect(clampRes.revised.payload.discountValue).toBe(50);
+    expect(clampRes.zeroTotalBlocked).toBe(true);
     spy.mockRestore();
   });
 
-  it('reconstructs omitted blank cash tender on price rise and preserves original tender on price drop', async () => {
+  it('reconciles against net till collection (ignoring returned change), tracks refunds, and routes DISCOUNT_EXCEEDS_SUBTOTAL', async () => {
     const spy = vi.spyOn(posApi, 'fetchPosCustomerPrices')
-      .mockResolvedValueOnce({
-        priceListId: null,
-        priceListName: null,
-        prices: { p1: { unitPriceMinor: '10000', defaultDiscountBps: 0 } },
-      })
-      .mockResolvedValueOnce({
-        priceListId: null,
-        priceListName: null,
-        prices: { p1: { unitPriceMinor: '6000', defaultDiscountBps: 0 } },
-      });
-    const blankCashRise: QueuedPosOrder = {
-      clientOfflineId: 'off-5',
-      branchId: null,
-      queuedAt: '2026-12-13T00:00:00Z',
-      summaryTotal: 80,
-      payload: {
-        saleDate: '2026-12-13',
-        paymentMode: 'cash',
-        clientOfflineId: 'off-5',
-        acceptedQuote: {
-          priceListId: null,
-          totalMinor: '8000',
-          lines: [{ productId: 'p1', unitPriceMinor: '8000', discountMinor: '0', lineTotalMinor: '8000' }],
-        },
-        lines: [{ productId: 'p1', qty: 1, taxRatePct: 0 }],
-      },
-    };
-    const riseRes = await repriceQueuedOrder(blankCashRise);
-
-    expect(riseRes.tenderShortfall).toEqual({
-      paymentMode: 'cash',
-      currentMajor: '80.00',
-      requiredMajor: '100.00',
+      .mockResolvedValueOnce({ priceListId: null, priceListName: null, prices: { p1: { unitPriceMinor: '9000', defaultDiscountBps: 0 } } })
+      .mockResolvedValueOnce({ priceListId: null, priceListName: null, prices: { p1: { unitPriceMinor: '6000', defaultDiscountBps: 0 } } });
+    const withChange = makeOrder('off-5', {
+      tenderedMajor: '100.00',
+      acceptedQuote: { priceListId: null, totalMinor: '8000', lines: [{ productId: 'p1', unitPriceMinor: '8000', discountMinor: '0', lineTotalMinor: '8000' }] },
+      lines: [{ productId: 'p1', qty: 1, taxRatePct: 0 }],
     });
-    expect(riseRes.revised.payload.tenderedMajor).toBeUndefined();
+    const riseRes = await repriceQueuedOrder(withChange);
 
-    const dropRes = await repriceQueuedOrder(blankCashRise);
+    expect(riseRes.tenderShortfall).toEqual({ paymentMode: 'cash', currentMajor: '80.00', requiredMajor: '90.00' });
+
+    const dropRes = await repriceQueuedOrder(withChange);
 
     expect(dropRes.tenderShortfall).toBeNull();
+    expect(dropRes.tenderRefund).toEqual({ paymentMode: 'cash', collectedMajor: '80.00', requiredMajor: '60.00', refundMajor: '20.00' });
     expect(dropRes.revised.payload.tenderedMajor).toBe('80.00');
+
+    const excessOrder = makeOrder('off-6', { discountType: 'amount', discountValue: 80, lines: [{ productId: 'p1', qty: 1, taxRatePct: 0 }] });
+    const err = new ApiHttpError('Discount exceeds subtotal', 400, undefined, undefined, 'DISCOUNT_EXCEEDS_SUBTOTAL');
+
+    expect(classifyPosSyncError(err, excessOrder)).toEqual({
+      reviewPrices: true, stripOverridesOnReview: false, stripDiscountOnReview: true,
+    });
     spy.mockRestore();
   });
 });

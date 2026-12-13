@@ -56,6 +56,10 @@ export function usePosShortcuts(config: PosShortcutConfig): void {
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
+      if (event.isComposing || event.keyCode === 229) {
+        return;
+      }
+
       const cfg = ref.current;
       const target = event.target;
       const overlayOpen = hasOpenOverlay();

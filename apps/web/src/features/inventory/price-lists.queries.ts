@@ -19,6 +19,7 @@ function usePriceListInvalidator() {
     void qc.invalidateQueries({ queryKey: queryKeys.masters });
     void qc.invalidateQueries({ queryKey: queryKeys.salesRegister });
     void qc.invalidateQueries({ queryKey: ['pos-customer-prices'] });
+    void qc.invalidateQueries({ queryKey: ['quotation-customer-prices'] });
 
     return qc.invalidateQueries({ queryKey: queryKeys.priceLists });
   };

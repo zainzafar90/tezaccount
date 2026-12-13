@@ -13,6 +13,13 @@ export interface QueuedTenderShortfall {
   requiredMajor: string;
 }
 
+export interface QueuedTenderRefund {
+  paymentMode: string;
+  collectedMajor: string;
+  requiredMajor: string;
+  refundMajor: string;
+}
+
 export function classifyPosSyncError(error: unknown, item: QueuedPosOrder) {
   const isStalePrice = error instanceof ApiHttpError && error.status === 412;
   const isPolicyPrice = error instanceof ApiHttpError && error.status === 403
@@ -21,11 +28,14 @@ export function classifyPosSyncError(error: unknown, item: QueuedPosOrder) {
   const isPolicyDiscount = error instanceof ApiHttpError && error.status === 403
     && error.apiCode === 'DISCOUNT_OVERRIDE_FORBIDDEN'
     && Boolean(item.payload.discountValue);
+  const isExcessDiscount = error instanceof ApiHttpError && error.status === 400
+    && error.apiCode === 'DISCOUNT_EXCEEDS_SUBTOTAL'
+    && Boolean(item.payload.discountValue);
 
   return {
-    reviewPrices: isStalePrice || isPolicyPrice || isPolicyDiscount,
+    reviewPrices: isStalePrice || isPolicyPrice || isPolicyDiscount || isExcessDiscount,
     stripOverridesOnReview: isPolicyPrice,
-    stripDiscountOnReview: isPolicyDiscount,
+    stripDiscountOnReview: isPolicyDiscount || isExcessDiscount,
   };
 }
 
@@ -75,25 +85,37 @@ export async function repriceQueuedOrder(order: QueuedPosOrder) {
   const totalMinor = minorStringToBigInt(quote.totalMinor);
   const zeroTotalBlocked = payload.saleType !== 'credit' && totalMinor <= 0n;
   let tenderShortfall: QueuedTenderShortfall | null = null;
+  let tenderRefund: QueuedTenderRefund | null = null;
   let preservedTenderMajor = payload.tenderedMajor;
 
   if (payload.saleType !== 'credit') {
     const rawTender = payload.tenderedMajor?.trim() ?? '';
     const hasExplicitTender = rawTender.length > 0 && /^\d+(\.\d{1,4})?$/.test(rawTender);
-    const fallbackCollected = payload.acceptedQuote
+    const originalQuoteMinor = payload.acceptedQuote
       ? minorStringToBigInt(payload.acceptedQuote.totalMinor)
       : toMinor(order.summaryTotal);
-    const collectedMinor = hasExplicitTender ? toMinor(rawTender) : fallbackCollected;
+    const explicitMinor = hasExplicitTender ? toMinor(rawTender) : originalQuoteMinor;
+    /* Original change was already returned; only net sale total remains in till */
+    const netCollectedMinor = explicitMinor < originalQuoteMinor ? explicitMinor : originalQuoteMinor;
 
-    if (collectedMinor < totalMinor) {
+    if (netCollectedMinor < totalMinor) {
       tenderShortfall = {
         paymentMode: payload.paymentMode,
-        currentMajor: minorToDecimalString(collectedMinor),
+        currentMajor: minorToDecimalString(netCollectedMinor),
         requiredMajor: minorToDecimalString(totalMinor),
       };
       lineChanges.push(`Tender (${payload.paymentMode})    ${tenderShortfall.currentMajor} → ${tenderShortfall.requiredMajor}`);
+    } else if (netCollectedMinor > totalMinor) {
+      tenderRefund = {
+        paymentMode: payload.paymentMode,
+        collectedMajor: minorToDecimalString(netCollectedMinor),
+        requiredMajor: minorToDecimalString(totalMinor),
+        refundMajor: minorToDecimalString(netCollectedMinor - totalMinor),
+      };
+      preservedTenderMajor = tenderRefund.collectedMajor;
+      lineChanges.push(`Refund (${payload.paymentMode})    ${tenderRefund.refundMajor}`);
     } else if (!hasExplicitTender) {
-      preservedTenderMajor = minorToDecimalString(collectedMinor);
+      preservedTenderMajor = minorToDecimalString(netCollectedMinor);
     }
   }
 
@@ -115,14 +137,14 @@ export async function repriceQueuedOrder(order: QueuedPosOrder) {
     },
   };
 
-  return { revised, changes: lineChanges.join('\n'), tenderShortfall, zeroTotalBlocked };
+  return { revised, changes: lineChanges.join('\n'), tenderShortfall, tenderRefund, zeroTotalBlocked };
 }
 
 export async function confirmAndRepriceQueuedOrder(
   item: QueuedPosOrder,
   t: TFunction<'pos'>
 ): Promise<QueuedPosOrder | null> {
-  const { revised, changes, tenderShortfall, zeroTotalBlocked } = await repriceQueuedOrder(item);
+  const { revised, changes, tenderShortfall, tenderRefund, zeroTotalBlocked } = await repriceQueuedOrder(item);
 
   if (zeroTotalBlocked) {
     toast.error(t('attention.zeroTotalBlocked'));
@@ -157,6 +179,19 @@ export async function confirmAndRepriceQueuedOrder(
     }
 
     revised.payload = { ...revised.payload, tenderedMajor: tenderShortfall.requiredMajor };
+  }
+
+  if (tenderRefund) {
+    const refundConfirmed = window.confirm(t('attention.confirmRefund', {
+      method: tenderRefund.paymentMode,
+      collected: tenderRefund.collectedMajor,
+      required: tenderRefund.requiredMajor,
+      refund: tenderRefund.refundMajor,
+    }));
+
+    if (!refundConfirmed) {
+      return null;
+    }
   }
 
   return revised;

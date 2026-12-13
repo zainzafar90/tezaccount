@@ -454,6 +454,8 @@
     "toast": {
       "saved": "{{docNumber}} save ho gaya",
       "approvedInvoice": "Approve ho kar Invoice {{invoiceNumber}} post ho gaya",
+      "pricesPending": "Customer ki qeematein load ho rahi hain ya dastiyab nahi. Dobara koshish karein.",
+      "priceChanged": "Save shuda total ({{after}}) preview ({{before}}) se mukhtalif hai. Approve se pehle naye rate dekh lein.",
       "reject": "{{docNumber}} mustarad ho gaya",
       "reopen": "{{docNumber}} dobara khul gaya",
       "convert": "{{docNumber}} Sales Order mein tabdeel ho gaya"

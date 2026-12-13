@@ -12,6 +12,8 @@ import { QueryErrorState } from '../../components/ui/query-error-state';
 import { SectionHeader } from '../../components/ui/section-header';
 import { VoidDocumentDialog, type VoidDocumentTarget } from '../../components/ui/void-document-dialog';
 import { ReceivePaymentDrawer } from '../khata/receive-payment-drawer';
+import { hasAnySessionPermission, hasSessionPermission } from '../auth/auth.api';
+import { useSessionQuery } from '../auth/auth.queries';
 import { useSmartSettings } from '../settings/smart-settings.queries';
 import { BatchInvoiceDrawer } from './batch-invoice-drawer';
 import { InvoicePrintModal, type PrintTemplateKind } from './invoice-print-modal';
@@ -55,7 +57,10 @@ export function SalesInvoicesPage({
   const [voidTarget, setVoidTarget] = useState<VoidDocumentTarget | null>(null);
   const [returnsView, setReturnsView] = useUrlParam('view', 'returns');
   const [highlightClaim, setHighlightClaim] = useUrlParam('claim', '');
-  const activeReturnsTab = returnsMode && returnsView === 'claims' ? 'claims' : 'returns';
+  const session = useSessionQuery().data;
+  const canViewReturns = !returnsMode || !session || hasAnySessionPermission(session, ['sales_invoices', 'sales_credits']);
+  const canViewClaims = returnsMode && (!session || hasSessionPermission(session, 'customer_claims', 'view'));
+  const activeReturnsTab = returnsMode && canViewClaims && (returnsView === 'claims' || !canViewReturns) ? 'claims' : 'returns';
 
   useEffect(() => {
     if (initialAction === 'credit') {
@@ -64,8 +69,8 @@ export function SalesInvoicesPage({
     }
   }, [initialAction, actionSeq, onConsumeAction]);
 
-  const regQuery = useSalesRegister({ ...filters.params, slim: true });
-  const claimsCountQuery = useWarrantyClaims({ limit: 1 }, returnsMode);
+  const regQuery = useSalesRegister({ ...filters.params, slim: true }, canViewReturns);
+  const claimsCountQuery = useWarrantyClaims({ limit: 1 }, canViewClaims);
   const offsetQuery = useSalesRegister(
     { customerId: offsetTarget?.customerId, docType: 'SI', statusFilter: 'open', slim: true },
     Boolean(offsetTarget)
@@ -78,11 +83,11 @@ export function SalesInvoicesPage({
   const totalInvoices = regQuery.data?.totalInvoices ?? rows.length;
   const totalClaimsCount = claimsCountQuery.data?.allClaimsCount ?? 0;
 
-  if (regQuery.isError && !regQuery.data) {
+  if (!returnsMode && regQuery.isError && !regQuery.data) {
     return <QueryErrorState title={t('invoices.loadFailed')} error={regQuery.error} onRetry={() => void regQuery.refetch()} />;
   }
 
-  if (regQuery.isPending && !regQuery.data) {
+  if (!returnsMode && regQuery.isPending && !regQuery.data) {
     return <PageSkeleton variant="table" label={t('invoices.loading')} />;
   }
 
@@ -97,6 +102,9 @@ export function SalesInvoicesPage({
     setReturnsView('claims');
   }
 
+  const tabClass = (active: boolean) => `inline-flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${active ? 'bg-[var(--ui-bg-base)] text-[var(--ui-fg-base)] shadow-[var(--ui-shadow-btn-neutral)]' : 'text-[var(--ui-fg-subtle)] hover:text-[var(--ui-fg-base)]'}`;
+  const showRegisterTable = activeReturnsTab !== 'claims' && !(regQuery.isError && !regQuery.data) && !(regQuery.isPending && !regQuery.data);
+
   return (
     <div className="space-y-5">
       <SectionHeader
@@ -109,42 +117,31 @@ export function SalesInvoicesPage({
 
       {returnsMode && (
         <div role="tablist" aria-label={t('returnsPage.title')} className="inline-flex items-center gap-1 rounded-lg border border-[var(--ui-border-base)] bg-[var(--ui-bg-subtle)] p-0.5">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeReturnsTab === 'returns'}
-            data-returns-tab="returns"
-            onClick={() => setReturnsView('returns')}
-            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-              activeReturnsTab === 'returns'
-                ? 'bg-[var(--ui-bg-base)] text-[var(--ui-fg-base)] shadow-[var(--ui-shadow-btn-neutral)]'
-                : 'text-[var(--ui-fg-subtle)] hover:text-[var(--ui-fg-base)]'
-            }`}
-          >
-            <span>{t('returnsPage.tabs.returns')}</span>
-            <span className="font-mono-num rounded bg-[var(--ui-bg-subtle)] px-1.5 py-0.5 text-[10px] text-[var(--ui-fg-muted)]">{totalInvoices}</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeReturnsTab === 'claims'}
-            data-returns-tab="claims"
-            onClick={() => setReturnsView('claims')}
-            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-              activeReturnsTab === 'claims'
-                ? 'bg-[var(--ui-bg-base)] text-[var(--ui-fg-base)] shadow-[var(--ui-shadow-btn-neutral)]'
-                : 'text-[var(--ui-fg-subtle)] hover:text-[var(--ui-fg-base)]'
-            }`}
-          >
-            <span>{t('returnsPage.tabs.claims')}</span>
-            <span className="font-mono-num rounded bg-[var(--ui-bg-subtle)] px-1.5 py-0.5 text-[10px] text-[var(--ui-fg-muted)]">{totalClaimsCount}</span>
-          </button>
+          {canViewReturns && (
+            <button type="button" role="tab" aria-selected={activeReturnsTab === 'returns'} data-returns-tab="returns" onClick={() => setReturnsView('returns')} className={tabClass(activeReturnsTab === 'returns')}>
+              <span>{t('returnsPage.tabs.returns')}</span>
+              <span className="font-mono-num rounded bg-[var(--ui-bg-subtle)] px-1.5 py-0.5 text-[10px] text-[var(--ui-fg-muted)]">{totalInvoices}</span>
+            </button>
+          )}
+          {canViewClaims && (
+            <button type="button" role="tab" aria-selected={activeReturnsTab === 'claims'} data-returns-tab="claims" onClick={() => setReturnsView('claims')} className={tabClass(activeReturnsTab === 'claims')}>
+              <span>{t('returnsPage.tabs.claims')}</span>
+              <span className="font-mono-num rounded bg-[var(--ui-bg-subtle)] px-1.5 py-0.5 text-[10px] text-[var(--ui-fg-muted)]">{totalClaimsCount}</span>
+            </button>
+          )}
         </div>
       )}
 
-      {activeReturnsTab === 'claims' ? (
+      {activeReturnsTab === 'claims' && (
         <SalesClaimsTable highlightClaimNumber={highlightClaim || null} onClearHighlight={() => setHighlightClaim('')} onNavigate={onNavigate} />
-      ) : (
+      )}
+      {activeReturnsTab !== 'claims' && regQuery.isError && !regQuery.data && (
+        <QueryErrorState title={t('invoices.loadFailed')} error={regQuery.error} onRetry={() => void regQuery.refetch()} />
+      )}
+      {activeReturnsTab !== 'claims' && regQuery.isPending && !regQuery.data && (
+        <PageSkeleton variant="table" label={t('invoices.loading')} />
+      )}
+      {showRegisterTable && (
         <>
           <SalesRegisterFilters filters={filters} />
 

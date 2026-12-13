@@ -10,7 +10,7 @@ import {
   salesOrders,
   type TezAccountTx,
 } from '@tezaccount/db';
-import { minorToNumber, pctToBps, toMinor, type CreateSalesPipelineDocInput } from '@tezaccount/shared';
+import { minorToDecimalString, minorToNumber, pctToBps, toMinor, type CreateSalesPipelineDocInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
@@ -70,11 +70,12 @@ export async function createSalesPipelineDocTx(
       throw new NotFoundError(`Product ${line.productId} not found`);
     }
 
+    const qtyOrdered = minorToDecimalString(toMinor(line.qty, 4), 4);
     const tierRate = priceOverrides.get(prod.id);
     const permittedPrice = tierRate ? tierRate.customPriceMinor : prod.salePriceMinor;
     const unitPriceMinor = line.unitPriceMajor !== undefined ? toMinor(line.unitPriceMajor) : permittedPrice;
     const priced = computeDocumentLinePricing({
-      qty: line.qty,
+      qty: Number(qtyOrdered),
       unitPriceMinor,
       itemDiscountBps: pctToBps(line.itemDiscountPct),
       customerDiscountBps: customer.defaultDiscountBps,
@@ -87,7 +88,7 @@ export async function createSalesPipelineDocTx(
       lineNo: idx + 1,
       productId: prod.id,
       businessUnitId: line.businessUnitId ?? prod.defaultBusinessUnitId ?? fallbackUnitId,
-      qtyOrdered: line.qty.toFixed(4),
+      qtyOrdered,
       unitPriceMinor,
       permittedPrice,
       discountBps: priced.appliedDiscountBps,

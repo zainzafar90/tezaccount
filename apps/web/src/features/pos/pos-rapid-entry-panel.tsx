@@ -7,6 +7,7 @@ import type { PosCartLine } from './pos-cart-panel';
 import type { PosCatalogKeyboardHandle } from './pos-keyboard-utils';
 import { PosRapidEntryRow } from './pos-rapid-entry-row';
 import { PosRapidSearchDropdown } from './pos-rapid-search-dropdown';
+import type { PendingSearchHandle } from './use-pos-pending-search';
 import { usePosRapidSearch } from './use-pos-rapid-search';
 
 export interface PosRapidEntryPanelProps {
@@ -16,30 +17,30 @@ export interface PosRapidEntryPanelProps {
   currencyPrefix: string;
   canOverridePrice: boolean;
   locked: boolean;
+  isOffline?: boolean;
   searchInputRef: RefObject<HTMLInputElement | null>;
   catalogNavRef?: RefObject<PosCatalogKeyboardHandle | null>;
   saleEpoch: number;
+  pendingSearch?: PendingSearchHandle;
   onAdd: (prod: SearchProductHit, qty?: number, saleEpoch?: number) => void;
   onSetQty: (productId: string, qty: number) => void;
   onSetCustomPrice: (productId: string, priceStr: string) => void;
   onRemoveItem: (productId: string) => void;
   onAdjustLastQty?: (delta: number) => void;
   onPendingEditsChange?: (hasPending: boolean) => void;
-  onBeginPendingSearch?: () => number;
-  onEndPendingSearch?: (token: number) => void;
 }
 
 export function PosRapidEntryPanel(props: PosRapidEntryPanelProps) {
   const {
-    cart, quoteLines, cartQtyById, currencyPrefix, canOverridePrice, locked, searchInputRef, catalogNavRef, saleEpoch,
-    onAdd, onSetQty, onSetCustomPrice, onRemoveItem, onAdjustLastQty, onPendingEditsChange, onBeginPendingSearch, onEndPendingSearch,
+    cart, quoteLines, cartQtyById, currencyPrefix, canOverridePrice, locked, isOffline = false, searchInputRef, catalogNavRef, saleEpoch,
+    pendingSearch, onAdd, onSetQty, onSetCustomPrice, onRemoveItem, onAdjustLastQty, onPendingEditsChange,
   } = props;
   const { t } = useTranslation('pos');
   const qtyRefs = useRef<Map<string, HTMLInputElement | null>>(new Map());
   const pendingEditIdsRef = useRef<Set<string>>(new Set());
   const activeRowRef = useRef<HTMLTableRowElement | null>(null);
   const totalUnits = cart.reduce((sum, item) => sum + item.qty, 0);
-  const rs = usePosRapidSearch({ searchInputRef, catalogNavRef, qtyRefs, activeRowRef, saleEpoch, onAdd, onAdjustLastQty, onBeginPendingSearch, onEndPendingSearch });
+  const rs = usePosRapidSearch({ searchInputRef, catalogNavRef, qtyRefs, activeRowRef, saleEpoch, isOffline, pendingSearch, onAdd, onAdjustLastQty });
 
   const handlePendingEditChange = useCallback((productId: string, pending: boolean) => {
     if (pending) {

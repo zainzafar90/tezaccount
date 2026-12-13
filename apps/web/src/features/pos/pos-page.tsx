@@ -46,7 +46,6 @@ export function PosPage({ data }: { data: KhataOverviewResponse }) {
   const [overrideCreditLimit, setOverrideCreditLimit] = useState(false);
   const [workstationMode, setWorkstationMode] = useState<PosWorkstationMode>('rapid');
   const [hasPendingLineEdit, setHasPendingLineEdit] = useState(false);
-  const { hasPendingSearch, beginPendingSearch, endPendingSearch } = usePosPendingSearch();
   const [lastReceipt, setLastReceipt] = useState<PosReceiptDto | null>(null);
   const [receiptMode, setReceiptMode] = useState<PosReceiptMode | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
@@ -54,6 +53,7 @@ export function PosPage({ data }: { data: KhataOverviewResponse }) {
   const catalogNavRef = useRef<PosCatalogKeyboardHandle | null>(null);
   const offline = usePosOfflineSync(orgId, userId, setLastReceipt, !session?.organization?.isolatedDemo);
   const posCart = usePosCart(restored.cart, { isLocked: () => posCheckout.hasPendingRetry, onChange: () => setOverrideCreditLimit(false) });
+  const { hasPendingSearch, handle: pendingSearch } = usePosPendingSearch(posCart.saleEpoch);
   const { cart, cartQtyById } = posCart;
   const isWorkstation = useMediaQuery(WORKSTATION_MEDIA_QUERY);
   const isOffline = !offline.isOnline;
@@ -186,16 +186,16 @@ export function PosPage({ data }: { data: KhataOverviewResponse }) {
           {workstationMode === 'rapid' ? (
             <PosRapidEntryPanel
               cart={pricedCart} quoteLines={quote.lines} cartQtyById={cartQtyById} currencyPrefix={currencyPrefix}
-              canOverridePrice={canOverridePrice} locked={posCheckout.hasPendingRetry} searchInputRef={searchInputRef}
-              catalogNavRef={catalogNavRef} saleEpoch={posCart.saleEpoch} onAdd={posCart.add} onSetQty={posCart.setQty}
+              canOverridePrice={canOverridePrice} locked={posCheckout.hasPendingRetry} isOffline={isOffline} searchInputRef={searchInputRef}
+              catalogNavRef={catalogNavRef} saleEpoch={posCart.saleEpoch} pendingSearch={pendingSearch} onAdd={posCart.add} onSetQty={posCart.setQty}
               onSetCustomPrice={posCart.setCustomPrice} onRemoveItem={posCart.remove} onAdjustLastQty={posCart.adjustLastQty}
-              onPendingEditsChange={setHasPendingLineEdit} onBeginPendingSearch={beginPendingSearch} onEndPendingSearch={endPendingSearch}
+              onPendingEditsChange={setHasPendingLineEdit}
             />
           ) : (
             <PosCatalogPanel
-              cartQtyById={cartQtyById} currencyPrefix={currencyPrefix} searchInputRef={searchInputRef}
-              catalogNavRef={catalogNavRef} saleEpoch={posCart.saleEpoch} onAdd={posCart.add} onAdjustLastQty={posCart.adjustLastQty}
-              onBeginPendingSearch={beginPendingSearch} onEndPendingSearch={endPendingSearch}
+              cartQtyById={cartQtyById} currencyPrefix={currencyPrefix} isOffline={isOffline} searchInputRef={searchInputRef}
+              catalogNavRef={catalogNavRef} saleEpoch={posCart.saleEpoch} pendingSearch={pendingSearch} onAdd={posCart.add}
+              onAdjustLastQty={posCart.adjustLastQty}
             />
           )}
           {cartPanel}
@@ -203,8 +203,8 @@ export function PosPage({ data }: { data: KhataOverviewResponse }) {
       ) : (
         <PosHandheldView
           cartQtyById={cartQtyById} currencyPrefix={currencyPrefix} searchInputRef={searchInputRef}
-          catalogNavRef={catalogNavRef} saleEpoch={posCart.saleEpoch} isOffline={isOffline} cart={cartPanel}
-          onAdd={posCart.add} onBeginPendingSearch={beginPendingSearch} onEndPendingSearch={endPendingSearch}
+          catalogNavRef={catalogNavRef} saleEpoch={posCart.saleEpoch} isOffline={isOffline} pendingSearch={pendingSearch}
+          cart={cartPanel} onAdd={posCart.add}
         />
       )}
 

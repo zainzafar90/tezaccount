@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { toast } from 'sonner';
 import { useDebouncedValue } from '../../app/use-debounced-value';
 import { Input } from '../../components/ui/input';
 import { MultiSelect } from '../../components/ui/multi-select';
@@ -8,37 +10,32 @@ import { useMastersSearch, type SearchProductHit } from '../masters/masters-sear
 import { categoryOptionLabel, orderedCategoriesOf } from '../masters/category-options';
 import { useCategoryOptions } from '../masters/masters.queries';
 import { PosCatalogGrid } from './pos-catalog-grid';
-import { resolvePosSearchHit } from './pos-product-search';
-import { usePendingSearchScope } from './use-pos-pending-search';
-import {
-  measureGridColumns,
-  parsePosSearchQuery,
-  stepGridIndex,
-  type GridNavDirection,
-  type PosCatalogKeyboardHandle,
-} from './pos-keyboard-utils';
+import { cachedPosProductLists, runPendingPosScan } from './pos-product-search';
+import type { PendingSearchHandle } from './use-pos-pending-search';
+import { measureGridColumns, parsePosSearchQuery, stepGridIndex, type GridNavDirection, type PosCatalogKeyboardHandle } from './pos-keyboard-utils';
 
 export interface PosCatalogPanelProps {
   cartQtyById: ReadonlyMap<string, number>;
   currencyPrefix: string;
+  isOffline?: boolean;
   searchInputRef?: RefObject<HTMLInputElement | null>;
   catalogNavRef?: RefObject<PosCatalogKeyboardHandle | null>;
   saleEpoch: number;
+  pendingSearch?: PendingSearchHandle;
   onAdd: (prod: SearchProductHit, qty?: number, saleEpoch?: number) => void;
   onAdjustLastQty?: (delta: number) => void;
-  onBeginPendingSearch?: () => number;
-  onEndPendingSearch?: (token: number) => void;
 }
 
 const POS_PAGE_SIZE = 24;
 
 export function PosCatalogPanel({
-  cartQtyById, currencyPrefix, searchInputRef, catalogNavRef, saleEpoch, onAdd, onAdjustLastQty, onBeginPendingSearch, onEndPendingSearch,
+  cartQtyById, currencyPrefix, isOffline = false, searchInputRef, catalogNavRef, saleEpoch, pendingSearch, onAdd, onAdjustLastQty,
 }: PosCatalogPanelProps) {
   const { t } = useTranslation('pos');
+  const qc = useQueryClient();
   const gridRef = useRef<HTMLDivElement | null>(null);
-  const pendingScope = usePendingSearchScope(saleEpoch, onBeginPendingSearch, onEndPendingSearch);
   const [search, setSearch] = useState('');
+  const searchRef = useRef('');
   const [categoryIds, setCategoryIds] = useState<string[]>([]);
   const [page, setPage] = useState(0);
   const [searchFocused, setSearchFocused] = useState(false);
@@ -50,9 +47,8 @@ export function PosCatalogPanel({
   const mastersCatsQuery = useCategoryOptions();
   const activeCategories = orderedCategoriesOf(mastersCatsQuery.data?.categories ?? []).filter((c) => c.status === 'active');
 
-  const catalogQuery = useMastersSearch<SearchProductHit>('products', debouncedTerm, true, POS_PAGE_SIZE, { posSellable: true, categoryIds }, page * POS_PAGE_SIZE
-  );
-  const queryMatches = !catalogQuery.isPlaceholderData
+  const catalogQuery = useMastersSearch<SearchProductHit>('products', debouncedTerm, !isOffline, POS_PAGE_SIZE, { posSellable: true, categoryIds }, page * POS_PAGE_SIZE);
+  const queryMatches = !isOffline && !catalogQuery.isPlaceholderData
     && (catalogQuery.data?.query.trim().toLowerCase() ?? '') === parsed.term.trim().toLowerCase();
   const catalog = catalogQuery.data?.items ?? [];
   const totalCatalog = catalogQuery.data?.total ?? catalog.length;
@@ -66,12 +62,17 @@ export function PosCatalogPanel({
     searchInputRef?.current?.focus();
   }, [saleEpoch, searchInputRef]);
 
+  function setSearchValue(next: string) {
+    searchRef.current = next;
+    setSearch(next);
+  }
+
   function commitAdd(prod: SearchProductHit, qty: number, clearInput: boolean, epoch = saleEpoch) {
     onAdd(prod, qty, epoch);
     setFlashSeq((prev) => ({ id: prod.id, seq: (prev?.seq ?? 0) + 1 }));
 
     if (clearInput) {
-      setSearch('');
+      setSearchValue('');
       setHighlightedIndex(0);
     }
   }
@@ -89,26 +90,30 @@ export function PosCatalogPanel({
 
   async function submitSearchAdd() {
     const epoch = saleEpoch;
+    const submittedRaw = searchRef.current;
     const submittedTerm = parsed.term;
-    const submittedQty = parsed.qty;
-    const needsAsync = Boolean(submittedTerm && (submittedTerm !== debouncedTerm || !queryMatches));
-    const pending = pendingScope.begin();
+    const isStale = !isOffline && !queryMatches;
+    const needsAsync = Boolean(submittedTerm && !isOffline && (submittedTerm !== debouncedTerm || isStale));
 
     if (needsAsync) {
-      setSearch('');
+      setSearchValue('');
       setHighlightedIndex(0);
     }
 
-    try {
-      const hit = await resolvePosSearchHit(catalog, submittedTerm, debouncedTerm, categoryIds, highlightedIndex, !queryMatches);
+    const hit = await runPendingPosScan({
+      items: catalog, term: submittedTerm, debouncedTerm, categoryIds, pickIndex: highlightedIndex, isStale,
+      options: { isOffline, cachedLists: cachedPosProductLists(qc) }, pendingSearch,
+      onUnavailable: () => {
+        if (!searchRef.current) {
+          setSearchValue(submittedRaw);
+        }
 
-      if (!pending.isCurrent() || !hit) {
-        return;
-      }
+        toast.error(t('rapid.scanUnavailable', { term: submittedTerm }));
+      },
+    });
 
-      commitAdd(hit.product, submittedQty, !needsAsync && (hit.matchedTerm || Boolean(search)), epoch);
-    } finally {
-      pending.end();
+    if (hit) {
+      commitAdd(hit.product, parsed.qty, !needsAsync && (hit.matchedTerm || Boolean(submittedRaw)), epoch);
     }
   }
 
@@ -118,9 +123,9 @@ export function PosCatalogPanel({
       addHighlighted: () => void submitSearchAdd(),
       typeChar: (ch: string) => {
         searchInputRef?.current?.focus({ preventScroll: true });
-        setSearch((prev) => prev + ch);
+        setSearchValue(searchRef.current + ch);
       },
-      hasSearchText: () => search.length > 0,
+      hasSearchText: () => searchRef.current.length > 0,
     };
   }
 
@@ -129,10 +134,10 @@ export function PosCatalogPanel({
       return;
     }
 
-    if (event.key === 'Escape' && (search || pendingScope.hasActive())) {
+    if (event.key === 'Escape' && (search || pendingSearch?.hasActive())) {
       event.preventDefault();
-      pendingScope.cancelAll();
-      setSearch('');
+      pendingSearch?.cancelAll();
+      setSearchValue('');
       setHighlightedIndex(0);
 
       return;
@@ -179,7 +184,7 @@ export function PosCatalogPanel({
             ref={searchInputRef} data-pos-search="true" placeholder={t('page.searchPlaceholder')}
             value={search} onFocus={() => setSearchFocused(true)} onBlur={() => setSearchFocused(false)}
             onKeyDown={handleSearchKeyDown}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => setSearchValue(e.target.value)}
             className={parsed.qty > 1 ? 'pe-12' : undefined}
           />
           {parsed.qty > 1 && (

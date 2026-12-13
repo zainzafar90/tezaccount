@@ -4,7 +4,7 @@ import {
   auditLogs, businessUnits, customers, employees, products,
   salesOrderLines, salesOrders, withTenantTx, type TezAccountDb,
 } from '@tezaccount/db';
-import { minorToNumber, pctToBps, toMinor, type UpdateQuotationInput } from '@tezaccount/shared';
+import { minorToDecimalString, minorToNumber, pctToBps, toMinor, type UpdateQuotationInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError, StateConflictError } from '../../infra/errors.js';
 import { lookupCustomerPriceOverridesTx } from '../inventory/price-lists-helpers.js';
 import { assertDateNotLockedTx } from '../ledger/lock-date.helper.js';
@@ -75,11 +75,12 @@ export async function updateSalesQuotation(
         throw new NotFoundError(`Product ${line.productId} not found`);
       }
 
+      const qtyOrdered = minorToDecimalString(toMinor(line.qty, 4), 4);
       const tierRate = priceOverrides.get(prod.id);
       const permittedPrice = tierRate ? tierRate.customPriceMinor : prod.salePriceMinor;
       const unitPriceMinor = line.unitPriceMajor !== undefined ? toMinor(line.unitPriceMajor) : permittedPrice;
       const priced = computeDocumentLinePricing({
-        qty: line.qty,
+        qty: Number(qtyOrdered),
         unitPriceMinor,
         itemDiscountBps: pctToBps(line.discountPct),
         customerDiscountBps: customer.defaultDiscountBps,
@@ -92,7 +93,7 @@ export async function updateSalesQuotation(
         lineNo: idx + 1,
         productId: prod.id,
         businessUnitId: line.businessUnitId ?? prod.defaultBusinessUnitId ?? fallbackUnitId,
-        qtyOrdered: line.qty.toFixed(4),
+        qtyOrdered,
         unitPriceMinor,
         permittedPrice,
         discountBps: priced.appliedDiscountBps,

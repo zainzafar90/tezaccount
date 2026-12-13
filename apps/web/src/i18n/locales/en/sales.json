@@ -454,6 +454,8 @@
     "toast": {
       "saved": "Saved {{docNumber}}",
       "approvedInvoice": "Approved & posted Invoice {{invoiceNumber}}",
+      "pricesPending": "Customer prices are still loading or unavailable. Retry before saving.",
+      "priceChanged": "Saved quotation total ({{after}}) differs from preview ({{before}}). Review the saved rates before approving.",
       "reject": "Rejected {{docNumber}}",
       "reopen": "Reopened {{docNumber}}",
       "convert": "Converted {{docNumber}} to Sales Order"

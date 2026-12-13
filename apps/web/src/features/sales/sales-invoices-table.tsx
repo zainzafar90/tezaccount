@@ -114,10 +114,10 @@ export function SalesInvoicesTable({
                         </p>
                       )}
                     </td>
-                    <td hidden={columns.hidden('total')} className="whitespace-nowrap px-3.5 py-2 text-end">
+                    <td hidden={columns.hidden('total')} className="px-3.5 py-2 text-end">
                       <Money amount={inv.total} prefix={currencyPrefix} className="font-medium text-[var(--ui-fg-base)]" />
                     </td>
-                    <td hidden={columns.hidden('balanceDue')} className="whitespace-nowrap px-3.5 py-2 text-end">
+                    <td hidden={columns.hidden('balanceDue')} className="px-3.5 py-2 text-end">
                       <Money amount={inv.balanceDue} prefix={currencyPrefix} mode="signed" />
                     </td>
                     <td hidden={columns.hidden('status')} className="px-3.5 py-2">
