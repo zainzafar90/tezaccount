@@ -41,7 +41,9 @@
     "qtyAria": "{{name}} ki tadaad",
     "rateAria": "{{name}} ka rate",
     "searchPlaceholder": "Product naam, SKU talaash ya barcode scan karein...",
-    "noMatches": "Stock mein koi product nahi mila",
+    "noMatches": "Koi farokht ke qabil product nahi mila",
+    "service": "Service",
+    "finishEditingLine": "Sale mukammal karne se pehle line ki tadaad ya rate durust karein",
     "hint": "Enter shamil · Tab → Tadaad → Agli line · Shift+Enter sale",
     "itemsSummary_one": "{{count}} line · {{units}} unit",
     "itemsSummary_other": "{{count}} lines · {{units}} units"

@@ -1,8 +1,10 @@
 import type { SearchProductHit } from '../masters/masters-search.api';
 import type { PosCartLine } from './pos-cart-panel';
 
+export const MAX_POS_LINE_QTY = 99999;
+
 export function addCartLine(cart: PosCartLine[], prod: SearchProductHit, qty: number): PosCartLine[] {
-  const step = Math.max(1, Math.floor(qty));
+  const step = Math.min(Math.max(1, Math.floor(qty)), MAX_POS_LINE_QTY);
   const idx = cart.findIndex((line) => line.productId === prod.id);
 
   if (idx < 0) {
@@ -12,12 +14,12 @@ export function addCartLine(cart: PosCartLine[], prod: SearchProductHit, qty: nu
     }];
   }
 
-  return cart.map((line, i) => (i === idx ? { ...line, qty: line.qty + step } : line));
+  return cart.map((line, i) => (i === idx ? { ...line, qty: Math.min(line.qty + step, MAX_POS_LINE_QTY) } : line));
 }
 
 export function changeCartLineQty(cart: PosCartLine[], productId: string, delta: number): PosCartLine[] {
   return cart
-    .map((line) => (line.productId === productId ? { ...line, qty: line.qty + delta } : line))
+    .map((line) => (line.productId === productId ? { ...line, qty: Math.min(line.qty + delta, MAX_POS_LINE_QTY) } : line))
     .filter((line) => line.qty > 0);
 }
 
@@ -28,7 +30,7 @@ export function setCartLineQty(cart: PosCartLine[], productId: string, qty: numb
     return cart.filter((line) => line.productId !== productId);
   }
 
-  return cart.map((line) => (line.productId === productId ? { ...line, qty: Math.min(safe, 99999) } : line));
+  return cart.map((line) => (line.productId === productId ? { ...line, qty: Math.min(safe, MAX_POS_LINE_QTY) } : line));
 }
 
 const VALID_RATE_RE = /^\d+(\.\d{1,2})?$/;

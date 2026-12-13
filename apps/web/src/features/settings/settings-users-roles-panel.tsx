@@ -102,11 +102,11 @@ export function SettingsUsersRolesPanel() {
         </div>
 
         <TableContainer>
-          <table className="w-full min-w-[680px] table-fixed text-start">
+          <table className="w-full min-w-[900px] table-fixed text-start">
             <colgroup>
-              <col style={{ width: '25%' }} />
+              <col style={{ width: '23%' }} />
               <col style={{ width: '16%' }} />
-              <col style={{ width: '16%' }} />
+              <col style={{ width: '18%' }} />
               <col style={{ width: '23%' }} />
               <col style={{ width: '12%' }} />
               {isOrgAdmin && <col style={{ width: 64 }} />}

@@ -102,7 +102,7 @@ export function PurchaseSuppliersPage({
       <PartyFilters filters={filters} placeholder={t('suppliers.searchPlaceholder')} balance={showBalance} />
 
       <TableContainer>
-        <table className="w-full min-w-[700px] table-fixed text-start">
+        <table className="w-full min-w-[820px] table-fixed text-start">
           <colgroup>
             <col style={{ width: '12%' }} />
             <col style={{ width: showBalance ? '30%' : '38%' }} />

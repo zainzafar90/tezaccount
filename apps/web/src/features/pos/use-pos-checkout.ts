@@ -29,6 +29,7 @@ export interface UsePosCheckoutParams {
   cartTotal: number;
   quote: PosQuote;
   pricingState: 'loading' | 'unavailable' | 'ready';
+  hasPendingLineEdit?: boolean;
   draft: PosCheckoutDraft;
   activeBankCode: string;
   postingBranchId: string | null;
@@ -83,6 +84,10 @@ export function usePosCheckout(params: UsePosCheckoutParams) {
     }
 
     if (!pendingPayload) {
+      if (params.hasPendingLineEdit) {
+        return blocked(t('rapid.finishEditingLine'));
+      }
+
       if (params.pricingState !== 'ready') {
         return blocked(params.pricingState === 'loading' ? t('cart.checkingPrices') : t('cart.pricesUnavailable'));
       }

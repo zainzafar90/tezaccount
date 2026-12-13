@@ -7,6 +7,7 @@ export type NavActionValue = 'new' | 'pay' | 'credit';
 
 export interface NavParams {
   customerId?: string;
+  party?: string;
   supplierId?: string;
   invoiceId?: string;
   billId?: string;
@@ -15,6 +16,8 @@ export interface NavParams {
   quoteDocType?: 'SQ' | 'SO';
   reportId?: string;
   q?: string;
+  cq?: string;
+  claim?: string;
   numberFrom?: string;
   numberTo?: string;
   fromDate?: string;
@@ -31,6 +34,7 @@ export type NavigateFn = (section: AppSection, params?: NavParams) => void;
 
 const NAV_PARAM_KEYS: Array<keyof NavParams> = [
   'customerId',
+  'party',
   'supplierId',
   'invoiceId',
   'billId',
@@ -39,6 +43,8 @@ const NAV_PARAM_KEYS: Array<keyof NavParams> = [
   'quoteDocType',
   'reportId',
   'q',
+  'cq',
+  'claim',
   'numberFrom',
   'numberTo',
   'fromDate',

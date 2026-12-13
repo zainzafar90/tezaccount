@@ -31,7 +31,10 @@ export function AppShell() {
   const { activeSection, displaySection, navParams, navSeq, isNavigating, navigate, clearAction } = useAppNavigation();
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [isPaletteOpen, setIsPaletteOpen] = useState(false);
-  const [lastNonSettingsSection, setLastNonSettingsSection] = useState<AppSection>('dashboard');
+  const [lastNonSettingsTarget, setLastNonSettingsTarget] = useState<{ section: AppSection; params?: NavParams }>(() => ({
+    section: activeSection === 'settings' ? 'dashboard' : activeSection,
+    params: activeSection === 'settings' ? undefined : navParams,
+  }));
 
   const { t } = useTranslation('nav');
   const { shortLabel, cycleLocale } = useLocale();
@@ -47,9 +50,16 @@ export function AppShell() {
   const smartQuery = useSmartSettings(hasWorkspace, orgId);
 
   useEffect(() => {
+    if (activeSection !== 'settings') {
+      setLastNonSettingsTarget({ section: activeSection, params: navParams });
+    }
+  }, [activeSection, navParams]);
+
+  useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
+        setIsMobileSidebarOpen(false);
         setIsPaletteOpen((prev) => !prev);
       } else if (event.key === 'Escape') {
         setIsPaletteOpen(false);
@@ -92,11 +102,12 @@ export function AppShell() {
   const atRiskLots = shellSummary.data?.atRiskLots ?? 0;
   const modules = smartQuery.data?.modules ?? FALLBACK_SMART_SETTINGS.modules;
 
-  function handleNavigate(next: AppSection, params?: NavParams) {
-    if (next !== 'settings') {
-      setLastNonSettingsSection(next);
-    }
+  function openCommandPalette() {
+    setIsMobileSidebarOpen(false);
+    setIsPaletteOpen(true);
+  }
 
+  function handleNavigate(next: AppSection, params?: NavParams) {
     navigate(next, params);
     setIsMobileSidebarOpen(false);
   }
@@ -152,38 +163,24 @@ export function AppShell() {
           <DesktopSidebar
             orgName={orgName} fiscalMode={fiscalMode} isRail={isRail} onToggleRail={onToggleRail}
             userEmail={sessionQuery.data?.user.email} canSignOut={Boolean(sessionQuery.data && !sessionQuery.data.devMode)}
-            activeSection={displaySection} activeSettingsTab={navParams.settingsTab} backSection={lastNonSettingsSection}
+            activeSection={displaySection} activeSettingsTab={navParams.settingsTab} backTarget={lastNonSettingsTarget}
             atRiskLots={atRiskLots} modules={modules} onSelectSection={(sec) => handleNavigate(sec)}
-            onNavigate={handleNavigate} onOpenCommandPalette={() => setIsPaletteOpen(true)}
+            onNavigate={handleNavigate} onOpenCommandPalette={openCommandPalette}
             onOrgSwitched={() => handleNavigate('dashboard')} onSignOut={() => void signOutMutation.mutateAsync()}
           />
         )}
         mobileBottomNav={
-          <MobileBottomNav
-            activeSection={displaySection}
-            atRiskLots={atRiskLots}
-            modules={modules}
-            onNavigate={handleNavigate}
-          />
+          <MobileBottomNav activeSection={displaySection} atRiskLots={atRiskLots} modules={modules} onNavigate={handleNavigate} />
         }
       >
-        {!isPos && (
-          <TopBar activeSection={displaySection} modules={modules} onNavigate={handleNavigate}
-            onOpenCommandPalette={() => setIsPaletteOpen(true)} />
-        )}
+        {!isPos && <TopBar activeSection={displaySection} modules={modules} onNavigate={handleNavigate} onOpenCommandPalette={openCommandPalette} />}
 
         <ReviewBanner />
-        {isNavigating && (
-          <div className="pointer-events-none fixed inset-x-0 top-0 z-50 h-0.5 animate-pulse bg-emerald-500" />
-        )}
+        {isNavigating && <div className="pointer-events-none fixed inset-x-0 top-0 z-50 h-0.5 animate-pulse bg-emerald-500" />}
 
         {khataQuery.isError && (
           <div className="mb-4">
-            <QueryErrorState
-              title={t('shell.apiUnreachable')}
-              error={khataQuery.error}
-              onRetry={() => void khataQuery.refetch()}
-            />
+            <QueryErrorState title={t('shell.apiUnreachable')} error={khataQuery.error} onRetry={() => void khataQuery.refetch()} />
           </div>
         )}
 

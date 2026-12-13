@@ -17,6 +17,7 @@ export interface MastersSearchInput {
   limit?: number;
   offset?: number;
   inStock?: boolean;
+  posSellable?: boolean;
   categoryIds?: string[];
   ids?: string[];
   includeInactive?: boolean;
@@ -131,8 +132,8 @@ export async function searchMastersEntity(
         clauses.push(inArray(products.categoryId, expandedIds));
       }
 
-      if (input.inStock) {
-        clauses.push(sql`EXISTS (
+      if (input.posSellable || input.inStock) {
+        const stockExists = sql`EXISTS (
           SELECT 1 FROM inventory_cost_layers icl
           INNER JOIN warehouses w ON w.id = icl.warehouse_id
           WHERE icl.organization_id = ${organizationId}
@@ -140,7 +141,9 @@ export async function searchMastersEntity(
             AND icl.qty_remaining_base > 0
             AND w.warehouse_type <> 'quarantine_claim'
             ${branchWarehouseId ? sql`AND icl.warehouse_id = ${branchWarehouseId}` : sql``}
-        )`);
+        )`;
+
+        clauses.push(input.posSellable ? sql`(${products.productType} = 'service' OR ${stockExists})` : stockExists);
       }
 
       const whereClause = and(...clauses);

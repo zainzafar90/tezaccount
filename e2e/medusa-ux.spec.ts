@@ -49,7 +49,7 @@ test.describe('Medusa UX overhaul invariants', () => {
     const guard = attachBrowserErrorGuards(page);
 
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/');
+    await page.goto('/sales/invoices');
 
     const settingsBtn = page.locator('[data-sidebar-settings="true"]');
 
@@ -62,6 +62,7 @@ test.describe('Medusa UX overhaul invariants', () => {
     await expect(page).toHaveURL(/settingsTab=users-roles/);
 
     await page.locator('[data-settings-back="true"]').click();
+    await expect(page).toHaveURL(/\/sales\/invoices/);
     await expect(page.locator('[data-sidebar-settings="true"]')).toBeVisible();
     guard.assertClean();
   });
@@ -93,26 +94,24 @@ test.describe('Medusa UX overhaul invariants', () => {
 
     const sortBtn = page.locator('table thead th button').nth(2);
 
-    if (await sortBtn.count()) {
-      await sortBtn.click();
-      await page.waitForTimeout(250);
-      const after = await measureHeaders();
+    await expect(sortBtn).toBeVisible();
+    await sortBtn.click();
+    await page.waitForTimeout(250);
+    const after = await measureHeaders();
 
-      expect(after.length).toBe(before.length);
-      for (let i = 0; i < before.length; i += 1) {
-        expect(Math.abs((after[i]?.x ?? 0) - (before[i]?.x ?? 0))).toBeLessThanOrEqual(2);
-        expect(Math.abs((after[i]?.w ?? 0) - (before[i]?.w ?? 0))).toBeLessThanOrEqual(2);
-      }
+    expect(after.length).toBe(before.length);
+    for (let i = 0; i < before.length; i += 1) {
+      expect(Math.abs((after[i]?.x ?? 0) - (before[i]?.x ?? 0))).toBeLessThanOrEqual(2);
+      expect(Math.abs((after[i]?.w ?? 0) - (before[i]?.w ?? 0))).toBeLessThanOrEqual(2);
     }
 
     await page.goto('/sales/invoices');
     const moreBtn = page.locator('table tbody tr').first().getByRole('button', { name: /Actions|More/i });
 
-    if (await moreBtn.count()) {
-      await moreBtn.click();
-      await expect(page.getByRole('menuitem').first()).toBeVisible();
-      await page.keyboard.press('Escape');
-    }
+    await expect(moreBtn).toBeVisible();
+    await moreBtn.click();
+    await expect(page.getByRole('menuitem').first()).toBeVisible();
+    await page.keyboard.press('Escape');
 
     guard.assertClean();
   });
@@ -194,6 +193,7 @@ test.describe('Medusa UX overhaul invariants', () => {
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Enter');
     await expect(page.locator('[data-pos-rapid-row]')).toHaveCount(2);
+    await expect(page.getByRole('button', { name: /Complete Sale/i }).first()).toBeEnabled();
 
     const [checkoutRes] = await Promise.all([
       page.waitForResponse((r) => r.url().includes('/api/pos/checkout') && r.request().method() === 'POST'),

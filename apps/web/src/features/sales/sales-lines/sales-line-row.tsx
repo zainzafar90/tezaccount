@@ -62,10 +62,16 @@ export function SalesLineRow({
   }
 
   function handleCellKeyDown(field: 'qty' | 'rate' | 'disc' | 'tax', e: KeyboardEvent<HTMLInputElement>) {
-    const isRowEnd = field === lastEditable;
+    if (e.nativeEvent.isComposing) {
+      return;
+    }
 
-    if (isRowEnd && ((e.key === 'Tab' && !e.shiftKey) || e.key === 'Enter')) {
-      if (line.productId && onAdvanceNextRow && (isLastRow || e.key === 'Enter')) {
+    const unmodified = !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey;
+    const plainEnter = e.key === 'Enter' && unmodified;
+    const forwardTab = e.key === 'Tab' && unmodified;
+
+    if (field === lastEditable && (forwardTab || plainEnter)) {
+      if (line.productId && onAdvanceNextRow && (isLastRow || plainEnter)) {
         e.preventDefault();
         e.stopPropagation();
         onAdvanceNextRow();
@@ -74,7 +80,7 @@ export function SalesLineRow({
       }
     }
 
-    if (e.key === 'Enter') {
+    if (plainEnter) {
       e.preventDefault();
     }
   }
@@ -165,35 +171,26 @@ export function SalesLineRow({
       </td>
       <td className="px-2 py-1.5">
         <input
-          value={line.unitPrice}
-          aria-invalid={previewLine?.requiredUnitPriceMinor !== undefined}
-          onFocus={(e) => e.currentTarget.select()}
-          onKeyDown={(e) => handleCellKeyDown('rate', e)}
-          onChange={(e) => onUpdateLine(index, { unitPrice: e.target.value })}
-          placeholder={t('lines.auto')}
-          className={cellInputCls}
+          value={line.unitPrice} aria-invalid={previewLine?.requiredUnitPriceMinor !== undefined}
+          onFocus={(e) => e.currentTarget.select()} onKeyDown={(e) => handleCellKeyDown('rate', e)}
+          onChange={(e) => onUpdateLine(index, { unitPrice: e.target.value })} placeholder={t('lines.auto')} className={cellInputCls}
         />
       </td>
       {showDiscount && (
         <td className="px-2 py-1.5">
           <input
-            type="number" min="0" max="100" value={line.discountPct}
-            onFocus={(e) => e.currentTarget.select()}
-            onKeyDown={(e) => handleCellKeyDown('disc', e)}
+            type="number" min="0" max="100" value={line.discountPct} placeholder="0" className={cellInputCls}
+            onFocus={(e) => e.currentTarget.select()} onKeyDown={(e) => handleCellKeyDown('disc', e)}
             onChange={(e) => onUpdateLine(index, { discountPct: e.target.value })}
-            placeholder="0"
-            className={cellInputCls}
           />
         </td>
       )}
       {showTax && (
         <td className="px-2 py-1.5">
           <input
-            type="number" min="0" max="100" value={line.taxRatePct}
-            onFocus={(e) => e.currentTarget.select()}
-            onKeyDown={(e) => handleCellKeyDown('tax', e)}
+            type="number" min="0" max="100" value={line.taxRatePct} className={cellInputCls}
+            onFocus={(e) => e.currentTarget.select()} onKeyDown={(e) => handleCellKeyDown('tax', e)}
             onChange={(e) => onUpdateLine(index, { taxRatePct: e.target.value })}
-            className={cellInputCls}
           />
         </td>
       )}
@@ -206,8 +203,8 @@ export function SalesLineRow({
             <ProductCostInsightPopover productId={line.productId} currencyPrefix={currencyPrefix} />
           )}
           <button
-            type="button" tabIndex={-1} onClick={() => onRemoveLine(index)} disabled={!canRemove}
-            title={t('lines.removeLine')}
+            type="button" onClick={() => onRemoveLine(index)} disabled={!canRemove}
+            title={t('lines.removeLine')} aria-label={t('lines.removeLine')}
             className="inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-[var(--ui-fg-muted)] transition-colors hover:bg-rose-500/10 hover:text-rose-600 disabled:opacity-30 dark:hover:text-rose-400"
           >
             <Trash2 className="size-3.5" />

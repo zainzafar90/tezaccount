@@ -1,4 +1,8 @@
+import { computeDocumentLinePricing } from '@tezaccount/accounting-core';
+import { minorToNumber, pctToBps, toMinor } from '@tezaccount/shared';
 import type { SearchProductHit } from '../../masters/masters-search.api';
+
+const DECIMAL_RATE_RE = /^\d+(\.\d{1,4})?$/;
 
 export interface SalesDraftLine {
   key: string;
@@ -30,7 +34,8 @@ export function computeSalesDraftTotals(
   defaultCustomerDiscountPct = 0
 ): { lineTotals: number[]; totalQty: number; estimatedTotal: number } {
   let totalQty = 0;
-  let totalMinor = 0;
+  let totalMinor = 0n;
+  const customerDiscountBps = pctToBps(Math.min(100, Math.max(0, defaultCustomerDiscountPct)));
   const lineTotals = lines.map((line) => {
     const qty = Math.max(0, Number(line.qty) || 0);
 
@@ -38,20 +43,24 @@ export function computeSalesDraftTotals(
       return 0;
     }
 
-    const rate = line.unitPrice.trim()
-      ? Math.max(0, Number(line.unitPrice) || 0)
-      : (selectedProducts.get(line.productId)?.salePrice ?? 0);
-    const discPct = line.discountPct.trim() ? Number(line.discountPct) || 0 : defaultCustomerDiscountPct;
-    const taxPct = Number(line.taxRatePct) || 0;
-    const grossMinor = Math.round(qty * Math.round(rate * 100));
-    const afterDiscMinor = Math.round(grossMinor * (1 - discPct / 100));
-    const lineMinor = Math.max(0, afterDiscMinor + Math.round(afterDiscMinor * (taxPct / 100)));
+    const rawPrice = line.unitPrice.trim();
+    const fallbackRate = selectedProducts.get(line.productId)?.salePrice ?? 0;
+    const unitPriceMinor = rawPrice && DECIMAL_RATE_RE.test(rawPrice) ? toMinor(rawPrice) : toMinor(fallbackRate);
+    const enteredDisc = line.discountPct.trim() ? Math.min(100, Math.max(0, Number(line.discountPct) || 0)) : 0;
+    const taxPct = Math.min(100, Math.max(0, Number(line.taxRatePct) || 0));
+    const priced = computeDocumentLinePricing({
+      qty,
+      unitPriceMinor,
+      itemDiscountBps: pctToBps(enteredDisc),
+      customerDiscountBps,
+      taxBps: pctToBps(taxPct),
+    });
 
     totalQty += qty;
-    totalMinor += lineMinor;
+    totalMinor += priced.lineTotalMinor;
 
-    return lineMinor / 100;
+    return minorToNumber(priced.lineTotalMinor);
   });
 
-  return { lineTotals, totalQty, estimatedTotal: totalMinor / 100 };
+  return { lineTotals, totalQty, estimatedTotal: minorToNumber(totalMinor) };
 }

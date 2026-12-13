@@ -54,7 +54,7 @@ export function SalesInvoicesPage({
   const [batchOpen, setBatchOpen] = useState(false);
   const [voidTarget, setVoidTarget] = useState<VoidDocumentTarget | null>(null);
   const [returnsView, setReturnsView] = useUrlParam('view', 'returns');
-  const [highlightClaim, setHighlightClaim] = useState<string | null>(null);
+  const [highlightClaim, setHighlightClaim] = useUrlParam('claim', '');
   const activeReturnsTab = returnsMode && returnsView === 'claims' ? 'claims' : 'returns';
 
   useEffect(() => {
@@ -143,7 +143,7 @@ export function SalesInvoicesPage({
       )}
 
       {activeReturnsTab === 'claims' ? (
-        <SalesClaimsTable highlightClaimNumber={highlightClaim} onNavigate={onNavigate} />
+        <SalesClaimsTable highlightClaimNumber={highlightClaim || null} onNavigate={onNavigate} />
       ) : (
         <>
           <SalesRegisterFilters filters={filters} />
@@ -190,7 +190,7 @@ export function SalesInvoicesPage({
         onClose={() => setQuickReturnTarget(null)}
         onPostedCredit={(creditId) => setPrintState({ id: creditId, template: defaultTpl })}
         onPostedClaim={returnsMode ? handlePostedClaim : undefined}
-        onViewClaim={!returnsMode ? () => onNavigate('sales-returns', { view: 'claims' }) : undefined}
+        onViewClaim={!returnsMode ? (claimNumber) => onNavigate('sales-returns', { view: 'claims', claim: claimNumber }) : undefined}
       />
       <SalesCreditDrawer key={creditInvoiceId ?? 'sc-drawer'} invoiceId={creditInvoiceId} onClose={() => setCreditInvoiceId(null)} onPosted={(creditId) => setPrintState({ id: creditId, template: defaultTpl })} />
       {batchOpen && batchRegQuery.data && <BatchInvoiceDrawer isOpen data={batchRegQuery.data} onClose={() => setBatchOpen(false)} />}

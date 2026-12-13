@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { BookOpen, ShieldAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
@@ -51,11 +51,15 @@ export function SalesClaimsTable({ highlightClaimNumber, onNavigate }: SalesClai
   const smartQuery = useSmartSettings();
   const warrantyEnabled = smartQuery.data?.modules.warranty !== false;
 
-  const claimsQuery = useWarrantyClaims({ limit: PAGE_SIZE, offset: page * PAGE_SIZE, q: debouncedQ, status });
+  useEffect(() => {
+    if (highlightClaimNumber) {
+      setSearch('');
+      setStatus('all');
+      setPage(0);
+    }
+  }, [highlightClaimNumber]);
 
-  if (claimsQuery.isError && !claimsQuery.data) {
-    return <QueryErrorState title={t('invoices.loadFailed')} error={claimsQuery.error} onRetry={() => void claimsQuery.refetch()} />;
-  }
+  const claimsQuery = useWarrantyClaims({ limit: PAGE_SIZE, offset: page * PAGE_SIZE, q: debouncedQ.slice(0, 120), status });
 
   const rows = claimsQuery.data?.claims ?? [];
   const total = claimsQuery.data?.totalClaims ?? rows.length;
@@ -103,6 +107,7 @@ export function SalesClaimsTable({ highlightClaimNumber, onNavigate }: SalesClai
         </div>
         <ListSearchInput
           value={search}
+          maxLength={120}
           onChange={(v) => {
             setSearch(v);
             setPage(0);
@@ -111,16 +116,15 @@ export function SalesClaimsTable({ highlightClaimNumber, onNavigate }: SalesClai
         />
       </div>
 
-      <TableContainer>
+      {claimsQuery.isError && !claimsQuery.data ? (
+        <QueryErrorState title={t('invoices.loadFailed')} error={claimsQuery.error} onRetry={() => void claimsQuery.refetch()} />
+      ) : (
+        <>
+          <TableContainer>
         <table className="w-full min-w-[920px] table-fixed border-collapse text-start">
           <colgroup>
-            <col style={{ width: '17%' }} />
-            <col style={{ width: '17%' }} />
-            <col style={{ width: '19%' }} />
-            <col style={{ width: '13%' }} />
-            <col style={{ width: '12%' }} />
-            <col style={{ width: '21%' }} />
-            <col style={{ width: 68 }} />
+            <col style={{ width: '17%' }} /><col style={{ width: '17%' }} /><col style={{ width: '19%' }} />
+            <col style={{ width: '13%' }} /><col style={{ width: '12%' }} /><col style={{ width: '21%' }} /><col style={{ width: 68 }} />
           </colgroup>
           <thead>
             <tr>
@@ -148,14 +152,14 @@ export function SalesClaimsTable({ highlightClaimNumber, onNavigate }: SalesClai
                 if (claim.customerId) {
                   actions.push({
                     label: t('returnsPage.claims.openLedger'), icon: <BookOpen />,
-                    onClick: () => onNavigate('khata', { customerId: claim.customerId ?? undefined }),
+                    onClick: () => onNavigate('khata', { party: claim.customerId ?? undefined }),
                   });
                 }
 
                 if (warrantyEnabled) {
                   actions.push({
                     label: t('returnsPage.claims.openRma'), icon: <ShieldAlert />,
-                    onClick: () => onNavigate('warranty', { q: claim.claimNumber }),
+                    onClick: () => onNavigate('warranty', { cq: claim.claimNumber }),
                   });
                 }
 
@@ -208,6 +212,8 @@ export function SalesClaimsTable({ highlightClaimNumber, onNavigate }: SalesClai
       </TableContainer>
 
       <PaginationBar page={page} pageSize={PAGE_SIZE} total={total} onPageChange={setPage} />
+      </>
+      )}
     </div>
   );
 }

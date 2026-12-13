@@ -45,6 +45,7 @@ export interface PosCartPanelProps {
   overrideCreditLimit: boolean;
   hasPendingRetry: boolean;
   pendingRetryIsCredit: boolean;
+  hasPendingLineEdit?: boolean;
   isBusy: boolean;
   pricingState?: 'loading' | 'unavailable' | 'ready';
   tenderInputRef?: RefObject<HTMLInputElement | null>;
@@ -80,7 +81,7 @@ export function PosCartPanel(props: PosCartPanelProps) {
   const creditNeedsCustomer = isCredit && !isNamedCustomer;
   const waitingForPrices = !hasPendingRetry && props.pricingState && props.pricingState !== 'ready';
   const disableCheckout = isBusy || Boolean(waitingForPrices) || (cart.length === 0 && !hasPendingRetry) || creditBlockedOffline
-    || (!hasPendingRetry && (invalidTender || fullPaidOnCredit || creditNeedsCustomer));
+    || (!hasPendingRetry && (invalidTender || fullPaidOnCredit || creditNeedsCustomer || Boolean(props.hasPendingLineEdit)));
   let submitLabel = isCredit ? t('cart.completeCreditSale') : t('cart.completeSale');
 
   if (hasPendingRetry) {

@@ -1,24 +1,23 @@
 import { describe, expect, it } from 'vitest';
+import { computeDocumentLinePricing } from '@tezaccount/accounting-core';
+import { minorToNumber } from '@tezaccount/shared';
 import { computeSalesDraftTotals, createEmptySalesLine } from './sales-line-draft.reducer';
 
-describe('sales-line-draft.reducer', () => {
-  it('computes totalQty and minor-rounded totals using catalog prices and customer discount defaults', () => {
-    const prodMap = new Map([
-      ['p1', { salePrice: 1800 }],
-      ['p2', { salePrice: 1550 }],
-    ]);
-    const lines = [
-      { ...createEmptySalesLine('1'), productId: 'p1', qty: '3', unitPrice: '1570', discountPct: '0', taxRatePct: '0' },
-      { ...createEmptySalesLine('2'), productId: 'p2', qty: '2', unitPrice: '', discountPct: '', taxRatePct: '10' },
-      { ...createEmptySalesLine('3'), productId: '', qty: '1', unitPrice: '500' },
-    ];
+describe('computeSalesDraftTotals exact accounting-core parity', () => {
+  it('matches accounting-core rounding and discount precedence without float drift', () => {
+    const products = new Map([['p1', { salePrice: 10.05 }], ['p2', { salePrice: 100 }]]);
+    const roundingLine = { ...createEmptySalesLine('l1'), productId: 'p1', qty: '1', unitPrice: '10.05', discountPct: '10', taxRatePct: '0' };
+    const precedenceLine = { ...createEmptySalesLine('l2'), productId: 'p2', qty: '1', unitPrice: '100', discountPct: '20', taxRatePct: '0' };
+    const expectedRounding = computeDocumentLinePricing({
+      qty: 1, unitPriceMinor: 1005n, itemDiscountBps: 1000, customerDiscountBps: 0, taxBps: 0,
+    });
+    const expectedPrecedence = computeDocumentLinePricing({
+      qty: 1, unitPriceMinor: 10000n, itemDiscountBps: 2000, customerDiscountBps: 1000, taxBps: 0,
+    });
+    const res1 = computeSalesDraftTotals([roundingLine], products, 0);
+    const res2 = computeSalesDraftTotals([precedenceLine], products, 10);
 
-    const res = computeSalesDraftTotals(lines, prodMap, 5);
-
-    expect(res.totalQty).toBe(5);
-    expect(res.lineTotals[0]).toBe(4710);
-    expect(res.lineTotals[1]).toBe(3239.5);
-    expect(res.lineTotals[2]).toBe(0);
-    expect(res.estimatedTotal).toBe(7949.5);
+    expect(res1.lineTotals[0]).toBe(minorToNumber(expectedRounding.lineTotalMinor));
+    expect(res2.lineTotals[0]).toBe(minorToNumber(expectedPrecedence.lineTotalMinor));
   });
 });

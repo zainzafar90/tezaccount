@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { salesInvoiceLines, withTenantTx } from '@tezaccount/db';
+import { claims, salesInvoiceLines, withTenantTx } from '@tezaccount/db';
 import { NOMINAL_CODES } from '../modules/ledger/nominal-codes.js';
 import { db, shop, today } from './workflow-shop.fixture.js';
 
@@ -11,8 +11,8 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('GET /api/claims tenant-scoped claims
     const sale = await orgA.request('sales/invoices', {
       customerId: orgA.customerId,
       invoiceDate: today,
-      lines: [orgA.line],
-      inlineReceipt: { amountMajor: '1000', paymentMode: 'cash', bankAccountCode: NOMINAL_CODES.CASH_ON_HAND },
+      lines: [{ ...orgA.line, qty: 2 }],
+      inlineReceipt: { amountMajor: '2000', paymentMode: 'cash', bankAccountCode: NOMINAL_CODES.CASH_ON_HAND },
     });
 
     expect(sale.status, await sale.clone().text()).toBe(201);
@@ -34,9 +34,23 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('GET /api/claims tenant-scoped claims
     });
 
     expect(claimRes.status, await claimRes.clone().text()).toBe(201);
-    const { claimNumber } = (await claimRes.json()) as { claimNumber: string };
+    const { claimNumber } = (await claimRes.json()) as { claimId: string; claimNumber: string };
 
-    const listRes = await orgA.request(`claims?q=${encodeURIComponent(claimNumber)}`, undefined, undefined, 'GET');
+    const openClaimRes = await orgA.request('claims', {
+      customerId: orgA.customerId,
+      invoiceId,
+      invoiceLineId: sold?.id,
+      claimDate: today,
+      qty: 1,
+      resolution: 'invoice_credit',
+      surplusMode: 'unit_customer_credit',
+      reason: 'Dead pixel cluster',
+    });
+
+    expect(openClaimRes.status, await openClaimRes.clone().text()).toBe(201);
+    const { claimId: openClaimId } = (await openClaimRes.json()) as { claimId: string; claimNumber: string };
+
+    const listRes = await orgA.request(`claims?limit=500&q=${encodeURIComponent(claimNumber)}`, undefined, undefined, 'GET');
 
     expect(listRes.status).toBe(200);
     const body = (await listRes.json()) as {
@@ -49,16 +63,30 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('GET /api/claims tenant-scoped claims
       }>;
       totalClaims: number;
       allClaimsCount: number;
+      openClaimsCount: number;
+      limit: number;
     };
 
+    expect(body.limit).toBe(500);
     expect(body.totalClaims).toBe(1);
-    expect(body.allClaimsCount).toBe(1);
+    expect(body.allClaimsCount).toBe(2);
+    expect(body.openClaimsCount).toBe(1);
     expect(body.claims[0]).toMatchObject({
       claimNumber,
       sourceInvoiceNumber: invoiceNumber,
       resolution: 'partial_allowance',
       approvedAmount: 250.5,
     });
+
+    await withTenantTx(db, orgA.orgId, (tx) =>
+      tx.update(claims).set({ claimStatus: 'rejected' }).where(eq(claims.id, openClaimId))
+    );
+    const openAfterReject = await orgA.request('claims?status=open', undefined, undefined, 'GET');
+    const openBody = (await openAfterReject.json()) as { claims: unknown[]; totalClaims: number; openClaimsCount: number };
+
+    expect(openBody.totalClaims).toBe(0);
+    expect(openBody.openClaimsCount).toBe(0);
+    expect(openBody.claims).toHaveLength(0);
 
     const orgBList = await orgB.request('claims', undefined, undefined, 'GET');
 
@@ -67,5 +95,15 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('GET /api/claims tenant-scoped claims
 
     expect(orgBBody.totalClaims).toBe(0);
     expect(orgBBody.claims).toHaveLength(0);
+
+    const svcRes = await orgA.request('masters/products', {
+      code: 'SRV-LAB', name: 'Fitting Service', productType: 'service', salePriceMajor: '500',
+    });
+
+    expect(svcRes.status, await svcRes.clone().text()).toBe(201);
+    const posSearch = await orgA.request('masters/search?type=products&q=SRV-LAB&posSellable=1', undefined, undefined, 'GET');
+    const posBody = (await posSearch.json()) as { items: Array<{ code: string }> };
+
+    expect(posBody.items.some((item) => item.code === 'SRV-LAB')).toBe(true);
   });
 });

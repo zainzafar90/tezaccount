@@ -88,6 +88,7 @@ export function PosRapidSearchDropdown({
 
   return createPortal(
     <div
+      id="pos-rapid-search-listbox"
       role="listbox"
       data-pos-search-dropdown="true"
       onMouseMove={() => {
@@ -108,6 +109,7 @@ export function PosRapidSearchDropdown({
           return (
             <button
               key={prod.id}
+              id={`pos-rapid-opt-${idx}`}
               ref={(el) => {
                 optionRefs.current[idx] = el;
               }}
@@ -116,8 +118,14 @@ export function PosRapidSearchDropdown({
               aria-selected={active}
               data-pos-option-id={prod.id}
               onMouseDown={(e) => {
-                e.preventDefault();
-                onSelect(prod);
+                if (e.button === 0) {
+                  e.preventDefault();
+                }
+              }}
+              onClick={(e) => {
+                if (e.button === 0) {
+                  onSelect(prod);
+                }
               }}
               onMouseEnter={() => {
                 if (!keyboardNavRef.current) {
@@ -138,7 +146,7 @@ export function PosRapidSearchDropdown({
                   )}
                 </div>
                 <div className="font-mono-num truncate text-[11px] text-[var(--ui-fg-muted)]">
-                  {prod.code} · {t('page.inStock', { stock: prod.stockOnHand })}
+                  {prod.code} · {prod.productType === 'service' ? t('rapid.service') : t('page.inStock', { stock: prod.stockOnHand })}
                 </div>
               </div>
               <span className="font-mono-num shrink-0 text-xs font-semibold text-[var(--ui-accent-text)]" dir="ltr">

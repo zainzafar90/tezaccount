@@ -6,9 +6,10 @@ export interface ListSearchInputProps {
   onChange: (next: string) => void;
   placeholder?: string;
   ariaLabel?: string;
+  maxLength?: number;
 }
 
-export function ListSearchInput({ value, onChange, placeholder, ariaLabel }: ListSearchInputProps) {
+export function ListSearchInput({ value, onChange, placeholder, ariaLabel, maxLength = 120 }: ListSearchInputProps) {
   const { t } = useTranslation('ui');
   const label = placeholder ?? t('list.searchPlaceholder');
 
@@ -17,6 +18,7 @@ export function ListSearchInput({ value, onChange, placeholder, ariaLabel }: Lis
       <Search className="pointer-events-none absolute start-2.5 top-1/2 size-3.5 -translate-y-1/2 text-[var(--ui-fg-muted)]" />
       <input
         type="search"
+        maxLength={maxLength}
         value={value}
         aria-label={ariaLabel ?? label}
         placeholder={label}

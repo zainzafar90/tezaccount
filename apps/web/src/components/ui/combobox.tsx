@@ -85,7 +85,15 @@ export function Combobox({
       disabled={disabled}
       value={value}
       onChange={(next) => {
-        if (tabCommitBlockedRef.current || next === null) {
+        if (tabCommitBlockedRef.current) {
+          return;
+        }
+
+        if (next === null) {
+          if (clearable) {
+            onChange('');
+          }
+
           return;
         }
 
@@ -137,10 +145,7 @@ export function Combobox({
           />
           {showClear && (
             <button
-              type="button"
-              tabIndex={-1}
-              aria-label={t('combobox.clear')}
-              onMouseDown={(e) => e.preventDefault()}
+              type="button" aria-label={t('combobox.clear')} onMouseDown={(e) => e.preventDefault()}
               onClick={(e) => {
                 e.stopPropagation();
                 setQuery('');
@@ -155,10 +160,7 @@ export function Combobox({
               <X className="size-3" />
             </button>
           )}
-          <ComboboxButton
-            aria-label={t('combobox.toggleOptions')}
-            className={cn('group absolute inset-y-0 end-0 flex cursor-pointer items-center text-[var(--ui-fg-muted)] hover:text-[var(--ui-fg-base)]', compact ? 'pe-2' : 'pe-2')}
-          >
+          <ComboboxButton aria-label={t('combobox.toggleOptions')} className="group absolute inset-y-0 end-0 flex cursor-pointer items-center pe-2 text-[var(--ui-fg-muted)] hover:text-[var(--ui-fg-base)]">
             <ChevronDown className={cn('transition-transform duration-150', open && 'rotate-180', compact ? 'size-3.5' : 'size-4')} />
           </ComboboxButton>
 

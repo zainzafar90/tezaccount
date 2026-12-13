@@ -27,7 +27,7 @@ export function TaxAnnexSection({ isRegistered }: TaxAnnexSectionProps) {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="inline-flex rounded-lg border border-zinc-950/10 bg-zinc-50 p-0.5 dark:border-white/10 dark:bg-white/5">
+        <div className="inline-flex max-w-full flex-wrap gap-0.5 rounded-lg border border-[var(--ui-border-base)] bg-[var(--ui-bg-subtle)] p-0.5">
           <Button size="xs" variant={activeAnnex === 'H1' ? 'dark' : 'ghost'} onClick={() => setActiveAnnex('H1')}>
             {t('annex.h1Tab')}
           </Button>

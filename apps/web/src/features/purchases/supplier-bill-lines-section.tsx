@@ -161,13 +161,15 @@ export function SupplierBillLinesSection({
               <div className="md:col-span-1"><Input label={t('lines.warrantyDays')} type="number" min={0} value={row.warrantyDays} onChange={(e) => onUpdateProd(idx, { warrantyDays: e.target.value })} isMono /></div>
               {showTax && <div className="md:col-span-1"><Input label={t('lines.taxPct')} type="number" min={0} max={100} value={row.taxRatePct} onChange={(e) => onUpdateProd(idx, { taxRatePct: e.target.value })} isMono /></div>}
               <div className="flex items-end justify-end md:col-span-1">
-                <Button type="button" tabIndex={-1} size="xs" variant="ghost" onClick={() => onRemoveProd(idx)}><Trash2 className="size-3.5" /></Button>
+                <Button type="button" size="xs" variant="ghost" aria-label={t('common:actions.remove')} onClick={() => onRemoveProd(idx)}><Trash2 className="size-3.5" /></Button>
               </div>
               <div className="md:col-span-3">
                 <Input
                   label={t('goods.serial')} value={row.serialNumber ?? ''} maxLength={120}
                   onKeyDown={(e) => {
-                    if (((e.key === 'Tab' && !e.shiftKey) || e.key === 'Enter') && row.productId && idx === prodRows.length - 1) {
+                    const unmodified = !e.nativeEvent.isComposing && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey;
+
+                    if (unmodified && (e.key === 'Tab' || e.key === 'Enter') && row.productId && idx === prodRows.length - 1) {
                       e.preventDefault();
                       e.stopPropagation();
                       handleAddAndFocus();

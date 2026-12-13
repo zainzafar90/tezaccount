@@ -95,7 +95,7 @@
       "number": "Order #",
       "orderDate": "Order Date",
       "orderedBilled": "Ordered / Received / Billed",
-      "action": "Action"
+      "action": "Actions"
     },
     "empty": "No purchase orders created yet."
   },

@@ -41,15 +41,15 @@ export function MastersDirectoryTable({
 
   return (
     <TableContainer>
-      <table className="w-full min-w-[700px] table-fixed text-start">
+      <table className="w-full min-w-[920px] table-fixed text-start">
         <colgroup>
           <col style={{ width: '13%' }} />
-          <col style={{ width: isProducts ? '30%' : '36%' }} />
+          <col style={{ width: isProducts ? '27%' : '36%' }} />
           {isProducts ? (
             <>
               <col style={{ width: '18%' }} />
               <col style={{ width: '14%' }} />
-              <col style={{ width: '10%' }} />
+              <col style={{ width: '13%' }} />
             </>
           ) : (
             <col style={{ width: '28%' }} />

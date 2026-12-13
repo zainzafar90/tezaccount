@@ -13,19 +13,25 @@ export function applyCustomerPriceRates(
 ): PosCartLine[] {
   let changed = false;
   const next = cart.map((line) => {
+    const price = prices?.[line.productId];
+    const nextDiscountBps = price ? price.defaultDiscountBps : line.defaultDiscountBps;
+
     if (line.customUnitPrice && CUSTOM_PRICE_RE.test(line.customUnitPrice)) {
       const overrideMinor = toMinor(line.customUnitPrice).toString();
 
-      if (overrideMinor !== line.unitPriceMinor) {
+      if (overrideMinor !== line.unitPriceMinor || nextDiscountBps !== line.defaultDiscountBps) {
         changed = true;
 
-        return { ...line, unitPriceMinor: overrideMinor, unitPrice: minorToNumber(minorStringToBigInt(overrideMinor)) };
+        return {
+          ...line,
+          defaultDiscountBps: nextDiscountBps,
+          unitPriceMinor: overrideMinor,
+          unitPrice: minorToNumber(minorStringToBigInt(overrideMinor)),
+        };
       }
 
       return line;
     }
-
-    const price = prices?.[line.productId];
 
     if (!price || (price.unitPriceMinor === line.unitPriceMinor && price.defaultDiscountBps === line.defaultDiscountBps)) {
       return line;

@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, ne, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import {
   businessUnits,
   claims,
@@ -47,19 +47,21 @@ export interface ClaimRegisterRowDto {
   notes: string | null;
 }
 
+const OPEN_CLAIM_STATUSES = ['logged', 'inspected', 'approved'] as const;
+
 export async function listWarrantyClaims(
   db: TezAccountDb,
   organizationId: string,
   query: ListClaimsQuery = {}
 ) {
-  const limit = Math.min(Math.max(query.limit ?? 50, 1), 200);
+  const limit = Math.min(Math.max(query.limit ?? 50, 1), 500);
   const offset = Math.max(query.offset ?? 0, 0);
   const needle = query.q?.trim().toLowerCase();
   const esc = needle ? `%${escapeLikeToken(needle)}%` : null;
   let statusClause;
 
   if (query.status === 'open') {
-    statusClause = ne(claims.claimStatus, 'settled');
+    statusClause = inArray(claims.claimStatus, [...OPEN_CLAIM_STATUSES]);
   } else if (query.status === 'settled') {
     statusClause = eq(claims.claimStatus, 'settled');
   }
@@ -93,7 +95,7 @@ export async function listWarrantyClaims(
       }).from(claims).where(where),
       tx.select({
         allCnt: sql<number>`COUNT(*)::int`,
-        openCnt: sql<number>`COUNT(*) FILTER (WHERE ${claims.claimStatus} <> 'settled')::int`,
+        openCnt: sql<number>`COUNT(*) FILTER (WHERE ${claims.claimStatus} IN ('logged', 'inspected', 'approved'))::int`,
       }).from(claims).where(eq(claims.organizationId, organizationId)),
     ]);
 
@@ -148,6 +150,8 @@ export async function listWarrantyClaims(
       allClaimsCount: counts?.allCnt ?? items.length,
       openClaimsCount: counts?.openCnt ?? 0,
       filteredApprovedTotal: minorToNumber(BigInt(agg?.approved ?? '0'), baseDigits),
+      limit,
+      offset,
     };
   });
 }

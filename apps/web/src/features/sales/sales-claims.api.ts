@@ -57,7 +57,7 @@ export function fetchWarrantyClaims(params: ClaimsListParams = {}, signal?: Abor
   }
 
   if (params.q?.trim()) {
-    qs.set('q', params.q.trim());
+    qs.set('q', params.q.trim().slice(0, 120));
   }
 
   if (params.status && params.status !== 'all') {

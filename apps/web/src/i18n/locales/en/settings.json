@@ -288,7 +288,7 @@
     "columns": {
       "dateTime": "Date & Time",
       "user": "User",
-      "action": "Action",
+      "action": "Actions",
       "record": "Record",
       "details": "Details"
     },
@@ -350,7 +350,7 @@
       "role": "Role",
       "dateLock": "Accounting Date Lock",
       "billingPrivacy": "Billing & Privacy",
-      "action": "Action"
+      "action": "Actions"
     },
     "editAccess": "Edit Access",
     "lock": {

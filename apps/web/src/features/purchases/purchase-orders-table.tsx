@@ -45,7 +45,7 @@ export function PurchaseOrdersTable({
   return (
     <>
       <TableContainer>
-        <table className="w-full min-w-[860px] table-fixed text-start">
+        <table className="w-full min-w-[960px] table-fixed text-start">
           <colgroup>
             <col style={{ width: '15%' }} />
             <col style={{ width: '22%' }} />

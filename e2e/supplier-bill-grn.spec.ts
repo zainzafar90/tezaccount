@@ -70,9 +70,10 @@ for (const phone of [false, true]) {
         await menuItem.tap();
       } else {
         await page.route('**' + endpoint, route => route.fulfill({ status: 404 }), { times: 1 });
-        await menuTrigger.click();
+        await menuTrigger.focus();
+        await page.keyboard.press('Enter');
         await expect(menuItem).toBeVisible();
-        await menuItem.click();
+        await page.keyboard.press('Enter');
         await expect(dialog).toContainText('PDF generation failed (404)');
         await expect(download).toBeDisabled();
         await dialog.getByRole('button', { name: 'Retry' }).click();

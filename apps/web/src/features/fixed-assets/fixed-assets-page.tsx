@@ -171,7 +171,7 @@ export function FixedAssetsPage() {
                       )}
                     </td>
                     <td className="font-mono-num whitespace-nowrap px-3.5 py-2 text-end font-medium text-[var(--ui-fg-base)]">{formatAmount(a.netBookValue)}</td>
-                    <td className="whitespace-nowrap px-3.5 py-2"><StatusBadge status={a.status} /></td>
+                    <td className="whitespace-nowrap px-3.5 py-2"><StatusBadge status={a.status} label={a.status === 'disposed' ? t('disposed') : undefined} /></td>
                     <td className="whitespace-nowrap px-3.5 py-2 text-end">
                       <div className="inline-flex items-center justify-end gap-0.5">
                         {print.button('FA', a.id, a.assetCode)}

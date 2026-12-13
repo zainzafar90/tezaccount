@@ -182,7 +182,9 @@ export function PurchaseOrderDrawer({ isOpen, data, onClose }: PurchaseOrderDraw
                   placeholder={t('order.unitCost')} value={line.unitCostMajor}
                   onFocus={(e) => e.currentTarget.select()}
                   onKeyDown={(e) => {
-                    if (((e.key === 'Tab' && !e.shiftKey) || e.key === 'Enter') && line.productId && idx === lines.length - 1) {
+                    const unmodified = !e.nativeEvent.isComposing && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey;
+
+                    if (unmodified && (e.key === 'Tab' || e.key === 'Enter') && line.productId && idx === lines.length - 1) {
                       e.preventDefault();
                       e.stopPropagation();
                       addLineAndFocus();
@@ -193,7 +195,7 @@ export function PurchaseOrderDrawer({ isOpen, data, onClose }: PurchaseOrderDraw
                 />
               </div>
               <div className="col-span-1 text-end">
-                <Button type="button" tabIndex={-1} size="xs" variant="ghost" disabled={lines.length === 1} onClick={() => setLines((prev) => prev.filter((_, i) => i !== idx))}>
+                <Button type="button" size="xs" variant="ghost" disabled={lines.length === 1} aria-label={t('common:actions.remove')} onClick={() => setLines((prev) => prev.filter((_, i) => i !== idx))}>
                   <Trash2 className="size-3.5" />
                 </Button>
               </div>

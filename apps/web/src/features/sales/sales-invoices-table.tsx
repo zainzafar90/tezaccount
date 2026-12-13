@@ -102,6 +102,15 @@ export function SalesInvoicesTable({
                           </Badge>
                         )}
                       </div>
+                      {inv.docType === 'SC' && inv.returnItems && inv.returnItems.length > 0 && (
+                        <p
+                          className="truncate text-xs text-[var(--ui-fg-muted)]"
+                          title={inv.returnItems.map((item) => `${item.productCode} · ${item.productName} ×${item.qty}`).join('\n')}
+                        >
+                          {inv.returnItems[0]?.productName} ×{inv.returnItems[0]?.qty}
+                          {inv.returnItems.length > 1 ? ` (+${inv.returnItems.length - 1})` : ''}
+                        </p>
+                      )}
                     </td>
                     <td hidden={columns.hidden('total')} className="whitespace-nowrap px-3.5 py-2 text-end">
                       <Money amount={inv.total} prefix={currencyPrefix} className="font-medium text-[var(--ui-fg-base)]" />

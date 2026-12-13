@@ -41,7 +41,9 @@
     "qtyAria": "Quantity for {{name}}",
     "rateAria": "Unit rate for {{name}}",
     "searchPlaceholder": "Search product name, SKU, or scan barcode...",
-    "noMatches": "No stocked products match",
+    "noMatches": "No sellable products match",
+    "service": "Service",
+    "finishEditingLine": "Finish editing line quantity or rate before completing sale",
     "hint": "Enter adds · Tab → Qty → Next row · Shift+Enter sells",
     "itemsSummary_one": "{{count}} line · {{units}} unit",
     "itemsSummary_other": "{{count}} lines · {{units}} units"

@@ -25,7 +25,7 @@ export interface PosHandheldViewProps {
 }
 
 const HANDHELD_RESULT_LIMIT = 20;
-const IN_STOCK = { inStock: true };
+const POS_SELLABLE = { posSellable: true };
 
 export function PosHandheldView(props: PosHandheldViewProps) {
   const { cartQtyById, currencyPrefix, searchInputRef, catalogNavRef, saleEpoch, isOffline, cart, onAdd } = props;
@@ -37,10 +37,11 @@ export function PosHandheldView(props: PosHandheldViewProps) {
   const debouncedTerm = useDebouncedValue(parsed.term, 150);
   const isSearching = parsed.term.length > 0;
 
-  useMastersSearch<SearchProductHit>('products', '', !isOffline, 40, IN_STOCK, 0);
-  const resultsQuery = useMastersSearch<SearchProductHit>('products', debouncedTerm, isSearching && !isOffline, HANDHELD_RESULT_LIMIT, IN_STOCK, 0
+  useMastersSearch<SearchProductHit>('products', '', !isOffline, 40, POS_SELLABLE, 0);
+  const resultsQuery = useMastersSearch<SearchProductHit>('products', debouncedTerm, isSearching && !isOffline, HANDHELD_RESULT_LIMIT, POS_SELLABLE, 0
   );
-  const isCurrent = isSearching && debouncedTerm === parsed.term && !resultsQuery.isPlaceholderData;
+  const isCurrent = isSearching && debouncedTerm === parsed.term && !resultsQuery.isPlaceholderData
+    && (resultsQuery.data?.query.trim().toLowerCase() ?? '') === parsed.term.trim().toLowerCase();
   const items = isOffline ? cachedMatches(parsed.term) : liveMatches();
 
   function liveMatches(): SearchProductHit[] {
@@ -69,7 +70,7 @@ export function PosHandheldView(props: PosHandheldViewProps) {
     const ready = isOffline || isCurrent;
     const fresh = ready || !term
       ? null
-      : await fetchMastersSearch<SearchProductHit>('products', term, 8, 0, IN_STOCK).catch(() => null);
+      : await fetchMastersSearch<SearchProductHit>('products', term, 8, 0, POS_SELLABLE).catch(() => null);
     const hit = pickHandheldHit(fresh?.items ?? items, term);
 
     if (hit) {

@@ -52,8 +52,10 @@ export function PosCatalogPanel({
   const mastersCatsQuery = useCategoryOptions();
   const activeCategories = orderedCategoriesOf(mastersCatsQuery.data?.categories ?? []).filter((c) => c.status === 'active');
 
-  const catalogQuery = useMastersSearch<SearchProductHit>('products', debouncedTerm, true, POS_PAGE_SIZE, { inStock: true, categoryIds }, page * POS_PAGE_SIZE
+  const catalogQuery = useMastersSearch<SearchProductHit>('products', debouncedTerm, true, POS_PAGE_SIZE, { posSellable: true, categoryIds }, page * POS_PAGE_SIZE
   );
+  const queryMatches = !catalogQuery.isPlaceholderData
+    && (catalogQuery.data?.query.trim().toLowerCase() ?? '') === parsed.term.trim().toLowerCase();
   const catalog = catalogQuery.data?.items ?? [];
   const totalCatalog = catalogQuery.data?.total ?? catalog.length;
 
@@ -89,7 +91,7 @@ export function PosCatalogPanel({
 
   async function submitSearchAdd() {
     const epoch = saleEpoch;
-    const hit = await resolvePosSearchHit(catalog, parsed.term, debouncedTerm, categoryIds, highlightedIndex);
+    const hit = await resolvePosSearchHit(catalog, parsed.term, debouncedTerm, categoryIds, highlightedIndex, !queryMatches);
 
     if (hit) {
       commitAdd(hit.product, parsed.qty, hit.matchedTerm || Boolean(search), epoch);
