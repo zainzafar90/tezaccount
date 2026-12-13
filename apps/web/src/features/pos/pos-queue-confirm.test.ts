@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import * as posApi from './pos.api';
-import type { QueuedPosOrder } from './pos-offline-queue';
-import { confirmAndRepriceQueuedOrder } from './pos-queue-confirm';
+import { createPosOfflineQueue, orderRevisionFingerprint, type QueuedPosOrder } from './pos-offline-queue';
+import { stubBrowserStorage } from './pos-memory-storage';
+import { confirmAndRepriceQueuedOrder, runLockedOrderReview } from './pos-queue-confirm';
 
 const PROD_ID = '00000000-0000-4000-8000-000000000001';
 const t = ((key: string) => key) as unknown as Parameters<typeof confirmAndRepriceQueuedOrder>[1];
@@ -108,6 +109,54 @@ describe('confirmAndRepriceQueuedOrder durability and bounds', () => {
       expect(confirmMock).not.toHaveBeenCalled();
     } finally {
       Object.defineProperty(globalThis, 'window', { configurable: true, value: origWindow });
+      spy.mockRestore();
+    }
+  });
+
+  it('prevents two concurrent tabs from prompting or collecting the same offline cash adjustment twice', async () => {
+    stubBrowserStorage();
+    const queue = createPosOfflineQueue('org-tab', 'user-tab', window.localStorage);
+    const initial = queuedCash('race-1', '8000');
+
+    queue.enqueue(initial);
+    let releaseTabA: (() => void) | null = null;
+    const spy = vi.spyOn(posApi, 'fetchPosCustomerPrices')
+      .mockImplementationOnce(async () => {
+        await new Promise<void>((resolve) => {
+          releaseTabA = resolve;
+        });
+
+        return { priceListId: null, priceListName: null, prices: { [PROD_ID]: { unitPriceMinor: '10000', defaultDiscountBps: 0 } } };
+      })
+      .mockResolvedValueOnce({ priceListId: null, priceListName: null, prices: { [PROD_ID]: { unitPriceMinor: '10000', defaultDiscountBps: 0 } } });
+    const origConfirm = window.confirm;
+    const confirmMock = vi.fn((_msg?: string) => true);
+
+    window.confirm = confirmMock;
+
+    try {
+      const tabAPromise = runLockedOrderReview({
+        orgId: 'org-tab', userId: 'user-tab', id: 'race-1', queue, isSyncRunning: () => false, onRefresh: () => undefined, t,
+      });
+
+      /* Tab B arrives while Tab A holds the cross-tab lock */
+      const tabBRes = await runLockedOrderReview({
+        orgId: 'org-tab', userId: 'user-tab', id: 'race-1', queue, isSyncRunning: () => false, onRefresh: () => undefined, t,
+      });
+
+      expect(tabBRes).toBeNull();
+
+      if (releaseTabA) {
+        (releaseTabA as () => void)();
+      }
+
+      const tabARes = await tabAPromise;
+
+      expect(tabARes?.originalCollectedMinor).toBe('10000');
+      expect(confirmMock.mock.calls.filter((c) => c[0] === 'attention.confirmCashTender')).toHaveLength(1);
+      expect(orderRevisionFingerprint(initial)).not.toBe(orderRevisionFingerprint({ ...initial, pendingAdjustment: { kind: 'collect', paymentMode: 'cash', amountMajor: '20.00', priorCollectedMinor: '8000', targetCollectedMinor: '10000' } }));
+    } finally {
+      window.confirm = origConfirm;
       spy.mockRestore();
     }
   });

@@ -11,6 +11,7 @@ export interface PendingPosCashAdjustment {
 export interface QueuedPosOrder {
   clientOfflineId: string;
   queuedAt: string;
+  revision?: number;
   payload: PosCheckoutPayload;
   summaryTotal: number;
   originalCollectedMinor?: string;
@@ -20,6 +21,74 @@ export interface QueuedPosOrder {
   reviewPrices?: boolean;
   stripOverridesOnReview?: boolean;
   stripDiscountOnReview?: boolean;
+}
+
+export function orderRevisionFingerprint(order: QueuedPosOrder): string {
+  return JSON.stringify({
+    id: order.clientOfflineId,
+    q: order.queuedAt,
+    rev: order.revision ?? 0,
+    sum: order.summaryTotal,
+    col: order.originalCollectedMinor ?? '',
+    adj: order.pendingAdjustment ?? null,
+    review: Boolean(order.reviewPrices),
+  });
+}
+
+export async function withCrossTabReviewLock<T>(
+  lockName: string,
+  fn: () => Promise<T>,
+  storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | null = typeof window !== 'undefined' ? window.localStorage : null
+): Promise<{ acquired: boolean; value?: T }> {
+  const locksApi = typeof navigator !== 'undefined' ? (navigator as Navigator & { locks?: LockManager }).locks : undefined;
+
+  if (locksApi && typeof locksApi.request === 'function') {
+    let acquired = false;
+    let value: T | undefined;
+
+    await locksApi.request(lockName, { ifAvailable: true }, async (lock) => {
+      if (!lock) {
+        return;
+      }
+
+      acquired = true;
+      value = await fn();
+    });
+
+    return { acquired, value };
+  }
+
+  if (!storage) {
+    return { acquired: true, value: await fn() };
+  }
+
+  const key = `tezaccount_lock:${lockName}`;
+  const now = Date.now();
+  const existing = storage.getItem(key);
+
+  if (existing) {
+    const expires = Number(existing.split(':')[1] ?? '0');
+
+    if (Number.isFinite(expires) && expires > now) {
+      return { acquired: false };
+    }
+  }
+
+  const token = `${crypto.randomUUID()}:${now + 60_000}`;
+
+  storage.setItem(key, token);
+
+  if (storage.getItem(key) !== token) {
+    return { acquired: false };
+  }
+
+  try {
+    return { acquired: true, value: await fn() };
+  } finally {
+    if (storage.getItem(key) === token) {
+      storage.removeItem(key);
+    }
+  }
 }
 
 export type PosQueueStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem' | 'key' | 'length'>;
@@ -98,7 +167,9 @@ export function createPosOfflineQueue(
       const current = parseQueuedOrder(storage.getItem(keyOf(id)));
 
       if (current) {
-        storage.setItem(keyOf(id), JSON.stringify({ ...current, failedMessage: message, reviewPrices, stripOverridesOnReview, stripDiscountOnReview }));
+        storage.setItem(keyOf(id), JSON.stringify({
+          ...current, revision: (current.revision ?? 0) + 1, failedMessage: message, reviewPrices, stripOverridesOnReview, stripDiscountOnReview,
+        }));
       }
     },
   };

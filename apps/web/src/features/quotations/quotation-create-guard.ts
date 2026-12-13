@@ -1,13 +1,22 @@
 import { createSalesPipelineDocSchema } from '@tezaccount/shared';
 import { ApiHttpError } from '../../app/http-client';
 import type { ExpectedSalesLinePricing, SalesDraftLine } from '../sales/sales-lines/sales-line-draft.reducer';
-import type { createPipelineDocument, QuotationDetailResponse } from './quotations.api';
+import type { approveQuotationToInvoice, createPipelineDocument, QuotationDetailResponse } from './quotations.api';
 
 export type PipelineCreatePayload = Parameters<typeof createPipelineDocument>[0];
+export type QuoteApprovePayload = Parameters<typeof approveQuotationToInvoice>[1];
 
 export interface FrozenPipelineCreate {
   signature: string;
   payload: PipelineCreatePayload;
+  ambiguous: boolean;
+}
+
+export interface FrozenQuoteApproval {
+  quoteId: string;
+  version: number;
+  payload: QuoteApprovePayload;
+  ambiguous: boolean;
 }
 
 export function buildPipelinePriceGuard(
@@ -16,9 +25,7 @@ export function buildPipelinePriceGuard(
   totals: { estimatedTotalMinor: bigint; pricedLines: readonly ExpectedSalesLinePricing[] },
   enforceQuoteGuard = false
 ) {
-  const shouldGuard = (docType === 'SO' && !requestApproval) || enforceQuoteGuard;
-
-  if (!shouldGuard) {
+  if (!((docType === 'SO' && !requestApproval) || enforceQuoteGuard)) {
     return {};
   }
 
@@ -62,10 +69,7 @@ export function freezePipelineCreatePayload(
     throw new Error('Check document fields (such as reference length or dates) before saving.');
   }
 
-  return {
-    signature,
-    payload: { ...candidate, idempotencyKey: newKey() },
-  };
+  return { signature, payload: { ...candidate, idempotencyKey: newKey() }, ambiguous: false };
 }
 
 export function isDefinitivePipelineError(error: unknown): boolean {
@@ -94,9 +98,46 @@ export async function runFrozenPipelineCreate<T>(
 
     return res;
   } catch (err) {
-    if (isDefinitivePipelineError(err)) {
+    if (!frozen.ambiguous && isDefinitivePipelineError(err)) {
       refs.pending.current = null;
       refs.idem.current = crypto.randomUUID();
+    } else {
+      refs.pending.current = { ...frozen, ambiguous: true };
+    }
+
+    throw err;
+  }
+}
+
+export async function runFrozenApproveQuote<T>(
+  pendingRef: { current: FrozenQuoteApproval | null },
+  resolveTarget: () => Promise<{ quoteId: string; version: number; payload: QuoteApprovePayload } | null>,
+  execute: (vars: { quoteId: string; payload: QuoteApprovePayload }) => Promise<T>
+): Promise<T | null> {
+  let frozen = pendingRef.current;
+
+  if (!frozen) {
+    const target = await resolveTarget();
+
+    if (!target) {
+      return null;
+    }
+
+    frozen = { ...target, ambiguous: false };
+    pendingRef.current = frozen;
+  }
+
+  try {
+    const res = await execute({ quoteId: frozen.quoteId, payload: frozen.payload });
+
+    pendingRef.current = null;
+
+    return res;
+  } catch (err) {
+    if (!frozen.ambiguous && isDefinitivePipelineError(err)) {
+      pendingRef.current = null;
+    } else {
+      pendingRef.current = { ...frozen, ambiguous: true };
     }
 
     throw err;
@@ -105,14 +146,9 @@ export async function runFrozenPipelineCreate<T>(
 
 export function hydrateQuotationLines(detail: QuotationDetailResponse): SalesDraftLine[] {
   return detail.lines.map((l) => ({
-    key: l.id,
-    productId: l.productId,
-    lotId: '',
-    businessUnitId: l.businessUnitId,
-    qty: String(l.qty),
-    unitPrice: l.unitPriceMajor ?? String(l.unitPrice),
-    discountPct: String(l.discountPct),
-    taxRatePct: String(l.taxRatePct),
+    key: l.id, productId: l.productId, lotId: '', businessUnitId: l.businessUnitId,
+    qty: String(l.qty), unitPrice: l.unitPriceMajor ?? String(l.unitPrice),
+    discountPct: String(l.discountPct), taxRatePct: String(l.taxRatePct),
   }));
 }
 
@@ -123,4 +159,40 @@ export function hasPendingImmediateReceipt(
   rcp: { open: boolean; amount: string }
 ): boolean {
   return docType === 'SQ' && !requestApproval && isEditable && rcp.open && rcp.amount.trim().length > 0;
+}
+
+export async function saveOrUpdateQuotationDoc<
+  TUpdate extends { id: string; version: number },
+  TCreate extends { id: string; version: number },
+>(params: {
+  existing: { id: string; version: number } | null;
+  docType: 'SQ' | 'SO';
+  savedQuoteRef: { current: { id: string; version: number } | null };
+  pendingCreateRef: { current: FrozenPipelineCreate | null };
+  idemRef: { current: string };
+  createDraft: Omit<PipelineCreatePayload, 'idempotencyKey' | 'expectedTotalMinor' | 'expectedLines'>;
+  priceGuard: ReturnType<typeof buildPipelinePriceGuard>;
+  update: (quoteId: string, expectedVersion: number) => Promise<TUpdate>;
+  create: (payload: PipelineCreatePayload) => Promise<TCreate>;
+}): Promise<TUpdate | TCreate> {
+  const target = params.existing ?? params.savedQuoteRef.current;
+
+  if (target) {
+    const updated = await params.update(target.id, target.version);
+
+    params.savedQuoteRef.current = { id: updated.id, version: updated.version };
+
+    return updated;
+  }
+
+  const created = await runFrozenPipelineCreate(
+    { pending: params.pendingCreateRef, idem: params.idemRef },
+    params.createDraft,
+    params.priceGuard,
+    params.create
+  );
+
+  params.savedQuoteRef.current = params.docType === 'SQ' ? { id: created.id, version: created.version } : null;
+
+  return created;
 }

@@ -1,7 +1,14 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
+import { I18nextProvider } from 'react-i18next';
 import { posCheckoutSchema } from '@tezaccount/shared';
+import { i18n } from '../../i18n';
 import type { SearchProductHit } from '../masters/masters-search.api';
 import { handleDiscountOrNotesKeyDown } from './pos-cart-discount';
+import { EMPTY_POS_DRAFT } from './pos-cart-storage';
+import { PosCheckoutFooter } from './pos-checkout-footer';
+import { PosPaymentSection } from './pos-payment-section';
 import {
   addCartLine,
   changeCartLineQty,
@@ -110,5 +117,27 @@ describe('pos cart lines', () => {
 
     expect(offlineEnqueueErrorKey(overflowPayload, Number('123456789012345678'))).toBe('cart.invalidAmountHint');
     expect(posCheckoutSchema.safeParse(overflowPayload).success).toBe(false);
+
+    const exactMinor = '9007199254740993';
+    const footerHtml = renderToStaticMarkup(
+      createElement(I18nextProvider, { i18n },
+        createElement(PosCheckoutFooter, {
+          submitLabel: 'Complete Sale', cartTotal: Number('90071992547409.92'), cartTotalMinor: exactMinor,
+          changeDue: 0, currencyPrefix: 'PKR', isOfflineQueue: false, isBusy: false, disabled: false, onCheckout: vi.fn(),
+        })
+      )
+    );
+    const paymentHtml = renderToStaticMarkup(
+      createElement(I18nextProvider, { i18n },
+        createElement(PosPaymentSection, {
+          draft: EMPTY_POS_DRAFT, activeBankCode: '230901', bankAccounts: [], cartTotal: Number('90071992547409.92'),
+          quoteTotalMinor: exactMinor, isNamedCustomer: false, isOffline: false, creditLimit: 0,
+          overrideCreditLimit: false, currencyPrefix: 'PKR', onPatchDraft: vi.fn(), onOverrideCreditLimitChange: vi.fn(),
+        })
+      )
+    );
+
+    expect(footerHtml).toContain('PKR 90,071,992,547,409.93');
+    expect(paymentHtml).toContain('placeholder="90071992547409.93"');
   });
 });

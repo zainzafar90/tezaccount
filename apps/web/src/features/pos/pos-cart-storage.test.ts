@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { stubBrowserStorage } from './pos-memory-storage';
 import { hasInvalidPosLineDrafts } from './pos-cart-lines';
-import { EMPTY_POS_DRAFT, loadPosCart, newSaleDraft, reuseOrCreateClientOfflineId, savePosCart, type PersistedPosCart } from './pos-cart-storage';
+import { EMPTY_POS_DRAFT, loadPosCart, newSaleDraft, reconcileRestoredPosCart, reuseOrCreateClientOfflineId, savePosCart, type PersistedPosCart } from './pos-cart-storage';
 
 const cart = [{ productId: 'p', name: 'Cable', unitPrice: 5, qty: 2 }];
 
@@ -91,6 +91,13 @@ describe('pos cart storage', () => {
 
     expect(restored.lineDrafts).toEqual({ p: { qtyText: '100000' } });
     expect(hasInvalidPosLineDrafts(restored.cart, restored.lineDrafts ?? {}, true)).toBe(true);
+
+    const reconciled = reconcileRestoredPosCart(saved, new Set(['pos-1']));
+
+    expect(reconciled.cart).toEqual([]);
+    expect(reconciled.clientOfflineId).toBeNull();
+    expect(reconciled.submitted).toBeNull();
+    expect(reconcileRestoredPosCart(saved, new Set(['other-id'])).clientOfflineId).toBe('pos-1');
   });
 });
 

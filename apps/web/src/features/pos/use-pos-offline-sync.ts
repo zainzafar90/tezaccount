@@ -11,7 +11,8 @@ import { sessionOptions } from '../auth/auth.queries';
 import { postPosCheckout, type PosReceiptDto } from './pos.api';
 import { adoptLegacyPosOrder, discardLegacyPosOrder, listLegacyPosOrders } from './pos-offline-legacy';
 import { createPosOfflineQueue, type QueuedPosOrder } from './pos-offline-queue';
-import { classifyPosSyncError, confirmAndRepriceQueuedOrder } from './pos-queue-review';
+import { runLockedOrderReview } from './pos-queue-confirm';
+import { classifyPosSyncError } from './pos-queue-review';
 
 interface PosSyncResult {
   synced: number;
@@ -159,32 +160,12 @@ export function usePosOfflineSync(orgId: string, userId: string, onReceipt: (rec
       return;
     }
 
-    const item = queue.list().find(order => order.clientOfflineId === id && order.reviewPrices);
-
-    if (!item) {
-      return;
-    }
-
     reviewingIdsRef.current.add(id);
-    const isStillPending = () => !running.current && queue.list().some(
-      order => order.clientOfflineId === id && order.reviewPrices && order.queuedAt === item.queuedAt && order.summaryTotal === item.summaryTotal
-    );
-
-    const persistOrder = (order: QueuedPosOrder): boolean => {
-      try {
-        queue.enqueue(order);
-        refresh();
-
-        return true;
-      } catch {
-        toast.error(t('attention.storageError'));
-
-        return false;
-      }
-    };
 
     try {
-      const revised = await confirmAndRepriceQueuedOrder(item, t, isStillPending, persistOrder);
+      const revised = await runLockedOrderReview({
+        orgId, userId, id, queue, isSyncRunning: () => running.current, onRefresh: refresh, t,
+      });
 
       if (revised) {
         await sync(id);

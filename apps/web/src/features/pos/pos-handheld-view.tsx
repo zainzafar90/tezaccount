@@ -37,6 +37,7 @@ export function PosHandheldView(props: PosHandheldViewProps) {
   const [typed, setTyped] = useState({ epoch: saleEpoch, text: '' });
   const inputGenRef = useRef(0);
   const activeSubmittedGenRef = useRef(-1);
+  const activeSubmittedTokenRef = useRef<number | null>(null);
   const searchEpochRef = useRef(saleEpoch);
   const searchRef = useRef('');
 
@@ -101,12 +102,14 @@ export function PosHandheldView(props: PosHandheldViewProps) {
     const needsAsync = !ready;
     const pending = pendingSearch?.begin();
 
+    activeSubmittedTokenRef.current = pending?.token ?? null;
+
     try {
       const fresh = needsAsync
         ? await fetchMastersSearch<SearchProductHit>('products', term, 16, 0, POS_SELLABLE).catch(() => null)
         : null;
 
-      if (pending && !pendingSearch?.isCurrent(pending.cancelEpoch)) {
+      if (pending && !pendingSearch?.isCurrent(pending.cancelEpoch, pending.token)) {
         return;
       }
 
@@ -149,8 +152,10 @@ export function PosHandheldView(props: PosHandheldViewProps) {
     if (event.key === 'Escape') {
       event.preventDefault();
 
-      if (!search || inputGenRef.current === activeSubmittedGenRef.current) {
+      if (!search) {
         pendingSearch?.cancelAll();
+      } else if (inputGenRef.current === activeSubmittedGenRef.current && activeSubmittedTokenRef.current !== null) {
+        pendingSearch?.cancelToken(activeSubmittedTokenRef.current);
       }
 
       setSearch('');
@@ -186,8 +191,8 @@ export function PosHandheldView(props: PosHandheldViewProps) {
               type="button"
               aria-label={t('page.clearSearch')}
               onClick={() => {
-                if (inputGenRef.current === activeSubmittedGenRef.current) {
-                  pendingSearch?.cancelAll();
+                if (inputGenRef.current === activeSubmittedGenRef.current && activeSubmittedTokenRef.current !== null) {
+                  pendingSearch?.cancelToken(activeSubmittedTokenRef.current);
                 }
 
                 setSearch('');

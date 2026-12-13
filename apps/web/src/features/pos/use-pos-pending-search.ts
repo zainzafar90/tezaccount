@@ -5,7 +5,8 @@ import { resolvePosSearchHit, type PosSearchHit, type ResolvePosSearchOptions } 
 export interface PendingSearchHandle {
   begin: () => { token: number; cancelEpoch: number };
   end: (token: number) => void;
-  isCurrent: (cancelEpoch: number) => boolean;
+  isCurrent: (cancelEpoch: number, token?: number) => boolean;
+  cancelToken: (token: number) => void;
   cancelAll: () => void;
   hasActive: () => boolean;
 }
@@ -28,7 +29,7 @@ export async function runPendingPosScan(params: {
       params.items, params.term, params.debouncedTerm, params.categoryIds, params.pickIndex, params.isStale, params.options
     );
 
-    if (pending && !params.pendingSearch?.isCurrent(pending.cancelEpoch)) {
+    if (pending && !params.pendingSearch?.isCurrent(pending.cancelEpoch, pending.token)) {
       return null;
     }
 
@@ -51,12 +52,21 @@ export async function runPendingPosScan(params: {
 export function usePosPendingSearch(saleEpoch: number) {
   const [hasPendingSearch, setHasPendingSearch] = useState(false);
   const tokensRef = useRef<Set<number>>(new Set());
+  const cancelledTokensRef = useRef<Set<number>>(new Set());
   const nextTokenRef = useRef(0);
   const cancelEpochRef = useRef(0);
   const cancelAll = useCallback(() => {
     cancelEpochRef.current += 1;
     tokensRef.current.clear();
+    cancelledTokensRef.current.clear();
     setHasPendingSearch(false);
+  }, []);
+  const cancelToken = useCallback((token: number) => {
+    if (tokensRef.current.has(token)) {
+      cancelledTokensRef.current.add(token);
+      tokensRef.current.delete(token);
+      setHasPendingSearch(tokensRef.current.size > 0);
+    }
   }, []);
 
   useEffect(() => {
@@ -73,14 +83,18 @@ export function usePosPendingSearch(saleEpoch: number) {
   }, []);
   const end = useCallback((token: number) => {
     tokensRef.current.delete(token);
+    cancelledTokensRef.current.delete(token);
     setHasPendingSearch(tokensRef.current.size > 0);
   }, []);
-  const isCurrent = useCallback((epoch: number) => epoch === cancelEpochRef.current, []);
+  const isCurrent = useCallback(
+    (epoch: number, token?: number) => epoch === cancelEpochRef.current && (token === undefined || !cancelledTokensRef.current.has(token)),
+    []
+  );
   const hasActive = useCallback(() => tokensRef.current.size > 0, []);
 
   return {
     hasPendingSearch,
-    handle: { begin, end, isCurrent, cancelAll, hasActive } satisfies PendingSearchHandle,
+    handle: { begin, end, isCurrent, cancelToken, cancelAll, hasActive } satisfies PendingSearchHandle,
   };
 }
 

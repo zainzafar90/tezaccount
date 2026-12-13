@@ -2,7 +2,7 @@ import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
 import type { TezAccountDb } from '@tezaccount/db';
 import { logWarrantyClaimSchema, settleQuarantineLotSchema, settleSupplierRmaSchema } from '@tezaccount/shared';
 import { parseListPageQuery } from '../../infra/pagination.helper.js';
-import { requireAnyPermission, requirePermission, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
+import { requirePermission, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { listWarrantyClaims } from './claims-list.query.js';
 import { settleQuarantineLot } from './quarantine-lot-rma.service.js';
 import { settleSupplierRma } from './supplier-rma.service.js';
@@ -13,7 +13,7 @@ const CLAIM_STATUS_FILTERS = new Set(['all', 'open', 'settled', 'rejected']);
 export function createClaimsRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
-  router.get('/api/claims', requireAnyPermission(['customer_claims', 'sales_credits', 'sales_invoices'], 'view'));
+  router.get('/api/claims', requirePermission('customer_claims', 'view'));
   router.post('/api/claims', requireRoles('owner', 'manager', 'clerk'), requirePermission('customer_claims', 'add'));
   router.post('/api/claims/settle-rma', requireRoles('owner', 'manager'), requirePermission('supplier_rma', 'approve'));
   router.post('/api/claims/settle-quarantine-lot', requireRoles('owner', 'manager'), requirePermission('supplier_rma', 'approve'));

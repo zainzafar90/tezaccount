@@ -100,6 +100,12 @@ export function usePosCart(
       return;
     }
 
+    if (!result.cart.some((line) => line.productId === productId)) {
+      remove(productId);
+
+      return;
+    }
+
     lastAddedSeqRef.current = reserveSeq();
     lastAddedIdRef.current = productId;
     cartRef.current = result.cart;
@@ -117,6 +123,12 @@ export function usePosCart(
 
     if (result.overflow) {
       onQtyLimitExceeded?.(MAX_POS_LINE_QTY);
+
+      return;
+    }
+
+    if (!result.cart.some((line) => line.productId === productId)) {
+      remove(productId);
 
       return;
     }

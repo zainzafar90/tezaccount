@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 import { calculateDocumentLine, computeEffectiveSaleWarranty, defaultSalesDiscountBps, type JournalLineInput, type LayerConsumptionSplit } from '@tezaccount/accounting-core';
 import { businessUnits, products, type TezAccountTx } from '@tezaccount/db';
-import { isWithinPgBigIntMinor, minorStringToBigInt, mulQtyMinor, pctToBps, toMinor, type CreateCombinedInvoiceInput, type MinorUnits, type WarrantyCapPolicy } from '@tezaccount/shared';
+import { isWithinPgBigIntMinor, minorStringToBigInt, mulBps, mulQtyMinor, pctToBps, toMinor, type CreateCombinedInvoiceInput, type MinorUnits, type WarrantyCapPolicy } from '@tezaccount/shared';
 import { DomainError, NotFoundError, StateConflictError } from '../../infra/errors.js';
 import { resolvePriceOverridesTx } from '../inventory/price-lists-helpers.js';
 import { stockCostByUnitTx } from '../purchases/receipt-lot-units.js';
@@ -42,6 +42,7 @@ export interface PreparedInvoiceLine {
   discountBps: number;
   defaultDiscountBps: number;
   discountMinor: MinorUnits;
+  defaultDiscountMinor: MinorUnits;
   taxBps: number;
   taxMinor: MinorUnits;
   lineTotalMinor: MinorUnits;
@@ -196,6 +197,7 @@ export async function prepareInvoiceLinesTx(
       uomId: reqLine.uomId ?? product.baseUomId ?? null, lotId: chosenLotId, serialNumber: chosenLot?.serialNumber ?? null,
       qtyUom: reqLine.qty, qtyBase: consumeQtyBase, unitPriceMinor, catalogueUnitPriceMinor: fallbackPrice, priceSource,
       discountBps: pricing.appliedDiscountBps, defaultDiscountBps, discountMinor: pricing.discountMinor,
+      defaultDiscountMinor: mulBps(pricing.grossMinor, defaultDiscountBps),
       taxBps: pctToBps(reqLine.taxRatePct ?? 0), taxMinor: pricing.taxMinor,
       lineTotalMinor: pricing.netTotalMinor, claimExpiresAt: warranty.claimExpiresAt,
       lotSupplierWarrantyUntil: firstW?.lotSupplierWarrantyUntil ?? chosenLot?.supplierWarrantyUntil ?? null,

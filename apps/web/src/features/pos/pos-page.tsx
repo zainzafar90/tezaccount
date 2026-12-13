@@ -13,7 +13,7 @@ import { useSmartSettings } from '../settings/smart-settings.queries';
 import type { PosReceiptDto } from './pos.api';
 import { hasInvalidPosLineDrafts } from './pos-cart-lines';
 import { PosCartPanel } from './pos-cart-panel';
-import { buildCustomerDraftPatch, loadPosCart, newSaleDraft, type PosCheckoutDraft } from './pos-cart-storage';
+import { buildCustomerDraftPatch, loadPosCart, newSaleDraft, reconcileRestoredPosCart, type PosCheckoutDraft } from './pos-cart-storage';
 import { computePosCartTotals } from './pos-cart-totals';
 import { PosCatalogPanel } from './pos-catalog-panel';
 import { PosPageHeader, type PosWorkstationMode } from './pos-header-badges';
@@ -42,16 +42,16 @@ export function PosPage({ data }: { data: KhataOverviewResponse }) {
   const session = useSessionQuery().data;
   const orgId = workspaceScope(session);
   const userId = session?.user.id ?? '';
-  const [restored] = useState(() => loadPosCart(orgId));
+  const [lastReceipt, setLastReceipt] = useState<PosReceiptDto | null>(null);
+  const offline = usePosOfflineSync(orgId, userId, setLastReceipt, !session?.organization?.isolatedDemo);
+  const [restored] = useState(() => reconcileRestoredPosCart(loadPosCart(orgId), new Set(offline.items.map((o) => o.clientOfflineId))));
   const [draftState, setDraftState] = useState<PosCheckoutDraft>(restored.draft);
   const [overrideCreditLimit, setOverrideCreditLimit] = useState(false);
   const [workstationMode, setWorkstationMode] = useState<PosWorkstationMode>('rapid');
-  const [lastReceipt, setLastReceipt] = useState<PosReceiptDto | null>(null);
   const [receiptMode, setReceiptMode] = useState<PosReceiptMode | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const tenderInputRef = useRef<HTMLInputElement | null>(null);
   const catalogNavRef = useRef<PosCatalogKeyboardHandle | null>(null);
-  const offline = usePosOfflineSync(orgId, userId, setLastReceipt, !session?.organization?.isolatedDemo);
   const posCart = usePosCart(restored.cart, {
     isLocked: () => posCheckout.hasPendingRetry,
     onChange: () => setOverrideCreditLimit(false),

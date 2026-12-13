@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import { CheckCircle2, Loader2, Minus, Plus, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { formatMinor, minorStringToBigInt } from '@tezaccount/shared';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { Button } from '../../components/ui/button';
 import type { PosCartLine } from './pos-cart-panel';
@@ -116,6 +117,7 @@ export function PosCartLines({ cart, currencyPrefix, onChangeQty, onRemoveItem, 
 export interface PosCheckoutFooterProps {
   submitLabel: string;
   cartTotal: number;
+  cartTotalMinor?: string;
   changeDue: number;
   currencyPrefix: string;
   isOfflineQueue: boolean;
@@ -127,6 +129,7 @@ export interface PosCheckoutFooterProps {
 export function PosCheckoutFooter({
   submitLabel,
   cartTotal,
+  cartTotalMinor,
   changeDue,
   currencyPrefix,
   isOfflineQueue,
@@ -161,7 +164,7 @@ export function PosCheckoutFooter({
         <span className="truncate">{isOfflineQueue ? t('cart.queueOffline') : submitLabel}</span>
         <span className="h-4 w-px shrink-0 bg-white/30" aria-hidden="true" />
         <span className="font-mono-num shrink-0 text-base font-extrabold tracking-tight" dir="ltr">
-          {formatDisplayCurrency(cartTotal, currencyPrefix)}
+          {cartTotalMinor ? formatMinor(minorStringToBigInt(cartTotalMinor), currencyPrefix) : formatDisplayCurrency(cartTotal, currencyPrefix)}
         </span>
       </Button>
     </div>

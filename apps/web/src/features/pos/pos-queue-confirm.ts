@@ -2,17 +2,71 @@ import { minorStringToBigInt, minorToDecimalString, posCheckoutSchema, toMinor }
 import type { TFunction } from 'i18next';
 import { toast } from 'sonner';
 import { isPosQuoteOutOfRange } from './pos-checkout-payload';
-import type { PendingPosCashAdjustment, QueuedPosOrder } from './pos-offline-queue';
+import {
+  orderRevisionFingerprint, withCrossTabReviewLock,
+  type PendingPosCashAdjustment, type PosOfflineQueue, type QueuedPosOrder,
+} from './pos-offline-queue';
 import { repriceQueuedOrder } from './pos-queue-review';
+
+export async function runLockedOrderReview(params: {
+  orgId: string;
+  userId: string;
+  id: string;
+  queue: PosOfflineQueue;
+  isSyncRunning: () => boolean;
+  onRefresh: () => void;
+  t: TFunction<'pos'>;
+}): Promise<QueuedPosOrder | null> {
+  const { value } = await withCrossTabReviewLock(`pos-review:${params.orgId}:${params.userId}:${params.id}`, async () => {
+    const item = params.queue.list().find((order) => order.clientOfflineId === params.id && order.reviewPrices);
+
+    if (!item) {
+      return null;
+    }
+
+    let currentFp = orderRevisionFingerprint(item);
+    const isStillPending = () => {
+      const live = params.queue.list().find((order) => order.clientOfflineId === params.id);
+
+      return Boolean(!params.isSyncRunning() && live?.reviewPrices && orderRevisionFingerprint(live) === currentFp);
+    };
+    const persistOrder = (order: QueuedPosOrder, expectedFp: string): boolean => {
+      const live = params.queue.list().find((o) => o.clientOfflineId === params.id);
+
+      if (!live || orderRevisionFingerprint(live) !== expectedFp) {
+        params.onRefresh();
+
+        return false;
+      }
+
+      try {
+        params.queue.enqueue(order);
+        currentFp = orderRevisionFingerprint(order);
+        params.onRefresh();
+
+        return true;
+      } catch {
+        toast.error(params.t('attention.storageError'));
+
+        return false;
+      }
+    };
+
+    return confirmAndRepriceQueuedOrder(item, params.t, isStillPending, persistOrder);
+  });
+
+  return value ?? null;
+}
 
 export async function confirmAndRepriceQueuedOrder(
   item: QueuedPosOrder,
   t: TFunction<'pos'>,
   isStillPending?: () => boolean,
-  persistOrder?: (order: QueuedPosOrder) => boolean
+  persistOrder?: (order: QueuedPosOrder, expectedFingerprint: string) => boolean
 ): Promise<QueuedPosOrder | null> {
   const persist = persistOrder ?? (() => true);
   let workingItem = item;
+  let expectedFp = orderRevisionFingerprint(workingItem);
 
   if (item.pendingAdjustment) {
     const adj = item.pendingAdjustment;
@@ -29,16 +83,18 @@ export async function confirmAndRepriceQueuedOrder(
     const recoveredMinor = completed ? adj.targetCollectedMinor : adj.priorCollectedMinor;
     const recovered: QueuedPosOrder = {
       ...item,
+      revision: (item.revision ?? 0) + 1,
       originalCollectedMinor: recoveredMinor,
       pendingAdjustment: undefined,
       payload: { ...item.payload, tenderedMajor: minorToDecimalString(minorStringToBigInt(recoveredMinor)) },
     };
 
-    if (!persist(recovered)) {
+    if (!persist(recovered, expectedFp)) {
       return null;
     }
 
     workingItem = recovered;
+    expectedFp = orderRevisionFingerprint(recovered);
   }
 
   const { revised, changes, tenderShortfall, tenderRefund, zeroTotalBlocked } = await repriceQueuedOrder(workingItem);
@@ -82,6 +138,7 @@ export async function confirmAndRepriceQueuedOrder(
   }
 
   const priorMinor = workingItem.originalCollectedMinor ?? revised.originalCollectedMinor ?? '0';
+  let nextRev = (workingItem.revision ?? 0) + 1;
 
   if (tenderShortfall || tenderRefund) {
     const requiredMajor = tenderShortfall ? tenderShortfall.requiredMajor : (tenderRefund?.requiredMajor ?? '0.00');
@@ -101,11 +158,15 @@ export async function confirmAndRepriceQueuedOrder(
         priorCollectedMinor: priorMinor,
         targetCollectedMinor: targetMinor,
       };
+    const walOrder: QueuedPosOrder = { ...workingItem, revision: nextRev, pendingAdjustment: pendingAdj };
 
-    /* Persist write-ahead intent before requesting physical cash change */
-    if (!persist({ ...workingItem, pendingAdjustment: pendingAdj })) {
+    /* Persist CAS write-ahead intent before requesting physical cash change */
+    if (!persist(walOrder, expectedFp)) {
       return null;
     }
+
+    expectedFp = orderRevisionFingerprint(walOrder);
+    nextRev += 1;
 
     const cashOk = tenderShortfall
       ? window.confirm(t('attention.confirmCashTender', { current: tenderShortfall.currentMajor, required: tenderShortfall.requiredMajor }))
@@ -117,7 +178,7 @@ export async function confirmAndRepriceQueuedOrder(
       }));
 
     if (!cashOk || (isStillPending && !isStillPending())) {
-      persist({ ...workingItem, pendingAdjustment: undefined });
+      persist({ ...workingItem, revision: nextRev, pendingAdjustment: undefined }, expectedFp);
 
       return null;
     }
@@ -127,7 +188,9 @@ export async function confirmAndRepriceQueuedOrder(
     revised.pendingAdjustment = undefined;
   }
 
-  if (!persist(revised)) {
+  revised.revision = nextRev;
+
+  if (!persist(revised, expectedFp)) {
     return null;
   }
 

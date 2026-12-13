@@ -1,8 +1,9 @@
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { claims, salesInvoiceLines, withTenantTx } from '@tezaccount/db';
+import { claims, orgMemberPolicies, products, salesInvoiceLines, withTenantTx } from '@tezaccount/db';
 import { createApp } from '../app.js';
 import { NOMINAL_CODES } from '../modules/ledger/nominal-codes.js';
+import { ensureOrgOwnerUser } from '../modules/tenant/bootstrap-tenant.js';
 import { adminDb, db, shop, today } from './workflow-shop.fixture.js';
 
 describe.skipIf(!process.env.RUN_PG_TESTS)('GET /api/claims tenant-scoped claims register', () => {
@@ -144,11 +145,53 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('GET /api/claims tenant-scoped claims
         permissions: { products: ['view'] },
       }),
     });
+    const invoiceOnlyClerkApp = createApp({
+      db, adminDb,
+      resolveSession: async () => ({
+        organizationId: orgA.orgId, actorId: crypto.randomUUID(), actorRole: 'clerk',
+        isOrgAdmin: false, canOverrideWarranty: false,
+        permissions: { sales_invoices: ['view'] },
+      }),
+    });
     const claimableRes = await claimsClerkApp.request(`/api/sales/returnable-lines?invoiceId=${encodeURIComponent(invoiceId)}`);
     const deniedRes = await forbiddenClerkApp.request(`/api/sales/returnable-lines?invoiceId=${encodeURIComponent(invoiceId)}`);
+    const claimsListAllowed = await claimsClerkApp.request('/api/claims');
+    const claimsListDenied = await invoiceOnlyClerkApp.request('/api/claims');
 
     expect(claimableRes.status).toBe(200);
     expect(deniedRes.status).toBe(403);
+    expect(claimsListAllowed.status).toBe(200);
+    expect(claimsListDenied.status).toBe(403);
+
+    const fixedClerkId = await ensureOrgOwnerUser(adminDb, orgA.orgId, `fixed-${crypto.randomUUID().slice(0, 8)}@example.test`);
+
+    await withTenantTx(db, orgA.orgId, async (tx) => {
+      await tx.update(orgMemberPolicies).set({ isOrgAdmin: false, fixedDiscount: true }).where(eq(orgMemberPolicies.userId, fixedClerkId));
+      await tx.update(products).set({ itemDiscountBps: 1000, salePriceMinor: 10000n }).where(eq(products.id, orgA.line.productId));
+    });
+
+    const prodBRes = await orgA.request('masters/products', { code: 'HI-B', name: 'High B', productType: 'service', salePriceMajor: '10000' });
+    const prodBId = ((await prodBRes.json()) as { product: { id: string } }).product.id;
+    const fixedClerkApp = createApp({
+      db, adminDb,
+      resolveSession: async () => ({
+        organizationId: orgA.orgId, actorId: fixedClerkId, actorRole: 'clerk',
+        isOrgAdmin: false, canOverrideWarranty: false,
+        permissions: { pos_counter: ['view', 'add'] },
+      }),
+    });
+    const pennyFlatRes = await fixedClerkApp.request('/api/pos/checkout', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },
+      body: JSON.stringify({
+        saleDate: today, paymentMode: 'cash', bankAccountCode: NOMINAL_CODES.CASH_ON_HAND,
+        discountType: 'amount', discountValue: 0.01,
+        lines: [{ productId: orgA.line.productId, qty: 1, taxRatePct: 0 }, { productId: prodBId, qty: 1, taxRatePct: 0 }],
+      }),
+    });
+
+    expect(pennyFlatRes.status, await pennyFlatRes.clone().text()).toBe(403);
+    expect(await pennyFlatRes.json()).toMatchObject({ code: 'DISCOUNT_OVERRIDE_FORBIDDEN' });
 
     const bigLimitRes = await orgA.request('masters/customers', {
       accountNumber: 'BIG1', businessName: 'Mega Limit Corp', termDays: 30, creditLimitMajor: '90000000000001.00',

@@ -1,7 +1,7 @@
 import type { RefObject } from 'react';
 import { ScanBarcode, ShoppingCart } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { minorToNumber, toMinor } from '@tezaccount/shared';
+import { formatMinor, minorStringToBigInt, minorToNumber, toMinor } from '@tezaccount/shared';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import type { SearchPartyHit } from '../masters/masters-search.api';
@@ -135,7 +135,7 @@ export function PosCartPanel(props: PosCartPanelProps) {
           />
         ) : (
           <span className="font-mono-num text-sm font-bold text-[var(--ui-fg-base)]" dir="ltr">
-            {formatDisplayCurrency(cartTotal, currencyPrefix)}
+            {props.quoteTotalMinor ? formatMinor(minorStringToBigInt(props.quoteTotalMinor), currencyPrefix) : formatDisplayCurrency(cartTotal, currencyPrefix)}
           </span>
         )}
       </header>
@@ -209,7 +209,7 @@ export function PosCartPanel(props: PosCartPanelProps) {
         )}
 
         <PosCheckoutFooter
-          submitLabel={submitLabel} cartTotal={cartTotal} changeDue={changeDue} currencyPrefix={currencyPrefix}
+          submitLabel={submitLabel} cartTotal={cartTotal} cartTotalMinor={props.quoteTotalMinor} changeDue={changeDue} currencyPrefix={currencyPrefix}
           isOfflineQueue={isOffline && !isCredit && !hasPendingRetry}
           isBusy={isBusy} disabled={disableCheckout} onCheckout={onCheckout}
         />

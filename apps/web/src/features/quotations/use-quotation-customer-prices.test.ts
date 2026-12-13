@@ -10,14 +10,9 @@ import type { SearchProductHit } from '../masters/masters-search.api';
 import { computeSalesDraftTotals, createEmptySalesLine, MAX_SALES_LINE_QTY } from '../sales/sales-lines/sales-line-draft.reducer';
 import { SalesLinesEditor } from '../sales/sales-lines/sales-lines-editor';
 import {
-  buildPipelinePriceGuard,
-  didSavedQuotationTotalChange,
-  hasPendingImmediateReceipt,
-  repricedDocDestination,
-  resolveQuotationPricingState,
-  runFrozenPipelineCreate,
-  useQuotationCustomerPrices,
-  validateQuotationDraft,
+  buildPipelinePriceGuard, didSavedQuotationTotalChange, hasPendingImmediateReceipt, repricedDocDestination,
+  resolveQuotationPricingState, runFrozenApproveQuote, runFrozenPipelineCreate, useQuotationCustomerPrices,
+  validateQuotationDraft, type FrozenQuoteApproval,
 } from './use-quotation-customer-prices';
 
 describe('quotation customer pricing and save guards', () => {
@@ -111,8 +106,11 @@ describe('quotation customer pricing and save guards', () => {
       sent.push({ idempotencyKey: p.idempotencyKey, expectedTotalMinor: p.expectedTotalMinor });
       throw new Error('network lost');
     })).rejects.toThrow('network lost');
-    /* Invalid edit while unresolved must not wipe K1 or hit server */
+    /* Invalid edit or 403 keeps K1 */
     await expect(runFrozenPipelineCreate(refs, { ...draft, reference: 'x'.repeat(121) }, guard120, async () => ({ ok: true }))).rejects.toThrow();
+    await expect(runFrozenPipelineCreate(refs, draft, guard120, async () => {
+      throw new ApiHttpError('forbidden', 403);
+    })).rejects.toThrow('forbidden');
     expect(refs.idem.current).toBe('idem-1');
     await runFrozenPipelineCreate(refs, draft, guard120, async (p) => {
       sent.push({ idempotencyKey: p.idempotencyKey, expectedTotalMinor: p.expectedTotalMinor });
@@ -123,6 +121,32 @@ describe('quotation customer pricing and save guards', () => {
     expect(sent).toEqual([
       { idempotencyKey: 'idem-1', expectedTotalMinor: '10000' },
       { idempotencyKey: 'idem-1', expectedTotalMinor: '10000' },
+    ]);
+
+    /* Approve retry resumes Q1 without recreating Q2 */
+    const approveRef: { current: FrozenQuoteApproval | null } = { current: null };
+    let creates = 0;
+    const approveCalls: Array<{ quoteId: string; key?: string }> = [];
+    const resolveTarget = async () => {
+      creates += 1;
+
+      return { quoteId: 'q-1', version: 1, payload: { expectedVersion: 1, invoiceDate: '2026-12-13', idempotencyKey: 'apr-1' } };
+    };
+
+    await expect(runFrozenApproveQuote(approveRef, resolveTarget, async (vars) => {
+      approveCalls.push({ quoteId: vars.quoteId, key: vars.payload.idempotencyKey });
+      throw new Error('approve response lost');
+    })).rejects.toThrow('approve response lost');
+    await runFrozenApproveQuote(approveRef, resolveTarget, async (vars) => {
+      approveCalls.push({ quoteId: vars.quoteId, key: vars.payload.idempotencyKey });
+
+      return { invoice: { id: 'inv-1' } };
+    });
+
+    expect(creates).toBe(1);
+    expect(approveCalls).toEqual([
+      { quoteId: 'q-1', key: 'apr-1' },
+      { quoteId: 'q-1', key: 'apr-1' },
     ]);
 
     await expect(runFrozenPipelineCreate(refs, draft, guard100, async () => {

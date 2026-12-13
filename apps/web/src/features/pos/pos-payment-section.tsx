@@ -1,6 +1,6 @@
 import type { KeyboardEvent, RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
-import { minorToNumber, toMinor } from '@tezaccount/shared';
+import { minorToDecimalString, minorToNumber, toMinor } from '@tezaccount/shared';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { Badge } from '../../components/ui/badge';
 import { Input } from '../../components/ui/input';
@@ -132,7 +132,7 @@ export function PosPaymentSection({
             value={draft.tendered}
             onKeyDown={handleTenderKeyDown}
             onChange={(e) => onPatchDraft({ tendered: e.target.value })}
-            placeholder={String(cartTotal || 0)}
+            placeholder={totalMinor > 0n ? minorToDecimalString(totalMinor) : '0'}
           />
         </div>
       )}

@@ -2,38 +2,29 @@ import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { minorStringToBigInt, posCheckoutSchema, toMinor, type PosQuote } from '@tezaccount/shared';
+import { posCheckoutSchema, type PosQuote } from '@tezaccount/shared';
 import { ApiHttpError, isActiveWorkspace } from '../../app/http-client';
 import { apiErrorMessage } from '../../app/api-error-message';
 import { invalidateLedgerQueries } from '../../app/query-keys';
 import { beginWorkflow } from '../../app/workflow-events';
 import { postPosCheckout, type PosReceiptDto } from './pos.api';
 import type { PosCartLine } from './pos-cart-panel';
-import { reuseOrCreateClientOfflineId, savePosCart, type PosCheckoutDraft, type SubmittedPosSale } from './pos-cart-storage';
+import { newSaleDraft, reuseOrCreateClientOfflineId, savePosCart, type PosCheckoutDraft, type SubmittedPosSale } from './pos-cart-storage';
 import type { PosLineDraft } from './pos-rapid-drafts';
 import {
-  buildPosCheckoutPayload, freezeSubmittedSale, isDefinitivePosClientError,
-  isInvalidPosTender, isPosQuoteOutOfRange, offlineEnqueueErrorKey,
+  buildPosCheckoutPayload, freezeSubmittedSale, isDefinitivePosClientError, offlineEnqueueErrorKey,
 } from './pos-checkout-payload';
+import { validateNewPosCheckoutDraft } from './pos-checkout-validation';
 import type { QueuedPosOrder } from './pos-offline-queue';
 
 export interface UsePosCheckoutParams {
-  orgId: string;
-  userId: string;
-  today: string;
-  initialClientOfflineId: string | null;
-  initialSubmitted: SubmittedPosSale | null;
+  orgId: string; userId: string; today: string;
+  initialClientOfflineId: string | null; initialSubmitted: SubmittedPosSale | null;
   cart: PosCartLine[]; lineDrafts?: Record<string, PosLineDraft>; cartTotal: number; quote: PosQuote;
   pricingState: 'loading' | 'unavailable' | 'ready';
-  hasPendingLineEdit?: boolean;
-  canOverridePrice?: boolean;
-  discountExceedsSubtotal?: boolean;
-  draft: PosCheckoutDraft;
-  activeBankCode: string;
-  postingBranchId: string | null;
-  overrideCreditLimit: boolean;
-  isNamedCustomer: boolean;
-  isOffline: boolean;
+  hasPendingLineEdit?: boolean; canOverridePrice?: boolean; discountExceedsSubtotal?: boolean;
+  draft: PosCheckoutDraft; activeBankCode: string; postingBranchId: string | null;
+  overrideCreditLimit: boolean; isNamedCustomer: boolean; isOffline: boolean;
   onEnqueueOffline: (order: QueuedPosOrder) => void;
   onReceipt: (receipt: PosReceiptDto) => void;
   onResetCart: () => void;
@@ -47,6 +38,15 @@ export function usePosCheckout(params: UsePosCheckoutParams) {
   const [hasPendingRetry, setHasPendingRetry] = useState(() => Boolean(params.initialSubmitted));
   const [pendingRetryIsCredit, setPendingRetryIsCredit] = useState(() => params.initialSubmitted?.payload.saleType === 'credit');
   const [isBusy, setIsBusy] = useState(false);
+
+  function persistCart(clientOfflineId: string | null, submitted: SubmittedPosSale | null, empty = false) {
+    const drafts = !empty && params.lineDrafts && Object.keys(params.lineDrafts).length > 0 ? params.lineDrafts : undefined;
+
+    savePosCart(params.orgId, {
+      cart: empty ? [] : params.cart, ...(drafts ? { lineDrafts: drafts } : {}),
+      clientOfflineId, draft: empty ? newSaleDraft(params.draft) : params.draft, submitted,
+    });
+  }
 
   useEffect(() => {
     const drafts = params.lineDrafts && Object.keys(params.lineDrafts).length > 0 ? params.lineDrafts : undefined;
@@ -82,49 +82,10 @@ export function usePosCheckout(params: UsePosCheckoutParams) {
     }
 
     if (!pendingPayload) {
-      if (params.hasPendingLineEdit) {
-        return blocked(t('rapid.finishEditingLine'));
-      }
+      const validationError = validateNewPosCheckoutDraft(params);
 
-      if (params.canOverridePrice === false && params.cart.some((line) => Boolean(line.customUnitPrice))) {
-        return blocked(t('cart.pricesUnavailable'));
-      }
-
-      if (params.discountExceedsSubtotal) {
-        return blocked(t('cart.invalidAmountHint'));
-      }
-
-      if (params.draft.saleType !== 'credit' && minorStringToBigInt(params.quote.totalMinor) <= 0n) {
-        return blocked(t('cart.zeroTotalPaidBlocked'));
-      }
-
-      if (params.pricingState !== 'ready') {
-        return blocked(params.pricingState === 'loading' ? t('cart.checkingPrices') : t('cart.pricesUnavailable'));
-      }
-
-      if (isInvalidPosTender(params.draft.tendered) || isPosQuoteOutOfRange(params.quote, params.draft.tendered, params.cart)) {
-        return blocked(t('cart.invalidAmountHint'));
-      }
-
-      const trimmedTender = params.draft.tendered.trim();
-
-      const quoteTotalMinor = minorStringToBigInt(params.quote.totalMinor);
-      const tenderedMinor = trimmedTender ? toMinor(trimmedTender) : 0n;
-
-      if (params.isOffline && params.draft.saleType !== 'credit' && trimmedTender && tenderedMinor < quoteTotalMinor) {
-        return blocked(t('cart.invalidAmountHint'));
-      }
-
-      if (params.draft.saleType === 'credit' && !params.isNamedCustomer) {
-        return blocked(t('cart.creditCustomerRequired'));
-      }
-
-      if (params.draft.saleType === 'credit' && params.isOffline) {
-        return blocked(t('page.toast.creditOfflineBlocked'));
-      }
-
-      if (params.draft.saleType === 'credit' && quoteTotalMinor > 0n && tenderedMinor >= quoteTotalMinor) {
-        return blocked(t('cart.creditFullAmountHint'));
+      if (validationError) {
+        return blocked(t(validationError));
       }
     } else if (pendingPayload.saleType === 'credit' && params.isOffline) {
       return blocked(t('page.toast.creditOfflineBlocked'));
@@ -154,7 +115,19 @@ export function usePosCheckout(params: UsePosCheckoutParams) {
         return blocked(t('page.toast.queueUnavailable'));
       }
 
-      params.onEnqueueOffline({ clientOfflineId, queuedAt: new Date().toISOString(), payload: sale.payload, summaryTotal: sale.summaryTotal, branchId: sale.branchId });
+      /* Persist offline key before enqueue, then clear */
+      persistCart(clientOfflineId, sale);
+
+      try {
+        params.onEnqueueOffline({ clientOfflineId, queuedAt: new Date().toISOString(), payload: sale.payload, summaryTotal: sale.summaryTotal, branchId: sale.branchId });
+      } catch {
+        clientOfflineIdRef.current = clientOfflineId;
+        persistCart(clientOfflineId, null);
+
+        return blocked(t('attention.storageError'));
+      }
+
+      persistCart(null, null, true);
       finish('queued');
       clearSubmission();
       params.onResetCart();
@@ -171,7 +144,7 @@ export function usePosCheckout(params: UsePosCheckoutParams) {
     submittedRef.current = sale;
     setHasPendingRetry(true);
     setPendingRetryIsCredit(sale.payload.saleType === 'credit');
-    savePosCart(params.orgId, { cart: params.cart, clientOfflineId, draft: params.draft, submitted: sale });
+    persistCart(clientOfflineId, sale);
 
     setIsBusy(true);
 
@@ -191,11 +164,16 @@ export function usePosCheckout(params: UsePosCheckoutParams) {
         void qc.invalidateQueries({ queryKey: ['pos-customer-prices'] });
       }
 
-      if (isDefinitivePosClientError(error)) {
+      if (!sale.ambiguous && isDefinitivePosClientError(error)) {
         submittedRef.current = null;
         setHasPendingRetry(false);
         setPendingRetryIsCredit(false);
-        savePosCart(params.orgId, { cart: params.cart, clientOfflineId: clientOfflineIdRef.current, draft: params.draft, submitted: null });
+        persistCart(clientOfflineIdRef.current, null);
+      } else {
+        const ambiguousSale: SubmittedPosSale = { ...sale, ambiguous: true };
+
+        submittedRef.current = ambiguousSale;
+        persistCart(clientOfflineId, ambiguousSale);
       }
 
       toast.error(apiErrorMessage(error));

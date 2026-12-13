@@ -49,14 +49,10 @@ export async function assertActorInvoiceGuardrailsTx(
   params: InvoicePriceActor & {
     organizationId: string;
     lines: Array<{
-      unitPriceMinor?: string;
-      unitPriceMajor?: string | number;
-      discountPct?: number;
-      discountMinor?: string;
-      resolvedUnitPriceMinor?: bigint;
-      permittedUnitPriceMinor?: bigint;
-      appliedDiscountBps?: number;
-      permittedDiscountBps?: number;
+      unitPriceMinor?: string; unitPriceMajor?: string | number; discountPct?: number; discountMinor?: string;
+      resolvedUnitPriceMinor?: bigint; permittedUnitPriceMinor?: bigint;
+      appliedDiscountBps?: number; permittedDiscountBps?: number;
+      appliedDiscountMinor?: bigint; permittedDiscountMinor?: bigint;
     }>;
     overrideCreditLimit?: boolean;
     skipPriceDiscountGuard?: boolean;
@@ -78,15 +74,18 @@ export async function assertActorInvoiceGuardrailsTx(
 
   const priceDenied = !params.skipPriceDiscountGuard && hasPriceOverride && !canOverrideInvoicePrice(params, policy);
   const hasDiscountOverride = Boolean(policy && !policy.isOrgAdmin && policy.fixedDiscount) && params.lines.some((l) => {
-    const hasFlatDiscount = l.discountMinor !== undefined && BigInt(l.discountMinor) > 0n;
+    const hasExplicitMinor = l.discountMinor !== undefined;
+    const hasExplicitPct = l.discountPct !== undefined && l.discountPct > 0;
 
-    if (!hasFlatDiscount && (l.discountPct === undefined || l.discountPct <= 0)) {
+    if (!hasExplicitMinor && !hasExplicitPct) {
       return false;
     }
 
-    return l.appliedDiscountBps !== undefined && l.permittedDiscountBps !== undefined
-      ? l.appliedDiscountBps !== l.permittedDiscountBps
-      : true;
+    if (l.appliedDiscountMinor !== undefined && l.permittedDiscountMinor !== undefined) {
+      return l.appliedDiscountMinor !== l.permittedDiscountMinor;
+    }
+
+    return l.appliedDiscountBps !== undefined && l.permittedDiscountBps !== undefined ? l.appliedDiscountBps !== l.permittedDiscountBps : true;
   });
   const discountDenied = !params.skipPriceDiscountGuard && hasDiscountOverride;
 

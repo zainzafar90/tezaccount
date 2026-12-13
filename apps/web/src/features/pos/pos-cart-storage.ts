@@ -24,6 +24,7 @@ export interface SubmittedPosSale {
   payload: PosCheckoutPayload;
   summaryTotal: number;
   branchId: string | null;
+  ambiguous?: boolean;
 }
 
 export interface PersistedPosCart {
@@ -126,6 +127,19 @@ export function savePosCart(orgId: string, value: PersistedPosCart, storage: Pic
   } catch {
     /* Storage full or blocked; cart stays in memory */
   }
+}
+
+export function reconcileRestoredPosCart(
+  restored: PersistedPosCart,
+  queuedIds: ReadonlySet<string>
+): PersistedPosCart {
+  const id = restored.submitted?.payload.clientOfflineId ?? restored.clientOfflineId;
+
+  if (id && queuedIds.has(id)) {
+    return { cart: [], clientOfflineId: null, draft: newSaleDraft(restored.draft), submitted: null };
+  }
+
+  return restored;
 }
 
 export function reuseOrCreateClientOfflineId(current: string | null): string {

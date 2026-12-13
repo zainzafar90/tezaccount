@@ -124,8 +124,10 @@ export {
   hydrateQuotationLines,
   isDefinitivePipelineError,
   pipelineCreateSignature,
+  runFrozenApproveQuote,
   runFrozenPipelineCreate,
   type FrozenPipelineCreate,
+  type FrozenQuoteApproval,
 } from './quotation-create-guard';
 
 export function buildQuotationUpdateLines(lines: readonly SalesDraftLine[]) {

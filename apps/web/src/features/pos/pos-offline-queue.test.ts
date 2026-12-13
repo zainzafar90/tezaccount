@@ -51,7 +51,7 @@ describe('pos offline queue', () => {
     queue.markFailed('a', 'Insufficient stock');
     queue.remove('b');
 
-    expect(queue.list()).toEqual([{ ...order('a'), failedMessage: 'Insufficient stock' }]);
+    expect(queue.list()).toEqual([{ ...order('a'), revision: 1, failedMessage: 'Insufficient stock' }]);
   });
 });
 
