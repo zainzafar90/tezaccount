@@ -46,8 +46,13 @@ export async function receivingUnitsTx(tx: TezAccountTx, layerIds: string[]) {
     .where(and(inArray(supplierBills.id, legacy.map(l => l.sourceId)), eq(accounts.code, NOMINAL_CODES.STOCK)));
 
   for (const layer of legacy) {
-    const matching = rows.filter(row => row.id === layer.sourceId && row.product === layer.productId);
+    const billRows = rows.filter(row => row.id === layer.sourceId);
+    const matching = billRows.filter(row => row.product === layer.productId);
     const unit = matching[0]?.unit;
+
+    if (!matching.length && billRows.length > 0 && billRows.every(row => row.product === null && row.unit === null)) {
+      continue;
+    }
 
     if (!unit || matching.some(row => row.unit !== unit)) {
       throw new StateConflictError('Cannot identify the receiving Business Unit for this earlier Supplier Bill');
