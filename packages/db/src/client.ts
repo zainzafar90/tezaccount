@@ -21,8 +21,14 @@ export function createPgPool(connectionString: string): Pool {
   });
 }
 
+export function createDbWithPool(connectionString: string): { db: TezAccountDb; pool: Pool } {
+  const pool = createPgPool(connectionString);
+
+  return { db: drizzle(pool, { schema }), pool };
+}
+
 export function createDb(connectionString: string): TezAccountDb {
-  return drizzle(createPgPool(connectionString), { schema });
+  return createDbWithPool(connectionString).db;
 }
 
 export interface TenantTxOptions {

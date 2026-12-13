@@ -7,7 +7,9 @@ import { DomainError, ForbiddenError, NotFoundError } from './errors.js';
 import { logWarn } from './logger.js';
 import type { AuthenticatedContext } from './tenant-context.js';
 
-export type ReviewDatabaseProvider = (organizationId: string, mode?: 'demo') => TezAccountDb;
+export type ReviewDatabaseProvider = ((organizationId: string, mode?: 'demo') => TezAccountDb) & {
+  close?: () => Promise<void>;
+};
 
 const verifiedClients = new WeakSet<TezAccountDb>();
 
@@ -39,20 +41,28 @@ function openReviewDatabase(databaseUrl: string, organizationId: string, mode?: 
 
   pool.on('error', () => logWarn('review.connection_lost', 'Idle review database connection lost'));
 
-  return drizzle(pool, { schema });
+  return { db: drizzle(pool, { schema }), pool };
 }
 
 export function createReviewDatabaseProvider(databaseUrl: string) {
   const clients = new Map<string, ReturnType<typeof openReviewDatabase>>();
-
-  return (organizationId: string, mode?: 'demo') => {
+  const provider = (organizationId: string, mode?: 'demo') => {
     const key = databaseName(organizationId, mode);
-    const db = clients.get(key) ?? openReviewDatabase(databaseUrl, organizationId, mode);
+    const entry = clients.get(key) ?? openReviewDatabase(databaseUrl, organizationId, mode);
 
-    clients.set(key, db);
+    clients.set(key, entry);
 
-    return db;
+    return entry.db;
   };
+
+  provider.close = async () => {
+    const entries = [...clients.values()];
+
+    clients.clear();
+    await Promise.allSettled(entries.map((entry) => entry.pool.end()));
+  };
+
+  return provider;
 }
 
 async function reviewMarker(db: TezAccountDb, id: string) {

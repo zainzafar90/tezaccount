@@ -7,7 +7,7 @@ import {
   authSessions,
   authTwoFactors,
   authVerifications,
-  createDb,
+  createDbWithPool,
   users,
 } from '@tezaccount/db';
 import { logError, logWarn, redactLogText } from './logger.js';
@@ -20,6 +20,7 @@ export interface AuthSessionResult {
 export interface TezAccountAuth {
   handler: (request: Request) => Promise<Response>;
   getSession: (headers: Headers) => Promise<AuthSessionResult | null>;
+  close?: () => Promise<void>;
 }
 
 export function createAuth(options: {
@@ -29,7 +30,7 @@ export function createAuth(options: {
   trustedOrigins?: string[];
   isProduction?: boolean;
 }): TezAccountAuth {
-  const authDb = createDb(options.databaseUrl);
+  const { db: authDb, pool: authPool } = createDbWithPool(options.databaseUrl);
   const instance = betterAuth({
     database: drizzleAdapter(authDb, {
       provider: 'pg',
@@ -91,6 +92,9 @@ export function createAuth(options: {
       }
 
       return result as AuthSessionResult;
+    },
+    close: async () => {
+      await authPool.end();
     },
   };
 }

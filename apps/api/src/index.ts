@@ -1,7 +1,9 @@
 import { serve } from '@hono/node-server';
-import { createDb } from '@tezaccount/db';
+import { createDbWithPool } from '@tezaccount/db';
 import { createApp } from './app.js';
 import { loadApiConfig } from './config/env.js';
+import { createAuth } from './infra/auth.js';
+import { registerGracefulShutdown, type StoppableJobQueue } from './infra/graceful-shutdown.js';
 import { createJobQueue } from './infra/jobs.js';
 import { configureLogger, logError, logInfo, logWarn } from './infra/logger.js';
 import { createReviewDatabaseProvider } from './infra/review-database.js';
@@ -27,8 +29,16 @@ async function startServer() {
   configureLogger({ env: config.nodeEnv, silent: config.nodeEnv === 'test', revision: config.releaseSha });
   registerProcessErrorHandlers();
 
-  const appDb = createDb(config.databaseUrl);
-  const adminDb = createDb(config.databaseAdminUrl);
+  const { db: appDb, pool: appPool } = createDbWithPool(config.databaseUrl);
+  const { db: adminDb, pool: adminPool } = createDbWithPool(config.databaseAdminUrl);
+  const getReviewDb = createReviewDatabaseProvider(config.databaseUrl);
+  const auth = createAuth({
+    databaseUrl: config.databaseAuthUrl,
+    secret: config.betterAuthSecret,
+    baseUrl: config.betterAuthUrl,
+    trustedOrigins: config.corsOrigins,
+    isProduction: config.nodeEnv === 'production',
+  });
 
   let devFallbackSession:
     | {
@@ -56,38 +66,47 @@ async function startServer() {
 
   const app = createApp({
     db: appDb,
-    getReviewDb: createReviewDatabaseProvider(config.databaseUrl),
+    getReviewDb,
     adminDb,
     nodeEnv: config.nodeEnv,
     releaseSha: config.releaseSha,
     corsOrigins: config.corsOrigins,
-    authConfig: {
-      databaseUrl: config.databaseAuthUrl,
-      secret: config.betterAuthSecret,
-      baseUrl: config.betterAuthUrl,
-      trustedOrigins: config.corsOrigins,
-      isProduction: config.nodeEnv === 'production',
-    },
+    auth,
     devFallbackSession,
     serveWebDist: config.serveWebDist,
   });
 
-  createJobQueue(config.databaseAdminUrl)
+  const jobQueuePromise: Promise<StoppableJobQueue | null> = createJobQueue(config.databaseAdminUrl)
     .then(async (boss) => {
       await Promise.all([
         registerRecurringWorker(boss, adminDb, appDb),
         registerReconciliationWorker(boss, adminDb, appDb),
       ]);
       logInfo('worker.ready', 'Recurring and reconciliation jobs registered');
+
+      return boss;
     })
     .catch((err) => {
       logWarn('worker.bootstrap_warning', 'Background worker registration failed', undefined, err);
+
+      return null;
     });
 
-  serve({ fetch: app.fetch, port: config.port }, () => {
+  const server = serve({ fetch: app.fetch, port: config.port }, () => {
     logInfo('api.started', `TezAccount API listening on http://127.0.0.1:${config.port} (OpenAPI /docs)`, {
       port: config.port,
     });
+  });
+
+  registerGracefulShutdown({
+    server,
+    jobQueuePromise,
+    cleanups: [
+      { name: 'app-db-pool', close: () => appPool.end() },
+      { name: 'admin-db-pool', close: () => adminPool.end() },
+      { name: 'auth-db-pool', close: async () => auth.close?.() },
+      { name: 'review-db-pools', close: async () => getReviewDb.close?.() },
+    ],
   });
 }
 
