@@ -1,4 +1,6 @@
 import { useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { toast } from 'sonner';
 import { useLocale } from '../../app/locale-context';
 import { useActiveBranch } from '../../app/use-active-branch';
 import { useMediaQuery, WORKSTATION_MEDIA_QUERY } from '../../app/use-media-query';
@@ -6,13 +8,11 @@ import { useActiveBankAccounts } from '../accounting/accounts.queries';
 import { canEditSalePrice, workspaceScope } from '../auth/auth.api';
 import { useSessionQuery } from '../auth/auth.queries';
 import type { KhataOverviewResponse } from '../khata/khata.types';
-import type { SearchPartyHit } from '../masters/masters-search.api';
 import { usePriceListOptions } from '../inventory/price-lists.queries';
-import { isWalkInCustomerName } from '../sales/default-settlement';
 import { useSmartSettings } from '../settings/smart-settings.queries';
 import type { PosReceiptDto } from './pos.api';
 import { PosCartPanel } from './pos-cart-panel';
-import { loadPosCart, newSaleDraft, type PosCheckoutDraft } from './pos-cart-storage';
+import { buildCustomerDraftPatch, loadPosCart, newSaleDraft, type PosCheckoutDraft } from './pos-cart-storage';
 import { computePosCartTotals } from './pos-cart-totals';
 import { PosCatalogPanel } from './pos-catalog-panel';
 import { PosPageHeader, type PosWorkstationMode } from './pos-header-badges';
@@ -26,16 +26,14 @@ import { usePosCheckout } from './use-pos-checkout';
 import { usePosCustomerDraft } from './use-pos-customer-draft';
 import { usePosCustomerPrices } from './use-pos-customer-prices';
 import { usePosOfflineSync } from './use-pos-offline-sync';
+import { usePosPendingSearch } from './use-pos-pending-search';
 import { usePosShortcuts, type PosCatalogKeyboardHandle } from './use-pos-shortcuts';
-
-export interface PosPageProps {
-  data: KhataOverviewResponse;
-}
 
 const POS_CUSTOMER_INPUT_ID = 'pos-customer-input';
 
-export function PosPage({ data }: PosPageProps) {
+export function PosPage({ data }: { data: KhataOverviewResponse }) {
   const { currencyPrefix } = useLocale();
+  const { t } = useTranslation('pos');
   const banksQuery = useActiveBankAccounts();
   const smartQuery = useSmartSettings();
   const priceListsQuery = usePriceListOptions();
@@ -48,7 +46,7 @@ export function PosPage({ data }: PosPageProps) {
   const [overrideCreditLimit, setOverrideCreditLimit] = useState(false);
   const [workstationMode, setWorkstationMode] = useState<PosWorkstationMode>('rapid');
   const [hasPendingLineEdit, setHasPendingLineEdit] = useState(false);
-  const [hasPendingSearch, setHasPendingSearch] = useState(false);
+  const { hasPendingSearch, beginPendingSearch, endPendingSearch } = usePosPendingSearch();
   const [lastReceipt, setLastReceipt] = useState<PosReceiptDto | null>(null);
   const [receiptMode, setReceiptMode] = useState<PosReceiptMode | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
@@ -137,22 +135,17 @@ export function PosPage({ data }: PosPageProps) {
   usePosShortcuts({
     searchInputRef, tenderInputRef, catalogNavRef, customerInputId: POS_CUSTOMER_INPUT_ID,
     onAdjustLastQty: posCart.adjustLastQty, onClearCart: handleClearCart, onToggleSaleType: handleToggleSaleType,
-    onToggleViewMode: isWorkstation ? () => setWorkstationMode((m) => (m === 'rapid' ? 'catalog' : 'rapid')) : undefined,
+    onToggleViewMode: isWorkstation ? () => handleWorkstationModeChange(workstationMode === 'rapid' ? 'catalog' : 'rapid') : undefined,
     onCheckout: () => !posCheckout.isBusy && void posCheckout.checkout(),
   });
 
-  function handleCustomerChange(val: string, hit?: SearchPartyHit) {
-    const nextName = hit?.businessName ?? '';
-    const nextIsNamed = Boolean(val) && Boolean(nextName) && !isWalkInCustomerName(nextName);
-
-    patchDraft({
-      customerId: val, customerName: nextName, customerCreditLimit: hit?.creditLimit ?? 0,
-      saleType: nextIsNamed ? draftState.saleType : 'paid',
-      tendered: nextIsNamed && draftState.saleType === 'credit' ? draftState.tendered : '',
-    });
-  }
-
   function handleWorkstationModeChange(mode: PosWorkstationMode) {
+    if (hasPendingLineEdit) {
+      toast.error(t('rapid.finishEditingLine'));
+
+      return;
+    }
+
     setWorkstationMode(mode);
     globalThis.requestAnimationFrame(focusSearch);
   }
@@ -160,14 +153,14 @@ export function PosPage({ data }: PosPageProps) {
   const cartPanel = (
     <PosCartPanel
       layout={isWorkstation ? 'workstation' : 'handheld'} hideItems={isWorkstation && workstationMode === 'rapid'}
-      pricingState={pricingState} cart={pricedCart} cartSubtotal={cartSubtotal} cartDiscount={cartDiscount} cartTotal={cartTotal}
+      pricingState={pricingState} cart={pricedCart} cartSubtotal={cartSubtotal} cartDiscount={cartDiscount} cartTotal={cartTotal} quoteTotalMinor={quote.totalMinor}
       draft={draft} activeBankCode={activeBankCode} bankAccounts={bankAccounts} priceLists={priceLists} activePriceListName={priceListName}
       allowPosCreditSales={allowPosCreditSales} isNamedCustomer={isNamedCustomer} isOffline={isOffline} openBalance={openBalance}
       creditLimit={creditLimit} blockZeroCreditLimit={blockZeroCreditLimit} overrideCreditLimit={overrideCreditLimit}
       hasPendingRetry={posCheckout.hasPendingRetry} pendingRetryIsCredit={posCheckout.pendingRetryIsCredit}
       hasPendingLineEdit={hasPendingLineEdit || hasPendingSearch || discountExceedsSubtotal} isBusy={posCheckout.isBusy}
-      tenderInputRef={tenderInputRef} onCustomerChange={handleCustomerChange} onPatchDraft={patchDraft}
-      onOverrideCreditLimitChange={setOverrideCreditLimit} onChangeQty={posCart.changeQty} onRemoveItem={posCart.remove}
+      tenderInputRef={tenderInputRef} onCustomerChange={(val, hit) => patchDraft(buildCustomerDraftPatch(val, hit, draftState))}
+      onPatchDraft={patchDraft} onOverrideCreditLimitChange={setOverrideCreditLimit} onChangeQty={posCart.changeQty} onRemoveItem={posCart.remove}
       onCartEmptied={focusSearch} onCheckout={() => void posCheckout.checkout()}
     />
   );
@@ -196,12 +189,13 @@ export function PosPage({ data }: PosPageProps) {
               canOverridePrice={canOverridePrice} locked={posCheckout.hasPendingRetry} searchInputRef={searchInputRef}
               catalogNavRef={catalogNavRef} saleEpoch={posCart.saleEpoch} onAdd={posCart.add} onSetQty={posCart.setQty}
               onSetCustomPrice={posCart.setCustomPrice} onRemoveItem={posCart.remove} onAdjustLastQty={posCart.adjustLastQty}
-              onPendingEditsChange={setHasPendingLineEdit} onPendingSearchChange={setHasPendingSearch}
+              onPendingEditsChange={setHasPendingLineEdit} onBeginPendingSearch={beginPendingSearch} onEndPendingSearch={endPendingSearch}
             />
           ) : (
             <PosCatalogPanel
               cartQtyById={cartQtyById} currencyPrefix={currencyPrefix} searchInputRef={searchInputRef}
               catalogNavRef={catalogNavRef} saleEpoch={posCart.saleEpoch} onAdd={posCart.add} onAdjustLastQty={posCart.adjustLastQty}
+              onBeginPendingSearch={beginPendingSearch} onEndPendingSearch={endPendingSearch}
             />
           )}
           {cartPanel}
@@ -209,7 +203,8 @@ export function PosPage({ data }: PosPageProps) {
       ) : (
         <PosHandheldView
           cartQtyById={cartQtyById} currencyPrefix={currencyPrefix} searchInputRef={searchInputRef}
-          catalogNavRef={catalogNavRef} saleEpoch={posCart.saleEpoch} isOffline={isOffline} cart={cartPanel} onAdd={posCart.add}
+          catalogNavRef={catalogNavRef} saleEpoch={posCart.saleEpoch} isOffline={isOffline} cart={cartPanel}
+          onAdd={posCart.add} onBeginPendingSearch={beginPendingSearch} onEndPendingSearch={endPendingSearch}
         />
       )}
 

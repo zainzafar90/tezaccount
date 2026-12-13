@@ -123,10 +123,10 @@ export function SalesReceiptsPage({ onNavigate }: SalesReceiptsPageProps) {
                 }
 
                 return (
-                  <tr key={r.id} className={isVoided ? 'opacity-55' : ''}>
+                  <tr key={r.id}>
                     <td hidden={columns.hidden('date')} className="px-3 py-2">
                       <div className="flex items-center gap-1.5">
-                        <span className="font-mono-num truncate font-medium text-[var(--ui-fg-base)]" title={r.voucherNo}>{r.voucherNo}</span>
+                        <span className={`font-mono-num truncate font-medium ${isVoided ? 'line-through text-[var(--ui-fg-muted)]' : 'text-[var(--ui-fg-base)]'}`} title={r.voucherNo}>{r.voucherNo}</span>
                         {isVoided && <StatusBadge status="voided" />}
                       </div>
                       <p className="truncate text-xs text-[var(--ui-fg-muted)]" title={subMeta ? `${r.receiptDate} · ${subMeta}` : undefined}>

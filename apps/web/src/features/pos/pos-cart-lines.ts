@@ -48,10 +48,11 @@ export function normalizeRapidRate(raw: string): string | null {
 
 export function setCartLineCustomPrice(cart: PosCartLine[], productId: string, customUnitPrice: string): PosCartLine[] {
   const trimmed = customUnitPrice.trim();
+  const normalized = trimmed ? (normalizeRapidRate(trimmed) ?? trimmed) : undefined;
 
   return cart.map((line) => (
     line.productId === productId
-      ? { ...line, customUnitPrice: trimmed || undefined }
+      ? { ...line, customUnitPrice: normalized }
       : line
   ));
 }

@@ -5,8 +5,6 @@ import { apiErrorMessage } from '../../app/api-error-message';
 import { todayPktIsoDate } from '../../app/format-date';
 import type { NavigateFn } from '../../app/nav-items';
 import { fetchMastersSearch, type SearchPartyHit, type SearchProductHit } from '../masters/masters-search.api';
-import { buildInvoiceLines } from '../sales/invoice-post-payload';
-import { useInvoicePreview } from '../sales/sales-preview.api';
 import { computeSalesDraftTotals, createEmptySalesLine, parseExactDecimalInput, type SalesDraftLine } from '../sales/sales-lines/sales-line-draft.reducer';
 import { useCustomerStatement, useSalesRegister } from '../sales/sales-register.queries';
 import {
@@ -16,6 +14,7 @@ import {
   useQuotationDetail,
   useUpdateQuotationMutation,
 } from './quotations.queries';
+import { useQuotationCustomerPrices } from './use-quotation-customer-prices';
 
 export function useQuotationWorkbench(onNavigate: NavigateFn, quoteId?: string, initialDocType: 'SQ' | 'SO' = 'SQ') {
   const { t } = useTranslation('sales');
@@ -62,7 +61,7 @@ export function useQuotationWorkbench(onNavigate: NavigateFn, quoteId?: string, 
     setLines(
       d.lines.map((l) => ({
         key: l.id, productId: l.productId, lotId: '', businessUnitId: l.businessUnitId,
-        qty: String(l.qty), unitPrice: String(l.unitPrice), discountPct: String(l.discountPct), taxRatePct: String(l.taxRatePct),
+        qty: String(l.qty), unitPrice: l.unitPriceMajor ?? String(l.unitPrice), discountPct: String(l.discountPct), taxRatePct: String(l.taxRatePct),
       }))
     );
 
@@ -84,15 +83,10 @@ export function useQuotationWorkbench(onNavigate: NavigateFn, quoteId?: string, 
   const activeQuoteId = d?.quotation.id ?? quoteId;
   const isNew = !activeQuoteId;
   const isEditable = isNew || d?.quotation.status === 'in_progress';
-  const defaultDisc = selectedCustomer?.defaultDiscountPct ?? 0;
-  const draftTotals = computeSalesDraftTotals(lines, selectedProducts, defaultDisc);
-  const preview = useInvoicePreview({
-    customerId,
-    invoiceDate: docDate,
-    lines: buildInvoiceLines(lines),
-    enabled: isEditable && Boolean(customerId),
-  });
-  const totals = preview.data ? { ...draftTotals, estimatedTotal: preview.data.total } : draftTotals;
+  const defaultDisc = selectedCustomer?.defaultDiscountPct
+    ?? (d?.customer.id === customerId ? (d.customer.defaultDiscountPct ?? 0) : 0);
+  const effectiveProducts = useQuotationCustomerPrices(customerId, lines, selectedProducts, isEditable);
+  const totals = computeSalesDraftTotals(lines, effectiveProducts, defaultDisc);
   const activeBank = rcp.bank || regQuery.data?.bankAccounts?.[0]?.code || '230901';
 
   async function saveDocument() {
@@ -211,7 +205,7 @@ export function useQuotationWorkbench(onNavigate: NavigateFn, quoteId?: string, 
     customerId, setCustomerId, selectedCustomer, setSelectedCustomer, custStmt,
     selectedProducts, setSelectedProducts, fallbackProducts, docDate, setDocDate, dueDate, setDueDate,
     reference, setReference, salespersonId, setSalespersonId, notes, setNotes, lines, setLines,
-    rcp, setRcp, activeBank, defaultDisc, totals, preview: preview.data, printQuoteId, setPrintQuoteId,
+    rcp, setRcp, activeBank, defaultDisc, totals, effectiveProducts, printQuoteId, setPrintQuoteId,
     postedInvoiceId, setPostedInvoiceId, actionMut,
     isBusy: createMut.isPending || updateMut.isPending || approveMut.isPending || actionMut.isPending,
     handleSaveAndClose, handleSaveAndPrint, handleApproveAndPost,

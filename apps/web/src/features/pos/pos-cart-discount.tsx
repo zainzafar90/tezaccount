@@ -100,6 +100,10 @@ export function PosCartDiscount({
         placeholder={t('cart.notesPlaceholder')}
         value={notes}
         onKeyDown={(e) => {
+          if (e.nativeEvent.isComposing || e.keyCode === 229) {
+            return;
+          }
+
           if (e.key === 'Enter' && onSubmitShortcut) {
             e.preventDefault();
             onSubmitShortcut();

@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '../../app/api-error-message';
-import { ApiHttpError, isActiveWorkspace } from '../../app/http-client';
+import { isActiveWorkspace } from '../../app/http-client';
 import { invalidateLedgerQueries } from '../../app/query-keys';
 import { beginWorkflow, reportQueue } from '../../app/workflow-events';
 import { workspaceScope } from '../auth/auth.api';
@@ -11,7 +11,7 @@ import { sessionOptions } from '../auth/auth.queries';
 import { postPosCheckout, type PosReceiptDto } from './pos.api';
 import { adoptLegacyPosOrder, discardLegacyPosOrder, listLegacyPosOrders } from './pos-offline-legacy';
 import { createPosOfflineQueue, type QueuedPosOrder } from './pos-offline-queue';
-import { repriceQueuedOrder } from './pos-queue-review';
+import { classifyPosSyncError, confirmAndRepriceQueuedOrder } from './pos-queue-review';
 
 interface PosSyncResult {
   synced: number;
@@ -119,12 +119,15 @@ export function usePosOfflineSync(orgId: string, userId: string, onReceipt: (rec
         result.lastReceipt = res.receipt;
       } catch (error) {
         finish('failure');
-        const isStalePrice = error instanceof ApiHttpError && error.status === 412;
-        const isPolicyPrice = error instanceof ApiHttpError && error.status === 403
-          && error.apiCode === 'PRICE_OVERRIDE_FORBIDDEN'
-          && item.payload.lines.some((line) => Boolean(line.unitPriceMajor));
+        const recovery = classifyPosSyncError(error, item);
 
-        queue.markFailed(item.clientOfflineId, apiErrorMessage(error), isStalePrice || isPolicyPrice, isPolicyPrice);
+        queue.markFailed(
+          item.clientOfflineId,
+          apiErrorMessage(error),
+          recovery.reviewPrices,
+          recovery.stripOverridesOnReview,
+          recovery.stripDiscountOnReview
+        );
         result.failed += 1;
       }
     }
@@ -161,11 +164,10 @@ export function usePosOfflineSync(orgId: string, userId: string, onReceipt: (rec
     }
 
     try {
-      const { revised, changes } = await repriceQueuedOrder(item);
-      const approved = window.confirm(t('attention.confirmPrices', { before: item.summaryTotal, after: revised.summaryTotal, changes }));
+      const revised = await confirmAndRepriceQueuedOrder(item, t);
       const pending = queue.list().some(order => order.clientOfflineId === id && order.reviewPrices);
 
-      if (approved && pending) {
+      if (revised && pending) {
         enqueue(revised);
         await sync(id);
       }

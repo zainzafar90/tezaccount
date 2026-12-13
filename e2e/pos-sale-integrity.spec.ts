@@ -99,6 +99,9 @@ test.describe('POS sale integrity', () => {
     await search.pressSequentially(lateCode, { delay: 0 });
     await page.keyboard.press('Enter');
     await page.keyboard.press('F9');
+    await expect(page.locator('[data-pos-receipt-dialog="true"]')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('F9');
     await expect(page.locator('[data-pos-receipt-dialog="true"]')).toBeVisible();
     await page.locator('[data-pos-new-sale="true"]').click();
 

@@ -1,3 +1,5 @@
+import type { SearchPartyHit } from '../masters/masters-search.api';
+import { isWalkInCustomerName } from '../sales/default-settlement';
 import type { PosCheckoutPayload } from './pos.api';
 import type { PosCartLine } from './pos-cart-panel';
 
@@ -46,6 +48,23 @@ export const EMPTY_POS_DRAFT: PosCheckoutDraft = {
 
 export function newSaleDraft(prev: PosCheckoutDraft): PosCheckoutDraft {
   return { ...EMPTY_POS_DRAFT, bankAccountCode: prev.bankAccountCode, taxRatePct: prev.taxRatePct, discountType: prev.discountType };
+}
+
+export function buildCustomerDraftPatch(
+  customerId: string,
+  hit: SearchPartyHit | undefined,
+  prev: PosCheckoutDraft
+): Partial<PosCheckoutDraft> {
+  const customerName = hit?.businessName ?? '';
+  const isNamed = Boolean(customerId) && Boolean(customerName) && !isWalkInCustomerName(customerName);
+
+  return {
+    customerId,
+    customerName,
+    customerCreditLimit: hit?.creditLimit ?? 0,
+    saleType: isNamed ? prev.saleType : 'paid',
+    tendered: isNamed && prev.saleType === 'credit' ? prev.tendered : '',
+  };
 }
 
 const EMPTY: PersistedPosCart = { cart: [], clientOfflineId: null, draft: EMPTY_POS_DRAFT, submitted: null };

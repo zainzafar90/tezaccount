@@ -95,10 +95,10 @@ export function PurchasePaymentsTable({
                 }
 
                 return (
-                  <tr key={pay.id} className={isVoided ? 'opacity-55' : ''}>
+                  <tr key={pay.id}>
                     <td hidden={columns.hidden('voucherNo')} className="px-3.5 py-2">
                       <div className="flex items-center gap-1.5">
-                        <span className="font-mono-num truncate font-medium text-[var(--ui-fg-base)]">{pay.voucherNo}</span>
+                        <span className={`font-mono-num truncate font-medium ${isVoided ? 'line-through text-[var(--ui-fg-muted)]' : 'text-[var(--ui-fg-base)]'}`} title={pay.voucherNo}>{pay.voucherNo}</span>
                         {isForeign && <Badge color="sky">{pay.currencyCode}</Badge>}
                         {isVoided && <StatusBadge status="voided" />}
                       </div>

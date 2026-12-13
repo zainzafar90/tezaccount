@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import type { PosQuote } from '@tezaccount/shared';
+import { minorStringToBigInt, toMinor, type PosQuote } from '@tezaccount/shared';
 import { ApiHttpError, isActiveWorkspace } from '../../app/http-client';
 import { apiErrorMessage } from '../../app/api-error-message';
 import { invalidateLedgerQueries } from '../../app/query-keys';
@@ -103,6 +103,12 @@ export function usePosCheckout(params: UsePosCheckoutParams) {
       }
 
       if (isInvalidPosTender(params.draft.tendered)) {
+        return blocked(t('cart.invalidAmountHint'));
+      }
+
+      const trimmedTender = params.draft.tendered.trim();
+
+      if (params.isOffline && params.draft.saleType !== 'credit' && trimmedTender && toMinor(trimmedTender) < minorStringToBigInt(params.quote.totalMinor)) {
         return blocked(t('cart.invalidAmountHint'));
       }
 

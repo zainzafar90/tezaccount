@@ -162,7 +162,7 @@ export function SalesLineRow({
 
       <td className="px-2 py-1.5">
         <input
-          ref={qtyRef} type="number" step="1" min="1" inputMode="numeric" value={line.qty}
+          ref={qtyRef} type="number" step="any" min="0.0001" inputMode="decimal" value={line.qty}
           onFocus={(e) => e.currentTarget.select()}
           onKeyDown={(e) => handleCellKeyDown('qty', e)}
           onChange={(e) => onUpdateLine(index, { qty: e.target.value })}
@@ -179,7 +179,7 @@ export function SalesLineRow({
       {showDiscount && (
         <td className="px-2 py-1.5">
           <input
-            type="number" min="0" max="100" value={line.discountPct} placeholder="0" className={cellInputCls}
+            type="number" step="any" min="0" max="100" value={line.discountPct} placeholder="0" className={cellInputCls}
             onFocus={(e) => e.currentTarget.select()} onKeyDown={(e) => handleCellKeyDown('disc', e)}
             onChange={(e) => onUpdateLine(index, { discountPct: e.target.value })}
           />
@@ -188,7 +188,7 @@ export function SalesLineRow({
       {showTax && (
         <td className="px-2 py-1.5">
           <input
-            type="number" min="0" max="100" value={line.taxRatePct} className={cellInputCls}
+            type="number" step="any" min="0" max="100" value={line.taxRatePct} className={cellInputCls}
             onFocus={(e) => e.currentTarget.select()} onKeyDown={(e) => handleCellKeyDown('tax', e)}
             onChange={(e) => onUpdateLine(index, { taxRatePct: e.target.value })}
           />

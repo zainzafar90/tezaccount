@@ -54,6 +54,7 @@ export function SortableHeader({
     <th
       aria-sort={ariaSort}
       title={label}
+      data-allow-wrap={allowWrap ? 'true' : undefined}
       className={cn(
         allowWrap ? 'whitespace-normal break-words text-xs/4 font-medium text-[var(--ui-fg-muted)]' : 'whitespace-nowrap text-xs/4 font-medium text-[var(--ui-fg-muted)]',
         className,

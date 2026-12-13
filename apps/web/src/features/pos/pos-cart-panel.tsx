@@ -1,6 +1,7 @@
 import type { RefObject } from 'react';
 import { ScanBarcode, ShoppingCart } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { minorStringToBigInt, minorToNumber, toMinor } from '@tezaccount/shared';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import type { SearchPartyHit } from '../masters/masters-search.api';
@@ -10,7 +11,7 @@ import { PosCartCustomer } from './pos-cart-customer';
 import { PosCartDiscount } from './pos-cart-discount';
 import type { PosCheckoutDraft } from './pos-cart-storage';
 import { PosCartLines, PosCheckoutFooter } from './pos-checkout-footer';
-import { isInvalidPosTender, parsePosTendered } from './pos-checkout-payload';
+import { isInvalidPosTender } from './pos-checkout-payload';
 import { PosHandheldPayment } from './pos-handheld-payment';
 import { PosPaymentSection } from './pos-payment-section';
 
@@ -31,6 +32,7 @@ export interface PosCartPanelProps {
   cartSubtotal: number;
   cartDiscount: number;
   cartTotal: number;
+  quoteTotalMinor?: string;
   draft: PosCheckoutDraft;
   activeBankCode: string;
   bankAccounts: Array<{ code: string; name: string }>;
@@ -74,9 +76,13 @@ export function PosCartPanel(props: PosCartPanelProps) {
   const isCredit = draft.saleType === 'credit';
   const showTopTill = !isCredit && bankAccounts.length > 0;
   const invalidTender = isInvalidPosTender(draft.tendered);
-  const paidNow = parsePosTendered(draft.tendered);
-  const changeDue = !isCredit && !invalidTender && cartTotal > 0 && paidNow > cartTotal ? paidNow - cartTotal : 0;
-  const fullPaidOnCredit = isCredit && !invalidTender && cartTotal > 0 && paidNow >= cartTotal;
+  const trimmedTender = draft.tendered.trim();
+  const totalMinor = props.quoteTotalMinor !== undefined ? minorStringToBigInt(props.quoteTotalMinor) : toMinor(cartTotal);
+  const tenderedMinor = !invalidTender && trimmedTender ? toMinor(trimmedTender) : 0n;
+  const changeDue = !isCredit && !invalidTender && totalMinor > 0n && tenderedMinor > totalMinor
+    ? minorToNumber(tenderedMinor - totalMinor)
+    : 0;
+  const fullPaidOnCredit = isCredit && !invalidTender && totalMinor > 0n && tenderedMinor >= totalMinor;
   const creditBlockedOffline = hasPendingRetry ? (pendingRetryIsCredit && isOffline) : (isCredit && isOffline);
   const creditNeedsCustomer = isCredit && !isNamedCustomer;
   const waitingForPrices = !hasPendingRetry && props.pricingState && props.pricingState !== 'ready';

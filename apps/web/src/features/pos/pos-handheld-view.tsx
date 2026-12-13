@@ -12,6 +12,7 @@ import {
 import { PosHandheldResults } from './pos-handheld-results';
 import { parsePosSearchQuery, type PosCatalogKeyboardHandle } from './pos-keyboard-utils';
 import { pickHandheldHit, searchCachedProducts } from './pos-product-search';
+import { usePendingSearchScope } from './use-pos-pending-search';
 
 export interface PosHandheldViewProps {
   cartQtyById: ReadonlyMap<string, number>;
@@ -22,16 +23,19 @@ export interface PosHandheldViewProps {
   isOffline: boolean;
   cart: ReactNode;
   onAdd: (prod: SearchProductHit, qty?: number, saleEpoch?: number) => void;
+  onBeginPendingSearch?: () => number;
+  onEndPendingSearch?: (token: number) => void;
 }
 
 const HANDHELD_RESULT_LIMIT = 20;
 const POS_SELLABLE = { posSellable: true };
 
 export function PosHandheldView(props: PosHandheldViewProps) {
-  const { cartQtyById, currencyPrefix, searchInputRef, catalogNavRef, saleEpoch, isOffline, cart, onAdd } = props;
+  const { cartQtyById, currencyPrefix, searchInputRef, catalogNavRef, saleEpoch, isOffline, cart, onAdd, onBeginPendingSearch, onEndPendingSearch } = props;
   const { t } = useTranslation('pos');
   const qc = useQueryClient();
   const [typed, setTyped] = useState({ epoch: saleEpoch, text: '' });
+  const pendingScope = usePendingSearchScope(saleEpoch, onBeginPendingSearch, onEndPendingSearch);
   const search = typed.epoch === saleEpoch ? typed.text : '';
   const parsed = parsePosSearchQuery(search);
   const debouncedTerm = useDebouncedValue(parsed.term, 150);
@@ -59,24 +63,44 @@ export function PosHandheldView(props: PosHandheldViewProps) {
     setTyped({ epoch: saleEpoch, text });
   }
 
-  function pick(prod: SearchProductHit, epoch = saleEpoch) {
-    onAdd(prod, parsed.qty, epoch);
-    setSearch('');
+  function pick(prod: SearchProductHit, qty = parsed.qty, epoch = saleEpoch, clearInput = true) {
+    onAdd(prod, qty, epoch);
+
+    if (clearInput) {
+      setSearch('');
+    }
   }
 
   async function submitSearch() {
     const epoch = saleEpoch;
     const term = parsed.term;
+    const qty = parsed.qty;
     const ready = isOffline || isCurrent;
-    const fresh = ready || !term
-      ? null
-      : await fetchMastersSearch<SearchProductHit>('products', term, 8, 0, POS_SELLABLE).catch(() => null);
-    const hit = pickHandheldHit(fresh?.items ?? items, term);
+    const needsAsync = Boolean(term && !ready);
+    const pending = pendingScope.begin();
 
-    if (hit) {
-      pick(hit, epoch);
-    } else {
-      searchInputRef.current?.blur();
+    if (needsAsync) {
+      setSearch('');
+    }
+
+    try {
+      const fresh = needsAsync
+        ? await fetchMastersSearch<SearchProductHit>('products', term, 16, 0, POS_SELLABLE).catch(() => null)
+        : null;
+
+      if (!pending.isCurrent()) {
+        return;
+      }
+
+      const hit = pickHandheldHit(fresh?.items ?? items, term);
+
+      if (hit) {
+        pick(hit, qty, epoch, !needsAsync);
+      } else {
+        searchInputRef.current?.blur();
+      }
+    } finally {
+      pending.end();
     }
   }
 
@@ -88,8 +112,13 @@ export function PosHandheldView(props: PosHandheldViewProps) {
   };
 
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.key === 'Escape' && search) {
+    if (event.nativeEvent.isComposing || event.keyCode === 229) {
+      return;
+    }
+
+    if (event.key === 'Escape') {
       event.preventDefault();
+      pendingScope.cancelAll();
       setSearch('');
 
       return;

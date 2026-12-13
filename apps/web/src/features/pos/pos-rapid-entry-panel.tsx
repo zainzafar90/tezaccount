@@ -25,20 +25,21 @@ export interface PosRapidEntryPanelProps {
   onRemoveItem: (productId: string) => void;
   onAdjustLastQty?: (delta: number) => void;
   onPendingEditsChange?: (hasPending: boolean) => void;
-  onPendingSearchChange?: (hasPending: boolean) => void;
+  onBeginPendingSearch?: () => number;
+  onEndPendingSearch?: (token: number) => void;
 }
 
 export function PosRapidEntryPanel(props: PosRapidEntryPanelProps) {
   const {
     cart, quoteLines, cartQtyById, currencyPrefix, canOverridePrice, locked, searchInputRef, catalogNavRef, saleEpoch,
-    onAdd, onSetQty, onSetCustomPrice, onRemoveItem, onAdjustLastQty, onPendingEditsChange, onPendingSearchChange,
+    onAdd, onSetQty, onSetCustomPrice, onRemoveItem, onAdjustLastQty, onPendingEditsChange, onBeginPendingSearch, onEndPendingSearch,
   } = props;
   const { t } = useTranslation('pos');
   const qtyRefs = useRef<Map<string, HTMLInputElement | null>>(new Map());
   const pendingEditIdsRef = useRef<Set<string>>(new Set());
   const activeRowRef = useRef<HTMLTableRowElement | null>(null);
   const totalUnits = cart.reduce((sum, item) => sum + item.qty, 0);
-  const rs = usePosRapidSearch({ searchInputRef, catalogNavRef, qtyRefs, activeRowRef, saleEpoch, onAdd, onAdjustLastQty, onPendingSearchChange });
+  const rs = usePosRapidSearch({ searchInputRef, catalogNavRef, qtyRefs, activeRowRef, saleEpoch, onAdd, onAdjustLastQty, onBeginPendingSearch, onEndPendingSearch });
 
   const handlePendingEditChange = useCallback((productId: string, pending: boolean) => {
     if (pending) {

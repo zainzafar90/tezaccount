@@ -99,7 +99,7 @@ export function QuotationWorkbenchPage({ onNavigate, quoteId, initialDocType = '
       )}
 
       <SalesLinesEditor
-        kind="quotation" lines={wb.lines} selectedProducts={wb.selectedProducts} preview={wb.preview}
+        kind="quotation" lines={wb.lines} selectedProducts={wb.effectiveProducts}
         fallbackProductOptions={wb.fallbackProducts} businessUnits={wb.regQuery.data?.businessUnits}
         currencyPrefix={currencyPrefix} defaultCustomerDiscountPct={wb.defaultDisc}
         roundOffSales={Boolean(smartQuery.data?.preferences.roundOffSales)}

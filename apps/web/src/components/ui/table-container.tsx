@@ -11,7 +11,7 @@ const MEDUSA_TABLE_STYLES = [
   '[&_table]:text-[13px]/5 [&_table]:text-[var(--ui-fg-subtle)]',
   '[&_thead]:bg-[var(--ui-bg-subtle)]',
   '[&_thead_tr]:border-b [&_thead_tr]:border-[var(--ui-border-base)]',
-  '[&_thead_th]:whitespace-nowrap [&_thead_th]:py-2.5 [&_thead_th]:text-xs/4 [&_thead_th]:font-medium [&_thead_th]:text-[var(--ui-fg-muted)]',
+  '[&_thead_th:not([data-allow-wrap="true"])]:whitespace-nowrap [&_thead_th]:py-2.5 [&_thead_th]:text-xs/4 [&_thead_th]:font-medium [&_thead_th]:text-[var(--ui-fg-muted)]',
   '[&_tbody_tr]:border-b [&_tbody_tr]:border-[var(--ui-border-base)] [&_tbody_tr:last-child]:border-b-0 [&_tbody_tr]:transition-colors',
   '[&_tbody_tr:hover]:bg-[var(--ui-bg-base-hover)]',
 ].join(' ');

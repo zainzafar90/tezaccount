@@ -54,6 +54,7 @@ export interface QuotationDetailResponse {
     phone: string;
     address: string;
     creditLimit: number;
+    defaultDiscountPct?: number;
     openBalance: number;
     liveKhataToken: string;
   };
@@ -68,6 +69,7 @@ export interface QuotationDetailResponse {
     qty: number;
     billedQty?: string;
     unitPrice: number;
+    unitPriceMajor?: string;
     discountPct: number;
     taxRatePct: number;
     lineTotal: number;

@@ -175,7 +175,7 @@ export function useRegisterColumns(surface: Register, { sortBy, sortDir, onSort,
       const className = padding + wrapCls;
 
       if (!onSort || sortable === false) {
-        return <th key={key} title={name} className={className + (align === 'end' ? ' text-end' : ' text-start')}>{name}</th>;
+        return <th key={key} title={name} data-allow-wrap={customLabel ? 'true' : undefined} className={className + (align === 'end' ? ' text-end' : ' text-start')}>{name}</th>;
       }
 
       return (

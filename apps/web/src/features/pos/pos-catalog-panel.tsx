@@ -9,6 +9,7 @@ import { categoryOptionLabel, orderedCategoriesOf } from '../masters/category-op
 import { useCategoryOptions } from '../masters/masters.queries';
 import { PosCatalogGrid } from './pos-catalog-grid';
 import { resolvePosSearchHit } from './pos-product-search';
+import { usePendingSearchScope } from './use-pos-pending-search';
 import {
   measureGridColumns,
   parsePosSearchQuery,
@@ -25,18 +26,18 @@ export interface PosCatalogPanelProps {
   saleEpoch: number;
   onAdd: (prod: SearchProductHit, qty?: number, saleEpoch?: number) => void;
   onAdjustLastQty?: (delta: number) => void;
-  onPendingSearchChange?: (pending: boolean) => void;
+  onBeginPendingSearch?: () => number;
+  onEndPendingSearch?: (token: number) => void;
 }
 
 const POS_PAGE_SIZE = 24;
 
 export function PosCatalogPanel({
-  cartQtyById, currencyPrefix, searchInputRef, catalogNavRef, saleEpoch, onAdd, onAdjustLastQty, onPendingSearchChange,
+  cartQtyById, currencyPrefix, searchInputRef, catalogNavRef, saleEpoch, onAdd, onAdjustLastQty, onBeginPendingSearch, onEndPendingSearch,
 }: PosCatalogPanelProps) {
   const { t } = useTranslation('pos');
   const gridRef = useRef<HTMLDivElement | null>(null);
-  const searchGenRef = useRef(0);
-  const inFlightRef = useRef(0);
+  const pendingScope = usePendingSearchScope(saleEpoch, onBeginPendingSearch, onEndPendingSearch);
   const [search, setSearch] = useState('');
   const [categoryIds, setCategoryIds] = useState<string[]>([]);
   const [page, setPage] = useState(0);
@@ -62,18 +63,10 @@ export function PosCatalogPanel({
   }, [debouncedTerm, categoryIds]);
 
   useEffect(() => {
-    searchGenRef.current += 1;
     searchInputRef?.current?.focus();
   }, [saleEpoch, searchInputRef]);
 
-  useEffect(() => () => {
-    searchGenRef.current += 1;
-    inFlightRef.current = 0;
-    onPendingSearchChange?.(false);
-  }, [onPendingSearchChange]);
-
   function commitAdd(prod: SearchProductHit, qty: number, clearInput: boolean, epoch = saleEpoch) {
-    searchGenRef.current += 1;
     onAdd(prod, qty, epoch);
     setFlashSeq((prev) => ({ id: prod.id, seq: (prev?.seq ?? 0) + 1 }));
 
@@ -96,22 +89,26 @@ export function PosCatalogPanel({
 
   async function submitSearchAdd() {
     const epoch = saleEpoch;
-    const gen = ++searchGenRef.current;
+    const submittedTerm = parsed.term;
+    const submittedQty = parsed.qty;
+    const needsAsync = Boolean(submittedTerm && (submittedTerm !== debouncedTerm || !queryMatches));
+    const pending = pendingScope.begin();
 
-    inFlightRef.current += 1;
-    onPendingSearchChange?.(true);
+    if (needsAsync) {
+      setSearch('');
+      setHighlightedIndex(0);
+    }
 
     try {
-      const hit = await resolvePosSearchHit(catalog, parsed.term, debouncedTerm, categoryIds, highlightedIndex, !queryMatches);
+      const hit = await resolvePosSearchHit(catalog, submittedTerm, debouncedTerm, categoryIds, highlightedIndex, !queryMatches);
 
-      if (gen !== searchGenRef.current || !hit) {
+      if (!pending.isCurrent() || !hit) {
         return;
       }
 
-      commitAdd(hit.product, parsed.qty, hit.matchedTerm || Boolean(search), epoch);
+      commitAdd(hit.product, submittedQty, !needsAsync && (hit.matchedTerm || Boolean(search)), epoch);
     } finally {
-      inFlightRef.current = Math.max(0, inFlightRef.current - 1);
-      onPendingSearchChange?.(inFlightRef.current > 0);
+      pending.end();
     }
   }
 
@@ -120,7 +117,6 @@ export function PosCatalogPanel({
       move: moveHighlight,
       addHighlighted: () => void submitSearchAdd(),
       typeChar: (ch: string) => {
-        searchGenRef.current += 1;
         searchInputRef?.current?.focus({ preventScroll: true });
         setSearch((prev) => prev + ch);
       },
@@ -133,9 +129,9 @@ export function PosCatalogPanel({
       return;
     }
 
-    if (event.key === 'Escape' && search) {
+    if (event.key === 'Escape' && (search || pendingScope.hasActive())) {
       event.preventDefault();
-      searchGenRef.current += 1;
+      pendingScope.cancelAll();
       setSearch('');
       setHighlightedIndex(0);
 
@@ -183,10 +179,7 @@ export function PosCatalogPanel({
             ref={searchInputRef} data-pos-search="true" placeholder={t('page.searchPlaceholder')}
             value={search} onFocus={() => setSearchFocused(true)} onBlur={() => setSearchFocused(false)}
             onKeyDown={handleSearchKeyDown}
-            onChange={(e) => {
-              searchGenRef.current += 1;
-              setSearch(e.target.value);
-            }}
+            onChange={(e) => setSearch(e.target.value)}
             className={parsed.qty > 1 ? 'pe-12' : undefined}
           />
           {parsed.qty > 1 && (

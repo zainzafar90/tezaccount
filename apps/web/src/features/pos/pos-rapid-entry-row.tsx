@@ -1,7 +1,7 @@
 import { useEffect, useState, type KeyboardEvent } from 'react';
 import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { minorStringToBigInt, minorToNumber, toMinor } from '@tezaccount/shared';
+import { formatMinor, minorStringToBigInt, toMinor } from '@tezaccount/shared';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { MAX_POS_LINE_QTY, normalizeRapidRate } from './pos-cart-lines';
 import type { PosCartLine } from './pos-cart-panel';
@@ -150,9 +150,9 @@ export function PosRapidEntryRow({
   }
 
   const unitMinor = item.unitPriceMinor !== undefined ? minorStringToBigInt(item.unitPriceMinor) : toMinor(item.unitPrice);
-  const lineTotalMajor = lineTotalMinor !== undefined
-    ? minorToNumber(minorStringToBigInt(lineTotalMinor))
-    : minorToNumber(unitMinor * BigInt(item.qty));
+  const lineTotalMinorBigInt = lineTotalMinor !== undefined
+    ? minorStringToBigInt(lineTotalMinor)
+    : unitMinor * BigInt(item.qty);
 
   return (
     <tr data-pos-rapid-row={item.productId} className="border-b border-[var(--ui-border-base)] transition-colors hover:bg-[var(--ui-bg-base-hover)]">
@@ -193,7 +193,7 @@ export function PosRapidEntryRow({
         )}
       </td>
       <td className="font-mono-num px-3 py-2 text-end text-[13px] font-medium text-[var(--ui-fg-base)]" dir="ltr">
-        {formatDisplayCurrency(lineTotalMajor, currencyPrefix)}
+        {formatMinor(lineTotalMinorBigInt, currencyPrefix)}
       </td>
       <td className="px-2 py-1.5 text-center">
         <button
