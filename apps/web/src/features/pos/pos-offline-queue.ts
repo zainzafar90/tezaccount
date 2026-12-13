@@ -1,11 +1,20 @@
 import type { PosCheckoutPayload } from './pos.api';
 
+export interface PendingPosCashAdjustment {
+  kind: 'collect' | 'refund';
+  paymentMode: string;
+  amountMajor: string;
+  priorCollectedMinor: string;
+  targetCollectedMinor: string;
+}
+
 export interface QueuedPosOrder {
   clientOfflineId: string;
   queuedAt: string;
   payload: PosCheckoutPayload;
   summaryTotal: number;
   originalCollectedMinor?: string;
+  pendingAdjustment?: PendingPosCashAdjustment;
   branchId?: string | null;
   failedMessage?: string;
   reviewPrices?: boolean;

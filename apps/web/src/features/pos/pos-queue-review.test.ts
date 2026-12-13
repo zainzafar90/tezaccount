@@ -163,9 +163,10 @@ describe('repriceQueuedOrder', () => {
   });
 
   it('updates net till collection after a confirmed refund so a later price rise collects the difference instead of refunding twice', async () => {
+    const prodId = '00000000-0000-4000-8000-000000000001';
     const spy = vi.spyOn(posApi, 'fetchPosCustomerPrices')
-      .mockResolvedValueOnce({ priceListId: null, priceListName: null, prices: { p1: { unitPriceMinor: '8000', defaultDiscountBps: 0 } } })
-      .mockResolvedValueOnce({ priceListId: null, priceListName: null, prices: { p1: { unitPriceMinor: '9000', defaultDiscountBps: 0 } } });
+      .mockResolvedValueOnce({ priceListId: null, priceListName: null, prices: { [prodId]: { unitPriceMinor: '8000', defaultDiscountBps: 0 } } })
+      .mockResolvedValueOnce({ priceListId: null, priceListName: null, prices: { [prodId]: { unitPriceMinor: '9000', defaultDiscountBps: 0 } } });
     const origWindow = globalThis.window;
 
     Object.defineProperty(globalThis, 'window', {
@@ -180,9 +181,9 @@ describe('repriceQueuedOrder', () => {
         acceptedQuote: {
           priceListId: null,
           totalMinor: '10000',
-          lines: [{ productId: 'p1', unitPriceMinor: '10000', discountMinor: '0', lineTotalMinor: '10000' }],
+          lines: [{ productId: prodId, unitPriceMinor: '10000', discountMinor: '0', lineTotalMinor: '10000' }],
         },
-        lines: [{ productId: 'p1', qty: 1, taxRatePct: 0 }],
+        lines: [{ productId: prodId, qty: 1, taxRatePct: 0 }],
       }, { summaryTotal: 100 });
       const t = ((key: string) => key) as unknown as Parameters<typeof confirmAndRepriceQueuedOrder>[1];
       const afterFirst = await confirmAndRepriceQueuedOrder(queued, t);

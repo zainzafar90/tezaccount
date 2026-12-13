@@ -123,6 +123,11 @@ test.describe('POS rapid entry guards', () => {
     await search.fill(firstProd.code);
     await search.press('Enter');
 
+    /* Typing a new search B and pressing Escape clears B without cancelling the submitted scan */
+    await search.fill('UNSUBMITTED');
+    await search.press('Escape');
+    await expect(search).toHaveValue('');
+
     await rateInput.fill('.50');
     await expect(rateInput).toBeFocused();
     await expect(checkoutBtn).toBeDisabled();

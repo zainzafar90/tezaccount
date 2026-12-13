@@ -135,9 +135,13 @@ export function PosCatalogPanel({
 
     if (event.key === 'Escape' && (search || pendingSearch?.hasActive())) {
       event.preventDefault();
-      pendingSearch?.cancelAll();
-      setSearchValue('');
-      setHighlightedIndex(0);
+
+      if (search) {
+        setSearchValue('');
+        setHighlightedIndex(0);
+      } else {
+        pendingSearch?.cancelAll();
+      }
 
       return;
     }

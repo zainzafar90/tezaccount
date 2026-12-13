@@ -68,23 +68,18 @@ export function useQuotationWorkbench(onNavigate: NavigateFn, quoteId?: string, 
     }
   }, [detailQuery.data]);
 
-  const fallbackProducts = useMemo(
-    () => new Map((detailQuery.data?.lines ?? []).map((l) => [l.productId, { value: l.productId, label: `${l.productCode} · ${l.productName}` }])),
-    [detailQuery.data]
-  );
+  const fallbackProducts = useMemo(() => new Map((detailQuery.data?.lines ?? []).map((l) => [l.productId, { value: l.productId, label: `${l.productCode} · ${l.productName}` }])), [detailQuery.data]);
 
   const d = detailQuery.data;
   const activeQuoteId = d?.quotation.id ?? quoteId;
   const isNew = !activeQuoteId;
   const isEditable = isNew || d?.quotation.status === 'in_progress';
-  const defaultDisc = isEditable
-    ? (selectedCustomer?.defaultDiscountPct ?? (d?.customer.id === customerId ? (d.customer.defaultDiscountPct ?? 0) : 0))
-    : 0;
+  const defaultDisc = isEditable ? (selectedCustomer?.defaultDiscountPct ?? (d?.customer.id === customerId ? (d.customer.defaultDiscountPct ?? 0) : 0)) : 0;
   const { effectiveProducts, pricingState } = useQuotationCustomerPrices(customerId, lines, selectedProducts, isEditable);
   const totals = computeSalesDraftTotals(lines, effectiveProducts, defaultDisc);
   const activeBank = rcp.bank || regQuery.data?.bankAccounts?.[0]?.code || '230901';
 
-  async function saveDocument() {
+  async function saveDocument(enforceQuoteGuard = false) {
     const check = validateQuotationDraft(customerId, lines, isEditable, pricingState);
 
     if (!check.ok) {
@@ -111,7 +106,7 @@ export function useQuotationWorkbench(onNavigate: NavigateFn, quoteId?: string, 
         docType, requestApproval, customerId, salespersonId: salespersonId || undefined, docDate,
         dueDate: dueDate || undefined, reference: reference.trim() || undefined, notes: notes.trim() || undefined, lines: buildQuotationCreateLines(check.valid),
       },
-      buildPipelinePriceGuard(docType, requestApproval, totals),
+      buildPipelinePriceGuard(docType, requestApproval, totals, enforceQuoteGuard),
       (payload) => createMut.mutateAsync(payload)
     );
 
@@ -163,6 +158,12 @@ export function useQuotationWorkbench(onNavigate: NavigateFn, quoteId?: string, 
       return;
     }
 
+    if (!activeQuoteId && hasPendingImmediateReceipt(docType, requestApproval, isEditable, rcp)) {
+      toast.error(t('quotations.toast.clearReceiptFirst'));
+
+      return;
+    }
+
     try {
       const saved = await saveDocument();
 
@@ -184,7 +185,7 @@ export function useQuotationWorkbench(onNavigate: NavigateFn, quoteId?: string, 
 
   async function handleApproveAndPost() {
     try {
-      const saved = await saveDocument();
+      const saved = await saveDocument(true);
 
       if (!saved || alertPriceChange(saved, true)) {
         return;

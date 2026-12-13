@@ -51,13 +51,10 @@ export function usePosOfflineSync(orgId: string, userId: string, onReceipt: (rec
     setLegacyItems(allowLegacy ? listLegacyPosOrders() : []);
   }, [allowLegacy, queue]);
 
-  const enqueue = useCallback(
-    (order: QueuedPosOrder) => {
-      queue.enqueue(order);
-      refresh();
-    },
-    [queue, refresh]
-  );
+  const enqueue = useCallback((order: QueuedPosOrder) => {
+    queue.enqueue(order);
+    refresh();
+  }, [queue, refresh]);
 
   useEffect(() => {
     if (!isOnline || items.length === 0) {
@@ -173,11 +170,23 @@ export function usePosOfflineSync(orgId: string, userId: string, onReceipt: (rec
       order => order.clientOfflineId === id && order.reviewPrices && order.queuedAt === item.queuedAt && order.summaryTotal === item.summaryTotal
     );
 
-    try {
-      const revised = await confirmAndRepriceQueuedOrder(item, t, isStillPending);
+    const persistOrder = (order: QueuedPosOrder): boolean => {
+      try {
+        queue.enqueue(order);
+        refresh();
 
-      if (revised && isStillPending()) {
-        enqueue(revised);
+        return true;
+      } catch {
+        toast.error(t('attention.storageError'));
+
+        return false;
+      }
+    };
+
+    try {
+      const revised = await confirmAndRepriceQueuedOrder(item, t, isStillPending, persistOrder);
+
+      if (revised) {
         await sync(id);
       }
     } catch (error) {
@@ -187,33 +196,24 @@ export function usePosOfflineSync(orgId: string, userId: string, onReceipt: (rec
     }
   }
 
-  const remove = useCallback(
-    (id: string) => {
-      queue.remove(id);
+  const remove = useCallback((id: string) => {
+    queue.remove(id);
+    refresh();
+  }, [queue, refresh]);
+
+  const adoptLegacy = useCallback((id: string) => {
+    if (allowLegacy) {
+      adoptLegacyPosOrder(queue, id);
       refresh();
-    },
-    [queue, refresh]
-  );
+    }
+  }, [allowLegacy, queue, refresh]);
 
-  const adoptLegacy = useCallback(
-    (id: string) => {
-      if (allowLegacy) {
-        adoptLegacyPosOrder(queue, id);
-        refresh();
-      }
-    },
-    [allowLegacy, queue, refresh]
-  );
-
-  const discardLegacy = useCallback(
-    (id: string) => {
-      if (allowLegacy) {
-        discardLegacyPosOrder(id);
-        refresh();
-      }
-    },
-    [allowLegacy, refresh]
-  );
+  const discardLegacy = useCallback((id: string) => {
+    if (allowLegacy) {
+      discardLegacyPosOrder(id);
+      refresh();
+    }
+  }, [allowLegacy, refresh]);
 
   return { items, legacyItems, isSyncing, isOnline, enqueue, sync, review, remove, adoptLegacy, discardLegacy };
 }

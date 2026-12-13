@@ -61,6 +61,7 @@ export async function updateSalesQuotation(
       throw new DomainError('Organization requires at least one business unit', 400, 'NO_BUSINESS_UNIT');
     }
 
+    let subtotalMinor = 0n;
     let totalMinor = 0n;
     const prepared = input.lines.map((line, idx) => {
       const prod = prodById.get(line.productId);
@@ -84,9 +85,10 @@ export async function updateSalesQuotation(
         taxBps: pctToBps(line.taxRatePct),
       });
 
+      subtotalMinor += priced.grossMinor;
       totalMinor += priced.lineTotalMinor;
 
-      if (!isWithinPgBigIntMinor(priced.lineTotalMinor) || !isWithinPgBigIntMinor(totalMinor)) {
+      if (!isWithinPgBigIntMinor(priced.grossMinor) || !isWithinPgBigIntMinor(subtotalMinor) || !isWithinPgBigIntMinor(priced.lineTotalMinor) || !isWithinPgBigIntMinor(totalMinor)) {
         throw new DomainError('Document amount exceeds maximum supported value', 400, 'AMOUNT_OUT_OF_RANGE');
       }
 

@@ -5,6 +5,7 @@ import {
   computeSalesDraftTotals,
   createEmptySalesLine,
   isSalesLineQtyOutOfRange,
+  isValidSalesLineQty,
   MAX_SALES_LINE_QTY,
   parseExactDecimalInput,
 } from './sales-line-draft.reducer';
@@ -61,6 +62,9 @@ describe('parseExactDecimalInput and computeSalesDraftTotals', () => {
     const res = computeSalesDraftTotals([hugeLine], products, 0);
 
     expect(isSalesLineQtyOutOfRange('95000000000001')).toBe(true);
+    expect(isSalesLineQtyOutOfRange('600000000000.0003')).toBe(true);
+    expect(isValidSalesLineQty('600000000000.0003')).toBe(false);
+    expect(isValidSalesLineQty('12345.6789')).toBe(true);
     expect(isSalesLineQtyOutOfRange('1000000000')).toBe(false);
     expect(isSalesLineQtyOutOfRange(String(MAX_SALES_LINE_QTY))).toBe(false);
     expect(res.totalQty).toBe(0);

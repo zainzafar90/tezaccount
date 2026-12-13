@@ -77,6 +77,10 @@ describe('quotation customer pricing and save guards', () => {
     };
 
     expect(buildPipelinePriceGuard('SQ', false, sampleTotals)).toEqual({});
+    expect(buildPipelinePriceGuard('SQ', false, sampleTotals, true)).toEqual({
+      expectedTotalMinor: '10000',
+      expectedLines: [{ productId: 'p1', businessUnitId: 'bu-1', qtyOrdered: '1.0000', unitPriceMinor: '10000', discountBps: 0, taxBps: 0, lineTotalMinor: '10000' }],
+    });
     expect(buildPipelinePriceGuard('SO', true, sampleTotals)).toEqual({});
     expect(buildPipelinePriceGuard('SO', false, sampleTotals)).toEqual({
       expectedTotalMinor: '10000',
@@ -84,16 +88,22 @@ describe('quotation customer pricing and save guards', () => {
     });
   });
 
-  it('freezes Sales Order idempotent retries across price refreshes, respects refreshed customer discounts, protects receipts, and locks read-only historical lines', async () => {
+  it('freezes Sales Order idempotent retries across price refreshes and invalid edits, respects refreshed customer discounts, protects receipts, and locks read-only historical lines', async () => {
+    const custUuid = '00000000-0000-4000-8000-000000000010';
+    const prodUuid = '00000000-0000-4000-8000-000000000011';
+    const buUuid = '00000000-0000-4000-8000-000000000012';
     const refs = { pending: { current: null }, idem: { current: 'idem-1' } };
-    const draft = { docType: 'SO' as const, requestApproval: false, customerId: 'c1', docDate: '2026-12-13', lines: [] };
+    const draft = {
+      docType: 'SO' as const, requestApproval: false, customerId: custUuid, docDate: '2026-12-13',
+      lines: [{ productId: prodUuid, qty: 1, unitPriceMajor: '100', itemDiscountPct: 0, taxPct: 0 }],
+    };
     const guard100 = buildPipelinePriceGuard('SO', false, {
       estimatedTotalMinor: 10000n,
-      pricedLines: [{ productId: 'p1', businessUnitId: 'bu-1', qtyOrdered: '1.0000', unitPriceMinor: '10000', discountBps: 0, taxBps: 0, lineTotalMinor: '10000' }],
+      pricedLines: [{ productId: prodUuid, businessUnitId: buUuid, qtyOrdered: '1.0000', unitPriceMinor: '10000', discountBps: 0, taxBps: 0, lineTotalMinor: '10000' }],
     });
     const guard120 = buildPipelinePriceGuard('SO', false, {
       estimatedTotalMinor: 12000n,
-      pricedLines: [{ productId: 'p1', businessUnitId: 'bu-1', qtyOrdered: '1.0000', unitPriceMinor: '12000', discountBps: 0, taxBps: 0, lineTotalMinor: '12000' }],
+      pricedLines: [{ productId: prodUuid, businessUnitId: buUuid, qtyOrdered: '1.0000', unitPriceMinor: '12000', discountBps: 0, taxBps: 0, lineTotalMinor: '12000' }],
     });
     const sent: Array<{ idempotencyKey?: string; expectedTotalMinor?: string }> = [];
 
@@ -101,6 +111,9 @@ describe('quotation customer pricing and save guards', () => {
       sent.push({ idempotencyKey: p.idempotencyKey, expectedTotalMinor: p.expectedTotalMinor });
       throw new Error('network lost');
     })).rejects.toThrow('network lost');
+    /* Invalid edit while unresolved must not wipe K1 or hit server */
+    await expect(runFrozenPipelineCreate(refs, { ...draft, reference: 'x'.repeat(121) }, guard120, async () => ({ ok: true }))).rejects.toThrow();
+    expect(refs.idem.current).toBe('idem-1');
     await runFrozenPipelineCreate(refs, draft, guard120, async (p) => {
       sent.push({ idempotencyKey: p.idempotencyKey, expectedTotalMinor: p.expectedTotalMinor });
 

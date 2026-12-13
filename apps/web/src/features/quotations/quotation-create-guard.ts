@@ -1,3 +1,4 @@
+import { createSalesPipelineDocSchema } from '@tezaccount/shared';
 import { ApiHttpError } from '../../app/http-client';
 import type { ExpectedSalesLinePricing, SalesDraftLine } from '../sales/sales-lines/sales-line-draft.reducer';
 import type { createPipelineDocument, QuotationDetailResponse } from './quotations.api';
@@ -12,9 +13,12 @@ export interface FrozenPipelineCreate {
 export function buildPipelinePriceGuard(
   docType: 'SQ' | 'SO',
   requestApproval: boolean,
-  totals: { estimatedTotalMinor: bigint; pricedLines: readonly ExpectedSalesLinePricing[] }
+  totals: { estimatedTotalMinor: bigint; pricedLines: readonly ExpectedSalesLinePricing[] },
+  enforceQuoteGuard = false
 ) {
-  if (docType !== 'SO' || requestApproval) {
+  const shouldGuard = (docType === 'SO' && !requestApproval) || enforceQuoteGuard;
+
+  if (!shouldGuard) {
     return {};
   }
 
@@ -44,13 +48,23 @@ export function freezePipelineCreatePayload(
 ): FrozenPipelineCreate {
   const signature = pipelineCreateSignature(draftPayload);
 
-  if (existing && existing.signature === signature) {
-    return existing;
+  if (existing) {
+    if (existing.signature === signature) {
+      return existing;
+    }
+
+    throw new Error('Previous submission is unresolved. Retry without edits or reload the register before creating a new document.');
+  }
+
+  const candidate = { ...draftPayload, ...priceGuard };
+
+  if (!createSalesPipelineDocSchema.safeParse(candidate).success) {
+    throw new Error('Check document fields (such as reference length or dates) before saving.');
   }
 
   return {
     signature,
-    payload: { ...draftPayload, ...priceGuard, idempotencyKey: newKey() },
+    payload: { ...candidate, idempotencyKey: newKey() },
   };
 }
 

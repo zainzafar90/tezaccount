@@ -199,5 +199,15 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Quotation wholesale overrideDiscount
 
     expect(overflowEdit.status, await overflowEdit.clone().text()).toBe(400);
     expect(await overflowEdit.json()).toMatchObject({ code: 'AMOUNT_OUT_OF_RANGE' });
+
+    const discountedGrossOverflow = await request('sales/pipeline', {
+      docType: 'SO',
+      customerId,
+      docDate: today,
+      lines: [{ productId, qty: 1_000_000_000, unitPriceMajor: '100000000', itemDiscountPct: 50, taxPct: 0 }],
+    });
+
+    expect(discountedGrossOverflow.status, await discountedGrossOverflow.clone().text()).toBe(400);
+    expect(await discountedGrossOverflow.json()).toMatchObject({ code: 'AMOUNT_OUT_OF_RANGE' });
   });
 });

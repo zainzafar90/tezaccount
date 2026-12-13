@@ -161,13 +161,14 @@ export function usePosRapidSearch(params: UsePosRapidSearchParams) {
 
     if (event.key === 'Escape' && (search || dropdownOpen || pendingSearch?.hasActive())) {
       event.preventDefault();
-      pendingSearch?.cancelAll();
 
       if (search) {
         setSearchValue('', true);
         setHighlightedIndex(0);
-      } else {
+      } else if (dropdownOpen) {
         setDropdownOpen(false);
+      } else {
+        pendingSearch?.cancelAll();
       }
 
       return;

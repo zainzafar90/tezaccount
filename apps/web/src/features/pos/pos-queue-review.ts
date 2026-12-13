@@ -1,11 +1,11 @@
 import { minorStringToBigInt, minorToDecimalString, minorToNumber, toMinor } from '@tezaccount/shared';
-import type { TFunction } from 'i18next';
-import { toast } from 'sonner';
 import { ApiHttpError } from '../../app/http-client';
 import { fetchPosCustomerPrices } from './pos.api';
 import { computePosCartTotals } from './pos-cart-totals';
 import type { QueuedPosOrder } from './pos-offline-queue';
 import { applyCustomerPriceRates } from './use-pos-customer-prices';
+
+export { confirmAndRepriceQueuedOrder } from './pos-queue-confirm';
 
 export interface QueuedTenderShortfall {
   paymentMode: string;
@@ -142,71 +142,4 @@ export async function repriceQueuedOrder(order: QueuedPosOrder) {
   };
 
   return { revised, changes: lineChanges.join('\n'), tenderShortfall, tenderRefund, zeroTotalBlocked };
-}
-
-export async function confirmAndRepriceQueuedOrder(
-  item: QueuedPosOrder,
-  t: TFunction<'pos'>,
-  isStillPending?: () => boolean
-): Promise<QueuedPosOrder | null> {
-  const { revised, changes, tenderShortfall, tenderRefund, zeroTotalBlocked } = await repriceQueuedOrder(item);
-
-  if (isStillPending && !isStillPending()) {
-    return null;
-  }
-
-  if (zeroTotalBlocked) {
-    toast.error(t('attention.zeroTotalBlocked'));
-
-    return null;
-  }
-
-  if (tenderShortfall && tenderShortfall.paymentMode !== 'cash') {
-    toast.error(t('attention.nonCashShortfall', {
-      method: tenderShortfall.paymentMode,
-      current: tenderShortfall.currentMajor,
-      required: tenderShortfall.requiredMajor,
-    }));
-
-    return null;
-  }
-
-  const approved = window.confirm(t('attention.confirmPrices', { before: item.summaryTotal, after: revised.summaryTotal, changes }));
-
-  if (!approved || (isStillPending && !isStillPending())) {
-    return null;
-  }
-
-  if (tenderShortfall) {
-    const cashConfirmed = window.confirm(t('attention.confirmCashTender', {
-      current: tenderShortfall.currentMajor,
-      required: tenderShortfall.requiredMajor,
-    }));
-
-    if (!cashConfirmed || (isStillPending && !isStillPending())) {
-      return null;
-    }
-
-    revised.payload = { ...revised.payload, tenderedMajor: tenderShortfall.requiredMajor };
-    revised.originalCollectedMinor = toMinor(tenderShortfall.requiredMajor).toString();
-  }
-
-  if (tenderRefund) {
-    const refundConfirmed = window.confirm(t('attention.confirmRefund', {
-      method: tenderRefund.paymentMode,
-      collected: tenderRefund.collectedMajor,
-      required: tenderRefund.requiredMajor,
-      refund: tenderRefund.refundMajor,
-    }));
-
-    if (!refundConfirmed || (isStillPending && !isStillPending())) {
-      return null;
-    }
-
-    /* Refund confirmed: net till balance drops to the revised total */
-    revised.payload = { ...revised.payload, tenderedMajor: tenderRefund.requiredMajor };
-    revised.originalCollectedMinor = toMinor(tenderRefund.requiredMajor).toString();
-  }
-
-  return revised;
 }

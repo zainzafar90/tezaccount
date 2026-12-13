@@ -36,6 +36,7 @@ export function PosHandheldView(props: PosHandheldViewProps) {
   const qc = useQueryClient();
   const [typed, setTyped] = useState({ epoch: saleEpoch, text: '' });
   const inputGenRef = useRef(0);
+  const activeSubmittedGenRef = useRef(-1);
   const searchEpochRef = useRef(saleEpoch);
   const searchRef = useRef('');
 
@@ -93,6 +94,8 @@ export function PosHandheldView(props: PosHandheldViewProps) {
     const qty = parsed.qty;
     const scanSeq = onReserveSeq?.();
     const submitGen = ++inputGenRef.current;
+
+    activeSubmittedGenRef.current = submitGen;
     const submittedRaw = searchRef.current;
     const ready = isOffline || isCurrent;
     const needsAsync = !ready;
@@ -145,7 +148,11 @@ export function PosHandheldView(props: PosHandheldViewProps) {
 
     if (event.key === 'Escape') {
       event.preventDefault();
-      pendingSearch?.cancelAll();
+
+      if (!search || inputGenRef.current === activeSubmittedGenRef.current) {
+        pendingSearch?.cancelAll();
+      }
+
       setSearch('');
 
       return;
@@ -179,7 +186,10 @@ export function PosHandheldView(props: PosHandheldViewProps) {
               type="button"
               aria-label={t('page.clearSearch')}
               onClick={() => {
-                pendingSearch?.cancelAll();
+                if (inputGenRef.current === activeSubmittedGenRef.current) {
+                  pendingSearch?.cancelAll();
+                }
+
                 setSearch('');
                 searchInputRef.current?.focus();
               }}

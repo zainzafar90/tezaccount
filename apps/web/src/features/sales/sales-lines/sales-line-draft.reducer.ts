@@ -7,6 +7,16 @@ const MAX_SAFE_MONEY_NUM = 90_000_000_000_000;
 
 export const MAX_SALES_LINE_QTY = MAX_SAFE_QTY;
 
+function preservesExactWireQty(trimmed: string, qty: number): boolean {
+  const normalized = parseExactDecimalInput(trimmed);
+
+  if (!normalized || !Number.isFinite(qty) || qty <= 0 || qty > MAX_SALES_LINE_QTY) {
+    return false;
+  }
+
+  return toMinor(normalized, 4) === toMinor(qty, 4);
+}
+
 export function isSalesLineQtyOutOfRange(raw: string): boolean {
   const trimmed = raw.trim();
 
@@ -16,7 +26,11 @@ export function isSalesLineQtyOutOfRange(raw: string): boolean {
 
   const qty = Number(trimmed);
 
-  return !Number.isFinite(qty) || qty > MAX_SALES_LINE_QTY;
+  if (!Number.isFinite(qty) || qty > MAX_SALES_LINE_QTY) {
+    return true;
+  }
+
+  return qty > 0 && parseExactDecimalInput(trimmed) !== null && !preservesExactWireQty(trimmed, qty);
 }
 
 export function isValidSalesLineQty(raw: string): boolean {
@@ -28,7 +42,7 @@ export function isValidSalesLineQty(raw: string): boolean {
 
   const qty = Number(trimmed);
 
-  return Number.isFinite(qty) && qty > 0 && qty <= MAX_SALES_LINE_QTY;
+  return preservesExactWireQty(trimmed, qty);
 }
 
 export function parseExactDecimalInput(raw: string): string | null {

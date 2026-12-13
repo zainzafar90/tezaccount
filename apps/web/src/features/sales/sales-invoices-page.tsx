@@ -12,7 +12,7 @@ import { QueryErrorState } from '../../components/ui/query-error-state';
 import { SectionHeader } from '../../components/ui/section-header';
 import { VoidDocumentDialog, type VoidDocumentTarget } from '../../components/ui/void-document-dialog';
 import { ReceivePaymentDrawer } from '../khata/receive-payment-drawer';
-import { hasAnySessionPermission, hasSessionPermission } from '../auth/auth.api';
+import { hasSessionPermission } from '../auth/auth.api';
 import { useSessionQuery } from '../auth/auth.queries';
 import { useSmartSettings } from '../settings/smart-settings.queries';
 import { BatchInvoiceDrawer } from './batch-invoice-drawer';
@@ -58,7 +58,7 @@ export function SalesInvoicesPage({
   const [returnsView, setReturnsView] = useUrlParam('view', 'returns');
   const [highlightClaim, setHighlightClaim] = useUrlParam('claim', '');
   const session = useSessionQuery().data;
-  const canViewReturns = !returnsMode || !session || hasAnySessionPermission(session, ['sales_invoices', 'sales_credits']);
+  const canViewReturns = !returnsMode || !session || hasSessionPermission(session, 'sales_credits', 'view');
   const canViewClaims = returnsMode && (!session || hasSessionPermission(session, 'customer_claims', 'view'));
   const activeReturnsTab = returnsMode && canViewClaims && (returnsView === 'claims' || !canViewReturns) ? 'claims' : 'returns';
 
