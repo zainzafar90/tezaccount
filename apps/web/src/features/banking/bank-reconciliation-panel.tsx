@@ -96,7 +96,7 @@ export function BankReconciliationPanel({
     <div className="space-y-4">
       <form
         {...formProps}
-        className="grid grid-cols-1 gap-3 rounded-xl border border-zinc-950/10 bg-white p-4 sm:grid-cols-4 dark:border-white/10 dark:bg-zinc-900"
+        className="grid grid-cols-1 gap-3 ui-card p-4 sm:grid-cols-4"
       >
         <Select
           label={t('banking:reconcile.bankAccount')}
@@ -137,7 +137,7 @@ export function BankReconciliationPanel({
               { label: t('banking:reconcile.statementBalance'), val: balance, cls: 'text-zinc-950 dark:text-white' },
               { label: t('banking:reconcile.difference'), val: difference, cls: difference === 0n ? 'text-emerald-600' : 'text-amber-600' },
             ].map((k) => (
-              <div key={k.label} className="rounded-xl border border-zinc-950/10 bg-white p-3 dark:border-white/10 dark:bg-zinc-900">
+              <div key={k.label} className="ui-card p-3">
                 <p className="text-xs text-zinc-500">{k.label}</p>
                 <p className={`mt-1 font-mono-num text-base font-bold ${k.cls}`}>{reconciliationMoney(k.val, activeCurrencyPrefix, digits)}</p>
               </div>

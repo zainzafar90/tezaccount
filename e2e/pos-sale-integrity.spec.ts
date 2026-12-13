@@ -4,6 +4,7 @@ import { attachBrowserErrorGuards, enableModulesForE2e } from './e2e-helpers.js'
 async function openDesktopPos(page: Page) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/pos');
+  await page.locator('[data-pos-mode-btn="catalog"]').click();
   const tiles = page.locator('[data-pos-product-id]');
 
   await expect(tiles.nth(1)).toBeVisible();
@@ -122,7 +123,7 @@ test.describe('POS sale integrity', () => {
     await expect(page.locator('[data-pos-receipt-dialog="true"]')).toBeVisible();
 
     await page.reload();
-    await expect(page.locator('[data-pos-product-id]').first()).toBeVisible();
+    await expect(page.locator('[data-pos-rapid-panel="true"]')).toBeVisible();
     await expect(customer).toHaveValue('');
     await expect(page.getByRole('button', { name: 'Payment Method' })).toContainText('Cash Till');
     guard.assertClean();

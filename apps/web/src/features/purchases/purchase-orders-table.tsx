@@ -1,14 +1,14 @@
 import { useState } from 'react';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, PackageCheck } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { DocumentReviewButton } from '../governance/document-review';
-import { Button } from '../../components/ui/button';
+import { ActionMenu, type ActionMenuItem } from '../../components/ui/action-menu';
 import { DateText } from '../../components/ui/date-text';
 import { SortableHeader, type SortDir } from '../../components/ui/sortable-header';
 import { StatusBadge } from '../../components/ui/status-badge';
 import { TableContainer } from '../../components/ui/table-container';
 import { hasSessionPermission } from '../auth/auth.api';
 import { useSessionQuery } from '../auth/auth.queries';
+import { DocumentReviewButton } from '../governance/document-review';
 import { DocumentPrintButton } from '../settings/document-print-button';
 import { GoodsReceiptDrawer } from './goods-receipt-drawer';
 import { canBillOrderDirectly, formatPurchaseAmount } from './supplier-bill-rows';
@@ -34,7 +34,6 @@ export function PurchaseOrdersTable({
   onConvertToBill,
 }: PurchaseOrdersTableProps) {
   const { t } = useTranslation(['purchases', 'common']);
-
   const [selectedId, setSelectedId] = useState('');
   const { data: session } = useSessionQuery();
   const selected = orders.find(order => order.id === selectedId);
@@ -46,17 +45,26 @@ export function PurchaseOrdersTable({
   return (
     <>
       <TableContainer>
-        <table className="min-w-full divide-y divide-zinc-950/10 text-sm dark:divide-white/10">
-          <thead className="bg-zinc-50 text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:bg-white/5 dark:text-zinc-400">
+        <table className="w-full min-w-[780px] table-fixed text-start">
+          <colgroup>
+            <col style={{ width: '16%' }} />
+            <col style={{ width: '24%' }} />
+            <col style={{ width: '12%' }} />
+            <col style={{ width: '14%' }} />
+            <col style={{ width: '14%' }} />
+            <col style={{ width: '12%' }} />
+            <col style={{ width: 112 }} />
+          </colgroup>
+          <thead>
             <tr>
               {onSort ? (
                 <>
                   <SortableHeader label={t('orders.columns.number')} sortKey="number" activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} />
                   <SortableHeader label={t('common:fields.supplier')} sortKey="supplier" activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} />
                   <SortableHeader label={t('orders.columns.orderDate')} sortKey="date" activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} />
-                  <th className="px-4 py-3 text-end">{t('orders.columns.orderedBilled')}</th>
+                  <th className="px-3.5 py-2.5 text-end">{t('orders.columns.orderedBilled')}</th>
                   {hideCost ? (
-                    <th className="px-4 py-3 text-end">{t('common:fields.total')}</th>
+                    <th className="px-3.5 py-2.5 text-end">{t('common:fields.total')}</th>
                   ) : (
                     <SortableHeader label={t('common:fields.total')} sortKey="total" activeSortBy={sortBy} activeSortDir={sortDir} align="end" onSort={onSort} />
                   )}
@@ -64,21 +72,21 @@ export function PurchaseOrdersTable({
                 </>
               ) : (
                 <>
-                  <th className="px-4 py-3 text-start">{t('orders.columns.number')}</th>
-                  <th className="px-4 py-3 text-start">{t('common:fields.supplier')}</th>
-                  <th className="px-4 py-3 text-start">{t('orders.columns.orderDate')}</th>
-                  <th className="px-4 py-3 text-end">{t('orders.columns.orderedBilled')}</th>
-                  <th className="px-4 py-3 text-end">{t('common:fields.total')}</th>
-                  <th className="px-4 py-3 text-start">{t('common:fields.status')}</th>
+                  <th className="px-3.5 py-2.5 text-start">{t('orders.columns.number')}</th>
+                  <th className="px-3.5 py-2.5 text-start">{t('common:fields.supplier')}</th>
+                  <th className="px-3.5 py-2.5 text-start">{t('orders.columns.orderDate')}</th>
+                  <th className="px-3.5 py-2.5 text-end">{t('orders.columns.orderedBilled')}</th>
+                  <th className="px-3.5 py-2.5 text-end">{t('common:fields.total')}</th>
+                  <th className="px-3.5 py-2.5 text-start">{t('common:fields.status')}</th>
                 </>
               )}
-              <th className="px-4 py-3 text-end">{t('orders.columns.action')}</th>
+              <th className="px-3.5 py-2.5 text-end">{t('orders.columns.action')}</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
+          <tbody>
             {orders.length === 0 ? (
               <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-sm text-zinc-500 dark:text-zinc-400">
+                <td colSpan={7} className="px-4 py-10 text-center text-[13px] text-[var(--ui-fg-muted)]">
                   {t('orders.empty')}
                 </td>
               </tr>
@@ -88,42 +96,48 @@ export function PurchaseOrdersTable({
                 const billedQty = po.lines.reduce((s, l) => s + l.qtyBilled, 0);
                 const receivedQty = po.lines.reduce((s, l) => s + l.qtyReceived, 0);
                 const open = po.status === 'approved' || po.status === 'partially_fulfilled';
-                const unbilled = po.lines.some(l => l.qtyReceived > l.qtyBilled);
                 const canBill = canBillOrderDirectly(po);
                 const goods = canView && po.lines.some(l => l.isStock) && (receivedQty > 0 || (open && canReceive));
+                const menuItems: ActionMenuItem[] = [];
+
+                if (goods) {
+                  menuItems.push({
+                    label: receivedQty ? t('goods.view') : t('goods.receive'),
+                    icon: <PackageCheck />,
+                    onClick: () => setSelectedId(po.id),
+                  });
+                }
+
+                if (canBill && onConvertToBill) {
+                  menuItems.push({
+                    label: t('actions.convertToBill'),
+                    icon: <ArrowRight />,
+                    onClick: () => onConvertToBill(po),
+                  });
+                }
 
                 return (
                   <tr key={po.id}>
-                    <td className="px-4 py-3 font-mono-num text-xs font-semibold text-zinc-950 dark:text-white">
-                      <div>{po.poNumber}</div>
+                    <td className="px-3.5 py-2">
+                      <div className="font-mono-num truncate font-medium text-[var(--ui-fg-base)]">{po.poNumber}</div>
                       {po.notes && (
-                        <p className="mt-0.5 max-w-[220px] truncate font-sans text-[11px] font-normal text-zinc-500 dark:text-zinc-400" title={po.notes}>
-                          {po.notes}
-                        </p>
+                        <p className="truncate text-xs text-[var(--ui-fg-muted)]" title={po.notes}>{po.notes}</p>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-zinc-900 dark:text-zinc-100">{po.supplierName}</td>
-                    <td className="px-4 py-3 font-mono-num text-xs text-zinc-500 dark:text-zinc-400"><DateText value={po.orderDate} /></td>
-                    <td className="px-4 py-3 text-end font-mono-num text-xs text-zinc-600 dark:text-zinc-300">
+                    <td className="truncate px-3.5 py-2 font-medium text-[var(--ui-fg-base)]" title={po.supplierName}>{po.supplierName}</td>
+                    <td className="font-mono-num whitespace-nowrap px-3.5 py-2 text-[var(--ui-fg-muted)]"><DateText value={po.orderDate} /></td>
+                    <td className="font-mono-num whitespace-nowrap px-3.5 py-2 text-end text-[var(--ui-fg-subtle)]">
                       <span dir="ltr">{Number(orderedQty.toFixed(4))} / {Number(receivedQty.toFixed(4))} / {Number(billedQty.toFixed(4))}</span>
                     </td>
-                    <td className="px-4 py-3 text-end font-mono-num font-semibold">{hideCost ? 'Hidden' : formatPurchaseAmount(po.total, po.currencyCode, currencyPrefix)}</td>
-                    <td className="px-4 py-3"><StatusBadge status={po.status} /></td>
-                    <td className="px-4 py-3 text-end">
-                      <div className="flex flex-wrap justify-end gap-2">
-                        {canPrint && <DocumentPrintButton template="purchaseOrderTemplate" id={po.id} number={po.poNumber} />}
+                    <td className="font-mono-num whitespace-nowrap px-3.5 py-2 text-end font-medium text-[var(--ui-fg-base)]">
+                      {hideCost ? 'Hidden' : formatPurchaseAmount(po.total, po.currencyCode, currencyPrefix)}
+                    </td>
+                    <td className="whitespace-nowrap px-3.5 py-2"><StatusBadge status={po.status} /></td>
+                    <td className="whitespace-nowrap px-3.5 py-2 text-end">
+                      <div className="inline-flex items-center justify-end gap-0.5">
                         {!hideCost && <DocumentReviewButton id={po.id} status={po.status} type="PO" />}
-                        {goods && (
-                          <Button size="xs" variant={unbilled ? 'primary' : 'outline'} onClick={() => setSelectedId(po.id)}>
-                            {receivedQty ? t('goods.view') : t('goods.receive')}
-                          </Button>
-                        )}
-                        {canBill && onConvertToBill && (
-                          <Button size="xs" variant="outline" onClick={() => onConvertToBill(po)}>
-                            <span>{t('actions.convertToBill')}</span>
-                            <ArrowRight className="size-3 rtl:rotate-180" />
-                          </Button>
-                        )}
+                        {canPrint && <DocumentPrintButton iconOnly template="purchaseOrderTemplate" id={po.id} number={po.poNumber} />}
+                        <ActionMenu variant="icon" ariaLabel={t('common:fields.actions')} items={menuItems} />
                       </div>
                     </td>
                   </tr>

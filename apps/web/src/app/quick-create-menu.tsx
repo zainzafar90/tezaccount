@@ -57,7 +57,7 @@ export function QuickCreateMenu({ isOpen, modules, onToggle, onClose, onNavigate
         onClick={onToggle}
         aria-expanded={isOpen}
         aria-label={t('quickCreate.ariaLabel')}
-        className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-emerald-600 px-3 text-xs font-semibold text-white shadow-2xs transition hover:bg-emerald-500"
+        className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md bg-emerald-600 px-2.5 text-[13px]/5 font-medium text-white shadow-[var(--ui-shadow-btn-primary)] transition-colors hover:bg-emerald-700 dark:hover:bg-emerald-500"
       >
         <Plus className="size-3.5" />
         <span>{t('quickCreate.trigger')}</span>
@@ -66,12 +66,12 @@ export function QuickCreateMenu({ isOpen, modules, onToggle, onClose, onNavigate
       {isOpen && (
         <div
           role="menu"
-          className="absolute end-0 top-10 z-40 w-[min(92vw,38rem)] rounded-xl border border-zinc-950/10 bg-white p-4 shadow-xl ring-1 ring-zinc-950/5 dark:border-white/10 dark:bg-zinc-900 dark:ring-white/10"
+          className="absolute end-0 top-10 z-40 w-[min(92vw,38rem)] rounded-lg bg-[var(--ui-bg-base)] p-3.5 shadow-[var(--ui-elevation-flyout)]"
         >
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
             {columns.map((col) => (
-              <div key={col.headingKey} className="space-y-1">
-                <p className="px-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+              <div key={col.headingKey} className="space-y-0.5">
+                <p className="px-2 pb-1 text-[11px]/4 font-medium tracking-wide text-[var(--ui-fg-muted)]">
                   {t(col.headingKey)}
                 </p>
                 {col.items.map((item) => (
@@ -85,7 +85,7 @@ export function QuickCreateMenu({ isOpen, modules, onToggle, onClose, onNavigate
                       onNavigate(item.section, item.params);
                       onClose();
                     }}
-                    className="block w-full cursor-pointer rounded-md px-2 py-1.5 text-start text-xs font-medium text-zinc-700 hover:bg-zinc-950/5 hover:text-zinc-950 dark:text-zinc-300 dark:hover:bg-white/10 dark:hover:text-white"
+                    className="block w-full cursor-pointer rounded-md px-2 py-1.5 text-start text-[13px]/5 font-medium text-[var(--ui-fg-subtle)] transition-colors hover:bg-[var(--ui-bg-base-hover)] hover:text-[var(--ui-fg-base)]"
                   >
                     {t(item.labelKey)}
                   </button>

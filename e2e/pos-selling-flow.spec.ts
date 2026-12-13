@@ -14,6 +14,7 @@ function escapeRe(text: string): string {
 
 async function openPos(page: Page) {
   await page.goto('/pos');
+  await page.locator('[data-pos-mode-btn="catalog"]').click();
   const tiles = page.locator('[data-pos-product-id]');
 
   await expect(tiles.nth(1)).toBeVisible();

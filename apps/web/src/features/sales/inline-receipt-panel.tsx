@@ -51,7 +51,7 @@ export function InlineReceiptPanel({
   const accountOptions = bankAccounts.filter((b) => b.code !== cashAccountCode);
 
   return (
-    <div className="rounded-xl border border-zinc-950/10 bg-white dark:border-white/10 dark:bg-zinc-900/60">
+    <div className="ui-card">
       <button
         type="button"
         onClick={onToggle}

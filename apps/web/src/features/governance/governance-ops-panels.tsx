@@ -1,29 +1,30 @@
 import { useState, type FormEvent } from 'react';
-import { CheckSquare, Plus, Trash2 } from 'lucide-react';
+import { CheckCircle2, CheckSquare, Play, Plus, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { ParseKeys } from 'i18next';
 import { toast } from 'sonner';
-import { Badge } from '../../components/ui/badge';
+import { apiErrorMessage } from '../../app/api-error-message';
+import { ActionMenu, type ActionMenuItem } from '../../components/ui/action-menu';
 import { Button } from '../../components/ui/button';
 import { DateText } from '../../components/ui/date-text';
 import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
+import { StatusBadge } from '../../components/ui/status-badge';
 import { TableContainer } from '../../components/ui/table-container';
 import { useSessionQuery } from '../auth/auth.queries';
 import { ApprovalsPanel } from './approvals-panel';
 import type { GovernanceTaskDto, TasksWorkspaceDto } from './governance.api';
 import { useGovernanceMutations } from './governance.queries';
-import { apiErrorMessage } from '../../app/api-error-message';
 
 export interface GovernanceOpsPanelsProps {
   subTab: 'tasks' | 'approvals';
   data: TasksWorkspaceDto;
 }
 
-const STATUS_BADGE: Record<GovernanceTaskDto['status'], { labelKey: ParseKeys<'governance'>; color: 'amber' | 'sky' | 'emerald' }> = {
-  open: { labelKey: 'tasks.status.open', color: 'amber' },
-  in_progress: { labelKey: 'tasks.status.inProgress', color: 'sky' },
-  done: { labelKey: 'tasks.status.done', color: 'emerald' },
+const STATUS_LABEL_KEY: Record<GovernanceTaskDto['status'], ParseKeys<'governance'>> = {
+  open: 'tasks.status.open',
+  in_progress: 'tasks.status.inProgress',
+  done: 'tasks.status.done',
 };
 
 export function GovernanceOpsPanels({ subTab, data }: GovernanceOpsPanelsProps) {
@@ -58,7 +59,7 @@ export function GovernanceOpsPanels({ subTab, data }: GovernanceOpsPanelsProps) 
   async function handleStatusChange(taskId: string, status: GovernanceTaskDto['status']) {
     try {
       await updateTask.mutateAsync({ taskId, payload: { status } });
-      toast.success(t('tasks.toast.statusChanged', { status: t(STATUS_BADGE[status].labelKey) }));
+      toast.success(t('tasks.toast.statusChanged', { status: t(STATUS_LABEL_KEY[status]) }));
     } catch (error) {
       toast.error(apiErrorMessage(error));
     }
@@ -81,7 +82,7 @@ export function GovernanceOpsPanels({ subTab, data }: GovernanceOpsPanelsProps) 
     <div className="space-y-4">
       <form
         onSubmit={(e) => void handleAddTask(e)}
-        className="grid grid-cols-1 gap-3 rounded-xl border border-zinc-950/10 bg-white p-4 sm:grid-cols-2 lg:grid-cols-12 dark:border-white/10 dark:bg-zinc-900/60"
+        className="ui-card grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-12"
       >
         <div className="lg:col-span-4">
           <Input id="task-title" label={t('tasks.form.title')} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t('tasks.form.titlePlaceholder')} required />
@@ -101,65 +102,74 @@ export function GovernanceOpsPanels({ subTab, data }: GovernanceOpsPanelsProps) 
           <Input id="task-due" type="date" label={t('common:fields.dueDate')} value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
         </div>
         <div className="flex items-end lg:col-span-1">
-          <Button type="submit" size="sm" className="w-full" disabled={createTask.isPending}>
-            <Plus className="size-4" />
+          <Button type="submit" size="sm" variant="primary" className="w-full" disabled={createTask.isPending}>
+            <Plus className="size-3.5" />
             <span>{t('common:actions.add')}</span>
           </Button>
         </div>
       </form>
 
       <TableContainer>
-        <table className="min-w-full divide-y divide-zinc-950/10 text-xs dark:divide-white/10">
-          <thead className="bg-zinc-50 uppercase text-zinc-500 dark:bg-white/5 dark:text-zinc-400">
+        <table className="w-full min-w-[640px] table-fixed text-start">
+          <colgroup>
+            <col style={{ width: '38%' }} />
+            <col style={{ width: '20%' }} />
+            <col style={{ width: '15%' }} />
+            <col style={{ width: '16%' }} />
+            <col style={{ width: 64 }} />
+          </colgroup>
+          <thead>
             <tr>
-              <th className="px-4 py-2.5 text-start">{t('tasks.columns.task')}</th>
-              <th className="px-4 py-2.5 text-start">{t('tasks.columns.assignedTo')}</th>
-              <th className="px-4 py-2.5 text-start">{t('common:fields.dueDate')}</th>
-              <th className="px-4 py-2.5 text-start">{t('common:fields.status')}</th>
-              <th className="px-4 py-2.5 text-end">{t('common:fields.actions')}</th>
+              <th className="px-3.5 py-2.5 text-start">{t('tasks.columns.task')}</th>
+              <th className="px-3.5 py-2.5 text-start">{t('tasks.columns.assignedTo')}</th>
+              <th className="px-3.5 py-2.5 text-start">{t('common:fields.dueDate')}</th>
+              <th className="px-3.5 py-2.5 text-start">{t('common:fields.status')}</th>
+              <th className="px-3.5 py-2.5 text-end">{t('common:fields.actions')}</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
+          <tbody>
             {data.tasks.length === 0 ? (
               <tr>
-                <td colSpan={5} className="px-4 py-6 text-center text-zinc-500">
+                <td colSpan={5} className="px-4 py-8 text-center text-[var(--ui-fg-muted)]">
                   <CheckSquare className="mx-auto mb-1 size-5 opacity-40" />
                   {t('tasks.empty')}
                 </td>
               </tr>
             ) : (
               data.tasks.map((tk) => {
-                const badge = STATUS_BADGE[tk.status] ?? STATUS_BADGE.open;
+                const items: ActionMenuItem[] = [];
+
+                if (tk.status === 'open') {
+                  items.push({ label: t('tasks.start'), icon: <Play />, onClick: () => void handleStatusChange(tk.id, 'in_progress') });
+                }
+
+                if (tk.status !== 'done') {
+                  items.push({ label: t('tasks.markDone'), icon: <CheckCircle2 />, onClick: () => void handleStatusChange(tk.id, 'done') });
+                }
+
+                if (canDelete) {
+                  items.push({
+                    label: t('tasks.deleteAria', { title: tk.title }),
+                    icon: <Trash2 />,
+                    danger: true,
+                    separatorBefore: items.length > 0,
+                    onClick: () => void handleDelete(tk.id),
+                  });
+                }
 
                 return (
-                  <tr key={tk.id} className="hover:bg-zinc-950/[2%] dark:hover:bg-white/[2%]">
-                    <td className="px-4 py-2.5">
-                      <p className="font-semibold text-zinc-950 dark:text-white">{tk.title}</p>
-                      {tk.description && <p className="text-[11px] text-zinc-500">{tk.description}</p>}
+                  <tr key={tk.id}>
+                    <td className="px-3.5 py-2">
+                      <p className="truncate font-medium text-[var(--ui-fg-base)]" title={tk.title}>{tk.title}</p>
+                      {tk.description && <p className="truncate text-xs text-[var(--ui-fg-muted)]" title={tk.description}>{tk.description}</p>}
                     </td>
-                    <td className="px-4 py-2.5 text-zinc-700 dark:text-zinc-300">{tk.assigneeName}</td>
-                    <td className="px-4 py-2.5 font-mono-num text-zinc-500">
+                    <td className="truncate px-3.5 py-2 text-[var(--ui-fg-subtle)]">{tk.assigneeName}</td>
+                    <td className="font-mono-num whitespace-nowrap px-3.5 py-2 text-[var(--ui-fg-muted)]">
                       {tk.dueDate ? <DateText value={tk.dueDate} /> : '—'}
                     </td>
-                    <td className="px-4 py-2.5"><Badge color={badge.color}>{t(badge.labelKey)}</Badge></td>
-                    <td className="px-4 py-2.5 text-end">
-                      <div className="inline-flex items-center gap-1.5">
-                        {tk.status === 'open' && (
-                          <Button size="xs" variant="outline" onClick={() => void handleStatusChange(tk.id, 'in_progress')}>
-                            {t('tasks.start')}
-                          </Button>
-                        )}
-                        {tk.status !== 'done' && (
-                          <Button size="xs" variant="outline" onClick={() => void handleStatusChange(tk.id, 'done')}>
-                            {t('tasks.markDone')}
-                          </Button>
-                        )}
-                        {canDelete && (
-                          <Button size="xs" variant="ghost" aria-label={t('tasks.deleteAria', { title: tk.title })} onClick={() => void handleDelete(tk.id)}>
-                            <Trash2 className="size-3.5 text-rose-500" />
-                          </Button>
-                        )}
-                      </div>
+                    <td className="whitespace-nowrap px-3.5 py-2"><StatusBadge status={tk.status} /></td>
+                    <td className="whitespace-nowrap px-3.5 py-2 text-end">
+                      <ActionMenu variant="icon" ariaLabel={`${t('common:fields.actions')} ${tk.title}`} items={items} />
                     </td>
                   </tr>
                 );

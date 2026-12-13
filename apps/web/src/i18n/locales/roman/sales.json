@@ -576,7 +576,8 @@
     "toast": {
       "returned": "{{creditNumber}} seedha {{invoice}} ke khilaaf post ho gaya",
       "returnedWithCash": "{{creditNumber}} aur cash wapsi {{refundVoucherNo}} post ho gayi",
-      "claimed": "Warranty Claim {{claimNumber}} seedha {{invoice}} par darj ho gaya"
+      "claimed": "Warranty Claim {{claimNumber}} seedha {{invoice}} par darj ho gaya",
+      "viewClaim": "Claim Dekhein"
     }
   },
   "batch": {
@@ -625,9 +626,31 @@
     "descending": "Baray se chhotay"
   },
   "returnsPage": {
-    "subtitle_one": "{{total}} Credit Note",
-    "subtitle_other": "{{total}} Credit Notes",
-    "title": "Wapsi aur Claims"
+    "subtitle_one": "{{total}} Credit Note · {{claims}} Warranty Claims",
+    "subtitle_other": "{{total}} Credit Notes · {{claims}} Warranty Claims",
+    "title": "Wapsi aur Claims",
+    "empty": "In filters par koi credit note nahi mila.",
+    "tabs": {
+      "returns": "Credit Notes",
+      "claims": "Warranty Claims"
+    },
+    "claims": {
+      "searchPlaceholder": "Claim #, customer, product, invoice ya serial talaash karein...",
+      "allStatuses": "Tamam",
+      "open": "Open",
+      "settled": "Settle Shuda",
+      "empty": "Abhi tak koi warranty claim darj nahi hua. Upar Return / Claim se kharab piece ka claim darj karein.",
+      "columns": {
+        "claimDate": "Claim # / Tareekh",
+        "customerInvoice": "Customer / Invoice",
+        "itemQty": "Product / Miqdaar",
+        "resolution": "Hal",
+        "amount": "Manzoor Raqam",
+        "rmaStatus": "RMA Halat"
+      },
+      "openLedger": "Customer Khata Kholein",
+      "openRma": "Supplier RMA Queue Kholein"
+    }
   },
   "settlement": {
     "label": "Adaigi",

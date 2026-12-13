@@ -30,7 +30,7 @@ export function BarcodeLabelsPanel({ currencyPrefix }: BarcodeLabelsPanelProps) 
       </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {labels.length === 0 ? (
-          <p className="col-span-full rounded-xl border border-zinc-950/10 bg-white py-10 text-center text-xs text-zinc-500 dark:border-white/10 dark:bg-zinc-900/60">
+          <p className="col-span-full ui-card py-10 text-center text-xs text-zinc-500">
             {t('warehouses.barcodes.empty')}
           </p>
         ) : (

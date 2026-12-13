@@ -10,6 +10,7 @@ test.describe('POS focus between controls', () => {
     const guard = attachBrowserErrorGuards(page);
 
     await page.goto('/pos');
+    await page.locator('[data-pos-mode-btn="catalog"]').click();
 
     const search = page.locator('[data-pos-search="true"]');
     const tiles = page.locator('[data-pos-product-id]');
@@ -43,6 +44,7 @@ test.describe('POS focus between controls', () => {
     const guard = attachBrowserErrorGuards(page);
 
     await page.goto('/pos');
+    await page.locator('[data-pos-mode-btn="catalog"]').click();
 
     const search = page.locator('[data-pos-search="true"]');
     const tiles = page.locator('[data-pos-product-id]');
@@ -74,6 +76,7 @@ test.describe('POS focus between controls', () => {
     const guard = attachBrowserErrorGuards(page);
 
     await page.goto('/pos');
+    await page.locator('[data-pos-mode-btn="catalog"]').click();
 
     const search = page.locator('[data-pos-search="true"]');
     const dialog = page.locator('[data-pos-receipt-dialog="true"]');

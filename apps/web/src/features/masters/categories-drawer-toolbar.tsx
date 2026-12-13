@@ -80,8 +80,7 @@ export function CategoriesDrawerToolbar({
               key={tab.id}
               type="button"
               onClick={() => onFilterChange(tab.id)}
-              className={cn(
-                'cursor-pointer rounded-md px-3 py-1 text-xs font-semibold transition-colors',
+              className={cn('cursor-pointer rounded-md px-3 py-1 text-xs font-semibold transition-colors',
                 filter === tab.id ? 'bg-white text-zinc-950 shadow-xs dark:bg-zinc-800 dark:text-white' : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white'
               )}
             >

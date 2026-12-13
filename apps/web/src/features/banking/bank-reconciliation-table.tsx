@@ -31,8 +31,8 @@ export function BankReconciliationTable({
 
   return (
   <TableContainer>
-    <table className="min-w-full divide-y divide-zinc-950/10 text-xs dark:divide-white/10">
-      <thead className="bg-zinc-50 uppercase text-zinc-500 dark:bg-white/5 dark:text-zinc-400">
+    <table className="min-w-full text-start">
+      <thead>
         <tr>
           <th className="w-10 px-3 py-2.5 text-center">
             <input
@@ -44,23 +44,23 @@ export function BankReconciliationTable({
               className="size-4 accent-emerald-600"
             />
           </th>
-          <th className="px-3 py-2.5 text-start">{t('common:fields.date')}</th>
-          <th className="px-3 py-2.5 text-start">{t('banking:columns.typeNumber')}</th>
-          <th className="px-3 py-2.5 text-start">{t('common:fields.description')}</th>
-          <th className="px-3 py-2.5 text-end">{t('banking:columns.moneyIn')}</th>
-          <th className="px-3 py-2.5 text-end">{t('banking:columns.moneyOut')}</th>
+          <th className="px-3.5 py-2.5 text-start">{t('common:fields.date')}</th>
+          <th className="px-3.5 py-2.5 text-start">{t('banking:columns.typeNumber')}</th>
+          <th className="px-3.5 py-2.5 text-start">{t('common:fields.description')}</th>
+          <th className="px-3.5 py-2.5 text-end">{t('banking:columns.moneyIn')}</th>
+          <th className="px-3.5 py-2.5 text-end">{t('banking:columns.moneyOut')}</th>
         </tr>
       </thead>
-      <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
+      <tbody>
         {lines.length === 0 ? (
           <tr>
-            <td colSpan={6} className="px-4 py-8 text-center text-zinc-500">
+            <td colSpan={6} className="px-4 py-8 text-center text-[var(--ui-fg-muted)]">
               {filtered ? t('banking:reconcile.noMatch') : t('banking:reconcile.allReconciled', { date: formatDisplayDate(statementDate, dateFormat) })}
             </td>
           </tr>
         ) : (
           lines.map((line) => (
-            <tr key={line.id} className="hover:bg-zinc-50 dark:hover:bg-white/5">
+            <tr key={line.id}>
               <td className="px-3 py-2 text-center">
                 <input
                   type="checkbox"

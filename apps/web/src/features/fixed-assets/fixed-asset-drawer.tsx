@@ -11,13 +11,7 @@ import { useFixedAssetsMutations } from './fixed-assets.queries';
 
 export type FixedAssetDrawerKind = 'register' | 'depreciation';
 
-const ASSET_CATEGORIES = [
-  'Equipment',
-  'Vehicles',
-  'Machinery',
-  'Furniture & Fixtures',
-  'Computers & IT',
-  'Building & Renovations',
+const ASSET_CATEGORIES = ['Equipment','Vehicles','Machinery','Furniture & Fixtures','Computers & IT','Building & Renovations',
 ];
 
 export function FixedAssetDrawer({

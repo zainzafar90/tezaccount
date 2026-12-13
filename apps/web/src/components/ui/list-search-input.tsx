@@ -5,22 +5,23 @@ export interface ListSearchInputProps {
   value: string;
   onChange: (next: string) => void;
   placeholder?: string;
+  ariaLabel?: string;
 }
 
-export function ListSearchInput({ value, onChange, placeholder }: ListSearchInputProps) {
+export function ListSearchInput({ value, onChange, placeholder, ariaLabel }: ListSearchInputProps) {
   const { t } = useTranslation('ui');
   const label = placeholder ?? t('list.searchPlaceholder');
 
   return (
     <label className="relative block w-full max-w-xs">
-      <Search className="pointer-events-none absolute start-2.5 top-1/2 size-3.5 -translate-y-1/2 text-zinc-400" />
+      <Search className="pointer-events-none absolute start-2.5 top-1/2 size-3.5 -translate-y-1/2 text-[var(--ui-fg-muted)]" />
       <input
         type="search"
         value={value}
-        aria-label={label}
+        aria-label={ariaLabel ?? label}
         placeholder={label}
         onChange={(e) => onChange(e.target.value)}
-        className="h-8 w-full rounded-lg border border-zinc-950/10 bg-white ps-8 pe-3 text-xs text-zinc-900 outline-none focus:border-emerald-500 dark:border-white/10 dark:bg-zinc-900/60 dark:text-white"
+        className="h-8 w-full rounded-md border border-[var(--ui-border-base)] bg-[var(--ui-bg-field)] ps-8 pe-3 text-[13px]/5 text-[var(--ui-fg-base)] transition-[background-color,border-color,box-shadow] placeholder:text-[var(--ui-fg-muted)] hover:bg-[var(--ui-bg-field-hover)] focus:border-emerald-600 focus:bg-[var(--ui-bg-base)] focus:shadow-[var(--ui-shadow-focus)] focus:outline-none dark:focus:border-emerald-500"
       />
     </label>
   );

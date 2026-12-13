@@ -30,7 +30,7 @@ export const PriceListsSidebar = forwardRef<HTMLDivElement, PriceListsSidebarPro
 
   return (
     <div ref={ref} className="space-y-4 lg:col-span-4">
-      <form onSubmit={onCreate} className="space-y-3 rounded-xl border border-zinc-950/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900/60">
+      <form onSubmit={onCreate} className="space-y-3 ui-card p-4">
         <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">{t('priceLists.create.heading')}</h3>
         <Input label={t('priceLists.create.name')} placeholder={t('priceLists.create.namePlaceholder')} value={newName} onChange={(e) => onNameChange(e.target.value)} required />
         <Input label={t('priceLists.create.description')} placeholder={t('priceLists.create.descriptionPlaceholder')} value={newDesc} onChange={(e) => onDescChange(e.target.value)} />
@@ -46,7 +46,7 @@ export const PriceListsSidebar = forwardRef<HTMLDivElement, PriceListsSidebarPro
         value={paging.search}
         onChange={(e) => paging.onSearch(e.target.value)}
       />
-      <div className="divide-y divide-zinc-950/5 overflow-hidden rounded-xl border border-zinc-950/10 bg-white dark:divide-white/5 dark:border-white/10 dark:bg-zinc-900/60">
+      <div className="divide-y divide-zinc-950/5 overflow-hidden ui-card dark:divide-white/5">
         {priceLists.length === 0 ? (
           <p className="p-4 text-xs text-zinc-500">{paging.search ? t('priceLists.noMatches') : t('priceLists.empty')}</p>
         ) : (

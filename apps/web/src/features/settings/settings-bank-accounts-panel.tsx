@@ -66,7 +66,7 @@ export function SettingsBankAccountsPanel({ onNavigate }: SettingsBankAccountsPa
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-950/10 bg-white p-5 dark:border-white/10 dark:bg-zinc-900/60">
+      <div className="flex flex-wrap items-center justify-between gap-3 ui-card p-5">
         <div className="flex items-center gap-3">
           <div className="flex size-10 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
             <Landmark className="size-5" />

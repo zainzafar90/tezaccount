@@ -94,7 +94,7 @@ export function RecurringActivity({ data, history, refreshing, onRefresh, onRun 
 
     return (
       <>
-        <ul className="divide-y divide-zinc-950/10 overflow-hidden rounded-xl border border-zinc-950/10 bg-white dark:divide-white/10 dark:border-white/10 dark:bg-zinc-900">
+        <ul className="divide-y divide-zinc-950/10 overflow-hidden ui-card dark:divide-white/10">
           {rows.map(row => {
             const tpl = TPL_TYPE_KEYS[row.templateType];
             const pattern = PATTERN_KEYS[row.pattern];

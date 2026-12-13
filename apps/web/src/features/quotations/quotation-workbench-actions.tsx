@@ -25,7 +25,7 @@ export function QuotationWorkbenchActions({
   const { t } = useTranslation(['sales', 'common']);
 
   return (
-    <div className="sticky bottom-0 z-20 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-950/10 bg-white/95 px-4 py-3 shadow-sm backdrop-blur dark:border-white/10 dark:bg-zinc-900/95">
+    <div className="sticky bottom-0 z-20 flex flex-wrap items-center justify-between gap-2 ui-card/95 px-4 py-3 shadow-sm backdrop-blur/95">
       <Button type="button" size="sm" variant="outline" onClick={onCancel} disabled={isBusy}>
         {t('common:actions.cancel')}
       </Button>

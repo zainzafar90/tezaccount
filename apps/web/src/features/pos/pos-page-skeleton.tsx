@@ -5,7 +5,7 @@ export interface PosPageSkeletonProps {
 }
 
 const PULSE = 'animate-pulse rounded-md bg-zinc-950/[0.06] dark:bg-white/[0.07]';
-const CARD = 'rounded-xl border border-zinc-950/10 bg-white dark:border-white/10 dark:bg-zinc-900/60';
+const CARD = 'ui-card';
 const TILE_COUNT = 8;
 
 function Field() {

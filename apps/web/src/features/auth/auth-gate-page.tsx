@@ -61,15 +61,15 @@ export function AuthGatePage({ session }: AuthGatePageProps) {
   }
 
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-zinc-50 px-4 py-12 dark:bg-zinc-950">
-      <div className="w-full max-w-md rounded-2xl border border-zinc-950/10 bg-white p-6 shadow-xl dark:border-white/10 dark:bg-zinc-900">
+    <div className="flex min-h-dvh items-center justify-center bg-[var(--ui-bg-subtle)] px-4 py-12">
+      <div className="ui-card w-full max-w-md p-6 shadow-[var(--ui-elevation-modal)]">
         <div className="flex items-center gap-3">
           <BrandMark className="size-10 shrink-0" />
           <div>
-            <h1 className="text-lg/6 font-semibold text-zinc-950 dark:text-white">
+            <h1 className="text-lg/6 font-medium text-[var(--ui-fg-base)]">
               {needsOnboarding ? t('onboarding.title') : t('title')}
             </h1>
-            <p className="text-xs/5 text-zinc-500 dark:text-zinc-400">
+            <p className="text-xs/5 text-[var(--ui-fg-muted)]">
               {needsOnboarding
                 ? t('onboarding.signedInAs', { email: `\u2066${session?.user.email ?? ''}\u2069` })
                 : t('tagline')}

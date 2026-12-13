@@ -37,18 +37,18 @@ export function SupplierStatementTable({
 
   return (
     <TableContainer stickyHeader>
-      <table className="w-full text-start text-xs">
-        <thead className="text-[11px] font-semibold uppercase text-zinc-500 dark:text-zinc-400">
+      <table className="w-full text-start">
+        <thead>
           <tr>
-            <th className="whitespace-nowrap px-3 py-2.5 text-start">{t('common:fields.date')}</th>
-            <th className="whitespace-nowrap px-3 py-2.5 text-start">{t('statement.columns.voucher')}</th>
-            <th className="px-3 py-2.5 text-start">{t('statement.columns.details')}</th>
-            <th className="whitespace-nowrap px-3 py-2.5 text-end">{t('statement.columns.debit')}</th>
-            <th className="whitespace-nowrap px-3 py-2.5 text-end">{t('statement.columns.credit')}</th>
-            <th className="whitespace-nowrap px-3 py-2.5 text-end">{t('common:fields.balance')}</th>
+            <th className="whitespace-nowrap px-3.5 py-2.5 text-start">{t('common:fields.date')}</th>
+            <th className="whitespace-nowrap px-3.5 py-2.5 text-start">{t('statement.columns.voucher')}</th>
+            <th className="px-3.5 py-2.5 text-start">{t('statement.columns.details')}</th>
+            <th className="whitespace-nowrap px-3.5 py-2.5 text-end">{t('statement.columns.debit')}</th>
+            <th className="whitespace-nowrap px-3.5 py-2.5 text-end">{t('statement.columns.credit')}</th>
+            <th className="whitespace-nowrap px-3.5 py-2.5 text-end">{t('common:fields.balance')}</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
+        <tbody>
           {isPending && !hasData && (
             <tr>
               <td colSpan={6} className="px-3 py-6 text-center text-zinc-500">{t('statement.loadingLines')}</td>

@@ -576,7 +576,8 @@
     "toast": {
       "returned": "Posted {{creditNumber}} directly against {{invoice}}",
       "returnedWithCash": "Posted {{creditNumber}} and cash refund {{refundVoucherNo}}",
-      "claimed": "Logged Warranty Claim {{claimNumber}} against {{invoice}}"
+      "claimed": "Logged Warranty Claim {{claimNumber}} against {{invoice}}",
+      "viewClaim": "View Claim"
     }
   },
   "batch": {
@@ -625,9 +626,31 @@
     "descending": "Sort descending"
   },
   "returnsPage": {
-    "subtitle_one": "{{total}} Credit Note",
-    "subtitle_other": "{{total}} Credit Notes",
-    "title": "Returns & Claims"
+    "subtitle_one": "{{total}} Credit Note · {{claims}} Warranty Claims",
+    "subtitle_other": "{{total}} Credit Notes · {{claims}} Warranty Claims",
+    "title": "Returns & Claims",
+    "empty": "No credit notes match these filters.",
+    "tabs": {
+      "returns": "Credit Notes",
+      "claims": "Warranty Claims"
+    },
+    "claims": {
+      "searchPlaceholder": "Search claim #, customer, product, invoice, or serial...",
+      "allStatuses": "All",
+      "open": "Open",
+      "settled": "Settled",
+      "empty": "No warranty claims logged yet. Use Return / Claim above to log a defective warranty claim.",
+      "columns": {
+        "claimDate": "Claim # / Date",
+        "customerInvoice": "Customer / Invoice",
+        "itemQty": "Product / Qty",
+        "resolution": "Resolution",
+        "amount": "Approved",
+        "rmaStatus": "RMA Status"
+      },
+      "openLedger": "Open Customer Ledger",
+      "openRma": "Open Supplier RMA Queue"
+    }
   },
   "settlement": {
     "label": "Payment",

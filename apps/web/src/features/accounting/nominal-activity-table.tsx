@@ -21,43 +21,40 @@ export function NominalActivityTable({ rows, total, page, pageSize, onPageChange
   return (
     <div className="space-y-2">
     <TableContainer>
-      <div className="border-b border-zinc-950/10 bg-zinc-50 px-4 py-3 dark:border-white/10 dark:bg-white/[3%]">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+      <div className="border-b border-[var(--ui-border-base)] bg-[var(--ui-bg-subtle)] px-4 py-2.5">
+        <h3 className="text-xs font-medium text-[var(--ui-fg-subtle)]">
           {t('activity.title')}
         </h3>
       </div>
-      <table className="w-full text-start text-xs">
-        <thead className="border-b border-zinc-950/10 text-zinc-500 dark:border-white/10 dark:text-zinc-400">
+      <table className="w-full text-start">
+        <thead>
           <tr>
-            <th className="whitespace-nowrap px-4 py-2.5">{t('common:fields.date')}</th>
-            <th className="whitespace-nowrap px-4 py-2.5">{t('activity.voucher')}</th>
-            <th className="whitespace-nowrap px-4 py-2.5">{t('common:fields.account')}</th>
-            <th className="whitespace-nowrap px-4 py-2.5">{t('common:fields.businessUnit')}</th>
-            <th className="whitespace-nowrap px-4 py-2.5">{t('common:fields.description')}</th>
-            <th className="whitespace-nowrap px-4 py-2.5 text-end">{t('common:fields.debit')}</th>
-            <th className="whitespace-nowrap px-4 py-2.5 text-end">{t('common:fields.credit')}</th>
+            <th className="whitespace-nowrap px-3.5 py-2.5">{t('common:fields.date')}</th>
+            <th className="whitespace-nowrap px-3.5 py-2.5">{t('activity.voucher')}</th>
+            <th className="whitespace-nowrap px-3.5 py-2.5">{t('common:fields.account')}</th>
+            <th className="whitespace-nowrap px-3.5 py-2.5">{t('common:fields.businessUnit')}</th>
+            <th className="whitespace-nowrap px-3.5 py-2.5">{t('common:fields.description')}</th>
+            <th className="whitespace-nowrap px-3.5 py-2.5 text-end">{t('common:fields.debit')}</th>
+            <th className="whitespace-nowrap px-3.5 py-2.5 text-end">{t('common:fields.credit')}</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
+        <tbody>
           {rows.map((row, idx) => (
-            <tr
-              key={`${row.entryId}-${row.accountCode}-${idx}`}
-              className="hover:bg-zinc-950/[2.5%] dark:hover:bg-white/[3%]"
-            >
-              <td className="px-4 py-2.5 font-mono-num text-zinc-500 dark:text-zinc-400"><DateText value={row.date} /></td>
-              <td className="px-4 py-2.5 font-mono-num font-semibold text-zinc-950 dark:text-white">
+            <tr key={`${row.entryId}-${row.accountCode}-${idx}`}>
+              <td className="px-3.5 py-2 font-mono-num text-[var(--ui-fg-muted)]"><DateText value={row.date} /></td>
+              <td className="px-3.5 py-2 font-mono-num font-medium text-[var(--ui-fg-base)]">
                 {row.voucherNo}
               </td>
-              <td className="px-4 py-2.5 text-zinc-900 dark:text-zinc-200">
-                <span className="font-mono-num text-zinc-500 dark:text-zinc-400">{row.accountCode}</span>{' '}
+              <td className="px-3.5 py-2 text-[var(--ui-fg-base)]">
+                <span className="font-mono-num text-[var(--ui-fg-muted)]">{row.accountCode}</span>{' '}
                 {row.accountName}
               </td>
-              <td className="px-4 py-2.5 text-zinc-700 dark:text-zinc-300">{row.businessUnitName}</td>
-              <td className="max-w-md whitespace-normal break-words px-4 py-2.5 text-zinc-500 dark:text-zinc-400">{row.description}</td>
-              <td className="px-4 py-2.5 text-end font-mono-num text-zinc-900 dark:text-zinc-200">
+              <td className="px-3.5 py-2 text-[var(--ui-fg-subtle)]">{row.businessUnitName}</td>
+              <td className="max-w-md whitespace-normal break-words px-3.5 py-2 text-[var(--ui-fg-muted)]">{row.description}</td>
+              <td className="px-3.5 py-2 text-end font-mono-num text-[var(--ui-fg-base)]">
                 {row.debit > 0 ? formatDisplayCurrency(row.debit, currencyPrefix) : '—'}
               </td>
-              <td className="px-4 py-2.5 text-end font-mono-num text-zinc-900 dark:text-zinc-200">
+              <td className="px-3.5 py-2 text-end font-mono-num text-[var(--ui-fg-base)]">
                 {row.credit > 0 ? formatDisplayCurrency(row.credit, currencyPrefix) : '—'}
               </td>
             </tr>

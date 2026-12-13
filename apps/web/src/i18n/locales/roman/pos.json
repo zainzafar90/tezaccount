@@ -28,7 +28,23 @@
     "clearCategories": "Tamam categories dikhayein",
     "searchCategories": "Categories talaash karein...",
     "clearSearch": "Talaash saaf karein",
-    "handheldSearchPlaceholder": "Items talaash ya scan karein"
+    "handheldSearchPlaceholder": "Items talaash ya scan karein",
+    "modeRapid": "Rapid Entry",
+    "modeCatalog": "Catalog",
+    "modeAria": "POS entry mode"
+  },
+  "rapid": {
+    "product": "Product",
+    "qty": "Tadaad",
+    "rate": "Rate",
+    "total": "Kul",
+    "qtyAria": "{{name}} ki tadaad",
+    "rateAria": "{{name}} ka rate",
+    "searchPlaceholder": "Product naam, SKU talaash ya barcode scan karein...",
+    "noMatches": "Stock mein koi product nahi mila",
+    "hint": "Enter shamil · Tab → Tadaad → Agli line · Shift+Enter sale",
+    "itemsSummary_one": "{{count}} line · {{units}} unit",
+    "itemsSummary_other": "{{count}} lines · {{units}} units"
   },
   "attention": {
     "reviewPrices": "Qeemat dekhein",
@@ -100,6 +116,7 @@
     "mode": "Cash / Udhaar tabdeel karein",
     "clearCart": "Cart saaf karein",
     "sell": "Sale mukammal karein",
+    "toggleView": "Rapid / Catalog tabdeel karein",
     "clearSearch": "Saaf karein / search par wapas"
   },
   "settlement": {

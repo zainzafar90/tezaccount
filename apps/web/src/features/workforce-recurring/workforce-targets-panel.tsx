@@ -1,7 +1,8 @@
+import { Banknote } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatCurrency } from '../../app/format-currency';
-import { Badge } from '../../components/ui/badge';
-import { Button } from '../../components/ui/button';
+import { ActionMenu } from '../../components/ui/action-menu';
+import { StatusBadge } from '../../components/ui/status-badge';
 import { TableContainer } from '../../components/ui/table-container';
 import type { WorkforceOverviewDto } from './workforce-recurring.api';
 
@@ -17,25 +18,31 @@ export function WorkforceTargetsPanel({ targets, payouts, onPayCommission }: Wor
   return (
     <div className="space-y-4">
       <TableContainer>
-        <table className="min-w-full divide-y divide-zinc-950/10 text-xs dark:divide-white/10">
-          <thead className="bg-zinc-50 uppercase text-zinc-500 dark:bg-white/5">
+        <table className="w-full min-w-[540px] table-fixed text-start">
+          <colgroup>
+            <col style={{ width: '40%' }} />
+            <col style={{ width: '20%' }} />
+            <col style={{ width: '20%' }} />
+            <col style={{ width: '20%' }} />
+          </colgroup>
+          <thead>
             <tr>
-              <th className="px-4 py-2.5 text-start">{t('targets.employee')}</th>
-              <th className="px-4 py-2.5 text-end">{t('targets.target')}</th>
-              <th className="px-4 py-2.5 text-end">{t('targets.actual')}</th>
-              <th className="px-4 py-2.5 text-end">{t('targets.progress')}</th>
+              <th className="px-3.5 py-2.5 text-start">{t('targets.employee')}</th>
+              <th className="px-3.5 py-2.5 text-end">{t('targets.target')}</th>
+              <th className="px-3.5 py-2.5 text-end">{t('targets.actual')}</th>
+              <th className="px-3.5 py-2.5 text-end">{t('targets.progress')}</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
+          <tbody>
             {targets.length === 0 ? (
-              <tr><td colSpan={4} className="px-4 py-6 text-center text-zinc-500">{t('targets.empty')}</td></tr>
+              <tr><td colSpan={4} className="px-4 py-8 text-center text-[var(--ui-fg-muted)]">{t('targets.empty')}</td></tr>
             ) : (
               targets.map((tgt) => (
                 <tr key={tgt.id}>
-                  <td className="px-4 py-2.5 font-semibold">{tgt.employeeName}</td>
-                  <td className="px-4 py-2.5 text-end font-mono-num">{formatCurrency(tgt.revenueTarget)}</td>
-                  <td className="px-4 py-2.5 text-end font-mono-num">{formatCurrency(tgt.actualRevenue)}</td>
-                  <td className="px-4 py-2.5 text-end font-mono-num font-semibold">{tgt.attainmentPct}%</td>
+                  <td className="truncate px-3.5 py-2 font-medium text-[var(--ui-fg-base)]">{tgt.employeeName}</td>
+                  <td className="font-mono-num whitespace-nowrap px-3.5 py-2 text-end text-[var(--ui-fg-subtle)]">{formatCurrency(tgt.revenueTarget)}</td>
+                  <td className="font-mono-num whitespace-nowrap px-3.5 py-2 text-end text-[var(--ui-fg-subtle)]">{formatCurrency(tgt.actualRevenue)}</td>
+                  <td className="font-mono-num whitespace-nowrap px-3.5 py-2 text-end font-medium text-[var(--ui-fg-base)]">{tgt.attainmentPct}%</td>
                 </tr>
               ))
             )}
@@ -45,27 +52,36 @@ export function WorkforceTargetsPanel({ targets, payouts, onPayCommission }: Wor
 
       {payouts.length > 0 && (
         <TableContainer>
-          <table className="min-w-full divide-y divide-zinc-950/10 text-xs dark:divide-white/10">
-            <thead className="bg-zinc-50 uppercase text-zinc-500 dark:bg-white/5">
+          <table className="w-full min-w-[580px] table-fixed text-start">
+            <colgroup>
+              <col style={{ width: '22%' }} />
+              <col style={{ width: '32%' }} />
+              <col style={{ width: '20%' }} />
+              <col style={{ width: '16%' }} />
+              <col style={{ width: 64 }} />
+            </colgroup>
+            <thead>
               <tr>
-                <th className="px-4 py-2.5 text-start">{t('targets.voucher')}</th>
-                <th className="px-4 py-2.5 text-start">{t('targets.employee')}</th>
-                <th className="px-4 py-2.5 text-end">{t('targets.commission')}</th>
-                <th className="px-4 py-2.5 text-end">{t('common:fields.status')}</th>
+                <th className="px-3.5 py-2.5 text-start">{t('targets.voucher')}</th>
+                <th className="px-3.5 py-2.5 text-start">{t('targets.employee')}</th>
+                <th className="px-3.5 py-2.5 text-end">{t('targets.commission')}</th>
+                <th className="px-3.5 py-2.5 text-start">{t('common:fields.status')}</th>
+                <th className="px-3.5 py-2.5 text-end">{t('common:fields.actions')}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
+            <tbody>
               {payouts.map((p) => (
                 <tr key={p.id}>
-                  <td className="px-4 py-2.5 font-mono-num">{p.voucherNo}</td>
-                  <td className="px-4 py-2.5">{p.employeeName}</td>
-                  <td className="px-4 py-2.5 text-end font-mono-num font-semibold">{formatCurrency(p.commission)}</td>
-                  <td className="px-4 py-2.5 text-end">
-                    {p.status === 'accrued' ? (
-                      <Button size="xs" variant="outline" onClick={() => onPayCommission(p.id)}>{t('targets.pay')}</Button>
-                    ) : (
-                      <Badge color="emerald">{t('common:status.paid')}</Badge>
-                    )}
+                  <td className="font-mono-num truncate px-3.5 py-2 text-[var(--ui-fg-base)]">{p.voucherNo}</td>
+                  <td className="truncate px-3.5 py-2 text-[var(--ui-fg-base)]">{p.employeeName}</td>
+                  <td className="font-mono-num whitespace-nowrap px-3.5 py-2 text-end font-medium text-[var(--ui-fg-base)]">{formatCurrency(p.commission)}</td>
+                  <td className="whitespace-nowrap px-3.5 py-2"><StatusBadge status={p.status === 'accrued' ? 'pending' : 'paid'} /></td>
+                  <td className="whitespace-nowrap px-3.5 py-2 text-end">
+                    <ActionMenu
+                      variant="icon"
+                      ariaLabel={`${t('common:fields.actions')} ${p.voucherNo}`}
+                      items={p.status === 'accrued' ? [{ label: t('targets.pay'), icon: <Banknote />, onClick: () => onPayCommission(p.id) }] : []}
+                    />
                   </td>
                 </tr>
               ))}

@@ -49,7 +49,7 @@ export function PriceListRatesCard({
   }
 
   return (
-    <div className="space-y-3 rounded-xl border border-zinc-950/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900/60">
+    <div className="space-y-3 ui-card p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 className="text-sm font-semibold text-zinc-950 dark:text-white">{t('priceLists.rates.heading', { name: active.name })}</h3>

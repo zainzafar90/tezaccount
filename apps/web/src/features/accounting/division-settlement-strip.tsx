@@ -25,7 +25,7 @@ export function DivisionSettlementStrip({ businessUnits }: DivisionSettlementStr
         {businessUnits.map((unit) => (
           <div
             key={unit.id}
-            className="rounded-xl border border-zinc-950/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900/60"
+            className="ui-card p-4"
           >
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">

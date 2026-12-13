@@ -34,15 +34,14 @@ export function DashboardProfitLossCard({
   const maxDriver = expenseBreakdown[0]?.amount ?? 0;
 
   return (
-    <div className="@container flex flex-col justify-between rounded-xl border border-zinc-950/10 bg-white p-5 dark:border-white/10 dark:bg-zinc-900/60">
+    <div className="ui-card @container flex flex-col justify-between p-5">
       <div>
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
-            <h3 className="truncate text-sm font-semibold text-zinc-950 dark:text-white">{t('profitLoss.title')}</h3>
+            <h3 className="truncate text-[13px] font-medium text-[var(--ui-fg-base)]">{t('profitLoss.title')}</h3>
             {rev > 0 && kpis.netProfit !== null && (
               <span
-                className={cn(
-                  'font-mono-num shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-semibold tabular-nums',
+                className={cn('font-mono-num shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-semibold tabular-nums',
                   netProfit >= 0
                     ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
                     : 'bg-rose-500/10 text-rose-600 dark:text-rose-400'
@@ -81,9 +80,9 @@ export function DashboardProfitLossCard({
               <DashboardMaskedMoney value={kpis.expenses} currencyPrefix={currencyPrefix} />
             </span>
           </div>
-          <div className="flex items-center justify-between border-t border-zinc-950/10 pt-3 text-sm dark:border-white/10">
-            <span className="font-semibold text-zinc-900 dark:text-white">{t('profitLoss.netProfit')}</span>
-            <span className={cn('font-mono-num font-bold tabular-nums', netProfit >= 0 ? 'text-zinc-950 dark:text-white' : 'text-rose-600 dark:text-rose-400')}>
+          <div className="flex items-center justify-between border-t border-[var(--ui-border-base)] pt-3 text-sm">
+            <span className="font-medium text-[var(--ui-fg-base)]">{t('profitLoss.netProfit')}</span>
+            <span className={cn('font-mono-num font-semibold tabular-nums', netProfit >= 0 ? 'text-[var(--ui-fg-base)]' : 'text-rose-600 dark:text-rose-400')}>
               <DashboardMaskedMoney value={kpis.netProfit} currencyPrefix={currencyPrefix} />
             </span>
           </div>
@@ -91,8 +90,8 @@ export function DashboardProfitLossCard({
       </div>
 
       {expenseBreakdown.length > 1 && maxDriver > 0 && (
-        <div className="mt-4 border-t border-zinc-950/10 pt-3.5 dark:border-white/10">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">{t('profitLoss.costDrivers')}</p>
+        <div className="mt-4 border-t border-[var(--ui-border-base)] pt-3.5">
+          <p className="text-xs font-medium text-[var(--ui-fg-muted)]">{t('profitLoss.costDrivers')}</p>
           <div className="mt-2 space-y-1.5">
             {expenseBreakdown.slice(0, 4).map((item) => {
               const barPct = Math.max(4, Math.round((item.amount / maxDriver) * 100));
@@ -119,8 +118,8 @@ export function DashboardProfitLossCard({
       )}
 
       {showDivisions && unitSummary.length > 0 && (
-        <div className="mt-4 border-t border-zinc-950/10 pt-3.5 dark:border-white/10">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">{t('profitLoss.divisionCashbox')}</p>
+        <div className="mt-4 border-t border-[var(--ui-border-base)] pt-3.5">
+          <p className="text-xs font-medium text-[var(--ui-fg-muted)]">{t('profitLoss.divisionCashbox')}</p>
           <div className="mt-2 space-y-1.5 text-xs">
             {unitSummary.map((u) => (
               <div key={u.id} className="flex items-center justify-between">

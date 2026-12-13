@@ -60,19 +60,19 @@ export function TaxAnnexSection({ isRegistered }: TaxAnnexSectionProps) {
 
       <TableContainer>
         {activeAnnex === 'H1' ? (
-          <table className="min-w-full divide-y divide-zinc-950/10 text-xs dark:divide-white/10">
-            <thead className="bg-zinc-50 uppercase text-zinc-500 dark:bg-white/5 dark:text-zinc-400">
+          <table className="min-w-full text-start">
+            <thead>
               <tr>
-                <th className="px-3 py-2.5 text-start">{t('annex.hsCode')}</th>
-                <th className="px-3 py-2.5 text-start">{t('common:fields.product')}</th>
-                <th className="px-3 py-2.5 text-end">{t('annex.purchased')}</th>
-                <th className="px-3 py-2.5 text-end">{t('annex.sold')}</th>
-                <th className="px-3 py-2.5 text-end">{t('annex.closing')}</th>
-                <th className="px-3 py-2.5 text-end">{t('annex.taxableSales')}</th>
-                <th className="px-3 py-2.5 text-end">{t('annex.outputGst')}</th>
+                <th className="px-3.5 py-2.5 text-start">{t('annex.hsCode')}</th>
+                <th className="px-3.5 py-2.5 text-start">{t('common:fields.product')}</th>
+                <th className="px-3.5 py-2.5 text-end">{t('annex.purchased')}</th>
+                <th className="px-3.5 py-2.5 text-end">{t('annex.sold')}</th>
+                <th className="px-3.5 py-2.5 text-end">{t('annex.closing')}</th>
+                <th className="px-3.5 py-2.5 text-end">{t('annex.taxableSales')}</th>
+                <th className="px-3.5 py-2.5 text-end">{t('annex.outputGst')}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
+            <tbody>
               {(h1Query.data?.rows ?? []).map((row) => (
                 <tr key={row.productCode}>
                   <td className="px-3 py-2.5 font-mono-num text-zinc-500">
@@ -89,19 +89,19 @@ export function TaxAnnexSection({ isRegistered }: TaxAnnexSectionProps) {
             </tbody>
           </table>
         ) : (
-          <table className="min-w-full divide-y divide-zinc-950/10 text-xs dark:divide-white/10">
-            <thead className="bg-zinc-50 uppercase text-zinc-500 dark:bg-white/5 dark:text-zinc-400">
+          <table className="min-w-full text-start">
+            <thead>
               <tr>
-                <th className="px-3 py-2.5 text-start">{t('common:fields.supplier')}</th>
-                <th className="px-3 py-2.5 text-start">{t('annex.ntn')}</th>
-                <th className="px-3 py-2.5 text-start">{t('common:fields.status')}</th>
-                <th className="px-3 py-2.5 text-end">{t('annex.bills')}</th>
-                <th className="px-3 py-2.5 text-end">{t('annex.taxablePurchases')}</th>
-                <th className="px-3 py-2.5 text-end">{t('annex.inputGst')}</th>
-                <th className="px-3 py-2.5 text-end">{t('annex.whtWithheld')}</th>
+                <th className="px-3.5 py-2.5 text-start">{t('common:fields.supplier')}</th>
+                <th className="px-3.5 py-2.5 text-start">{t('annex.ntn')}</th>
+                <th className="px-3.5 py-2.5 text-start">{t('common:fields.status')}</th>
+                <th className="px-3.5 py-2.5 text-end">{t('annex.bills')}</th>
+                <th className="px-3.5 py-2.5 text-end">{t('annex.taxablePurchases')}</th>
+                <th className="px-3.5 py-2.5 text-end">{t('annex.inputGst')}</th>
+                <th className="px-3.5 py-2.5 text-end">{t('annex.whtWithheld')}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
+            <tbody>
               {(jQuery.data?.rows ?? []).map((row) => (
                 <tr key={row.supplierCode}>
                   <td className="px-3 py-2.5 font-medium">{row.supplierName}</td>

@@ -52,7 +52,7 @@ export function SettingsActivityPanel() {
 
   return (
     <div className="space-y-4">
-      <div className="rounded-xl border border-zinc-950/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900/60">
+      <div className="ui-card p-4">
         <div className="mb-3 flex items-center gap-2">
           <History className="size-4 text-emerald-600 dark:text-emerald-400" />
           <div>
@@ -92,17 +92,17 @@ export function SettingsActivityPanel() {
         </div>
       ) : (
         <TableContainer>
-          <table className="min-w-full divide-y divide-zinc-950/10 text-xs dark:divide-white/10">
-            <thead className="bg-zinc-50 uppercase text-zinc-500 dark:bg-white/5 dark:text-zinc-400">
+          <table className="min-w-full text-start">
+            <thead>
               <tr>
-                <th className="px-4 py-2.5 text-start">{t('activity.columns.dateTime')}</th>
-                <th className="px-4 py-2.5 text-start">{t('activity.columns.user')}</th>
-                <th className="px-4 py-2.5 text-start">{t('activity.columns.action')}</th>
-                <th className="px-4 py-2.5 text-start">{t('activity.columns.record')}</th>
-                <th className="px-4 py-2.5 text-end">{t('activity.columns.details')}</th>
+                <th className="px-3.5 py-2.5 text-start">{t('activity.columns.dateTime')}</th>
+                <th className="px-3.5 py-2.5 text-start">{t('activity.columns.user')}</th>
+                <th className="px-3.5 py-2.5 text-start">{t('activity.columns.action')}</th>
+                <th className="px-3.5 py-2.5 text-start">{t('activity.columns.record')}</th>
+                <th className="px-3.5 py-2.5 text-end">{t('activity.columns.details')}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
+            <tbody>
               {rows.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="px-4 py-6 text-center text-zinc-500">

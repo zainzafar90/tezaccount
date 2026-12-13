@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/react';
+import { ChevronDown, MoreHorizontal } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ChevronDown } from 'lucide-react';
 import { cn } from './cn';
 
 export interface ActionMenuItem {
@@ -9,118 +10,98 @@ export interface ActionMenuItem {
   href?: string;
   danger?: boolean;
   disabled?: boolean;
+  separatorBefore?: boolean;
   onClick?: () => void;
 }
 
 export interface ActionMenuProps {
   label?: string;
+  ariaLabel?: string;
   items: ActionMenuItem[];
   align?: 'start' | 'end';
   size?: 'xs' | 'sm';
+  variant?: 'button' | 'icon';
 }
 
-export function ActionMenu({ label, items, align = 'end', size = 'sm' }: ActionMenuProps) {
+export function ActionMenu({
+  label,
+  ariaLabel,
+  items,
+  align = 'end',
+  size = 'sm',
+  variant = 'button',
+}: ActionMenuProps) {
   const { t } = useTranslation('ui');
-  const [open, setOpen] = useState(false);
-  const wrapRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (!open) {
-      return;
-    }
+  if (items.length === 0) {
+    return null;
+  }
 
-    function onDocClick(event: MouseEvent) {
-      if (wrapRef.current && !wrapRef.current.contains(event.target as Node)) {
-        setOpen(false);
-      }
-    }
-
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        setOpen(false);
-      }
-    }
-
-    document.addEventListener('mousedown', onDocClick);
-    document.addEventListener('keydown', onKeyDown);
-
-    return () => {
-      document.removeEventListener('mousedown', onDocClick);
-      document.removeEventListener('keydown', onKeyDown);
-    };
-  }, [open]);
-
-  const heightCls = size === 'xs' ? 'h-7 px-2.5 text-xs' : 'h-8 px-3 text-xs';
+  const heightCls = size === 'xs' ? 'h-7 px-2 text-xs' : 'h-8 px-2.5 text-[13px]';
+  const anchorTo = align === 'end' ? 'bottom end' : 'bottom start';
 
   return (
-    <div ref={wrapRef} className="relative inline-block">
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-haspopup="menu"
-        onClick={() => setOpen((v) => !v)}
+    <Menu as="div" className="relative inline-block text-start">
+      <MenuButton
+        aria-label={ariaLabel ?? (variant === 'icon' ? (label ?? t('actionMenu.more')) : undefined)}
         className={cn(
-          'inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-950/15 bg-white font-semibold text-zinc-800 shadow-2xs transition hover:bg-zinc-50 dark:border-white/15 dark:bg-white/5 dark:text-zinc-200 dark:hover:bg-white/10',
-          heightCls
+          variant === 'icon'
+            ? 'inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-[var(--ui-fg-subtle)] transition-colors hover:bg-[var(--ui-bg-base-hover)] hover:text-[var(--ui-fg-base)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600'
+            : 'inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-[var(--ui-bg-base)] font-medium text-[var(--ui-fg-base)] shadow-[var(--ui-shadow-btn-neutral)] transition-colors hover:bg-[var(--ui-bg-base-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 dark:bg-white/[0.04] dark:hover:bg-white/[0.08]',
+          variant !== 'icon' && heightCls
         )}
       >
-        <span>{label ?? t('actionMenu.more')}</span>
-        <ChevronDown className="size-3.5 text-zinc-400" />
-      </button>
+        {variant === 'icon' ? (
+          <MoreHorizontal className="size-4" />
+        ) : (
+          <>
+            <span>{label ?? t('actionMenu.more')}</span>
+            <ChevronDown className="size-3.5 text-[var(--ui-fg-muted)]" />
+          </>
+        )}
+      </MenuButton>
 
-      {open && (
-        <div
-          role="menu"
-          className={cn(
-            'absolute top-full z-40 mt-1.5 min-w-44 rounded-xl border border-zinc-950/10 bg-white p-1 shadow-lg ring-1 ring-zinc-950/5 dark:border-white/10 dark:bg-zinc-900 dark:ring-white/10',
-            align === 'end' ? 'end-0' : 'start-0'
-          )}
-        >
-          {items.map((item) => {
-            const cls = cn(
-              'flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-start text-xs font-medium transition-colors',
-              item.danger
-                ? 'text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/10'
-                : 'text-zinc-700 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-200 dark:hover:bg-white/10 dark:hover:text-white',
-              item.disabled && 'pointer-events-none opacity-45'
-            );
+      <MenuItems
+        transition
+        anchor={{ to: anchorTo, gap: 4, padding: 12 }}
+        className="z-[80] min-w-44 origin-top rounded-lg bg-[var(--ui-bg-base)] p-1 shadow-[var(--ui-elevation-flyout)] transition-[transform,opacity] duration-150 ease-out focus:outline-none data-closed:scale-95 data-closed:opacity-0"
+      >
+        {items.map((item, idx) => {
+          const itemCls = cn(
+            'flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-start text-[13px]/5 font-medium transition-colors [&_svg]:size-3.5 [&_svg]:shrink-0',
+            item.danger
+              ? 'text-rose-600 data-focus:bg-rose-50 dark:text-rose-400 dark:data-focus:bg-rose-500/10'
+              : 'text-[var(--ui-fg-base)] data-focus:bg-[var(--ui-bg-base-hover)] [&_svg]:text-[var(--ui-fg-subtle)]',
+            item.disabled && 'pointer-events-none opacity-45'
+          );
 
-            if (item.href) {
-              return (
-                <a
-                  key={item.label}
-                  role="menuitem"
-                  href={item.href}
-                  target="_blank"
-                  rel="noreferrer"
-                  onClick={() => setOpen(false)}
-                  className={cls}
-                >
-                  {item.icon}
-                  <span>{item.label}</span>
-                </a>
-              );
-            }
-
-            return (
-              <button
-                key={item.label}
-                type="button"
-                role="menuitem"
-                disabled={item.disabled}
-                onClick={() => {
-                  setOpen(false);
-                  item.onClick?.();
-                }}
-                className={cls}
-              >
-                {item.icon}
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      )}
-    </div>
+          return (
+            <div key={item.label}>
+              {item.separatorBefore && idx > 0 && (
+                <div role="separator" className="my-1 border-t border-[var(--ui-border-base)]" />
+              )}
+              <MenuItem disabled={item.disabled}>
+                {item.href ? (
+                  <a href={item.href} target="_blank" rel="noreferrer" className={itemCls}>
+                    {item.icon}
+                    <span>{item.label}</span>
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={item.disabled}
+                    onClick={() => item.onClick?.()}
+                    className={itemCls}
+                  >
+                    {item.icon}
+                    <span>{item.label}</span>
+                  </button>
+                )}
+              </MenuItem>
+            </div>
+          );
+        })}
+      </MenuItems>
+    </Menu>
   );
 }

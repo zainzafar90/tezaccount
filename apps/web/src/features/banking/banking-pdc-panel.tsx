@@ -1,31 +1,25 @@
 import { useState } from 'react';
-import { useUrlParam } from '../../app/url-state';
+import { Ban, CheckCircle2, Printer, Send, ShieldAlert, XCircle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import type { ParseKeys } from 'i18next';
+import { apiErrorMessage } from '../../app/api-error-message';
 import { formatDisplayCurrency } from '../../app/format-currency';
+import { useUrlParam } from '../../app/url-state';
+import { ActionMenu, type ActionMenuItem } from '../../components/ui/action-menu';
+import { Badge } from '../../components/ui/badge';
+import { Button } from '../../components/ui/button';
+import { Input } from '../../components/ui/input';
+import { Select } from '../../components/ui/select';
+import { StatusBadge } from '../../components/ui/status-badge';
+import { TableContainer } from '../../components/ui/table-container';
 import { hasSessionPermission } from '../auth/auth.api';
 import { useSessionQuery } from '../auth/auth.queries';
 import { useSmartSettings } from '../settings/smart-settings.queries';
-import { ChequeFormatDialog } from './cheques/cheque-format-dialog';
-import { PdcClearDialog } from './pdc-clear-dialog';
-import { Input } from '../../components/ui/input';
-import { Select } from '../../components/ui/select';
-import { Badge } from '../../components/ui/badge';
-import { Button } from '../../components/ui/button';
-import { TableContainer } from '../../components/ui/table-container';
 import { useBankingMutations } from './banking.queries';
 import type { PdcDto } from './banking.types';
-import { apiErrorMessage } from '../../app/api-error-message';
-
-const PDC_BADGE_COLORS: Record<string, 'zinc' | 'amber' | 'emerald' | 'rose'> = {
-  received: 'zinc',
-  presented: 'amber',
-  cleared: 'emerald',
-  returned: 'rose',
-  stopped: 'rose',
-  void: 'zinc',
-};
+import { ChequeFormatDialog } from './cheques/cheque-format-dialog';
+import { PdcClearDialog } from './pdc-clear-dialog';
 
 type BankingKey = ParseKeys<'banking'>;
 
@@ -67,10 +61,10 @@ export function BankingPdcPanel({ pdcs, today, currencyPrefix }: BankingPdcPanel
     && (!term || [p.chequeNumber, p.issuingBankName, p.partyName].some(value => value.toLowerCase().includes(term)))
     && (!status || status === p.status) && (!from || from <= p.chequeDate) && (!to || to >= p.chequeDate));
 
-  function statusLabel(status: string): string {
-    const key = PDC_STATUS_KEYS[status];
+  function statusLabel(st: string): string {
+    const key = PDC_STATUS_KEYS[st];
 
-    return key ? t(`banking:${key}`) : status;
+    return key ? t(`banking:${key}`) : st;
   }
 
   async function handleAction(pdcId: string, event: 'PRESENT' | 'BOUNCE' | 'STOP' | 'VOID') {
@@ -94,18 +88,9 @@ export function BankingPdcPanel({ pdcs, today, currencyPrefix }: BankingPdcPanel
           { id: 'PDCR', label: t('banking:pdc.filterReceived') },
           { id: 'PDCP', label: t('banking:pdc.filterIssued') },
         ] as const).map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            onClick={() => setFilter(tab.id)}
-            className={
-              filter === tab.id
-                ? 'cursor-pointer rounded-lg bg-zinc-950 px-3 py-1.5 text-xs font-semibold text-white dark:bg-white dark:text-zinc-950'
-                : 'cursor-pointer rounded-lg border border-zinc-950/10 bg-white px-3 py-1.5 text-xs font-medium text-zinc-600 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-300'
-            }
-          >
+          <Button key={tab.id} size="xs" variant={filter === tab.id ? 'dark' : 'outline'} onClick={() => setFilter(tab.id)}>
             {tab.label}
-          </button>
+          </Button>
         ))}
         {canPrint && (
           <Button size="xs" className="ms-auto" onClick={() => setPreview('formats')}>{t('banking:printing.formats')}</Button>
@@ -132,77 +117,87 @@ export function BankingPdcPanel({ pdcs, today, currencyPrefix }: BankingPdcPanel
         <PdcClearDialog cheque={clearing} today={today} currencyPrefix={currencyPrefix} onClose={() => setClearing(undefined)} />
       )}
       <TableContainer>
-        <table className="min-w-full divide-y divide-zinc-950/10 text-sm dark:divide-white/10">
-          <thead className="bg-zinc-50 text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:bg-white/5 dark:text-zinc-400">
+        <table className="w-full min-w-[740px] table-fixed text-start">
+          <colgroup>
+            <col style={{ width: '26%' }} />
+            <col style={{ width: '22%' }} />
+            <col style={{ width: '13%' }} />
+            <col style={{ width: '15%' }} />
+            <col style={{ width: '13%' }} />
+            <col style={{ width: 84 }} />
+          </colgroup>
+          <thead>
             <tr>
-              <th className="px-4 py-3 text-start">{t('banking:pdc.typeCheque')}</th>
-              <th className="px-4 py-3 text-start">{t('banking:pdc.party')}</th>
-              <th className="px-4 py-3 text-start">{t('banking:pdc.depositDate')}</th>
-              <th className="px-4 py-3 text-end">{t('common:fields.amount')}</th>
-              <th className="px-4 py-3 text-start">{t('common:fields.status')}</th>
-              <th className="px-4 py-3 text-end">{t('common:fields.actions')}</th>
+              <th className="px-3.5 py-2.5 text-start">{t('banking:pdc.typeCheque')}</th>
+              <th className="px-3.5 py-2.5 text-start">{t('banking:pdc.party')}</th>
+              <th className="px-3.5 py-2.5 text-start">{t('banking:pdc.depositDate')}</th>
+              <th className="px-3.5 py-2.5 text-end">{t('common:fields.amount')}</th>
+              <th className="px-3.5 py-2.5 text-start">{t('common:fields.status')}</th>
+              <th className="px-3.5 py-2.5 text-end">{t('common:fields.actions')}</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
+          <tbody>
             {filtered.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-sm text-zinc-500">
+                <td colSpan={6} className="px-4 py-10 text-center text-[13px] text-[var(--ui-fg-muted)]">
                   {t('banking:pdc.empty')}
                 </td>
               </tr>
             ) : (
-              filtered.map((pdc) => (
-                <tr key={pdc.id}>
-                  <td className="px-4 py-3 text-xs font-semibold text-zinc-950 dark:text-white">
-                    <Badge color={pdc.direction === 'PDCR' ? 'emerald' : 'amber'} className="me-1.5">
-                      {pdc.direction === 'PDCR' ? t('banking:pdc.received') : t('banking:pdc.issued')}
-                    </Badge>
-                    <span className="font-mono-num">{pdc.chequeNumber}</span>
-                    <div className="mt-1 font-normal text-zinc-500">{pdc.issuingBankName} · {pdc.chequeDate}</div>
-                  </td>
-                  <td className="px-4 py-3 text-zinc-900 dark:text-zinc-100">{pdc.partyName}</td>
-                  <td className="px-4 py-3 font-mono-num text-xs text-zinc-500">{pdc.depositDate}</td>
-                  <td className="px-4 py-3 text-end font-mono-num font-semibold">
-                    {formatDisplayCurrency(pdc.amount, currencyPrefix)}
-                  </td>
-                  <td className="px-4 py-3">
-                    <Badge color={PDC_BADGE_COLORS[pdc.status] ?? 'zinc'}>{statusLabel(pdc.status)}</Badge>
-                  </td>
-                  <td className="px-4 py-3 text-end">
-                    <div className="inline-flex flex-wrap items-center justify-end gap-1">
-                      {canPrint && pdc.printable && (
-                        <Button size="xs" disabled={transitionPdc.isPending} onClick={() => setPreview(pdc)}>{t('banking:printing.print')}</Button>
-                      )}
-                      {(pdc.status === 'received' || pdc.status === 'returned') && (
-                        <>
-                          <Button size="xs" variant="outline" disabled={transitionPdc.isPending} onClick={() => void handleAction(pdc.id, 'PRESENT')}>
-                            {t('banking:pdc.present')}
-                          </Button>
-                          <Button size="xs" variant="ghost" disabled={transitionPdc.isPending} onClick={() => void handleAction(pdc.id, 'STOP')}>
-                            {t('banking:pdc.stop')}
-                          </Button>
-                          <Button size="xs" variant="ghost" disabled={transitionPdc.isPending} onClick={() => void handleAction(pdc.id, 'VOID')}>
-                            {t('common:actions.void')}
-                          </Button>
-                        </>
-                      )}
-                      {pdc.status === 'presented' && (
-                        <>
-                          <Button size="xs" disabled={transitionPdc.isPending} onClick={() => setClearing(pdc)}>
-                            {t('banking:pdc.clearPost')}
-                          </Button>
-                          <Button size="xs" variant="outline" disabled={transitionPdc.isPending} onClick={() => void handleAction(pdc.id, 'BOUNCE')}>
-                            {t('banking:pdc.bounce')}
-                          </Button>
-                          <Button size="xs" variant="ghost" disabled={transitionPdc.isPending} onClick={() => void handleAction(pdc.id, 'STOP')}>
-                            {t('banking:pdc.stop')}
-                          </Button>
-                        </>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))
+              filtered.map((pdc) => {
+                const items: ActionMenuItem[] = [];
+
+                if (pdc.status === 'received' || pdc.status === 'returned') {
+                  items.push(
+                    { label: t('banking:pdc.present'), icon: <Send />, disabled: transitionPdc.isPending, onClick: () => void handleAction(pdc.id, 'PRESENT') },
+                    { label: t('banking:pdc.stop'), icon: <ShieldAlert />, disabled: transitionPdc.isPending, separatorBefore: true, onClick: () => void handleAction(pdc.id, 'STOP') },
+                    { label: t('common:actions.void'), icon: <Ban />, danger: true, disabled: transitionPdc.isPending, onClick: () => void handleAction(pdc.id, 'VOID') }
+                  );
+                } else if (pdc.status === 'presented') {
+                  items.push(
+                    { label: t('banking:pdc.clearPost'), icon: <CheckCircle2 />, disabled: transitionPdc.isPending, onClick: () => setClearing(pdc) },
+                    { label: t('banking:pdc.bounce'), icon: <XCircle />, danger: true, disabled: transitionPdc.isPending, separatorBefore: true, onClick: () => void handleAction(pdc.id, 'BOUNCE') },
+                    { label: t('banking:pdc.stop'), icon: <ShieldAlert />, disabled: transitionPdc.isPending, onClick: () => void handleAction(pdc.id, 'STOP') }
+                  );
+                }
+
+                return (
+                  <tr key={pdc.id}>
+                    <td className="px-3.5 py-2">
+                      <div className="flex items-center gap-1.5">
+                        <Badge color={pdc.direction === 'PDCR' ? 'emerald' : 'amber'}>
+                          {pdc.direction === 'PDCR' ? t('banking:pdc.received') : t('banking:pdc.issued')}
+                        </Badge>
+                        <span className="font-mono-num truncate font-medium text-[var(--ui-fg-base)]">{pdc.chequeNumber}</span>
+                      </div>
+                      <p className="truncate text-xs text-[var(--ui-fg-muted)]">{pdc.issuingBankName} · {pdc.chequeDate}</p>
+                    </td>
+                    <td className="truncate px-3.5 py-2 font-medium text-[var(--ui-fg-base)]" title={pdc.partyName}>{pdc.partyName}</td>
+                    <td className="font-mono-num whitespace-nowrap px-3.5 py-2 text-[var(--ui-fg-muted)]">{pdc.depositDate}</td>
+                    <td className="font-mono-num whitespace-nowrap px-3.5 py-2 text-end font-medium text-[var(--ui-fg-base)]">
+                      {formatDisplayCurrency(pdc.amount, currencyPrefix)}
+                    </td>
+                    <td className="whitespace-nowrap px-3.5 py-2"><StatusBadge status={pdc.status} /></td>
+                    <td className="whitespace-nowrap px-3.5 py-2 text-end">
+                      <div className="inline-flex items-center justify-end gap-0.5">
+                        {canPrint && pdc.printable && (
+                          <button
+                            type="button"
+                            disabled={transitionPdc.isPending}
+                            aria-label={t('banking:printing.print')}
+                            title={t('banking:printing.print')}
+                            onClick={() => setPreview(pdc)}
+                            className="inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-[var(--ui-fg-subtle)] transition-colors hover:bg-[var(--ui-bg-base-hover)] hover:text-[var(--ui-fg-base)] disabled:opacity-45"
+                          >
+                            <Printer className="size-3.5" />
+                          </button>
+                        )}
+                        <ActionMenu variant="icon" ariaLabel={`${t('common:fields.actions')} ${pdc.chequeNumber}`} items={items} />
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })
             )}
           </tbody>
         </table>

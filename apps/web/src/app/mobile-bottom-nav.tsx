@@ -58,7 +58,7 @@ export function MobileBottomNav({ activeSection, atRiskLots, modules, onNavigate
     <>
       <nav
         aria-label={t('shell.mobileNav')}
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-zinc-950/10 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden dark:border-white/10 dark:bg-zinc-900/95"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--ui-border-base)] bg-[var(--ui-bg-base)]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
       >
         <div className={cn('grid', items.length === 5 ? 'grid-cols-5' : 'grid-cols-4')}>
           {items.map((item) => {

@@ -32,21 +32,21 @@ export function TransfersTable({ currencyPrefix }: TransfersTableProps) {
         )}
       </div>
       <TableContainer>
-        <table className="min-w-full divide-y divide-zinc-950/10 text-xs dark:divide-white/10">
-          <thead className="bg-zinc-50 uppercase text-zinc-500 dark:bg-white/5 dark:text-zinc-400">
+        <table className="min-w-full text-start">
+          <thead>
             <tr>
-              <th className="px-4 py-2.5 text-start">{t('warehouses.locations.columns.ref')}</th>
-              <th className="px-4 py-2.5 text-start">{t('warehouses.locations.columns.date')}</th>
-              <th className="px-4 py-2.5 text-start">{t('warehouses.locations.columns.product')}</th>
-              <th className="px-4 py-2.5 text-start">{t('warehouses.locations.columns.route')}</th>
-              <th className="px-4 py-2.5 text-end">{t('warehouses.locations.columns.qty')}</th>
-              <th className="px-4 py-2.5 text-end">{t('warehouses.locations.columns.value')}</th>
+              <th className="px-3.5 py-2.5 text-start">{t('warehouses.locations.columns.ref')}</th>
+              <th className="px-3.5 py-2.5 text-start">{t('warehouses.locations.columns.date')}</th>
+              <th className="px-3.5 py-2.5 text-start">{t('warehouses.locations.columns.product')}</th>
+              <th className="px-3.5 py-2.5 text-start">{t('warehouses.locations.columns.route')}</th>
+              <th className="px-3.5 py-2.5 text-end">{t('warehouses.locations.columns.qty')}</th>
+              <th className="px-3.5 py-2.5 text-end">{t('warehouses.locations.columns.value')}</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
+          <tbody>
             {transfers.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-4 py-6 text-center text-zinc-500">
+                <td colSpan={6} className="px-4 py-6 text-center text-[var(--ui-fg-muted)]">
                   {t('warehouses.locations.empty')}
                 </td>
               </tr>

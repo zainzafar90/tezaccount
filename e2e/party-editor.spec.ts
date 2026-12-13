@@ -30,7 +30,10 @@ test('edit a Customer on first visit and remove their Price Tier before editing 
     const dialog = page.getByRole('dialog');
     const name = dialog.locator('#master-name');
     const save = dialog.getByRole('button', { name: /^Save$/ });
-    const edit = page.getByRole('row').filter({ hasText: suffix }).getByRole('button', { name: 'Edit' });
+    const openEdit = async () => {
+      await page.getByRole('row').filter({ hasText: suffix }).getByRole('button', { name: /Actions|More/i }).click();
+      await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
+    };
     const priceTier = dialog.getByLabel('Price Tier');
     const requested: URLSearchParams[] = [];
 
@@ -44,7 +47,7 @@ test('edit a Customer on first visit and remove their Price Tier before editing 
 
     await page.goto('/sales/customers');
     await page.getByPlaceholder(/Search customer name/).fill(suffix);
-    await edit.click();
+    await openEdit();
     await expect(name).toHaveValue(customerName);
     expect(requested.some((q) => q.get('customerId') === customer.id)).toBe(true);
     await expect(priceTier).toContainText(tier);
@@ -54,14 +57,14 @@ test('edit a Customer on first visit and remove their Price Tier before editing 
     await save.click();
     await expect(dialog).toBeHidden();
     await expect(page.getByRole('button', { name: customerName + ' Updated' })).toBeVisible();
-    await edit.click();
+    await openEdit();
     await expect(name).toHaveValue(customerName + ' Updated');
     await expect(priceTier).toContainText('Use Organization default');
     await dialog.getByRole('button', { name: 'Cancel' }).click();
 
     await page.goto('/purchases/suppliers');
     await page.getByPlaceholder(/Search supplier name/).fill(suffix);
-    await edit.click();
+    await openEdit();
     await expect(name).toHaveValue(supplierName);
     expect(requested.some((q) => q.get('supplierId') === supplier.id)).toBe(true);
     await name.fill(supplierName + ' Updated');

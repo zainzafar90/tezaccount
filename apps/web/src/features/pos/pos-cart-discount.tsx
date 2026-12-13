@@ -41,13 +41,13 @@ export function PosCartDiscount({
   const { t } = useTranslation('pos');
 
   return (
-    <div className="space-y-1.5 border-t border-zinc-950/10 pt-2.5 dark:border-white/10">
+    <div className="space-y-1.5 border-t border-[var(--ui-border-base)] pt-2.5 first:border-t-0 first:pt-0">
       <div className="flex items-center justify-between gap-2">
-        <span className="shrink-0 whitespace-nowrap text-xs font-medium text-zinc-600 dark:text-zinc-300">
+        <span className="shrink-0 whitespace-nowrap text-xs font-medium text-[var(--ui-fg-subtle)]">
           {t('cart.discount')}
         </span>
         <div className="flex shrink-0 items-center gap-1.5">
-          <div className="inline-flex rounded-lg border border-zinc-950/10 bg-zinc-50 p-0.5 dark:border-white/10 dark:bg-white/5">
+          <div className="inline-flex rounded-md border border-[var(--ui-border-base)] bg-[var(--ui-bg-subtle)] p-0.5">
             <button
               type="button"
               onClick={() => onTypeChange('amount')}

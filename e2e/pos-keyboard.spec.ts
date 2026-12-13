@@ -11,6 +11,7 @@ test.describe('POS real-world keyboard selling', () => {
 
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/pos');
+    await page.locator('[data-pos-mode-btn="catalog"]').click();
 
     const search = page.locator('[data-pos-search="true"]');
     const tiles = page.locator('[data-pos-product-id]');
@@ -93,6 +94,7 @@ test.describe('POS real-world keyboard selling', () => {
 
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/pos');
+    await page.locator('[data-pos-mode-btn="catalog"]').click();
 
     const search = page.locator('[data-pos-search="true"]');
     const tiles = page.locator('[data-pos-product-id]');

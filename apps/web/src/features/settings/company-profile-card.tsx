@@ -65,7 +65,7 @@ function CompanyProfileForm({ profile }: { profile: OrganizationProfileDto }) {
   return (
     <form
       onSubmit={(e) => void handleSubmit(e)}
-      className="rounded-xl border border-zinc-950/10 bg-white p-5 dark:border-white/10 dark:bg-zinc-900/60"
+      className="ui-card p-5"
     >
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
@@ -127,7 +127,7 @@ export function CompanyProfileCard() {
 
   if (profileQuery.isPending || !profileQuery.data) {
     return (
-      <div className="rounded-xl border border-zinc-950/10 bg-white p-5 text-sm text-zinc-500 dark:border-white/10 dark:bg-zinc-900/60 dark:text-zinc-400">
+      <div className="ui-card p-5 text-sm text-zinc-500 dark:text-zinc-400">
         {t('company.loading')}
       </div>
     );

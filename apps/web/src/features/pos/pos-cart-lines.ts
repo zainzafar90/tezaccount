@@ -21,6 +21,26 @@ export function changeCartLineQty(cart: PosCartLine[], productId: string, delta:
     .filter((line) => line.qty > 0);
 }
 
+export function setCartLineQty(cart: PosCartLine[], productId: string, qty: number): PosCartLine[] {
+  const safe = Math.floor(qty);
+
+  if (!Number.isFinite(safe) || safe <= 0) {
+    return cart.filter((line) => line.productId !== productId);
+  }
+
+  return cart.map((line) => (line.productId === productId ? { ...line, qty: Math.min(safe, 99999) } : line));
+}
+
+export function setCartLineCustomPrice(cart: PosCartLine[], productId: string, customUnitPrice: string): PosCartLine[] {
+  const trimmed = customUnitPrice.trim();
+
+  return cart.map((line) => (
+    line.productId === productId
+      ? { ...line, customUnitPrice: trimmed || undefined }
+      : line
+  ));
+}
+
 export function removeCartLine(cart: PosCartLine[], productId: string): PosCartLine[] {
   return cart.filter((line) => line.productId !== productId);
 }

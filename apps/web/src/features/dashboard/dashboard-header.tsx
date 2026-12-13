@@ -43,8 +43,8 @@ export function DashboardHeader({ d, onNavigate, branchId, setBranchId, period, 
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight text-zinc-950 dark:text-white">{d.orgName}</h1>
-        <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+        <h1 className="text-lg/7 font-medium tracking-tight text-[var(--ui-fg-base)]">{d.orgName}</h1>
+        <p className="mt-0.5 text-xs text-[var(--ui-fg-muted)]">
           {t('overview')} · {t('asOf')} <DateText value={d.today} /> ({d.baseCurrency})
         </p>
       </div>
@@ -54,7 +54,7 @@ export function DashboardHeader({ d, onNavigate, branchId, setBranchId, period, 
           <button
             type="button"
             onClick={() => onNavigate('warranty')}
-            className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-rose-500/20 bg-rose-500/10 px-2.5 text-xs font-medium text-rose-700 dark:text-rose-300"
+            className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-rose-500/20 bg-rose-500/10 px-2.5 text-xs font-medium text-rose-700 transition-colors hover:bg-rose-500/15 dark:text-rose-300"
           >
             <ShieldAlert className="size-3.5" /> {t('warrantyExpiring', { count: d.kpis.atRiskLots })}
           </button>
@@ -63,12 +63,12 @@ export function DashboardHeader({ d, onNavigate, branchId, setBranchId, period, 
           <button
             type="button"
             onClick={() => onNavigate('banking')}
-            className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-amber-500/20 bg-amber-500/10 px-2.5 text-xs font-medium text-amber-800 dark:text-amber-300"
+            className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-amber-500/20 bg-amber-500/10 px-2.5 text-xs font-medium text-amber-800 transition-colors hover:bg-amber-500/15 dark:text-amber-300"
           >
             {t('pendingCheques', { count: pendingCheques })}
           </button>
         )}
-        <Badge color={d.kpis.trialBalanceBalanced ? 'emerald' : 'rose'} className="h-8 rounded-lg px-2.5">
+        <Badge color={d.kpis.trialBalanceBalanced ? 'emerald' : 'rose'} className="h-8 rounded-md px-2.5">
           <CheckCircle2 className="size-3.5" /> {d.kpis.trialBalanceBalanced ? t('booksBalanced') : t('checkTrialBalance')}
         </Badge>
         <BranchFilterSelect value={branchId} onChange={setBranchId} className="w-[160px]" />

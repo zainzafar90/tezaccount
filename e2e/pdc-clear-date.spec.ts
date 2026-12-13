@@ -34,14 +34,17 @@ test('choose PDC settlement date, cancel or post once', async ({ page, request }
   await page.getByLabel('Cheque, bank or party').fill(number);
 
   const row = page.getByRole('row').filter({ hasText: number });
-  const open = row.getByRole('button', { name: 'Clear & Post' });
+  const openClear = async () => {
+    await row.getByRole('button', { name: /Actions|More/i }).click();
+    await page.getByRole('menuitem', { name: 'Clear & Post' }).click();
+  };
   const dialog = page.getByRole('dialog');
 
-  await open.click();
+  await openClear();
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   await expect(dialog).toHaveCount(0);
   expect(posted).toHaveLength(0);
-  await open.click();
+  await openClear();
   await dialog.getByRole('button', { name: 'Clearing date' }).click();
 
   if (today.endsWith('-01')) {

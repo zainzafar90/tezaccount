@@ -6,6 +6,7 @@ import { Input } from '../../components/ui/input';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
 import { SortableHeader, type SortDir } from '../../components/ui/sortable-header';
 import { Switch } from '../../components/ui/switch';
+import { DEFAULT_COLUMN_MIN_PX, DEFAULT_COLUMN_WEIGHTS } from './register-column-defaults';
 import { useRegisterFields, type RegisterField } from './register-fields';
 import { useViewPreference } from './use-view-preference';
 import {
@@ -58,16 +59,16 @@ function ColumnEditor({ fields, visible, saved, onSave, disabled, scope, raw }: 
   return (
     <div className="flex justify-end">
       <Button size="xs" disabled={disabled} onClick={() => setEdit({ scope, raw, draft: saved })}>
-        <Columns3 className="size-3.5" />
-        {t('views.title')}
-        <span className="text-zinc-500 dark:text-zinc-400">{t('views.visible', { visible, total: fields.length })}</span>
+        <Columns3 className="size-3.5 text-[var(--ui-fg-muted)]" />
+        <span>{t('views.title')}</span>
+        <span className="font-mono-num text-[var(--ui-fg-muted)]">{t('views.visible', { visible, total: fields.length })}</span>
       </Button>
       <SheetDialog isOpen={open} onClose={() => setEdit(null)} title={t('views.title')} subtitle={t('views.local')} size="md">
         <form onSubmit={submit} className="space-y-4">
-          <p className="text-xs text-zinc-500 dark:text-zinc-400">{t('views.widthHint', { min: MIN_COLUMN_WIDTH, max: MAX_COLUMN_WIDTH })}</p>
+          <p className="text-xs text-[var(--ui-fg-muted)]">{t('views.widthHint', { min: MIN_COLUMN_WIDTH, max: MAX_COLUMN_WIDTH })}</p>
           {fields.map(({ key, label, required }) => (
             <fieldset key={key} className="space-y-1.5">
-              <label className="flex cursor-pointer items-center justify-between gap-2 text-xs font-medium text-zinc-900 dark:text-white">
+              <label className="flex cursor-pointer items-center justify-between gap-2 text-xs font-medium text-[var(--ui-fg-base)]">
                 {label}
                 <Switch ariaLabel={t('views.show', { label })} disabled={required} checked={!draft[key]?.hidden} onChange={checked => change(key, { hidden: !checked })} />
               </label>
@@ -84,7 +85,7 @@ function ColumnEditor({ fields, visible, saved, onSave, disabled, scope, raw }: 
           ))}
           {empty && <p role="alert" className="text-xs text-rose-600 dark:text-rose-400">{t('views.minimum')}</p>}
           {stale && <p role="alert" className="text-xs text-rose-600 dark:text-rose-400">{t('views.stale')}</p>}
-          <div className="flex flex-wrap items-center justify-end gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[var(--ui-border-base)] pt-3">
             <Button size="sm" variant="ghost" className="me-auto" onClick={() => setDraft({})}>
               <RotateCcw className="size-3.5" /> {t('views.reset')}
             </Button>
@@ -123,9 +124,38 @@ export function useRegisterColumns(surface: Register, { sortBy, sortDir, onSort,
   const combined = surface === 'sales-all' || surface === 'purchases-all';
   const fixed = visible.some(field => settings[field.key]?.width);
   const flexible = visible.some(field => !settings[field.key]?.width);
-  const padding = surface === 'supplier-bills' || surface === 'purchase-payments' ? 'px-3 py-2.5' : 'px-4 py-3';
-  const defaultWidth = combined ? 126 : 156;
-  const minWidth = visible.reduce((width, field) => width + (settings[field.key]?.width ?? defaultWidth), combined ? 0 : 240);
+  const padding = 'px-3.5 py-2.5';
+  const actionsWidth = 88;
+  const totalWeight = visible.reduce((sum, field) => sum + (DEFAULT_COLUMN_WEIGHTS[field.key] ?? 14), 0) || 1;
+  const autoMinWidth = visible.reduce((sum, field) => sum + (DEFAULT_COLUMN_MIN_PX[field.key] ?? 120), combined ? 0 : actionsWidth);
+  const customMinWidth = visible.reduce((width, field) => width + (settings[field.key]?.width ?? (DEFAULT_COLUMN_MIN_PX[field.key] ?? 136)), combined ? 0 : actionsWidth);
+
+  let tableStyle: { tableLayout: 'fixed'; minWidth: number; width: number | string } | undefined;
+
+  if (fixed) {
+    tableStyle = {
+      tableLayout: 'fixed',
+      minWidth: customMinWidth,
+      width: combined && !flexible ? customMinWidth : '100%',
+    };
+  } else if (!combined) {
+    tableStyle = { tableLayout: 'fixed', minWidth: autoMinWidth, width: '100%' };
+  }
+
+  const colgroup = (
+    <colgroup className={combined ? 'max-lg:hidden' : undefined}>
+      {visible.map(({ key }) => {
+        if (fixed) {
+          return <col key={key} style={{ width: settings[key]?.width }} />;
+        }
+
+        const pct = `${((DEFAULT_COLUMN_WEIGHTS[key] ?? 14) / totalWeight) * 100}%`;
+
+        return <col key={key} style={{ width: pct }} />;
+      })}
+      {!combined && <col style={{ width: fixed && !flexible ? undefined : actionsWidth }} />}
+    </colgroup>
+  );
 
   return {
     editor,
@@ -134,18 +164,13 @@ export function useRegisterColumns(surface: Register, { sortBy, sortDir, onSort,
     hidden: (key: string) => !visible.some(field => field.key === key),
     span: visible.length + (combined ? 0 : 1),
     wrap: fixed
-      ? '[&_td:not(:last-child)]:whitespace-normal [&_td:not(:last-child)]:wrap-anywhere [&_td:not(:last-child)_*]:whitespace-normal [&_td:not(:last-child)_*]:max-w-full [&_td:not(:last-child)>div]:flex-wrap'
-      : '',
-    style: fixed ? { tableLayout: 'fixed' as const, minWidth, width: combined && !flexible ? minWidth : '100%' } : undefined,
-    widths: fixed && (
-      <colgroup className={combined ? 'max-lg:hidden' : undefined}>
-        {visible.map(({ key }) => <col key={key} style={{ width: settings[key]?.width }} />)}
-        {!combined && <col style={{ width: flexible ? 240 : undefined }} />}
-      </colgroup>
-    ),
+      ? '[&_td:not(:last-child)]:overflow-hidden [&_td:not(:last-child)]:text-ellipsis'
+      : 'lg:table-fixed [&_td:not(:last-child)]:overflow-hidden [&_td:not(:last-child)]:text-ellipsis',
+    style: tableStyle,
+    widths: colgroup,
     headers: visible.map(({ key, label, align, sortable }) => {
       const name = settings[key]?.label || label;
-      const className = padding + ' whitespace-normal wrap-anywhere [&>button]:max-w-full';
+      const className = padding + ' whitespace-nowrap overflow-hidden text-ellipsis';
 
       if (!onSort || sortable === false) {
         return <th key={key} className={className + (align === 'end' ? ' text-end' : ' text-start')}>{name}</th>;

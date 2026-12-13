@@ -131,7 +131,7 @@ export function SalesPipelinePage({
       )}
       {showQuotes && quotes.data && (
         <>
-          <div className="rounded-xl border border-zinc-950/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900/60">
+          <div className="ui-card p-4">
             <div className="divide-y divide-zinc-950/5 dark:divide-white/5">
               {quotes.data.quotations.length === 0 && <p className="py-8 text-center text-xs text-zinc-500">{t('pipeline.noQuotations')}</p>}
               {quotes.data.quotations.map(q => (

@@ -168,7 +168,7 @@ export function ReportsPage({ initialReportId }: ReportsPageProps) {
               </Button>
             ))}
           </div>
-          <div className="divide-y divide-zinc-950/5 overflow-hidden rounded-xl border border-zinc-950/10 bg-white dark:divide-white/5 dark:border-white/10 dark:bg-zinc-900/60">
+          <div className="divide-y divide-zinc-950/5 overflow-hidden ui-card dark:divide-white/5">
             {!filteredEngines.length && (
               <p role="status" className="p-5 text-sm text-zinc-500">{t('toolbar.noMatch')}</p>
             )}

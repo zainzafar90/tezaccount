@@ -47,11 +47,11 @@ export function DashboardSalesReturnsChart({ series, months, currencyPrefix, onV
   const barW = Math.min(34, Math.max(12, colW * 0.48));
 
   return (
-    <div className="@container rounded-xl border border-zinc-950/10 bg-white p-5 dark:border-white/10 dark:bg-zinc-900/60">
+    <div className="ui-card @container p-5">
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
-          <h3 className="truncate text-sm font-semibold text-zinc-950 dark:text-white">{t('salesReturns.title')}</h3>
-          <span className="w-11 shrink-0 rounded-md bg-zinc-950/[5%] py-0.5 text-center text-[11px] font-semibold text-zinc-700 dark:bg-white/10 dark:text-zinc-200">
+          <h3 className="truncate text-[13px] font-medium text-[var(--ui-fg-base)]">{t('salesReturns.title')}</h3>
+          <span className="w-11 shrink-0 rounded-md border border-[var(--ui-border-base)] bg-[var(--ui-bg-subtle)] py-0.5 text-center text-[11px] font-medium text-[var(--ui-fg-subtle)]">
             {active ? formatMonthShort(active.month, intlTag, active.label) : t('cashflow.monthsShort', { months: months ?? series.length })}
           </span>
         </div>
@@ -61,7 +61,7 @@ export function DashboardSalesReturnsChart({ series, months, currencyPrefix, onV
         </button>
       </div>
 
-      <div className="mt-3 grid grid-cols-1 gap-3 border-b @sm:grid-cols-3 border-zinc-950/5 pb-3 dark:border-white/5">
+      <div className="mt-3 grid grid-cols-1 gap-3 border-b border-[var(--ui-border-base)] pb-3 @sm:grid-cols-3">
         <div className="min-w-0">
           <p className="flex items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
             <span className="size-2 shrink-0 rounded-full bg-emerald-600" />

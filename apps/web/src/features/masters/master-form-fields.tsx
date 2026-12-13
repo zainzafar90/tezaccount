@@ -33,9 +33,7 @@ const mapSupplierOption = (s: SearchPartyHit): ComboboxOption => ({
 export function MasterFormFields({ entity, data, form, onChange }: MasterFormFieldsProps) {
   const { t } = useTranslation(['masters', 'common']);
   const localSupplier = data.suppliers.find((s) => s.id === form.preferredSupplierId);
-  const missingSupQuery = useMastersSearch<SearchPartyHit>(
-    'suppliers',
-    '',
+  const missingSupQuery = useMastersSearch<SearchPartyHit>('suppliers','',
     entity === 'products' && Boolean(form.preferredSupplierId) && !localSupplier,
     1,
     { ids: form.preferredSupplierId ? [form.preferredSupplierId] : undefined }

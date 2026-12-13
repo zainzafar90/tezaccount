@@ -83,8 +83,8 @@ export function Input({
       disabled={disabled}
       onChange={onChange}
       className={cn(
-        'block w-full appearance-none rounded-lg border border-zinc-950/10 bg-white py-2.5 text-base/6 text-zinc-950 shadow-2xs placeholder:text-zinc-400 hover:border-zinc-950/20 focus:border-zinc-950 focus:outline-none sm:py-1.5 sm:text-sm/6 dark:border-white/10 dark:bg-white/5 dark:text-white dark:placeholder:text-zinc-500 dark:hover:border-white/20 dark:focus:border-white/40',
-        hasLeadingIcon ? 'ps-9 pe-3.5 sm:ps-9 sm:pe-3' : 'px-3.5 sm:px-3',
+        'block w-full appearance-none rounded-md border border-[var(--ui-border-base)] bg-[var(--ui-bg-field)] py-2 text-base/6 text-[var(--ui-fg-base)] transition-[background-color,border-color,box-shadow] placeholder:text-[var(--ui-fg-muted)] hover:bg-[var(--ui-bg-field-hover)] focus:border-emerald-600 focus:bg-[var(--ui-bg-base)] focus:shadow-[var(--ui-shadow-focus)] focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 sm:py-1.5 sm:text-[13px]/5 dark:focus:border-emerald-500',
+        hasLeadingIcon ? 'ps-8 pe-3' : 'px-2.5',
         isMono && 'font-mono-num',
         className
       )}
@@ -97,10 +97,10 @@ export function Input({
   }
 
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-1">
       <label
         htmlFor={inputId}
-        className="block text-sm/6 font-medium text-zinc-950 sm:text-xs/5 dark:text-zinc-200"
+        className="block text-xs/5 font-medium text-[var(--ui-fg-subtle)]"
       >
         {label}
       </label>

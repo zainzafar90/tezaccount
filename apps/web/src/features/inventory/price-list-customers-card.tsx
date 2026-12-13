@@ -28,7 +28,7 @@ export function PriceListCustomersCard({ active }: { active: PriceListDto }) {
   }
 
   return (
-    <div className="space-y-3 rounded-xl border border-zinc-950/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900/60">
+    <div className="space-y-3 ui-card p-4">
       <h3 className="text-sm font-semibold text-zinc-950 dark:text-white">{t('priceLists.assignedHeading')}</h3>
       <Input
         aria-label={t('priceLists.searchCustomers')}

@@ -44,16 +44,16 @@ export function DesktopSidebarGroup(props: DesktopSidebarGroupProps) {
         aria-controls={panelId}
         title={isRail ? t(labelKey) : undefined}
         className={cn(
-          'relative flex h-9 w-full cursor-pointer items-center gap-3 rounded-lg px-2.5 text-start text-sm/5 font-medium transition-colors',
+          'relative flex h-8 w-full cursor-pointer items-center gap-2.5 rounded-md px-2 text-start text-[13px]/5 font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600',
           hasActiveChild
-            ? 'bg-zinc-950/5 text-zinc-950 dark:bg-white/10 dark:text-white'
-            : 'text-zinc-700 hover:bg-zinc-950/5 hover:text-zinc-950 dark:text-zinc-300 dark:hover:bg-white/5 dark:hover:text-white'
+            ? 'text-[var(--ui-fg-base)]'
+            : 'text-[var(--ui-fg-subtle)] hover:bg-[var(--ui-bg-subtle-hover)] hover:text-[var(--ui-fg-base)]'
         )}
       >
-        <Icon className="size-4 shrink-0" />
+        <Icon className={cn('size-4 shrink-0', hasActiveChild ? 'text-emerald-600 dark:text-emerald-400' : 'text-[var(--ui-fg-muted)]')} />
         <span className={cn('flex-1', railFade(isRail))}>{t(labelKey)}</span>
         {showGroupBadge && isRail && (
-          <span data-sidebar-rail-dot="true" className="absolute start-6 top-1.5 size-2 rounded-full bg-rose-500 ring-2 ring-white dark:ring-zinc-950" />
+          <span data-sidebar-rail-dot="true" className="absolute start-6 top-1.5 size-2 rounded-full bg-rose-500 ring-2 ring-[var(--ui-bg-subtle)]" />
         )}
         {showGroupBadge && !isRail && (
           <Badge color="rose" className="font-mono-num px-1.5 py-0 text-[10px]">
@@ -61,7 +61,7 @@ export function DesktopSidebarGroup(props: DesktopSidebarGroupProps) {
           </Badge>
         )}
         <ChevronRight
-          className={cn('size-3.5 text-zinc-400 transition-[transform,opacity]', MOTION, isExpanded ? 'rotate-90' : 'rtl:rotate-180', isRail && 'opacity-0')}
+          className={cn('size-3.5 text-[var(--ui-fg-muted)] transition-[transform,opacity]', MOTION, isExpanded ? 'rotate-90' : 'rtl:rotate-180', isRail && 'opacity-0')}
         />
       </button>
 
@@ -72,7 +72,7 @@ export function DesktopSidebarGroup(props: DesktopSidebarGroupProps) {
         className={cn('grid transition-[grid-template-rows,opacity]', MOTION, isExpanded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0')}
       >
         <div className="min-h-0 overflow-hidden">
-          <div className="ms-4 mt-0.5 space-y-0.5 border-s border-zinc-950/10 py-1 ps-2.5 dark:border-white/10">
+          <div className="mt-0.5 space-y-0.5 py-0.5 ps-[26px]">
             {items.map((child) => {
               const isCurrent = highlightSection === child.id;
 
@@ -85,10 +85,10 @@ export function DesktopSidebarGroup(props: DesktopSidebarGroupProps) {
                   onClick={() => onSelectSection(child.id)}
                   aria-current={isCurrent ? 'page' : undefined}
                   className={cn(
-                    'flex w-full cursor-pointer items-center justify-between rounded-md px-2.5 py-1.5 text-start text-[13px]/5 transition-colors',
+                    'flex h-7 w-full cursor-pointer items-center justify-between rounded-md px-2 text-start text-[13px]/5 font-medium transition-[background-color,color,box-shadow]',
                     isCurrent
-                      ? 'bg-emerald-50 font-semibold text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300'
-                      : 'font-medium text-zinc-600 hover:bg-zinc-950/5 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/5 dark:hover:text-white'
+                      ? 'bg-[var(--ui-bg-base)] text-[var(--ui-fg-base)] shadow-[var(--ui-elevation-card-rest)]'
+                      : 'text-[var(--ui-fg-muted)] hover:bg-[var(--ui-bg-subtle-hover)] hover:text-[var(--ui-fg-base)]'
                   )}
                 >
                   <span className="truncate">{t(child.labelKey)}</span>

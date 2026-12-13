@@ -132,7 +132,7 @@ export function RolePermissionsEditor({ data, canManage = true }: RolePermission
         onAdd={handleAddRole}
       />
 
-      <div className="space-y-4 rounded-xl border border-zinc-950/10 bg-white p-4 lg:col-span-2 dark:border-white/10 dark:bg-zinc-900">
+      <div className="space-y-4 ui-card p-4 lg:col-span-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <p className="text-sm font-semibold text-zinc-950 dark:text-white">

@@ -1,23 +1,25 @@
 import { useState, type FormEvent } from 'react';
-import { Building2, Calculator, Plus } from 'lucide-react';
+import { Building2, Calculator, Plus, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
+import { apiErrorMessage } from '../../app/api-error-message';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
+import { ActionMenu, type ActionMenuItem } from '../../components/ui/action-menu';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
+import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { SectionHeader } from '../../components/ui/section-header';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
-import { PageSkeleton } from '../../components/ui/page-skeleton';
+import { StatusBadge } from '../../components/ui/status-badge';
 import { TableContainer } from '../../components/ui/table-container';
+import { hasSessionPermission } from '../auth/auth.api';
+import { useSessionQuery } from '../auth/auth.queries';
 import { useOperationPrint } from '../manufacturing/use-operation-print';
 import { FixedAssetDrawer, type FixedAssetDrawerKind } from './fixed-asset-drawer';
 import type { FixedAssetsOverviewDto } from './fixed-assets.api';
 import { useFixedAssetsMutations, useFixedAssetsOverview } from './fixed-assets.queries';
-import { apiErrorMessage } from '../../app/api-error-message';
-import { hasSessionPermission } from '../auth/auth.api';
-import { useSessionQuery } from '../auth/auth.queries';
 
 type AssetRow = FixedAssetsOverviewDto['assets'][number];
 
@@ -39,7 +41,7 @@ export function FixedAssetsPage() {
 
   if (query.isError || !query.data) {
     return (
-      <div className="rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-700 dark:text-rose-300">
+      <div className="rounded-lg border border-rose-500/20 bg-rose-500/10 p-4 text-[13px] text-rose-700 dark:text-rose-300">
         {t('loadFailed')}
       </div>
     );
@@ -51,18 +53,6 @@ export function FixedAssetsPage() {
   const canRunDep = hasSessionPermission(session, 'depreciation_runs', 'add') && !hideCost;
   const canDispose = hasSessionPermission(session, 'asset_disposals', 'add') && !hideCost;
   const formatAmount = (value: number) => (hideCost ? 'Hidden' : formatDisplayCurrency(value, currencyPrefix));
-
-  function renderStatusCell(a: AssetRow) {
-    if (a.status === 'disposed') {
-      return <Badge color="zinc">{t('disposed')}</Badge>;
-    }
-
-    if (canDispose) {
-      return <Button size="sm" variant="dangerOutline" onClick={() => openDispose(a)}>{t('dispose')}</Button>;
-    }
-
-    return <Badge color="emerald">{a.status === 'fully_depreciated' ? 'Fully Depreciated' : t('common:status.active')}</Badge>;
-  }
 
   function openDispose(asset: AssetRow) {
     setDisposing(asset);
@@ -91,26 +81,22 @@ export function FixedAssetsPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <SectionHeader
         title={t('title')}
         subtitle={t('subtitle')}
-        badge={
-          <Badge color="sky">
-            <Building2 className="size-3.5" /> {t('activeAssets', { count: data.summary.activeCount })}
-          </Badge>
-        }
+        badge={<Badge color="sky"><Building2 className="size-3" /> {t('activeAssets', { count: data.summary.activeCount })}</Badge>}
         actions={
           (canRunDep || canRegister) ? (
             <div className="flex flex-wrap gap-2">
               {canRunDep && (
                 <Button size="sm" variant="outline" onClick={() => setDrawerKind('depreciation')}>
-                  <Calculator className="size-4" /> {t('runDepreciation')}
+                  <Calculator className="size-3.5" /> {t('runDepreciation')}
                 </Button>
               )}
               {canRegister && (
                 <Button size="sm" variant="primary" onClick={() => setDrawerKind('register')}>
-                  <Plus className="size-4" /> {t('registerAsset')}
+                  <Plus className="size-3.5" /> {t('registerAsset')}
                 </Button>
               )}
             </div>
@@ -118,68 +104,83 @@ export function FixedAssetsPage() {
         }
       />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="rounded-xl border border-zinc-950/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900">
-          <div className="text-xs text-zinc-500">{t('summary.grossCost')}</div>
-          <div className="mt-1 font-mono-num text-xl font-bold">{formatAmount(data.summary.totalCost)}</div>
-        </div>
-        <div className="rounded-xl border border-zinc-950/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900">
-          <div className="text-xs text-zinc-500">{t('summary.accumulatedDep')}</div>
-          <div className="mt-1 font-mono-num text-xl font-bold text-amber-600">{formatAmount(data.summary.totalAccumulatedDep)}</div>
-        </div>
-        <div className="rounded-xl border border-zinc-950/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900">
-          <div className="text-xs text-zinc-500">{t('summary.bookValue')}</div>
-          <div className="mt-1 font-mono-num text-xl font-bold text-emerald-600">{formatAmount(data.summary.totalNetBookValue)}</div>
-        </div>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        {[
+          { label: t('summary.grossCost'), val: formatAmount(data.summary.totalCost), cls: 'text-[var(--ui-fg-base)]' },
+          { label: t('summary.accumulatedDep'), val: formatAmount(data.summary.totalAccumulatedDep), cls: 'text-amber-600 dark:text-amber-400' },
+          { label: t('summary.bookValue'), val: formatAmount(data.summary.totalNetBookValue), cls: 'text-emerald-600 dark:text-emerald-400' },
+        ].map((card) => (
+          <div key={card.label} className="ui-card p-3.5">
+            <div className="text-xs text-[var(--ui-fg-muted)]">{card.label}</div>
+            <div className={`mt-1 font-mono-num text-lg font-medium ${card.cls}`}>{card.val}</div>
+          </div>
+        ))}
       </div>
 
       <TableContainer>
-        <table className="min-w-full divide-y divide-zinc-950/10 text-xs dark:divide-white/10">
-          <thead className="bg-zinc-50 uppercase text-zinc-500 dark:bg-white/5">
+        <table className="w-full min-w-[780px] table-fixed text-start">
+          <colgroup>
+            <col style={{ width: '28%' }} /><col style={{ width: '14%' }} /><col style={{ width: '13%' }} />
+            <col style={{ width: '14%' }} /><col style={{ width: '13%' }} /><col style={{ width: '11%' }} /><col style={{ width: 84 }} />
+          </colgroup>
+          <thead>
             <tr>
-              <th className="px-4 py-2.5 text-start">{t('columns.asset')}</th>
-              <th className="px-4 py-2.5 text-start">{t('columns.method')}</th>
-              <th className="px-4 py-2.5 text-end">{t('columns.cost')}</th>
-              <th className="px-4 py-2.5 text-end">{t('columns.accumulatedDep')}</th>
-              <th className="px-4 py-2.5 text-end">{t('columns.nbv')}</th>
-              <th className="px-4 py-2.5 text-end">{t('columns.statusAction')}</th>
+              <th className="px-3.5 py-2.5 text-start">{t('columns.asset')}</th>
+              <th className="px-3.5 py-2.5 text-start">{t('columns.method')}</th>
+              <th className="px-3.5 py-2.5 text-end">{t('columns.cost')}</th>
+              <th className="px-3.5 py-2.5 text-end">{t('columns.accumulatedDep')}</th>
+              <th className="px-3.5 py-2.5 text-end">{t('columns.nbv')}</th>
+              <th className="px-3.5 py-2.5 text-start">{t('common:fields.status')}</th>
+              <th className="px-3.5 py-2.5 text-end">{t('common:fields.actions')}</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
+          <tbody>
             {data.assets.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-4 py-6 text-center text-zinc-500">{t('empty')}</td>
+                <td colSpan={7} className="px-4 py-8 text-center text-[13px] text-[var(--ui-fg-muted)]">{t('empty')}</td>
               </tr>
             ) : (
-              data.assets.map((a) => (
-                <tr key={a.id}>
-                  <td className="px-4 py-2.5">
-                    <div className="flex flex-wrap items-center gap-1.5 font-semibold">
-                      <span>{a.name}</span>
-                      {a.category && <Badge color="zinc">{a.category}</Badge>}
-                      {a.sourceBillNumber && <Badge color="sky">{a.sourceBillNumber}</Badge>}
-                    </div>
-                    <div className="font-mono-num text-[11px] text-zinc-500">
-                      {a.assetCode} · {t('acquired')} {a.acquisitionDate}
-                      {a.branchName ? ` · ${a.branchName}` : ''}
-                    </div>
-                    {print.button('FA', a.id, a.assetCode)}
-                  </td>
-                  <td className="px-4 py-2.5 uppercase">
-                    <div>{a.method} ({a.usefulLifeMonths}m)</div>
-                    {a.depreciationStartPolicy === 'pro_rata' && <div className="text-[10px] normal-case text-zinc-400">Pro-rata first month</div>}
-                  </td>
-                  <td className="px-4 py-2.5 text-end font-mono-num">{formatAmount(a.cost)}</td>
-                  <td className="px-4 py-2.5 text-end font-mono-num">
-                    <div>{formatAmount(a.accumulatedDep)}</div>
-                    {!hideCost && (a.openingAccumulatedDep ?? 0) > 0 && (
-                      <div className="text-[10px] text-zinc-400">Opening: {formatDisplayCurrency(a.openingAccumulatedDep ?? 0, currencyPrefix)}</div>
-                    )}
-                  </td>
-                  <td className="px-4 py-2.5 text-end font-mono-num font-semibold">{formatAmount(a.netBookValue)}</td>
-                  <td className="px-4 py-2.5 text-end">{renderStatusCell(a)}</td>
-                </tr>
-              ))
+              data.assets.map((a) => {
+                const items: ActionMenuItem[] = [];
+
+                if (a.status !== 'disposed' && canDispose) {
+                  items.push({ label: t('dispose'), icon: <Trash2 />, danger: true, onClick: () => openDispose(a) });
+                }
+
+                return (
+                  <tr key={a.id}>
+                    <td className="px-3.5 py-2">
+                      <div className="flex items-center gap-1.5">
+                        <span className="truncate font-medium text-[var(--ui-fg-base)]" title={a.name}>{a.name}</span>
+                        {a.category && <Badge color="zinc">{a.category}</Badge>}
+                        {a.sourceBillNumber && <Badge color="sky">{a.sourceBillNumber}</Badge>}
+                      </div>
+                      <p className="font-mono-num truncate text-xs text-[var(--ui-fg-muted)]">
+                        {a.assetCode} · {t('acquired')} {a.acquisitionDate}{a.branchName ? ` · ${a.branchName}` : ''}
+                      </p>
+                    </td>
+                    <td className="px-3.5 py-2 uppercase">
+                      <div className="text-[var(--ui-fg-base)]">{a.method} ({a.usefulLifeMonths}m)</div>
+                      {a.depreciationStartPolicy === 'pro_rata' && <div className="text-[11px] normal-case text-[var(--ui-fg-muted)]">Pro-rata first month</div>}
+                    </td>
+                    <td className="font-mono-num whitespace-nowrap px-3.5 py-2 text-end text-[var(--ui-fg-base)]">{formatAmount(a.cost)}</td>
+                    <td className="font-mono-num whitespace-nowrap px-3.5 py-2 text-end">
+                      <div>{formatAmount(a.accumulatedDep)}</div>
+                      {!hideCost && (a.openingAccumulatedDep ?? 0) > 0 && (
+                        <div className="text-[11px] text-[var(--ui-fg-muted)]">Opening: {formatDisplayCurrency(a.openingAccumulatedDep ?? 0, currencyPrefix)}</div>
+                      )}
+                    </td>
+                    <td className="font-mono-num whitespace-nowrap px-3.5 py-2 text-end font-medium text-[var(--ui-fg-base)]">{formatAmount(a.netBookValue)}</td>
+                    <td className="whitespace-nowrap px-3.5 py-2"><StatusBadge status={a.status} /></td>
+                    <td className="whitespace-nowrap px-3.5 py-2 text-end">
+                      <div className="inline-flex items-center justify-end gap-0.5">
+                        {print.button('FA', a.id, a.assetCode)}
+                        <ActionMenu variant="icon" ariaLabel={`${t('common:fields.actions')} ${a.assetCode}`} items={items} />
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })
             )}
           </tbody>
         </table>
@@ -201,11 +202,11 @@ export function FixedAssetsPage() {
             <Input label={`Sale Proceeds (${currencyPrefix})`} value={proceedsMajor} onChange={(e) => setProceedsMajor(e.target.value)} isMono required />
           </div>
           {disposing && (
-            <p className="rounded-lg bg-zinc-50 px-3 py-2 font-mono-num text-xs text-zinc-600 dark:bg-white/5 dark:text-zinc-300">
+            <p className="rounded-md bg-[var(--ui-bg-subtle)] px-3 py-2 font-mono-num text-xs text-[var(--ui-fg-subtle)]">
               Current Net Book Value: {formatDisplayCurrency(disposing.netBookValue, currencyPrefix)}
             </p>
           )}
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="flex justify-end gap-2 border-t border-[var(--ui-border-base)] pt-3">
             <Button type="button" variant="outline" onClick={() => setDisposing(null)}>{t('common:actions.cancel')}</Button>
             <Button type="submit" variant="danger" disabled={dispose.isPending}>
               {dispose.isPending ? t('common:states.saving') : t('dispose')}

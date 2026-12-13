@@ -25,6 +25,7 @@ export function InvoiceLineContextView({ context, onUseLastRate }: InvoiceLineCo
       {last && (
         <button
           type="button"
+          tabIndex={-1}
           title={t('lineContext.useLastRate')}
           onClick={() => onUseLastRate(String(last.unitPrice))}
           className="cursor-pointer font-medium text-sky-700 hover:underline dark:text-sky-400"

@@ -26,15 +26,7 @@ const BUCKET_KEYS: Record<string, ParseKeys<'dashboard'>> = {
   undated: 'aging.buckets.undated',
 };
 
-const BUCKET_BAR_CLASSES = [
-  'bg-emerald-600 dark:bg-emerald-500',
-  'bg-teal-500 dark:bg-teal-400',
-  'bg-amber-400 dark:bg-amber-400',
-  'bg-amber-500 dark:bg-amber-500',
-  'bg-orange-500 dark:bg-orange-400',
-  'bg-orange-600 dark:bg-orange-500',
-  'bg-rose-600 dark:bg-rose-500',
-  'bg-slate-500 dark:bg-slate-400',
+const BUCKET_BAR_CLASSES = ['bg-emerald-600 dark:bg-emerald-500','bg-teal-500 dark:bg-teal-400','bg-amber-400 dark:bg-amber-400','bg-amber-500 dark:bg-amber-500','bg-orange-500 dark:bg-orange-400','bg-orange-600 dark:bg-orange-500','bg-rose-600 dark:bg-rose-500','bg-slate-500 dark:bg-slate-400',
 ];
 
 export function DashboardAgingRing({
@@ -59,11 +51,11 @@ export function DashboardAgingRing({
   const activePct = activeBucket && total > 0 ? Math.round((activeBucket.amount / total) * 1000) / 10 : null;
 
   return (
-    <div className="@container flex flex-col rounded-xl border border-zinc-950/10 bg-white p-5 dark:border-white/10 dark:bg-zinc-900/60">
+    <div className="ui-card @container flex flex-col p-5">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <h3 className="truncate text-sm font-semibold text-zinc-950 dark:text-white">{title}</h3>
-          <p className="mt-0.5 break-words text-xs text-zinc-500 dark:text-zinc-400">{subtitle}</p>
+          <h3 className="truncate text-[13px] font-medium text-[var(--ui-fg-base)]">{title}</h3>
+          <p className="mt-0.5 break-words text-xs text-[var(--ui-fg-muted)]">{subtitle}</p>
         </div>
         <button
           type="button"
@@ -76,23 +68,22 @@ export function DashboardAgingRing({
       </div>
 
       {total <= 0 ? (
-        <div className="mt-5 flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-zinc-950/10 py-10 text-center dark:border-white/10">
+        <div className="mt-5 flex flex-1 flex-col items-center justify-center rounded-lg border border-dashed border-[var(--ui-border-base)] py-10 text-center">
           <CheckCircle2 className="size-7 text-emerald-600 dark:text-emerald-400" />
-          <p className="mt-2 text-sm font-semibold text-zinc-900 dark:text-white">{t('aging.allSettled')}</p>
-          <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">{t('aging.allSettledHint')}</p>
+          <p className="mt-2 text-sm font-medium text-[var(--ui-fg-base)]">{t('aging.allSettled')}</p>
+          <p className="mt-0.5 text-xs text-[var(--ui-fg-muted)]">{t('aging.allSettledHint')}</p>
         </div>
       ) : (
         <div className="mt-4 flex flex-1 flex-col gap-5">
           <div>
             <div className="flex h-5 items-center justify-between gap-2">
-              <p className="min-w-0 truncate text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+              <p className="min-w-0 truncate text-xs font-medium text-[var(--ui-fg-muted)]">
                 {activeBucket ? bucketLabel(activeBucket) : t('aging.totalOpen')}
               </p>
               <div className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
                 <span
                   aria-hidden={activePct === null}
-                  className={cn(
-                    'font-mono-num rounded-md bg-zinc-950/[5%] px-2 py-0.5 text-[11px] font-semibold tabular-nums text-zinc-700 dark:bg-white/10 dark:text-zinc-200',
+                  className={cn('font-mono-num rounded-md bg-zinc-950/[5%] px-2 py-0.5 text-[11px] font-semibold tabular-nums text-zinc-700 dark:bg-white/10 dark:text-zinc-200',
                     activePct === null && 'invisible'
                   )}
                 >
@@ -105,12 +96,12 @@ export function DashboardAgingRing({
                 </span>
               </div>
             </div>
-            <p className="font-mono-num mt-1 break-words text-2xl leading-8 font-bold tracking-tight tabular-nums text-zinc-950 dark:text-white">
+            <p className="font-mono-num mt-1 break-words text-xl leading-7 font-semibold tracking-tight tabular-nums text-[var(--ui-fg-base)]">
               {formatDisplayCurrency(activeBucket ? activeBucket.amount : total, currencyPrefix)}
             </p>
 
             <div
-              className="mt-3 flex h-3 w-full gap-0.5 overflow-hidden rounded-full bg-zinc-100 p-0.5 dark:bg-white/5"
+              className="mt-3 flex h-2.5 w-full gap-0.5 overflow-hidden rounded-full bg-[var(--ui-bg-subtle)] p-0.5"
               role="img"
               aria-label={title}
             >
@@ -132,8 +123,7 @@ export function DashboardAgingRing({
                     onMouseEnter={() => setHoveredIdx(idx)}
                     onMouseLeave={() => setHoveredIdx(null)}
                     style={{ width: `${pct}%` }}
-                    className={cn(
-                      'h-full cursor-pointer rounded-full transition-opacity',
+                    className={cn('h-full cursor-pointer rounded-full transition-opacity',
                       barCls,
                       isDimmed ? 'opacity-25' : 'opacity-100'
                     )}
@@ -164,8 +154,7 @@ export function DashboardAgingRing({
                   onClick={onViewReport}
                   onMouseEnter={() => setHoveredIdx(idx)}
                   onMouseLeave={() => setHoveredIdx(null)}
-                  className={cn(
-                    'flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1 text-xs',
+                  className={cn('flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1 text-xs',
                     isActive ? 'bg-zinc-950/[5%] dark:bg-white/10' : 'hover:bg-zinc-950/[3%] dark:hover:bg-white/5',
                     !hasBalance && 'opacity-45'
                   )}

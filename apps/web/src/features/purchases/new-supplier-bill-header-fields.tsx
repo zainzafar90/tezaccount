@@ -43,7 +43,7 @@ export function NewSupplierBillHeaderFields(props: NewSupplierBillHeaderFieldsPr
   const { t } = useTranslation(['purchases', 'common']);
 
   return (
-    <div className="grid grid-cols-1 gap-4 rounded-xl border border-zinc-950/10 bg-white p-5 md:grid-cols-3 dark:border-white/10 dark:bg-zinc-900/60">
+    <div className="grid grid-cols-1 gap-4 ui-card p-5 md:grid-cols-3">
       <Combobox
         label={t('common:fields.supplier')}
         value={props.supplierId}

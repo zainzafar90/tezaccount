@@ -188,7 +188,11 @@ test.describe('Customer & Supplier Ledger naming, current-month default, and pay
     await page.goto('/purchases/suppliers');
     await expect(page.getByRole('heading', { name: 'Supplier Ledger', exact: true })).toBeVisible();
     await page.getByPlaceholder(/Search supplier/i).fill(supplierName);
-    await page.getByRole('button', { name: 'Statement' }).first().click();
+    const supRow = page.getByRole('row').filter({ hasText: supplierName }).first();
+
+    await expect(supRow).toBeVisible();
+    await supRow.getByRole('button', { name: /Actions/i }).click();
+    await page.getByRole('menuitem', { name: 'Statement' }).click();
     const supDialog = page.getByRole('dialog');
 
     await expect(supDialog.getByText('Balance Brought Forward')).toBeVisible();

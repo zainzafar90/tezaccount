@@ -2,16 +2,17 @@ import { useState } from 'react';
 import { Pencil, ShieldCheck, UserPlus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { ParseKeys } from 'i18next';
-import { Badge } from '../../components/ui/badge';
 import { useCanDeliver } from '../../app/review-mode';
+import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
-import { MemberLockLabel } from './member-lock-label';
 import { PageSkeleton } from '../../components/ui/page-skeleton';
+import { StatusBadge } from '../../components/ui/status-badge';
 import { TableContainer } from '../../components/ui/table-container';
+import { useSessionQuery } from '../auth/auth.queries';
 import type { GovernanceMemberDto } from '../governance/governance.api';
 import { useGovernanceOverview } from '../governance/governance.queries';
-import { useSessionQuery } from '../auth/auth.queries';
 import { MemberAccessDrawer } from './member-access-drawer';
+import { MemberLockLabel } from './member-lock-label';
 import { RolePermissionsEditor } from './role-permissions-editor';
 
 type SettingsKey = ParseKeys<'settings'>;
@@ -53,7 +54,7 @@ export function SettingsUsersRolesPanel() {
 
   if (query.isError || !query.data) {
     return (
-      <div className="rounded-xl border border-amber-500/20 bg-amber-500/10 p-4 text-sm text-amber-800 dark:text-amber-200">
+      <div className="rounded-lg border border-amber-500/20 bg-amber-500/10 p-4 text-[13px] text-amber-800 dark:text-amber-200">
         {t('users.restricted')}
       </div>
     );
@@ -78,71 +79,78 @@ export function SettingsUsersRolesPanel() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="rounded-xl border border-zinc-950/10 bg-white p-5 dark:border-white/10 dark:bg-zinc-900/60">
+    <div className="space-y-5">
+      <div className="ui-card p-4 sm:p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <ShieldCheck className="size-4 text-emerald-600 dark:text-emerald-400" />
             <div>
-              <h2 className="text-sm font-semibold text-zinc-950 dark:text-white">
+              <h2 className="text-sm font-medium text-[var(--ui-fg-base)]">
                 {t('users.title', { count: data.members.length })}
               </h2>
-              <p className="text-xs text-zinc-500 dark:text-zinc-400">
+              <p className="text-xs text-[var(--ui-fg-muted)]">
                 {t('users.subtitle')}
               </p>
             </div>
           </div>
           {isOrgAdmin && canInvite && (
-            <Button size="sm" onClick={openAdd}>
-              <UserPlus className="size-4" />
+            <Button size="sm" variant="primary" onClick={openAdd}>
+              <UserPlus className="size-3.5" />
               <span>{t('users.add')}</span>
             </Button>
           )}
         </div>
 
         <TableContainer>
-          <table className="w-full divide-y divide-zinc-950/10 text-xs dark:divide-white/10">
-            <thead className="bg-zinc-50 text-[11px] uppercase text-zinc-500 dark:bg-white/5 dark:text-zinc-400">
+          <table className="w-full min-w-[680px] table-fixed text-start">
+            <colgroup>
+              <col style={{ width: '25%' }} />
+              <col style={{ width: '16%' }} />
+              <col style={{ width: '16%' }} />
+              <col style={{ width: '23%' }} />
+              <col style={{ width: '12%' }} />
+              {isOrgAdmin && <col style={{ width: 64 }} />}
+            </colgroup>
+            <thead>
               <tr>
-                <th className="py-2 ps-3 pe-1.5 text-start">{t('users.columns.member')}</th>
-                <th className="px-1.5 py-2 text-start">{t('users.columns.role')}</th>
-                <th className="px-1.5 py-2 text-start">{t('users.columns.dateLock')}</th>
-                <th className="px-1.5 py-2 text-start">{t('users.columns.billingPrivacy')}</th>
-                <th className="px-1.5 py-2 text-start">{t('common:fields.status')}</th>
-                {isOrgAdmin && <th className="py-2 ps-1.5 pe-3 text-end">{t('users.columns.action')}</th>}
+                <th className="px-3.5 py-2.5 text-start">{t('users.columns.member')}</th>
+                <th className="px-3.5 py-2.5 text-start">{t('users.columns.role')}</th>
+                <th className="px-3.5 py-2.5 text-start">{t('users.columns.dateLock')}</th>
+                <th className="px-3.5 py-2.5 text-start">{t('users.columns.billingPrivacy')}</th>
+                <th className="px-3.5 py-2.5 text-start">{t('common:fields.status')}</th>
+                {isOrgAdmin && <th className="px-3.5 py-2.5 text-end">{t('users.columns.action')}</th>}
               </tr>
             </thead>
-            <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
+            <tbody>
               {data.members.map((m) => (
-                <tr key={m.policyId} className="hover:bg-zinc-950/[2%] dark:hover:bg-white/[2%]">
-                  <td className="max-w-[148px] py-2 ps-3 pe-1.5">
-                    <p className="truncate font-semibold text-zinc-950 dark:text-white" title={m.name}>
-                      {m.name}
-                    </p>
-                    <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400" title={m.email}>
-                      {m.email}
-                    </p>
+                <tr key={m.policyId}>
+                  <td className="px-3.5 py-2">
+                    <p className="truncate font-medium text-[var(--ui-fg-base)]" title={m.name}>{m.name}</p>
+                    <p className="truncate text-xs text-[var(--ui-fg-muted)]" title={m.email}>{m.email}</p>
                   </td>
-                  <td className="max-w-[136px] px-1.5 py-2">
-                    <Badge color={m.isOrgAdmin ? 'emerald' : 'zinc'} className="max-w-full whitespace-normal text-start leading-tight">{m.roleName}</Badge>
+                  <td className="px-3.5 py-2">
+                    <Badge color={m.isOrgAdmin ? 'emerald' : 'zinc'}>{m.roleName}</Badge>
                   </td>
-                  <td className="max-w-[108px] whitespace-normal px-1.5 py-2 font-mono-num leading-snug text-zinc-700 dark:text-zinc-300">
+                  <td className="font-mono-num truncate px-3.5 py-2 text-xs text-[var(--ui-fg-subtle)]">
                     <MemberLockLabel lock={m} />
                   </td>
-                  <td className="max-w-[168px] whitespace-normal px-1.5 py-2 leading-snug text-zinc-600 dark:text-zinc-300">
+                  <td className="truncate px-3.5 py-2 text-xs text-[var(--ui-fg-subtle)]" title={controlsLabel(m)}>
                     {controlsLabel(m)}
                   </td>
-                  <td className="px-1.5 py-2 whitespace-nowrap">
-                    <Badge color={m.status === 'active' ? 'emerald' : 'zinc'}>
-                      {m.status === 'active' ? t('common:status.active') : t('users.suspended')}
-                    </Badge>
+                  <td className="whitespace-nowrap px-3.5 py-2">
+                    <StatusBadge status={m.status === 'active' ? 'active' : 'suspended'} />
                   </td>
                   {isOrgAdmin && (
-                    <td className="py-2 ps-1.5 pe-3 text-end whitespace-nowrap">
-                      <Button size="xs" variant="outline" className="whitespace-nowrap" onClick={() => openEdit(m)}>
-                        <Pencil className="size-3" />
-                        <span>{t('users.editAccess')}</span>
-                      </Button>
+                    <td className="whitespace-nowrap px-3.5 py-2 text-end">
+                      <button
+                        type="button"
+                        aria-label={t('users.editAccess')}
+                        title={t('users.editAccess')}
+                        onClick={() => openEdit(m)}
+                        className="inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-[var(--ui-fg-subtle)] transition-colors hover:bg-[var(--ui-bg-base-hover)] hover:text-[var(--ui-fg-base)]"
+                      >
+                        <Pencil className="size-3.5" />
+                      </button>
                     </td>
                   )}
                 </tr>

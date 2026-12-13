@@ -27,6 +27,7 @@ test.describe('POS category filter search', () => {
 
     await page.setViewportSize({ width: 1024, height: 600 });
     await page.goto('/pos');
+    await page.locator('[data-pos-mode-btn="catalog"]').click();
 
     const trigger = page.getByRole('button', { name: /Filter by product category/i });
 

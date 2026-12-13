@@ -1,17 +1,51 @@
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
 import type { TezAccountDb } from '@tezaccount/db';
 import { logWarrantyClaimSchema, settleQuarantineLotSchema, settleSupplierRmaSchema } from '@tezaccount/shared';
-import { requirePermission, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
+import { parseListPageQuery } from '../../infra/pagination.helper.js';
+import { requireAnyPermission, requirePermission, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
+import { listWarrantyClaims } from './claims-list.query.js';
 import { settleQuarantineLot } from './quarantine-lot-rma.service.js';
 import { settleSupplierRma } from './supplier-rma.service.js';
 import { logWarrantyClaim } from './warranty-claim.service.js';
 
+const CLAIM_STATUS_FILTERS = new Set(['all', 'open', 'settled']);
+
 export function createClaimsRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
+  router.get('/api/claims', requireAnyPermission(['customer_claims', 'sales_credits', 'sales_invoices'], 'view'));
   router.post('/api/claims', requireRoles('owner', 'manager', 'clerk'), requirePermission('customer_claims', 'add'));
   router.post('/api/claims/settle-rma', requireRoles('owner', 'manager'), requirePermission('supplier_rma', 'approve'));
   router.post('/api/claims/settle-quarantine-lot', requireRoles('owner', 'manager'), requirePermission('supplier_rma', 'approve'));
+
+  router.openapi(
+    createRoute({
+      method: 'get',
+      path: '/api/claims',
+      tags: ['Warranty & Claims RMA'],
+      responses: {
+        200: { description: 'Tenant-scoped customer warranty claims register' },
+      },
+    }),
+    async (c) => {
+      const page = parseListPageQuery({
+        limit: c.req.query('limit'),
+        offset: c.req.query('offset'),
+        q: c.req.query('q'),
+        customerId: c.req.query('customerId'),
+      });
+      const rawStatus = c.req.query('status') ?? 'all';
+      const status = CLAIM_STATUS_FILTERS.has(rawStatus) ? (rawStatus as 'all' | 'open' | 'settled') : 'all';
+
+      return c.json(await listWarrantyClaims(db, c.get('organizationId'), {
+        limit: page.limit,
+        offset: page.offset,
+        q: page.q,
+        status,
+        customerId: page.customerId,
+      }));
+    }
+  );
 
   router.openapi(
     createRoute({

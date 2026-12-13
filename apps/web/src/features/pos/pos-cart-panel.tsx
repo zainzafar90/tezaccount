@@ -19,12 +19,14 @@ export interface PosCartLine {
   name: string;
   unitPrice: number;
   unitPriceMinor?: string;
+  customUnitPrice?: string;
   defaultDiscountBps?: number;
   qty: number;
 }
 
 export interface PosCartPanelProps {
   layout: 'workstation' | 'handheld';
+  hideItems?: boolean;
   cart: PosCartLine[];
   cartSubtotal: number;
   cartDiscount: number;
@@ -60,7 +62,7 @@ const HANDHELD_FOOTER_CLS = 'sticky bottom-[calc(67px+env(safe-area-inset-bottom
 
 export function PosCartPanel(props: PosCartPanelProps) {
   const {
-    layout, cart, cartSubtotal, cartDiscount, cartTotal, draft, activeBankCode, bankAccounts, priceLists, activePriceListName,
+    layout, hideItems = false, cart, cartSubtotal, cartDiscount, cartTotal, draft, activeBankCode, bankAccounts, priceLists, activePriceListName,
     allowPosCreditSales = true, isNamedCustomer, isOffline, openBalance, creditLimit, blockZeroCreditLimit, overrideCreditLimit,
     hasPendingRetry, pendingRetryIsCredit, isBusy, tenderInputRef,
     onCustomerChange, onPatchDraft, onOverrideCreditLimitChange, onChangeQty, onRemoveItem, onCartEmptied, onCheckout,
@@ -77,10 +79,7 @@ export function PosCartPanel(props: PosCartPanelProps) {
   const creditBlockedOffline = hasPendingRetry ? (pendingRetryIsCredit && isOffline) : (isCredit && isOffline);
   const creditNeedsCustomer = isCredit && !isNamedCustomer;
   const waitingForPrices = !hasPendingRetry && props.pricingState && props.pricingState !== 'ready';
-  const disableCheckout = isBusy
-    || Boolean(waitingForPrices)
-    || (cart.length === 0 && !hasPendingRetry)
-    || creditBlockedOffline
+  const disableCheckout = isBusy || Boolean(waitingForPrices) || (cart.length === 0 && !hasPendingRetry) || creditBlockedOffline
     || (!hasPendingRetry && (invalidTender || fullPaidOnCredit || creditNeedsCustomer));
   let submitLabel = isCredit ? t('cart.completeCreditSale') : t('cart.completeSale');
 
@@ -110,37 +109,32 @@ export function PosCartPanel(props: PosCartPanelProps) {
   return (
     <section
       data-pos-cart-layout={layout}
-      className={`flex min-w-0 flex-col rounded-xl border border-zinc-950/10 bg-white shadow-2xs @container dark:border-white/10 dark:bg-zinc-900/60 ${isHandheld ? '' : 'min-h-0'}`}
+      className={`ui-card flex min-w-0 flex-col @container ${isHandheld ? '' : 'min-h-0'}`}
     >
-      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-zinc-950/5 px-4 py-2.5 dark:border-white/10">
-        <h2 className="flex items-center gap-2 text-sm font-semibold text-zinc-950 dark:text-white">
-          <ShoppingCart className="size-4" />
+      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--ui-border-base)] px-4 py-2.5">
+        <h2 className="flex items-center gap-2 text-[13px] font-medium text-[var(--ui-fg-base)]">
+          <ShoppingCart className="size-4 text-[var(--ui-fg-muted)]" />
           <span>{t('cart.heading', { count: cart.length })}</span>
         </h2>
 
         {allowPosCreditSales ? (
           <SettlementToggle
-            value={isCredit ? 'later' : 'now'}
-            nowLabel={t('settlement.cash')}
-            laterLabel={t('settlement.credit')}
-            ariaLabel={t('settlement.label')}
-            disabled={hasPendingRetry}
+            value={isCredit ? 'later' : 'now'} nowLabel={t('settlement.cash')} laterLabel={t('settlement.credit')}
+            ariaLabel={t('settlement.label')} disabled={hasPendingRetry}
             onChange={(next) => {
-              if ((next === 'later') === isCredit) {
-                return;
+              if ((next === 'later') !== isCredit) {
+                onPatchDraft(next === 'later' ? { saleType: 'credit', tendered: '' } : { saleType: 'paid' });
               }
-
-              onPatchDraft(next === 'later' ? { saleType: 'credit', tendered: '' } : { saleType: 'paid' });
             }}
           />
         ) : (
-          <span className="font-mono-num text-sm font-bold text-zinc-950 dark:text-white" dir="ltr">
+          <span className="font-mono-num text-sm font-bold text-[var(--ui-fg-base)]" dir="ltr">
             {formatDisplayCurrency(cartTotal, currencyPrefix)}
           </span>
         )}
       </header>
 
-      <div className="shrink-0 border-b border-zinc-950/5 px-4 py-2.5 dark:border-white/10">
+      <div className="shrink-0 border-b border-[var(--ui-border-base)] px-4 py-2.5">
         <fieldset disabled={hasPendingRetry} className="min-w-0 border-0 p-0 disabled:opacity-75">
           <PosCartCustomer
             draft={draft} activeBankCode={activeBankCode} bankAccounts={bankAccounts}
@@ -164,10 +158,12 @@ export function PosCartPanel(props: PosCartPanelProps) {
 
         {cart.length > 0 && (
           <fieldset disabled={hasPendingRetry} className="min-w-0 space-y-3 border-0 p-0 disabled:opacity-75">
-            <PosCartLines
-              cart={cart} currencyPrefix={currencyPrefix}
-              onChangeQty={onChangeQty} onRemoveItem={onRemoveItem} onEmptied={onCartEmptied} stacked={isHandheld}
-            />
+            {!hideItems && (
+              <PosCartLines
+                cart={cart} currencyPrefix={currencyPrefix}
+                onChangeQty={onChangeQty} onRemoveItem={onRemoveItem} onEmptied={onCartEmptied} stacked={isHandheld}
+              />
+            )}
             <PosCartDiscount
               currencyPrefix={currencyPrefix} discountType={draft.discountType} discountValue={draft.discountValue}
               notes={draft.notes} cartSubtotal={cartSubtotal} cartDiscount={cartDiscount}
@@ -180,14 +176,14 @@ export function PosCartPanel(props: PosCartPanelProps) {
         )}
 
         {cart.length === 0 && (
-          <div data-pos-empty-cart="true" className="flex flex-1 flex-col items-center justify-center gap-1.5 py-8 text-center text-zinc-400 dark:text-zinc-500">
+          <div data-pos-empty-cart="true" className="flex flex-1 flex-col items-center justify-center gap-1.5 py-8 text-center text-[var(--ui-fg-muted)]">
             <ScanBarcode className="size-6 stroke-[1.5]" />
             <p className="text-xs font-medium">{t('cart.emptyHint')}</p>
           </div>
         )}
       </div>
 
-      <footer className={`shrink-0 space-y-2.5 rounded-b-xl border-t border-zinc-950/10 p-3.5 dark:border-white/10 ${isHandheld ? HANDHELD_FOOTER_CLS : 'bg-zinc-50/80 dark:bg-zinc-950/40'}`}>
+      <footer className={`shrink-0 space-y-2.5 rounded-b-lg border-t border-[var(--ui-border-base)] p-3.5 ${isHandheld ? HANDHELD_FOOTER_CLS : 'bg-[var(--ui-bg-subtle)]'}`}>
         {isHandheld ? (
           <PosHandheldPayment
             draft={draft} currencyPrefix={currencyPrefix} disabled={hasPendingRetry}

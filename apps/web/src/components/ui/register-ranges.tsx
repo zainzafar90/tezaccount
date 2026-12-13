@@ -82,18 +82,19 @@ function RangeControls({ values, amount, balance, documents, onApply }: RangeCon
   return (
     <Popover>
       <PopoverButton
-        className="inline-flex min-h-9 cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg border border-zinc-300 bg-white px-3 text-sm font-medium text-zinc-800 hover:bg-zinc-50 dark:border-white/15 dark:bg-zinc-900 dark:text-white"
+        className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md bg-[var(--ui-bg-base)] px-2.5 text-[13px]/5 font-medium text-[var(--ui-fg-base)] shadow-[var(--ui-shadow-btn-neutral)] transition-colors hover:bg-[var(--ui-bg-base-hover)] dark:bg-white/[0.04] dark:hover:bg-white/[0.08]"
         onClick={() => setInvalid(!validListRanges(values))}
       >
-        <SlidersHorizontal className="size-4" />{t(documents ? 'ranges.advanced' : 'ranges.title')}
-        {active > 0 && <span className="rounded bg-emerald-700 px-1.5 text-xs text-white">{active}</span>}
+        <SlidersHorizontal className="size-3.5 text-[var(--ui-fg-subtle)]" />
+        <span>{t(documents ? 'ranges.advanced' : 'ranges.title')}</span>
+        {active > 0 && <span className="rounded bg-emerald-600 px-1.5 py-0.5 text-[11px]/3 text-white">{active}</span>}
       </PopoverButton>
       <PopoverPanel
         anchor={{ to: 'bottom end', gap: 6, padding: 12 }}
-        className="z-[80] w-96 max-w-[calc(100vw-2rem)] rounded-xl bg-white shadow-xl ring-1 ring-zinc-950/10 dark:bg-zinc-900 dark:ring-white/15"
+        className="z-[80] w-96 max-w-[calc(100vw-2rem)] rounded-lg bg-[var(--ui-bg-base)] shadow-[var(--ui-elevation-flyout)]"
       >
         {({ close }) => (
-          <form className="space-y-4 p-4" onSubmit={event => submit(event, close)}>
+          <form className="space-y-3.5 p-4" onSubmit={event => submit(event, close)}>
             {documents && (
               <div className="grid grid-cols-2 gap-3">
                 <Input name="numberFrom" label={t('ranges.numberFrom')} defaultValue={values.numberFrom} maxLength={80} />
@@ -115,13 +116,13 @@ function RangeControls({ values, amount, balance, documents, onApply }: RangeCon
                 <Input name="maxBalance" label={t(balance === 'unallocated' ? 'ranges.maxUnallocated' : 'ranges.maxBalance')} defaultValue={values.maxBalance} inputMode="decimal" />
               </div>
             )}
-            {invalid && <p role="alert" className="text-sm text-rose-600 dark:text-rose-400">{t('ranges.invalid')}</p>}
-            <div className="flex items-center justify-between gap-3">
-              <Button type="button" variant="outline" onClick={() => {
+            {invalid && <p role="alert" className="text-xs text-rose-600 dark:text-rose-400">{t('ranges.invalid')}</p>}
+            <div className="flex items-center justify-between gap-3 border-t border-[var(--ui-border-base)] pt-3">
+              <Button type="button" size="sm" variant="outline" onClick={() => {
                 onApply({});
                 close();
               }}>{t('actions.clear')}</Button>
-              <Button type="submit" variant="primary">{t('ranges.apply')}</Button>
+              <Button type="submit" size="sm" variant="primary">{t('ranges.apply')}</Button>
             </div>
           </form>
         )}

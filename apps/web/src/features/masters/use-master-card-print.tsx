@@ -1,7 +1,6 @@
 import { Printer } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '../../components/ui/button';
 import { VoucherPdfModal } from '../../components/ui/voucher-pdf-modal';
 import { hasSessionPermission } from '../auth/auth.api';
 import { useSessionQuery } from '../auth/auth.queries';
@@ -21,13 +20,18 @@ export function useMasterCardPrint() {
       return null;
     }
 
+    const label = t('printCard') + ' ' + code;
+
     return (
-      <Button size="xs" variant="ghost" aria-label={t('printCard') + ' ' + code}
-        className="-ms-2.5 whitespace-nowrap"
-        onClick={() => setCard({ entity, id, code })}>
-        <Printer className="size-3.5 text-emerald-700 dark:text-emerald-400" />
-        {t('printCard')}
-      </Button>
+      <button
+        type="button"
+        aria-label={label}
+        title={label}
+        onClick={() => setCard({ entity, id, code })}
+        className="inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-[var(--ui-fg-subtle)] transition-colors hover:bg-[var(--ui-bg-base-hover)] hover:text-[var(--ui-fg-base)]"
+      >
+        <Printer className="size-3.5" />
+      </button>
     );
   }
 

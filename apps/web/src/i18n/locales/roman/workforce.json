@@ -38,9 +38,6 @@
     "schedulePaused": "Schedule roka gaya",
     "scheduleResumed": "Schedule dobara shuru"
   },
-  "status": {
-    "paused": "Ruka hua"
-  },
   "templateTypesShort": {
     "EP": "Kharch",
     "ER": "Raseed",

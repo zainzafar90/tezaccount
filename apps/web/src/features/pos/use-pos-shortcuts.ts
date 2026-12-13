@@ -43,6 +43,7 @@ export interface PosShortcutConfig {
   catalogNavRef: RefObject<PosCatalogKeyboardHandle | null>;
   customerInputId: string;
   onToggleSaleType: () => void;
+  onToggleViewMode?: () => void;
   onAdjustLastQty: (delta: number) => void;
   onClearCart: () => void;
   onCheckout: () => void;
@@ -107,6 +108,13 @@ export function usePosShortcuts(config: PosShortcutConfig): void {
       if (altOnly && event.code === 'KeyM') {
         event.preventDefault();
         cfg.onToggleSaleType();
+
+        return;
+      }
+
+      if (altOnly && event.code === 'KeyG' && cfg.onToggleViewMode) {
+        event.preventDefault();
+        cfg.onToggleViewMode();
 
         return;
       }

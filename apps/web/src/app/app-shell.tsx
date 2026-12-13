@@ -31,6 +31,7 @@ export function AppShell() {
   const { activeSection, displaySection, navParams, navSeq, isNavigating, navigate, clearAction } = useAppNavigation();
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [isPaletteOpen, setIsPaletteOpen] = useState(false);
+  const [lastNonSettingsSection, setLastNonSettingsSection] = useState<AppSection>('dashboard');
 
   const { t } = useTranslation('nav');
   const { shortLabel, cycleLocale } = useLocale();
@@ -92,6 +93,10 @@ export function AppShell() {
   const modules = smartQuery.data?.modules ?? FALLBACK_SMART_SETTINGS.modules;
 
   function handleNavigate(next: AppSection, params?: NavParams) {
+    if (next !== 'settings') {
+      setLastNonSettingsSection(next);
+    }
+
     navigate(next, params);
     setIsMobileSidebarOpen(false);
   }
@@ -114,6 +119,27 @@ export function AppShell() {
   }
 
   const isPos = activeSection === 'pos' && !reviewAsOf;
+  const mobileHeader = (
+    <div className="flex items-center justify-between gap-2">
+      <div className="min-w-0 flex-1">
+        <OrganizationSwitcher orgName={orgName} subtitle={fiscalText} compact onSwitched={() => handleNavigate('dashboard')} />
+      </div>
+      <div className="flex shrink-0 items-center gap-1.5">
+        <button
+          type="button" onClick={cycleLocale} aria-label={t('shell.switchLanguage', { current: shortLabel })}
+          className="inline-flex h-8 w-20 items-center justify-center gap-1 rounded-md bg-[var(--ui-bg-base)] px-2 text-xs font-medium text-[var(--ui-fg-base)] shadow-[var(--ui-shadow-btn-neutral)]"
+        >
+          <Languages className="size-3.5 shrink-0" /><span>{shortLabel}</span>
+        </button>
+        <button
+          type="button" onClick={toggleTheme} aria-label={t('shell.toggleTheme')}
+          className="inline-flex size-8 items-center justify-center rounded-md bg-[var(--ui-bg-base)] text-[var(--ui-fg-subtle)] shadow-[var(--ui-shadow-btn-neutral)]"
+        >
+          {isDark ? <Sun className="size-4" /> : <Moon className="size-4" />}
+        </button>
+      </div>
+    </div>
+  );
 
   return (
     <ActiveOrganization.Provider key={orgId} value={sessionQuery.data?.organization ?? null}>
@@ -121,48 +147,15 @@ export function AppShell() {
         fillViewport={isPos}
         isMobileSidebarOpen={isMobileSidebarOpen}
         onMobileSidebarChange={setIsMobileSidebarOpen}
-        mobileHeader={
-          <div className="flex items-center justify-between gap-2">
-            <div className="min-w-0 flex-1">
-              <OrganizationSwitcher
-                orgName={orgName}
-                subtitle={fiscalText}
-                compact
-                onSwitched={() => handleNavigate('dashboard')}
-              />
-            </div>
-            <div className="flex shrink-0 items-center gap-1.5">
-              <button
-                type="button"
-                onClick={cycleLocale}
-                aria-label={t('shell.switchLanguage', { current: shortLabel })}
-                className="inline-flex h-8 w-20 items-center justify-center gap-1 rounded-lg border border-zinc-950/10 bg-zinc-50 px-2 text-xs font-semibold text-zinc-900 dark:border-white/10 dark:bg-white/5 dark:text-white"
-              >
-                <Languages className="size-3.5 shrink-0" />
-                <span>{shortLabel}</span>
-              </button>
-              <button
-                type="button"
-                onClick={toggleTheme}
-                aria-label={t('shell.toggleTheme')}
-                className="inline-flex size-8 items-center justify-center rounded-lg border border-zinc-950/10 bg-zinc-50 text-zinc-700 dark:border-white/10 dark:bg-white/5 dark:text-zinc-200"
-              >
-                {isDark ? <Sun className="size-4" /> : <Moon className="size-4" />}
-              </button>
-            </div>
-          </div>
-        }
+        mobileHeader={mobileHeader}
         renderSidebar={(isRail, onToggleRail) => (
           <DesktopSidebar
             orgName={orgName} fiscalMode={fiscalMode} isRail={isRail} onToggleRail={onToggleRail}
-            userEmail={sessionQuery.data?.user.email}
-            canSignOut={Boolean(sessionQuery.data && !sessionQuery.data.devMode)}
-            activeSection={displaySection}
-            atRiskLots={atRiskLots}
-            modules={modules}
-            onSelectSection={(sec) => handleNavigate(sec)}
-            onOrgSwitched={() => handleNavigate('dashboard')}
-            onSignOut={() => void signOutMutation.mutateAsync()}
+            userEmail={sessionQuery.data?.user.email} canSignOut={Boolean(sessionQuery.data && !sessionQuery.data.devMode)}
+            activeSection={displaySection} activeSettingsTab={navParams.settingsTab} backSection={lastNonSettingsSection}
+            atRiskLots={atRiskLots} modules={modules} onSelectSection={(sec) => handleNavigate(sec)}
+            onNavigate={handleNavigate} onOpenCommandPalette={() => setIsPaletteOpen(true)}
+            onOrgSwitched={() => handleNavigate('dashboard')} onSignOut={() => void signOutMutation.mutateAsync()}
           />
         )}
         mobileBottomNav={

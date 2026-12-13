@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Plus, SlidersHorizontal } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency, isolateLtr } from '../../../app/format-currency';
@@ -54,6 +54,24 @@ export function SalesLinesEditor({
 }: SalesLinesEditorProps) {
   const { t } = useTranslation(['sales', 'common']);
   const [showAdvancedCols, setShowAdvancedCols] = useState(false);
+  const productRefs = useRef<Map<number, HTMLInputElement>>(new Map());
+  const pendingFocusRowRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const targetRow = pendingFocusRowRef.current;
+
+    if (targetRow === null || targetRow >= lines.length) {
+      return;
+    }
+
+    pendingFocusRowRef.current = null;
+    const input = productRefs.current.get(targetRow);
+
+    if (input) {
+      input.focus();
+      input.select();
+    }
+  }, [lines.length]);
 
   const validPreviewIndexByRow = useMemo(() => {
     const map = new Map<number, number>();
@@ -69,43 +87,62 @@ export function SalesLinesEditor({
     return map;
   }, [lines]);
 
+  function handleAddAndFocus() {
+    pendingFocusRowRef.current = lines.length;
+    onAddLine();
+  }
+
+  function handleAdvanceNextRow(idx: number) {
+    if (idx < lines.length - 1) {
+      const nextInput = productRefs.current.get(idx + 1);
+
+      nextInput?.focus();
+      nextInput?.select();
+
+      return;
+    }
+
+    pendingFocusRowRef.current = idx + 1;
+    onAddLine();
+  }
+
   const totals = computeSalesDraftTotals(lines, selectedProducts, defaultCustomerDiscountPct);
   const canEstimate = kind === 'quotation' || !customerId;
   const estimate = roundOffSales ? Math.round(totals.estimatedTotal) : totals.estimatedTotal;
   const displayTotal = preview?.total ?? (canEstimate ? estimate : undefined);
 
   return (
-    <div className="rounded-xl border border-zinc-950/10 bg-white dark:border-white/10 dark:bg-zinc-900/60">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-950/10 px-4 py-3 dark:border-white/10">
-        <h3 className="text-sm font-semibold text-zinc-950 dark:text-white">{t('lines.title')}</h3>
+    <div className="ui-card overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ui-border-base)] px-4 py-2.5">
+        <h3 className="text-sm font-medium text-[var(--ui-fg-base)]">{t('lines.title')}</h3>
         <div className="flex items-center gap-2">
           {kind === 'invoice' && (
             <Button type="button" size="xs" variant="outline" onClick={() => setShowAdvancedCols((v) => !v)}>
               <SlidersHorizontal className="size-3.5" /> {showAdvancedCols ? t('lines.hideAdvanced') : t('lines.showAdvanced')}
             </Button>
           )}
-          <Button type="button" size="xs" variant="outline" onClick={onAddLine}>
+          <Button type="button" size="xs" variant="outline" onClick={handleAddAndFocus}>
             <Plus className="size-3.5" /> {t('lines.addLine')}
           </Button>
         </div>
       </div>
 
       <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-start text-xs">
+        <table className="w-full border-collapse text-start text-[13px]/5">
           <thead>
-            <tr className="border-b border-zinc-950/10 bg-zinc-50/70 text-[11px] font-semibold uppercase text-zinc-500 dark:border-white/10 dark:bg-white/[3%] dark:text-zinc-400">
-              <th className="min-w-[260px] px-3 py-2.5 text-start">{t('common:fields.product')}</th>
-              {kind === 'invoice' && showAdvancedCols && <th className="min-w-[130px] px-2 py-2.5 text-start">{t('lines.columns.batchLot')}</th>}
-              {kind === 'invoice' && showAdvancedCols && <th className="min-w-[120px] px-2 py-2.5 text-start">{t('lines.columns.division')}</th>}
-              <th className="w-20 px-2 py-2.5 text-end">{t('lines.columns.qty')}</th>
-              <th className="w-28 px-2 py-2.5 text-end">{t('common:fields.rate')}</th>
-              {showDiscount && <th className="w-20 px-2 py-2.5 text-end">{t('lines.columns.discPct')}</th>}
-              {showTax && <th className="w-20 px-2 py-2.5 text-end">{t('lines.columns.taxPct')}</th>}
-              <th className="w-28 px-3 py-2.5 text-end">{t('lines.columns.net')}</th>
-              <th className="w-16 px-2 py-2.5" />
+            <tr className="border-b border-[var(--ui-border-base)] bg-[var(--ui-bg-subtle)] text-xs font-medium text-[var(--ui-fg-muted)]">
+              <th className="min-w-[260px] whitespace-nowrap px-3 py-2 text-start">{t('common:fields.product')}</th>
+              {kind === 'invoice' && showAdvancedCols && <th className="min-w-[130px] whitespace-nowrap px-2 py-2 text-start">{t('lines.columns.batchLot')}</th>}
+              {kind === 'invoice' && showAdvancedCols && <th className="min-w-[120px] whitespace-nowrap px-2 py-2 text-start">{t('lines.columns.division')}</th>}
+              <th className="w-20 whitespace-nowrap px-2 py-2 text-end">{t('lines.columns.qty')}</th>
+              <th className="w-28 whitespace-nowrap px-2 py-2 text-end">{t('common:fields.rate')}</th>
+              {showDiscount && <th className="w-20 whitespace-nowrap px-2 py-2 text-end">{t('lines.columns.discPct')}</th>}
+              {showTax && <th className="w-20 whitespace-nowrap px-2 py-2 text-end">{t('lines.columns.taxPct')}</th>}
+              <th className="w-28 whitespace-nowrap px-3 py-2 text-end">{t('lines.columns.net')}</th>
+              <th className="w-14 px-2 py-2" />
             </tr>
           </thead>
-          <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
+          <tbody className="divide-y divide-[var(--ui-border-base)]">
             {lines.map((line, idx) => {
               const validIdx = validPreviewIndexByRow.get(idx);
 
@@ -113,6 +150,7 @@ export function SalesLinesEditor({
                 <SalesLineRow
                   key={line.key}
                   index={idx}
+                  isLastRow={idx === lines.length - 1}
                   kind={kind}
                   line={line}
                   product={selectedProducts.get(line.productId)}
@@ -128,6 +166,14 @@ export function SalesLinesEditor({
                   customerId={customerId}
                   showDiscount={showDiscount}
                   showTax={showTax}
+                  registerProductInput={(el) => {
+                    if (el) {
+                      productRefs.current.set(idx, el);
+                    } else {
+                      productRefs.current.delete(idx);
+                    }
+                  }}
+                  onAdvanceNextRow={() => handleAdvanceNextRow(idx)}
                   onCreateProduct={onCreateProduct}
                   onSelectProduct={onSelectProduct}
                   onUpdateLine={onUpdateLine}
@@ -139,13 +185,13 @@ export function SalesLinesEditor({
         </table>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-950/10 px-4 py-3 text-xs dark:border-white/10">
-        <span className="text-zinc-500 dark:text-zinc-400">{t('lines.rateHint')}</span>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--ui-border-base)] bg-[var(--ui-bg-subtle)] px-4 py-2.5 text-xs">
+        <span className="text-[var(--ui-fg-muted)]">{t('lines.rateHint')}</span>
         <div className="flex items-center gap-4">
-          <span className="font-mono-num font-medium text-zinc-600 dark:text-zinc-300">
+          <span className="font-mono-num font-medium text-[var(--ui-fg-subtle)]">
             {t('lines.totalQty', { qty: totals.totalQty })}
           </span>
-          <span className="font-mono-num text-sm font-semibold text-zinc-950 dark:text-white">
+          <span className="font-mono-num text-[13px] font-medium text-[var(--ui-fg-base)]">
             {t('lines.total', { amount: displayTotal === undefined ? '—' : isolateLtr(formatDisplayCurrency(displayTotal, currencyPrefix)) })}
           </span>
         </div>

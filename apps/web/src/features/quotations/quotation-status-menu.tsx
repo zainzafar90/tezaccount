@@ -52,7 +52,7 @@ export function QuotationStatusMenu({
 
       <MenuItems
         anchor="bottom start"
-        className="z-40 mt-1 w-48 rounded-xl border border-zinc-950/10 bg-white p-1 shadow-lg focus:outline-none dark:border-white/10 dark:bg-zinc-900"
+        className="z-40 mt-1 w-48 rounded-lg border border-[var(--ui-border-base)] bg-[var(--ui-bg-base)] p-1 shadow-[var(--ui-elevation-flyout)] focus:outline-none"
       >
         {(row.status === 'in_progress' || row.status === 'accepted') && (
           <>

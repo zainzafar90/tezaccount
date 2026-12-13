@@ -87,6 +87,7 @@ test.describe('POS on a touch tablet with a keyboard', () => {
 
     await page.goto('/pos');
     expect(await page.evaluate(() => window.matchMedia('(pointer: coarse)').matches)).toBe(true);
+    await page.locator('[data-pos-mode-btn="catalog"]').tap();
     await page.locator('[data-pos-product-id]').first().tap();
     await expect(page.locator('[data-pos-checkout-btn="true"]')).toBeEnabled();
     await page.keyboard.press('F9');

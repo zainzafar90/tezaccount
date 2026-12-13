@@ -57,17 +57,17 @@ export function ApprovalsPanel({ approvals }: ApprovalsPanelProps) {
 
   return (
     <TableContainer>
-      <table className="min-w-full divide-y divide-zinc-950/10 text-xs dark:divide-white/10">
-        <thead className="bg-zinc-50 uppercase text-zinc-500 dark:bg-white/5 dark:text-zinc-400">
+      <table className="min-w-full text-start">
+        <thead>
           <tr>
-            <th className="px-4 py-2.5 text-start">{t('approvals.item')}</th>
-            <th className="px-4 py-2.5 text-start">{t('approvals.requestedBy')}</th>
-            <th className="px-4 py-2.5 text-start">{t('common:fields.notes')}</th>
-            <th className="px-4 py-2.5 text-start">{t('common:fields.status')}</th>
-            <th className="px-4 py-2.5 text-end">{t('approvals.decision')}</th>
+            <th className="px-3.5 py-2.5 text-start">{t('approvals.item')}</th>
+            <th className="px-3.5 py-2.5 text-start">{t('approvals.requestedBy')}</th>
+            <th className="px-3.5 py-2.5 text-start">{t('common:fields.notes')}</th>
+            <th className="px-3.5 py-2.5 text-start">{t('common:fields.status')}</th>
+            <th className="px-3.5 py-2.5 text-end">{t('approvals.decision')}</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
+        <tbody>
           {approvals.length === 0 ? (
             <tr>
               <td colSpan={5} className="px-4 py-6 text-center text-zinc-500">

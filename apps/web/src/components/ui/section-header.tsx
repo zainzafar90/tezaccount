@@ -3,7 +3,7 @@ import { cn } from './cn';
 
 export function Heading({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <h1 className={cn('text-2xl/8 font-semibold tracking-tight text-zinc-950 sm:text-xl/8 dark:text-white', className)}>
+    <h1 className={cn('text-lg/7 font-medium tracking-[-0.01em] text-[var(--ui-fg-base)]', className)}>
       {children}
     </h1>
   );
@@ -11,7 +11,7 @@ export function Heading({ children, className }: { children: ReactNode; classNam
 
 export function Subheading({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <h2 className={cn('text-base/7 font-semibold text-zinc-950 sm:text-sm/6 dark:text-white', className)}>
+    <h2 className={cn('text-sm/5 font-medium text-[var(--ui-fg-base)]', className)}>
       {children}
     </h2>
   );
@@ -26,13 +26,13 @@ export interface SectionHeaderProps {
 
 export function SectionHeader({ title, subtitle, badge, actions }: SectionHeaderProps) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-4 border-b border-zinc-950/10 pb-5 dark:border-white/10">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--ui-border-base)] pb-3.5">
       <div className="min-w-0">
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           <Heading>{title}</Heading>
           {badge}
         </div>
-        <p className="mt-1.5 max-w-[65ch] text-base/6 text-zinc-500 sm:text-sm/6 dark:text-zinc-400">
+        <p className="mt-0.5 max-w-[70ch] text-[13px]/5 text-[var(--ui-fg-muted)]">
           {subtitle}
         </p>
       </div>

@@ -81,9 +81,11 @@ test('review keeps the Customer statement and blocks edits, receipts and deep-li
   await expect(page.getByText('Review buyer')).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'New Customer' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Statement', exact: true })).toBeEnabled();
-  await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeDisabled();
-  await expect(page.getByRole('button', { name: 'Receipt', exact: true })).toBeDisabled();
+  await page.getByRole('row').filter({ hasText: 'Review buyer' }).getByRole('button', { name: /Actions|More/i }).click();
+  await expect(page.getByRole('menuitem', { name: 'Statement', exact: true })).toBeEnabled();
+  await expect(page.getByRole('menuitem', { name: 'Edit', exact: true })).toBeDisabled();
+  await expect(page.getByRole('menuitem', { name: 'Receipt', exact: true })).toBeDisabled();
+  await page.keyboard.press('Escape');
   await page.goto('/sales/invoices/new');
   await expect(page.getByRole('button', { name: 'Reports', exact: true }).first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'View Sales Invoices' })).toBeVisible();
@@ -115,7 +117,8 @@ test('review keeps statement PDF controls and removes WhatsApp and clipboard sha
     contentType: 'application/pdf', body: '%PDF-1.4\n%%EOF',
   }));
   await page.goto('/sales/customers');
-  await page.getByRole('button', { name: 'Statement', exact: true }).click();
+  await page.getByRole('row').filter({ hasText: 'Review buyer' }).getByRole('button', { name: /Actions|More/i }).click();
+  await page.getByRole('menuitem', { name: 'Statement', exact: true }).click();
   const dialog = page.getByRole('dialog');
 
   await expect(dialog.getByText('Review buyer')).toBeVisible();
@@ -148,9 +151,10 @@ test('isolated demo keeps local Customer edits and statement downloads without e
   }));
   await page.goto('/sales/customers');
   await expect(page.getByRole('button', { name: 'New Customer' })).toBeEnabled();
-  await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeEnabled();
   await expect(page.getByText('Read-only review')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Statement', exact: true }).click();
+  await page.getByRole('row').filter({ hasText: 'Ordinary buyer' }).getByRole('button', { name: /Actions|More/i }).click();
+  await expect(page.getByRole('menuitem', { name: 'Edit', exact: true })).toBeEnabled();
+  await page.getByRole('menuitem', { name: 'Statement', exact: true }).click();
   const dialog = page.getByRole('dialog');
 
   await expect(dialog.getByText('Ordinary buyer')).toBeVisible();

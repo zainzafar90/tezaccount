@@ -80,10 +80,11 @@ for (const width of [375, 1440]) {
     await page.goto('/accounts/fixed-assets');
     await preview(page, info, assetCode, 'admin-asset');
     await page.goto('/inventory/manufacturing');
-    const row = page.getByRole('row').filter({ hasText: lcNumber }).filter({ has: page.getByRole('button', { name: 'Settle', exact: true }) });
+    const row = page.getByRole('row').filter({ hasText: lcNumber }).first();
 
     await expect(row).toContainText('KWD 100.123');
-    await row.getByRole('button', { name: 'Settle', exact: true }).click();
+    await row.getByRole('button', { name: /Actions|More/i }).click();
+    await page.getByRole('menuitem', { name: 'Settle', exact: true }).click();
     const dialog = page.getByRole('dialog');
 
     await expect(dialog.getByLabel('Settlement Rate (1 KWD = PKR)')).toBeVisible();

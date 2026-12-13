@@ -6,8 +6,9 @@ import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { PaginationBar } from '../../components/ui/pagination-bar';
 import { QueryErrorState } from '../../components/ui/query-error-state';
 import { SectionHeader } from '../../components/ui/section-header';
-import { useRegisterColumns } from '../views/register-columns';
 import { StatusBadge } from '../../components/ui/status-badge';
+import { TableContainer } from '../../components/ui/table-container';
+import { useRegisterColumns } from '../views/register-columns';
 import { TradeRegisterFilters } from './trade-register-filters';
 import { useTradeRegister } from './use-trade-register';
 
@@ -39,27 +40,31 @@ function TradeTable({ register, layout, onNavigate }: TableProps) {
       case 'party':
         return (
           <>
-            <span className="font-medium">{row.party}</span>
-            <span className="block text-xs text-zinc-500 dark:text-zinc-400">{row.account}</span>
+            <span className="block truncate font-medium text-[var(--ui-fg-base)]" title={row.party}>{row.party}</span>
+            <span className="block truncate text-xs text-[var(--ui-fg-muted)]">{row.account}</span>
           </>
         );
       case 'number':
         return (
           <>
-            <button type="button" className="cursor-pointer text-start font-semibold text-emerald-700 hover:underline dark:text-emerald-400"
-              aria-label={t('trade.open', { number: row.number })} onClick={() => onNavigate(source[row.kind], {
+            <button
+              type="button"
+              className="cursor-pointer truncate text-start font-medium text-emerald-700 hover:underline dark:text-emerald-400"
+              aria-label={t('trade.open', { number: row.number })}
+              onClick={() => onNavigate(source[row.kind], {
                 q: row.number, numberFrom: row.number, numberTo: row.number,
-              })}>
+              })}
+            >
               {row.number}
             </button>
-            {row.reference && <span className="block text-xs text-zinc-500 dark:text-zinc-400">{row.reference}</span>}
+            {row.reference && <span className="block truncate text-xs text-[var(--ui-fg-muted)]">{row.reference}</span>}
           </>
         );
       case 'total':
       case 'remaining':
         return (
           <span className="font-mono-num">
-            <span className="me-1 text-zinc-500 lg:hidden">{layout.label(key) ?? t(`trade.${key}`)}</span>
+            <span className="me-1 text-[var(--ui-fg-muted)] lg:hidden">{layout.label(key) ?? t(`trade.${key}`)}</span>
             <bdi>{row.currency !== register.currency && register.currency + ' '}{amount(key === 'total' ? row.totalMinor : row.remainingMinor)}</bdi>
           </span>
         );
@@ -69,19 +74,19 @@ function TradeTable({ register, layout, onNavigate }: TableProps) {
   }
 
   return (
-    <div className="overflow-x-auto rounded-xl border border-zinc-950/10 bg-white dark:border-white/10 dark:bg-zinc-900">
-      <table style={layout.style} className="block w-full text-start text-sm text-zinc-800 max-lg:w-full! max-lg:min-w-0! lg:table dark:text-zinc-200">
+    <TableContainer>
+      <table style={layout.style} className="block w-full text-start text-[13px]/5 text-[var(--ui-fg-subtle)] max-lg:w-full! max-lg:min-w-0! lg:table lg:table-fixed">
         {layout.widths}
-        <thead className="hidden bg-zinc-50 text-xs text-zinc-500 lg:table-header-group dark:bg-white/5 dark:text-zinc-300">
+        <thead className="hidden lg:table-header-group">
           <tr>{layout.headers}</tr>
         </thead>
-        <tbody className="block divide-y divide-zinc-950/10 lg:table-row-group dark:divide-white/10">
+        <tbody className="block lg:table-row-group">
           {register.rows.map(row => (
-            <tr key={row.kind + row.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 p-3 hover:bg-zinc-50 lg:table-row dark:hover:bg-white/5">
+            <tr key={row.kind + row.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 p-3 lg:table-row">
               {columns.map(key => (
-                <td key={key} className={cellClasses[key] + ' min-w-0 wrap-anywhere lg:table-cell lg:px-3 lg:py-3.5'}>
+                <td key={key} className={cellClasses[key] + ' min-w-0 lg:table-cell lg:px-3.5 lg:py-2'}>
                   {layout.label(key) && key !== 'total' && key !== 'remaining' && (
-                    <span className="me-1 text-xs text-zinc-500 lg:hidden">{layout.label(key)}</span>
+                    <span className="me-1 text-xs text-[var(--ui-fg-muted)] lg:hidden">{layout.label(key)}</span>
                   )}
                   {content(row, key)}
                 </td>
@@ -90,18 +95,18 @@ function TradeTable({ register, layout, onNavigate }: TableProps) {
           ))}
         </tbody>
       </table>
-    </div>
+    </TableContainer>
   );
 }
 
 const cellClasses = {
-  date: 'order-1 text-xs tabular-nums text-zinc-500 dark:text-zinc-400',
+  date: 'order-1 text-xs tabular-nums text-[var(--ui-fg-muted)]',
   kind: 'order-2 text-end text-xs lg:text-start',
   number: 'order-3 font-mono-num',
   party: 'order-5',
   status: 'order-4 text-end lg:text-start',
-  currency: 'order-7 text-xs text-zinc-500 dark:text-zinc-400',
-  total: 'order-6 text-end font-semibold',
+  currency: 'order-7 text-xs text-[var(--ui-fg-muted)]',
+  total: 'order-6 text-end font-medium text-[var(--ui-fg-base)]',
   remaining: 'order-8 text-end',
 };
 
@@ -122,8 +127,11 @@ export function TradeRegisterPage({ area, onNavigate }: { area: TradeArea; onNav
 
   return (
     <div className="space-y-4">
-      <SectionHeader title={t(`trade.${area}`)} subtitle={data ? note : t('trade.loading')}
-        badge={data && <span className="text-xs text-zinc-500">{t('trade.documents', { count: data.count })}</span>} />
+      <SectionHeader
+        title={t(`trade.${area}`)}
+        subtitle={data ? note : t('trade.loading')}
+        badge={data && <span className="text-xs text-[var(--ui-fg-muted)]">{t('trade.documents', { count: data.count })}</span>}
+      />
       <TradeRegisterFilters filters={filters} />
       {data && layout.editor}
       {query.isError && <QueryErrorState title={t('trade.error')} error={query.error} onRetry={() => void query.refetch()} />}
@@ -135,7 +143,7 @@ export function TradeRegisterPage({ area, onNavigate }: { area: TradeArea; onNav
         </>
       )}
       {data && data.rows.length === 0 && (
-        <div className="space-y-3 py-12 text-center text-sm text-zinc-500">
+        <div className="space-y-3 py-12 text-center text-[13px] text-[var(--ui-fg-muted)]">
           <p>{t('trade.empty')}</p>
           {page > 0 && <Button size="sm" variant="outline" onClick={() => setPage(0)}>{t('trade.reset')}</Button>}
         </div>

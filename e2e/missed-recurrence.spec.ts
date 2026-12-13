@@ -105,7 +105,9 @@ for (const width of [1440, 375]) {
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await page.screenshot({ path: file('history') });
       await page.getByRole('button', { name: 'Schedules', exact: true }).click();
-      await expect(page.getByRole('row').filter({ hasText: name })).toContainText('Pause');
+      await page.getByRole('row').filter({ hasText: name }).getByRole('button', { name: /Actions|More/i }).click();
+      await expect(page.getByRole('menuitem', { name: 'Pause' })).toBeVisible();
+      await page.keyboard.press('Escape');
       expect((await request.patch('/api/recurring/templates/' + id + '/status', { data: { status: 'paused' } })).status()).toBe(200);
       guard.assertClean();
     });

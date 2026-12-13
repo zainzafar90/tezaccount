@@ -77,17 +77,17 @@ export function FxPage() {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <div className="space-y-2 lg:col-span-5">
-          <h3 className="text-sm font-semibold text-zinc-950 dark:text-white">{t('page.ratesTitle')}</h3>
+          <h3 className="text-[13px] font-medium text-[var(--ui-fg-base)]">{t('page.ratesTitle')}</h3>
           <TableContainer>
-            <table className="min-w-full divide-y divide-zinc-950/10 text-xs dark:divide-white/10">
-              <thead className="bg-zinc-50 uppercase text-zinc-500 dark:bg-white/5 dark:text-zinc-400">
+            <table className="min-w-full text-start">
+              <thead>
                 <tr>
-                  <th className="px-4 py-2.5 text-start">{t('page.pair')}</th>
-                  <th className="px-4 py-2.5 text-start">{t('page.effective')}</th>
-                  <th className="px-4 py-2.5 text-end">{t('page.rate')}</th>
+                  <th className="px-3.5 py-2.5 text-start">{t('page.pair')}</th>
+                  <th className="px-3.5 py-2.5 text-start">{t('page.effective')}</th>
+                  <th className="px-3.5 py-2.5 text-end">{t('page.rate')}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
+              <tbody>
                 {data.rates.length === 0 ? (
                   <tr>
                     <td colSpan={3} className="px-4 py-5 text-center text-zinc-500">
@@ -111,19 +111,19 @@ export function FxPage() {
         </div>
 
         <div className="space-y-2 lg:col-span-7">
-          <h3 className="text-sm font-semibold text-zinc-950 dark:text-white">{t('page.revalTitle')}</h3>
+          <h3 className="text-[13px] font-medium text-[var(--ui-fg-base)]">{t('page.revalTitle')}</h3>
           <TableContainer>
-            <table className="min-w-full divide-y divide-zinc-950/10 text-xs dark:divide-white/10">
-              <thead className="bg-zinc-50 uppercase text-zinc-500 dark:bg-white/5 dark:text-zinc-400">
+            <table className="min-w-full text-start">
+              <thead>
                 <tr>
-                  <th className="px-3 py-2.5 text-start">{t('page.voucher')}</th>
-                  <th className="px-3 py-2.5 text-start">{t('common:fields.account')}</th>
-                  <th className="px-3 py-2.5 text-end">{t('page.foreignBal')}</th>
-                  <th className="px-3 py-2.5 text-end">{t('page.closingRate')}</th>
-                  <th className="px-3 py-2.5 text-end">{t('page.gainLoss')}</th>
+                  <th className="px-3.5 py-2.5 text-start">{t('page.voucher')}</th>
+                  <th className="px-3.5 py-2.5 text-start">{t('common:fields.account')}</th>
+                  <th className="px-3.5 py-2.5 text-end">{t('page.foreignBal')}</th>
+                  <th className="px-3.5 py-2.5 text-end">{t('page.closingRate')}</th>
+                  <th className="px-3.5 py-2.5 text-end">{t('page.gainLoss')}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
+              <tbody>
                 {data.revaluations.length === 0 ? (
                   <tr>
                     <td colSpan={5} className="px-4 py-5 text-center text-zinc-500">

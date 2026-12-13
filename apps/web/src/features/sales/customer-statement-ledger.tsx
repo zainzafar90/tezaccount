@@ -25,7 +25,7 @@ export function CustomerStatementLedger({ data, currencyPrefix }: CustomerStatem
   };
 
   return (
-    <div className="flex min-h-0 min-w-0 flex-col rounded-xl border border-zinc-950/10 bg-white p-3 text-base max-lg:shrink-0 sm:p-5 sm:text-xs lg:flex-1 text-zinc-950 dark:border-white/10 dark:bg-zinc-950/60 dark:text-zinc-100">
+    <div className="ui-card flex min-h-0 min-w-0 flex-col p-3 text-base text-[var(--ui-fg-base)] max-lg:shrink-0 sm:p-5 sm:text-xs lg:flex-1">
       <div className="flex shrink-0 flex-wrap items-start justify-between gap-3 border-b border-zinc-950/10 pb-3 dark:border-white/10">
         <div>
           <h3 className="wrap-anywhere text-base font-semibold">{data.customer.name}</h3>
@@ -50,19 +50,19 @@ export function CustomerStatementLedger({ data, currencyPrefix }: CustomerStatem
         </div>
       )}
 
-      <TableContainer stickyHeader className="mt-4 rounded-lg max-lg:flex-none border-zinc-950/10 dark:border-white/10">
+      <TableContainer stickyHeader className="mt-4 max-lg:flex-none">
         <table className="w-full border-collapse text-start max-lg:block max-lg:wrap-anywhere max-lg:[&_td]:whitespace-normal max-lg:[&_td]:py-1 max-lg:[&_tr]:grid max-lg:[&_tr]:grid-cols-2 max-lg:[&_tr]:py-3">
           <thead className="max-lg:sr-only">
-            <tr className="text-[11px] font-semibold uppercase text-zinc-500 dark:text-zinc-400">
-              <th className="whitespace-nowrap px-3 py-2">{t('common:fields.date')}</th>
-              <th className="whitespace-nowrap px-3 py-2">{t('statement.voucherNo')}</th>
-              <th className="whitespace-nowrap px-3 py-2">{t('statement.details')}</th>
-              <th className="whitespace-nowrap px-3 py-2 text-end">{t('common:fields.debit')}</th>
-              <th className="whitespace-nowrap px-3 py-2 text-end">{t('common:fields.credit')}</th>
-              <th className="whitespace-nowrap px-3 py-2 text-end">{t('common:fields.balance')}</th>
+            <tr>
+              <th className="whitespace-nowrap px-3.5 py-2.5">{t('common:fields.date')}</th>
+              <th className="whitespace-nowrap px-3.5 py-2.5">{t('statement.voucherNo')}</th>
+              <th className="whitespace-nowrap px-3.5 py-2.5">{t('statement.details')}</th>
+              <th className="whitespace-nowrap px-3.5 py-2.5 text-end">{t('common:fields.debit')}</th>
+              <th className="whitespace-nowrap px-3.5 py-2.5 text-end">{t('common:fields.credit')}</th>
+              <th className="whitespace-nowrap px-3.5 py-2.5 text-end">{t('common:fields.balance')}</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-zinc-950/5 max-lg:block dark:divide-white/5">
+          <tbody className="max-lg:block">
             <tr>
               <td className="whitespace-nowrap px-3 py-2 max-lg:hidden text-zinc-500">—</td>
               <td className="whitespace-nowrap px-3 py-2 max-lg:hidden text-zinc-400">—</td>

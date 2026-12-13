@@ -64,10 +64,12 @@ test.describe('TezAccount Golden Browser Workflows + Deterministic DB Invariants
     await expect(page.getByRole('radio', { name: /^Cash$/ })).toBeVisible();
     await expect(page.getByRole('radio', { name: /^Credit$/ })).toBeVisible();
 
-    const firstProdCard = page.locator('[data-pos-product-id]').first();
+    const search = page.locator('[data-pos-search="true"]');
 
-    await expect(firstProdCard).toBeVisible();
-    await firstProdCard.click();
+    await expect(search).toBeVisible();
+    await expect(page.locator('[data-pos-search-dropdown="true"] [role="option"]').first()).toBeVisible();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('[data-pos-rapid-row]').first()).toBeVisible();
 
     await page.getByRole('radio', { name: /^Credit$/ }).click();
     await expect(page.getByText(/Select a named customer above to post a Credit sale/i)).toBeVisible();
@@ -167,10 +169,11 @@ test.describe('TezAccount Golden Browser Workflows + Deterministic DB Invariants
     const searchInput = page.getByPlaceholder(/Search/i).first();
 
     await searchInput.fill(usdSupplierName);
-    const payBtn = page.getByRole('button', { name: /^Pay$/i }).first();
+    const supRow = page.getByRole('row').filter({ hasText: usdSupplierName }).first();
 
-    await expect(payBtn).toBeVisible();
-    await payBtn.click();
+    await expect(supRow).toBeVisible();
+    await supRow.getByRole('button', { name: /Actions/i }).click();
+    await page.getByRole('menuitem', { name: /^Pay$/i }).click();
 
     await expect(page.getByLabel(/Payment Currency/i)).toHaveValue(/USD/);
     await expect(page.locator('#vp-cash')).toHaveValue('75');

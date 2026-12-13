@@ -74,7 +74,7 @@ export function StockHistoryPanel({ warehouses }: Pick<WarehousesOverviewDto, 'w
   ];
 
   return (
-    <section className="space-y-3 rounded-xl border border-zinc-950/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900/60">
+    <section className="space-y-3 ui-card p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-semibold">{t('history.title')}</h2>
         {data && <span className="font-mono-num text-xs">{t('history.total', { count: data.total, units: Number(data.onHand) })}</span>}

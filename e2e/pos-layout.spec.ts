@@ -69,6 +69,7 @@ test.describe('POS workstation layout', () => {
 
       await page.setViewportSize(vp);
       await page.goto('/pos');
+    await page.locator('[data-pos-mode-btn="catalog"]').click();
 
       const tiles = page.locator('[data-pos-product-id]');
       const cta = page.locator('[data-pos-checkout-btn="true"]');
@@ -113,6 +114,7 @@ test.describe('POS workstation layout', () => {
 
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.goto('/pos');
+    await page.locator('[data-pos-mode-btn="catalog"]').click();
     await page.locator('[data-pos-product-id]').first().click();
     await page.keyboard.press('Alt+KeyM');
 
@@ -127,6 +129,7 @@ test.describe('POS workstation layout', () => {
 
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.goto('/pos');
+    await page.locator('[data-pos-mode-btn="catalog"]').click();
     await page.locator('[data-pos-product-id]').first().click();
     await page.getByLabel(/Payment Method/i).click();
 
@@ -151,6 +154,7 @@ test.describe('POS workstation layout', () => {
 
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/pos');
+    await page.locator('[data-pos-mode-btn="catalog"]').click();
 
     const tiles = page.locator('[data-pos-product-id]');
     const body = page.locator('[data-pos-cart-body="true"]');

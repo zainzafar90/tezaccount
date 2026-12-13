@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { PAYMENT_MODES } from '@tezaccount/shared';
 import { ArrowDown, ArrowUp, Search, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -13,9 +14,10 @@ import type { useSalesRegisterFilters } from './use-sales-register-filters';
 interface SalesRegisterFiltersProps {
   filters: ReturnType<typeof useSalesRegisterFilters>;
   bankAccounts?: SalesReceiptsRegisterResponse['bankAccounts'];
+  trailing?: ReactNode;
 }
 
-export function SalesRegisterFilters({ filters, bankAccounts = [] }: SalesRegisterFiltersProps) {
+export function SalesRegisterFilters({ filters, bankAccounts = [], trailing }: SalesRegisterFiltersProps) {
   const { t } = useTranslation(['sales', 'common']);
   const { params, kind, sortBy, sortDir, handleSort } = filters;
   const receipts = kind === 'receipts';
@@ -149,13 +151,14 @@ export function SalesRegisterFilters({ filters, bankAccounts = [] }: SalesRegist
             <X className="size-3.5" /> {t('invoices.filters.clear')}
           </Button>
         )}
-        <div className="ms-auto flex items-center gap-1">
-          <Select compact searchable={false} className="w-40" ariaLabel={t('register.sortBy')} options={sorts} value={sortBy} onChange={handleSort} />
+        <div className="ms-auto flex flex-wrap items-center gap-1.5">
+          {trailing}
+          <Select compact searchable={false} className="w-36" ariaLabel={t('register.sortBy')} options={sorts} value={sortBy} onChange={handleSort} />
           <Button
             type="button" size="xs" variant="outline" onClick={() => handleSort(sortBy)}
             aria-label={t(sortDir === 'asc' ? 'register.descending' : 'register.ascending')}
           >
-            <Direction className="size-4" />
+            <Direction className="size-3.5" />
           </Button>
         </div>
       </div>

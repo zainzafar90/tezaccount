@@ -44,24 +44,23 @@ export function DashboardCashflowChart({ series, months, currencyPrefix, onChang
     .join(' ');
 
   return (
-    <div className="@container min-w-0 overflow-hidden rounded-xl border border-zinc-950/10 bg-white p-5 dark:border-white/10 dark:bg-zinc-900/60">
+    <div className="ui-card @container min-w-0 overflow-hidden p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
-          <h3 className="truncate text-sm font-semibold text-zinc-950 dark:text-white">{t('cashflow.title')}</h3>
-          <span className="w-11 shrink-0 rounded-md bg-zinc-950/[5%] py-0.5 text-center text-[11px] font-semibold text-zinc-700 dark:bg-white/10 dark:text-zinc-200">
+          <h3 className="truncate text-[13px] font-medium text-[var(--ui-fg-base)]">{t('cashflow.title')}</h3>
+          <span className="w-11 shrink-0 rounded-md border border-[var(--ui-border-base)] bg-[var(--ui-bg-subtle)] py-0.5 text-center text-[11px] font-medium text-[var(--ui-fg-subtle)]">
             {active ? formatMonthShort(active.month, intlTag, active.label) : t('cashflow.monthsShort', { months })}
           </span>
         </div>
 
-        <div className="inline-flex shrink-0 rounded-lg border border-zinc-950/10 bg-zinc-50 p-0.5 dark:border-white/10 dark:bg-white/5">
+        <div className="inline-flex shrink-0 rounded-md border border-[var(--ui-border-base)] bg-[var(--ui-bg-subtle)] p-0.5">
           {MONTH_CHOICES.map((m) => (
             <button
               key={m}
               type="button"
               onClick={() => onChangeMonths(m)}
-              className={cn(
-                'cursor-pointer rounded-md px-2 py-1 text-[11px] font-semibold',
-                months === m ? 'bg-zinc-950 text-white dark:bg-white dark:text-zinc-950' : 'text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white'
+              className={cn('cursor-pointer rounded px-2 py-0.5 text-[11px] font-medium transition-colors',
+                months === m ? 'bg-[var(--ui-bg-base)] text-[var(--ui-fg-base)] shadow-[var(--ui-shadow-btn-neutral)]' : 'text-[var(--ui-fg-subtle)] hover:text-[var(--ui-fg-base)]'
               )}
             >
               {t('cashflow.monthsShort', { months: m })}
@@ -70,7 +69,7 @@ export function DashboardCashflowChart({ series, months, currencyPrefix, onChang
         </div>
       </div>
 
-      <div className="mt-3 grid grid-cols-1 gap-3 border-b @sm:grid-cols-3 border-zinc-950/5 pb-3 dark:border-white/5">
+      <div className="mt-3 grid grid-cols-1 gap-3 border-b border-[var(--ui-border-base)] pb-3 @sm:grid-cols-3">
         <div className="min-w-0">
           <p className="flex items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
             <span className="size-2 shrink-0 rounded-full bg-emerald-600" />

@@ -32,7 +32,7 @@ function RegisterSummary({ surface, title, fields, labels, visibility }: Registe
   }
 
   return (
-    <section aria-label={title} className="rounded-xl border border-zinc-950/10 bg-white dark:border-white/10 dark:bg-zinc-900">
+    <section aria-label={title} className="ui-card">
       <div className="flex flex-wrap items-center justify-between gap-2 p-3">
         <h3 className="text-sm font-semibold text-zinc-950 dark:text-white">{title}</h3>
         {editor}

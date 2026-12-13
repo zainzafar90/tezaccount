@@ -8,21 +8,7 @@ import type { SmartModulesDto, SmartPreferencesDto } from './smart-settings.api'
 import { useSmartSettings, useUpdateSmartSettingsMutation } from './smart-settings.queries';
 import { apiErrorMessage } from '../../app/api-error-message';
 
-const MODULE_KEYS: Array<keyof SmartModulesDto> = [
-  'workforce',
-  'priceLists',
-  'chequePrinting',
-  'pos',
-  'projects',
-  'manufacturing',
-  'fixedAssets',
-  'fx',
-  'quotations',
-  'orders',
-  'purchaseOrders',
-  'pdc',
-  'divisions',
-  'warranty',
+const MODULE_KEYS: Array<keyof SmartModulesDto> = ['workforce','priceLists','chequePrinting','pos','projects','manufacturing','fixedAssets','fx','quotations','orders','purchaseOrders','pdc','divisions','warranty',
 ];
 
 export function SettingsFeaturesPanel() {
@@ -58,7 +44,7 @@ export function SettingsFeaturesPanel() {
 
   if (isPending || !modules || !prefs) {
     return (
-      <div className="rounded-xl border border-zinc-950/10 bg-white p-6 text-sm text-zinc-500 dark:border-white/10 dark:bg-zinc-900/60 dark:text-zinc-400">
+      <div className="ui-card p-6 text-sm text-zinc-500 dark:text-zinc-400">
         {t('features.loading')}
       </div>
     );
@@ -66,7 +52,7 @@ export function SettingsFeaturesPanel() {
 
   return (
     <div className="space-y-5">
-      <div className="rounded-xl border border-zinc-950/10 bg-white p-5 dark:border-white/10 dark:bg-zinc-900/60">
+      <div className="ui-card p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <SlidersHorizontal className="size-4 text-emerald-600 dark:text-emerald-400" />

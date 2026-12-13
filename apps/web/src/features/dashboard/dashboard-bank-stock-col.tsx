@@ -17,12 +17,7 @@ export interface DashboardBankStockColProps {
   onNavigate: NavigateFn;
 }
 
-const BANK_COLORS = [
-  'bg-emerald-600 dark:bg-emerald-500',
-  'bg-teal-500 dark:bg-teal-400',
-  'bg-sky-500 dark:bg-sky-400',
-  'bg-amber-500 dark:bg-amber-400',
-  'bg-zinc-500 dark:bg-zinc-400',
+const BANK_COLORS = ['bg-emerald-600 dark:bg-emerald-500','bg-teal-500 dark:bg-teal-400','bg-sky-500 dark:bg-sky-400','bg-amber-500 dark:bg-amber-400','bg-zinc-500 dark:bg-zinc-400',
 ];
 
 export function DashboardBankStockCol({
@@ -46,13 +41,13 @@ export function DashboardBankStockCol({
   ];
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-4">
       {showBank && (
-        <div className="@container rounded-xl border border-zinc-950/10 bg-white p-5 dark:border-white/10 dark:bg-zinc-900/60">
+        <div className="ui-card @container p-5">
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
-              <h3 className="truncate text-sm font-semibold text-zinc-950 dark:text-white">{t('bank.title')}</h3>
-              <p className="font-mono-num mt-0.5 text-lg font-bold tabular-nums text-zinc-950 dark:text-white">
+              <h3 className="truncate text-[13px] font-medium text-[var(--ui-fg-base)]">{t('bank.title')}</h3>
+              <p className="font-mono-num mt-0.5 text-lg font-semibold tabular-nums text-[var(--ui-fg-base)]">
                 {formatDisplayCurrency(bankBalances.reduce((acc, b) => acc + b.balance, 0), currencyPrefix)}
               </p>
             </div>
@@ -85,19 +80,19 @@ export function DashboardBankStockCol({
             </div>
           )}
 
-          <div className="mt-3 divide-y divide-zinc-950/5 dark:divide-white/5">
+          <div className="mt-3 divide-y divide-[var(--ui-border-base)]">
             {bankBalances.map((b, idx) => (
               <button
                 key={b.code}
                 type="button"
                 onClick={() => onNavigate('banking')}
-                className="flex w-full cursor-pointer items-center justify-between gap-2 rounded px-1.5 py-1.5 text-xs hover:bg-zinc-50 dark:hover:bg-white/5"
+                className="flex w-full cursor-pointer items-center justify-between gap-2 rounded px-1.5 py-1.5 text-xs hover:bg-[var(--ui-bg-base-hover)]"
               >
-                <span className="inline-flex min-w-0 items-center gap-2 text-zinc-700 dark:text-zinc-300">
+                <span className="inline-flex min-w-0 items-center gap-2 text-[var(--ui-fg-subtle)]">
                   <span className={cn('size-2 shrink-0 rounded-full', BANK_COLORS[idx % BANK_COLORS.length])} />
                   <span className="truncate">{b.name}</span>
                 </span>
-                <span className={cn('font-mono-num shrink-0 font-semibold tabular-nums', b.balance < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-zinc-950 dark:text-white')}>
+                <span className={cn('font-mono-num shrink-0 font-semibold tabular-nums', b.balance < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-[var(--ui-fg-base)]')}>
                   {formatDisplayCurrency(b.balance, currencyPrefix)}
                 </span>
               </button>
@@ -107,19 +102,19 @@ export function DashboardBankStockCol({
       )}
 
       {showStock && (
-        <div className="@container rounded-xl border border-zinc-950/10 bg-white p-5 dark:border-white/10 dark:bg-zinc-900/60">
+        <div className="ui-card @container p-5">
           <div className="flex items-baseline justify-between gap-2">
             <div className="min-w-0">
-              <h3 className="truncate text-sm font-semibold text-zinc-950 dark:text-white">{t('stock.title')}</h3>
-              <p className="text-[11px] text-zinc-500 dark:text-zinc-400">{t('stock.skusCount', { count: totalSkus })}</p>
+              <h3 className="truncate text-[13px] font-medium text-[var(--ui-fg-base)]">{t('stock.title')}</h3>
+              <p className="text-[11px] text-[var(--ui-fg-muted)]">{t('stock.skusCount', { count: totalSkus })}</p>
             </div>
-            <span className="font-mono-num shrink-0 text-xs font-semibold tabular-nums text-zinc-700 dark:text-zinc-200">
+            <span className="font-mono-num shrink-0 text-xs font-medium tabular-nums text-[var(--ui-fg-subtle)]">
               {t('stock.value')} <DashboardMaskedMoney value={stockValuation} currencyPrefix={currencyPrefix} />
             </span>
           </div>
 
           {totalSkus > 0 && (
-            <div className="mt-3 flex h-2.5 w-full gap-0.5 overflow-hidden rounded-full bg-zinc-100 p-0.5 dark:bg-white/5">
+            <div className="mt-3 flex h-2.5 w-full gap-0.5 overflow-hidden rounded-full bg-[var(--ui-bg-subtle)] p-0.5">
               {buckets.map((st) => {
                 if (st.val <= 0) {
                   return null;
@@ -132,19 +127,19 @@ export function DashboardBankStockCol({
             </div>
           )}
 
-          <div className="mt-3 grid grid-cols-2 gap-2.5 text-xs">
+          <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
             {buckets.map((st) => (
               <button
                 key={st.labelKey}
                 type="button"
                 onClick={() => onNavigate('inventory-products', { stockFilter: st.filter })}
-                className="flex cursor-pointer items-center justify-between gap-2 rounded-lg bg-zinc-50 px-3 py-2 hover:bg-zinc-100 dark:bg-white/[3%] dark:hover:bg-white/[6%]"
+                className="flex cursor-pointer items-center justify-between gap-2 rounded-md border border-[var(--ui-border-base)] bg-[var(--ui-bg-subtle)] px-3 py-2 transition-colors hover:bg-[var(--ui-bg-base-hover)]"
               >
                 <span className="inline-flex min-w-0 items-center gap-1.5">
                   <span className={cn('size-1.5 shrink-0 rounded-full', st.barCls)} />
-                  <span className="truncate text-zinc-600 dark:text-zinc-400">{t(st.labelKey)}</span>
+                  <span className="truncate text-[var(--ui-fg-subtle)]">{t(st.labelKey)}</span>
                 </span>
-                <span className={cn('font-mono-num shrink-0 font-bold tabular-nums', st.textCls)}>{st.val}</span>
+                <span className={cn('font-mono-num shrink-0 font-semibold tabular-nums', st.textCls)}>{st.val}</span>
               </button>
             ))}
           </div>

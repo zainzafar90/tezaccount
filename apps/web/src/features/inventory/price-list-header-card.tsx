@@ -58,7 +58,7 @@ export function PriceListHeaderCard({ active }: PriceListHeaderCardProps) {
     return (
       <form
         onSubmit={(e) => void handleSaveMeta(e)}
-        className="space-y-3 rounded-xl border border-zinc-950/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900/60"
+        className="space-y-3 ui-card p-4"
       >
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Input
@@ -86,7 +86,7 @@ export function PriceListHeaderCard({ active }: PriceListHeaderCardProps) {
   }
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-950/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900/60">
+    <div className="flex flex-wrap items-center justify-between gap-3 ui-card p-4">
       <div className="min-w-0 space-y-0.5">
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="truncate text-sm font-semibold text-zinc-950 dark:text-white">{active.name}</h3>

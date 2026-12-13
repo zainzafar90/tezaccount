@@ -38,9 +38,6 @@
     "schedulePaused": "Schedule paused",
     "scheduleResumed": "Schedule resumed"
   },
-  "status": {
-    "paused": "Paused"
-  },
   "templateTypesShort": {
     "EP": "Expense",
     "ER": "Receipt",

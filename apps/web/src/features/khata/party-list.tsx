@@ -45,8 +45,7 @@ export function PartyList({
         type="button"
         aria-pressed={showZero}
         onClick={onToggleZero}
-        className={cn(
-          'rounded-full border px-3 py-1 text-xs font-medium transition-colors',
+        className={cn('rounded-full border px-3 py-1 text-xs font-medium transition-colors',
           showZero
             ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
             : 'border-zinc-950/10 text-zinc-600 hover:bg-zinc-950/[2.5%] dark:border-white/10 dark:text-zinc-300'
@@ -55,7 +54,7 @@ export function PartyList({
         {t('showZeroBalances')}
       </button>
 
-      <div className="divide-y divide-zinc-950/5 overflow-hidden rounded-xl border border-zinc-950/10 bg-white dark:divide-white/5 dark:border-white/10 dark:bg-zinc-900/60">
+      <div className="divide-y divide-zinc-950/5 overflow-hidden ui-card dark:divide-white/5">
         {customers.map((customer) => {
           const isSelected = customer.id === selectedId;
           const unitSummary = customer.openByUnit
@@ -67,8 +66,7 @@ export function PartyList({
               key={customer.id}
               type="button"
               onClick={() => onSelectCustomer(customer.id)}
-              className={cn(
-                'w-full cursor-pointer px-3.5 py-3 text-start transition-colors',
+              className={cn('w-full cursor-pointer px-3.5 py-3 text-start transition-colors',
                 isSelected
                   ? 'bg-emerald-500/8 dark:bg-emerald-500/12'
                   : 'hover:bg-zinc-950/[2.5%] dark:hover:bg-white/[4%]'
@@ -85,8 +83,7 @@ export function PartyList({
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5 text-end">
                   <p
-                    className={cn(
-                      'font-mono-num text-sm font-semibold',
+                    className={cn('font-mono-num text-sm font-semibold',
                       customer.openReceivable > 0
                         ? 'text-emerald-600 dark:text-emerald-400'
                         : 'text-zinc-500 dark:text-zinc-400'

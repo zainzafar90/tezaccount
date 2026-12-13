@@ -27,10 +27,17 @@ import { assertPosQuote } from './pos-quote.js';
 
 export async function runPosCheckout(
   db: TezAccountDb,
-  input: PosCheckoutInput & { organizationId: string; actorId?: string; idempotencyKey?: string; legacyTotalMinor?: string }
+  input: PosCheckoutInput & {
+    organizationId: string;
+    actorId?: string;
+    permissions?: Record<string, string[]>;
+    isOrgAdmin?: boolean;
+    idempotencyKey?: string;
+    legacyTotalMinor?: string;
+  }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {
-    const { organizationId, actorId, idempotencyKey, legacyTotalMinor, ...payload } = input;
+    const { organizationId, actorId, permissions, isOrgAdmin, idempotencyKey, legacyTotalMinor, ...payload } = input;
     const isCredit = payload.saleType === 'credit';
     const hasCreditTender = payload.tenderedMinor !== undefined
       ? BigInt(payload.tenderedMinor) > 0n
@@ -138,6 +145,8 @@ export async function runPosCheckout(
           return executePosCreditSaleTx(tx, {
             organizationId,
             actorId,
+            permissions,
+            isOrgAdmin,
             payload,
             legacyTotalMinor,
             customer,
@@ -150,7 +159,7 @@ export async function runPosCheckout(
         }
 
         const { invoice, preparedLines, insertedLines } = await createCombinedInvoiceInTx(tx, {
-          organizationId, actorId, warehouseId: payload.warehouseId, branchId: checkoutBranchId,
+          organizationId, actorId, permissions, isOrgAdmin, warehouseId: payload.warehouseId, branchId: checkoutBranchId,
           customerId: customer.id, priceListId: payload.priceListId, invoiceDate: payload.saleDate,
           reference: payload.clientOfflineId ? `POS:${payload.clientOfflineId}` : 'POS Counter Sale',
           notes: payload.notes?.trim() || undefined,

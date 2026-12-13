@@ -28,7 +28,23 @@
     "clearCategories": "Show all categories",
     "searchCategories": "Search categories...",
     "clearSearch": "Clear search",
-    "handheldSearchPlaceholder": "Search or scan items"
+    "handheldSearchPlaceholder": "Search or scan items",
+    "modeRapid": "Rapid Entry",
+    "modeCatalog": "Catalog",
+    "modeAria": "POS entry mode"
+  },
+  "rapid": {
+    "product": "Product",
+    "qty": "Qty",
+    "rate": "Rate",
+    "total": "Total",
+    "qtyAria": "Quantity for {{name}}",
+    "rateAria": "Unit rate for {{name}}",
+    "searchPlaceholder": "Search product name, SKU, or scan barcode...",
+    "noMatches": "No stocked products match",
+    "hint": "Enter adds · Tab → Qty → Next row · Shift+Enter sells",
+    "itemsSummary_one": "{{count}} line · {{units}} unit",
+    "itemsSummary_other": "{{count}} lines · {{units}} units"
   },
   "attention": {
     "reviewPrices": "Review prices",
@@ -100,6 +116,7 @@
     "mode": "Switch Cash / Credit",
     "clearCart": "Clear cart",
     "sell": "Complete sale",
+    "toggleView": "Switch Rapid / Catalog",
     "clearSearch": "Clear / back to search"
   },
   "settlement": {

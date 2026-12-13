@@ -10,19 +10,19 @@ export interface BadgeProps {
 }
 
 const COLOR_CLASSES: Record<BadgeColor, string> = {
-  emerald: 'bg-emerald-500/15 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400',
-  lime: 'bg-lime-400/20 text-lime-700 dark:bg-lime-400/15 dark:text-lime-300',
-  amber: 'bg-amber-400/20 text-amber-800 dark:bg-amber-400/15 dark:text-amber-300',
-  rose: 'bg-rose-500/15 text-rose-700 dark:bg-rose-500/15 dark:text-rose-400',
-  sky: 'bg-sky-500/15 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300',
-  zinc: 'bg-zinc-600/10 text-zinc-700 dark:bg-white/10 dark:text-zinc-300',
+  emerald: 'border-emerald-200/80 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/70 dark:text-emerald-300',
+  lime: 'border-lime-200/80 bg-lime-50 text-lime-800 dark:border-lime-900 dark:bg-lime-950/70 dark:text-lime-300',
+  amber: 'border-amber-200/80 bg-amber-50 text-amber-800 dark:border-amber-900 dark:bg-amber-950/70 dark:text-amber-300',
+  rose: 'border-rose-200/80 bg-rose-50 text-rose-800 dark:border-rose-900 dark:bg-rose-950/70 dark:text-rose-300',
+  sky: 'border-sky-200/80 bg-sky-50 text-sky-800 dark:border-sky-900 dark:bg-sky-950/70 dark:text-sky-300',
+  zinc: 'border-[var(--ui-border-base)] bg-[var(--ui-bg-subtle)] text-[var(--ui-fg-subtle)]',
 };
 
 export function Badge({ color = 'zinc', children, className }: BadgeProps) {
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-x-1.5 rounded-md px-2 py-0.5 text-sm/5 font-medium sm:text-xs/5',
+        'inline-flex w-fit shrink-0 items-center gap-x-1.5 rounded-md border px-1.5 py-0.5 text-xs/4 font-medium whitespace-nowrap',
         COLOR_CLASSES[color],
         className
       )}

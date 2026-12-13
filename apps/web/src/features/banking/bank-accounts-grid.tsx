@@ -55,7 +55,7 @@ export function BankAccountsGrid({
         return (
           <div
             key={acct.id}
-            className="flex flex-col justify-between rounded-xl border border-zinc-950/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900"
+            className="flex flex-col justify-between ui-card p-4"
           >
             <div>
               <div className="flex items-start justify-between gap-2">

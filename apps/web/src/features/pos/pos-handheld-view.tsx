@@ -38,8 +38,7 @@ export function PosHandheldView(props: PosHandheldViewProps) {
   const isSearching = parsed.term.length > 0;
 
   useMastersSearch<SearchProductHit>('products', '', !isOffline, 40, IN_STOCK, 0);
-  const resultsQuery = useMastersSearch<SearchProductHit>(
-    'products', debouncedTerm, isSearching && !isOffline, HANDHELD_RESULT_LIMIT, IN_STOCK, 0
+  const resultsQuery = useMastersSearch<SearchProductHit>('products', debouncedTerm, isSearching && !isOffline, HANDHELD_RESULT_LIMIT, IN_STOCK, 0
   );
   const isCurrent = isSearching && debouncedTerm === parsed.term && !resultsQuery.isPlaceholderData;
   const items = isOffline ? cachedMatches(parsed.term) : liveMatches();

@@ -45,7 +45,9 @@ for (const phone of [false, true]) {
       const { billNumber, id } = await createStockBill(request);
       const endpoint = '/api/purchases/bills/' + id + '/goods-receipt/pdf';
       const title = 'Goods Receipt Note · Supplier Bill ' + billNumber;
-      const button = page.getByRole('button', { name: title });
+      const row = page.getByRole('row').filter({ hasText: billNumber }).first();
+      const menuTrigger = row.getByRole('button', { name: /Actions|More/i });
+      const menuItem = page.getByRole('menuitem', { name: 'Goods Receipt Note', exact: true });
       const dialog = page.getByRole('dialog');
       const download = dialog.getByRole('button', { name: 'Download PDF' });
       const writes: string[] = [];
@@ -56,17 +58,21 @@ for (const phone of [false, true]) {
         }
       });
       await page.goto('/purchases/bills?q=' + encodeURIComponent(billNumber));
-      await expect(button).toBeVisible();
-      await button.evaluate(node => node.scrollIntoView({ block: 'center', inline: 'nearest' }));
-      await expect(button).toBeInViewport({ ratio: 1 });
+      await expect(menuTrigger).toBeVisible();
+      await menuTrigger.evaluate(node => node.scrollIntoView({ block: 'center', inline: 'nearest' }));
+      await expect(menuTrigger).toBeInViewport({ ratio: 1 });
       await page.screenshot({ path: info.outputPath(device + '-bill.png'), animations: 'disabled' });
       const ready = page.waitForResponse(res => res.url().endsWith(endpoint) && res.status() === 200);
 
       if (phone) {
-        await button.tap();
+        await menuTrigger.tap();
+        await expect(menuItem).toBeVisible();
+        await menuItem.tap();
       } else {
         await page.route('**' + endpoint, route => route.fulfill({ status: 404 }), { times: 1 });
-        await button.press('Enter');
+        await menuTrigger.click();
+        await expect(menuItem).toBeVisible();
+        await menuItem.click();
         await expect(dialog).toContainText('PDF generation failed (404)');
         await expect(download).toBeDisabled();
         await dialog.getByRole('button', { name: 'Retry' }).click();
@@ -89,7 +95,7 @@ for (const phone of [false, true]) {
       await saved.saveAs(info.outputPath(device + '-grn.pdf'));
       await page.keyboard.press('Escape');
       await expect(dialog).toBeHidden();
-      await expect(button).toBeVisible();
+      await expect(menuTrigger).toBeVisible();
       expect(writes).toEqual([]);
       guard.assertClean({ allowHttpStatuses: phone ? [] : [404] });
     });

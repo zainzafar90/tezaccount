@@ -26,7 +26,7 @@ export function BranchesCard() {
   }
 
   return (
-    <div className="rounded-xl border border-zinc-950/10 bg-white p-5 dark:border-white/10 dark:bg-zinc-900/60">
+    <div className="ui-card p-5">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Building2 className="size-4 text-zinc-600 dark:text-zinc-300" />

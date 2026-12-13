@@ -64,7 +64,8 @@
     },
     "links": {
       "accounting": "Journals & Chart of Accounts",
-      "tax": "Taxes & Year End"
+      "tax": "Taxes & Year End",
+      "warehouses": "Warehouses"
     }
   },
   "features": {
@@ -352,7 +353,6 @@
       "action": "Action"
     },
     "editAccess": "Edit Access",
-    "suspended": "Suspended",
     "lock": {
       "fixed": "Locked up to {{date}}",
       "none": "No Date Lock",

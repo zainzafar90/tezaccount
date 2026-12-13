@@ -5,6 +5,7 @@ import { formatDisplayCurrency, isolateLtr } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import type { NavigateFn } from '../../app/nav-items';
 import type { NavActionValue } from '../../app/nav-params';
+import { useUrlParam } from '../../app/url-state';
 import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { PaginationBar } from '../../components/ui/pagination-bar';
 import { QueryErrorState } from '../../components/ui/query-error-state';
@@ -16,6 +17,8 @@ import { BatchInvoiceDrawer } from './batch-invoice-drawer';
 import { InvoicePrintModal, type PrintTemplateKind } from './invoice-print-modal';
 import { QuickReturnDrawer } from './quick-return/quick-return-drawer';
 import { CreditOffsetDrawer, type CreditOffsetTarget } from './receipt-allocate-drawer';
+import { useWarrantyClaims } from './sales-claims.api';
+import { SalesClaimsTable } from './sales-claims-table';
 import { SalesCreditDrawer } from './sales-credit-drawer';
 import { SalesRegisterFilters } from './sales-register-filters';
 import { useSalesRegisterFilters } from './use-sales-register-filters';
@@ -50,6 +53,9 @@ export function SalesInvoicesPage({
   const [receiptTarget, setReceiptTarget] = useState<{ customerId: string; invoiceId: string } | null>(null);
   const [batchOpen, setBatchOpen] = useState(false);
   const [voidTarget, setVoidTarget] = useState<VoidDocumentTarget | null>(null);
+  const [returnsView, setReturnsView] = useUrlParam('view', 'returns');
+  const [highlightClaim, setHighlightClaim] = useState<string | null>(null);
+  const activeReturnsTab = returnsMode && returnsView === 'claims' ? 'claims' : 'returns';
 
   useEffect(() => {
     if (initialAction === 'credit') {
@@ -59,6 +65,7 @@ export function SalesInvoicesPage({
   }, [initialAction, actionSeq, onConsumeAction]);
 
   const regQuery = useSalesRegister({ ...filters.params, slim: true });
+  const claimsCountQuery = useWarrantyClaims({ limit: 1 }, returnsMode);
   const offsetQuery = useSalesRegister(
     { customerId: offsetTarget?.customerId, docType: 'SI', statusFilter: 'open', slim: true },
     Boolean(offsetTarget)
@@ -69,6 +76,7 @@ export function SalesInvoicesPage({
   const defaultTpl = (smartQuery.data?.preferences.defaultInvoiceTemplate ?? 'mini') as PrintTemplateKind;
   const rows = regQuery.data?.invoices ?? [];
   const totalInvoices = regQuery.data?.totalInvoices ?? rows.length;
+  const totalClaimsCount = claimsCountQuery.data?.allClaimsCount ?? 0;
 
   if (regQuery.isError && !regQuery.data) {
     return <QueryErrorState title={t('invoices.loadFailed')} error={regQuery.error} onRetry={() => void regQuery.refetch()} />;
@@ -84,45 +92,91 @@ export function SalesInvoicesPage({
       ? (offsetQuery.data?.invoices ?? []).filter((r) => r.customerId === offsetTarget.customerId)
       : [];
 
+  function handlePostedClaim(claimNumber: string) {
+    setHighlightClaim(claimNumber);
+    setReturnsView('claims');
+  }
+
   return (
     <div className="space-y-5">
       <SectionHeader
         title={returnsMode ? t('returnsPage.title') : t('invoices.title')}
         subtitle={returnsMode
-          ? t('returnsPage.subtitle', { count: totalInvoices, total: totalInvoices.toLocaleString() })
+          ? t('returnsPage.subtitle', { count: totalInvoices, total: totalInvoices.toLocaleString(), claims: totalClaimsCount.toLocaleString() })
           : t('invoices.subtitle', { count: totalInvoices, total: totalInvoices.toLocaleString(), unpaid: isolateLtr(formatDisplayCurrency(totalOpen, currencyPrefix)) })}
         actions={!review && <SalesInvoicesHeaderActions returnsMode={returnsMode} onNavigate={onNavigate} onOpenBatch={() => setBatchOpen(true)} onOpenQuickReturn={() => setQuickReturnTarget({})} />}
       />
 
-      <SalesRegisterFilters filters={filters} />
+      {returnsMode && (
+        <div role="tablist" aria-label={t('returnsPage.title')} className="inline-flex items-center gap-1 rounded-lg border border-[var(--ui-border-base)] bg-[var(--ui-bg-subtle)] p-0.5">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeReturnsTab === 'returns'}
+            data-returns-tab="returns"
+            onClick={() => setReturnsView('returns')}
+            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+              activeReturnsTab === 'returns'
+                ? 'bg-[var(--ui-bg-base)] text-[var(--ui-fg-base)] shadow-[var(--ui-shadow-btn-neutral)]'
+                : 'text-[var(--ui-fg-subtle)] hover:text-[var(--ui-fg-base)]'
+            }`}
+          >
+            <span>{t('returnsPage.tabs.returns')}</span>
+            <span className="font-mono-num rounded bg-[var(--ui-bg-subtle)] px-1.5 py-0.5 text-[10px] text-[var(--ui-fg-muted)]">{totalInvoices}</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeReturnsTab === 'claims'}
+            data-returns-tab="claims"
+            onClick={() => setReturnsView('claims')}
+            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+              activeReturnsTab === 'claims'
+                ? 'bg-[var(--ui-bg-base)] text-[var(--ui-fg-base)] shadow-[var(--ui-shadow-btn-neutral)]'
+                : 'text-[var(--ui-fg-subtle)] hover:text-[var(--ui-fg-base)]'
+            }`}
+          >
+            <span>{t('returnsPage.tabs.claims')}</span>
+            <span className="font-mono-num rounded bg-[var(--ui-bg-subtle)] px-1.5 py-0.5 text-[10px] text-[var(--ui-fg-muted)]">{totalClaimsCount}</span>
+          </button>
+        </div>
+      )}
 
-      <SalesInvoicesTable
-        rows={rows}
-        returnsMode={returnsMode}
-        sortBy={sortBy}
-        sortDir={sortDir}
-        onSort={handleSort}
-        currencyPrefix={currencyPrefix}
-        defaultTpl={defaultTpl}
-        onPrint={(id, template, manualStyle) => setPrintState({ id, template, manualStyle })}
-        onRecordReceipt={(custId, invId) => setReceiptTarget({ customerId: custId, invoiceId: invId })}
-        onDuplicate={(invId) => onNavigate('new-invoice', { invoiceId: invId })}
-        onQuickReturn={(custId, invId) => setQuickReturnTarget({ customerId: custId, invoiceId: invId })}
-        onIssueCredit={(invId) => setCreditInvoiceId(invId)}
-        onOffsetCredit={(inv) =>
-          setOffsetTarget({
-            creditId: inv.id,
-            creditNumber: inv.invoiceNumber,
-            customerId: inv.customerId,
-            customerName: inv.customerName,
-            availableCredit: Math.max(0, inv.total - inv.credited),
-            defaultDate: inv.invoiceDate,
-          })
-        }
-        onVoid={setVoidTarget}
-      />
+      {activeReturnsTab === 'claims' ? (
+        <SalesClaimsTable highlightClaimNumber={highlightClaim} onNavigate={onNavigate} />
+      ) : (
+        <>
+          <SalesRegisterFilters filters={filters} />
 
-      <PaginationBar page={page} pageSize={pageSize} total={totalInvoices} onPageChange={setPage} />
+          <SalesInvoicesTable
+            rows={rows}
+            returnsMode={returnsMode}
+            sortBy={sortBy}
+            sortDir={sortDir}
+            onSort={handleSort}
+            currencyPrefix={currencyPrefix}
+            defaultTpl={defaultTpl}
+            onPrint={(id, template, manualStyle) => setPrintState({ id, template, manualStyle })}
+            onRecordReceipt={(custId, invId) => setReceiptTarget({ customerId: custId, invoiceId: invId })}
+            onDuplicate={(invId) => onNavigate('new-invoice', { invoiceId: invId })}
+            onQuickReturn={(custId, invId) => setQuickReturnTarget({ customerId: custId, invoiceId: invId })}
+            onIssueCredit={(invId) => setCreditInvoiceId(invId)}
+            onOffsetCredit={(inv) =>
+              setOffsetTarget({
+                creditId: inv.id,
+                creditNumber: inv.invoiceNumber,
+                customerId: inv.customerId,
+                customerName: inv.customerName,
+                availableCredit: Math.max(0, inv.total - inv.credited),
+                defaultDate: inv.invoiceDate,
+              })
+            }
+            onVoid={setVoidTarget}
+          />
+
+          <PaginationBar page={page} pageSize={pageSize} total={totalInvoices} onPageChange={setPage} />
+        </>
+      )}
 
       <InvoicePrintModal
         invoiceId={printState?.id ?? null} initialTemplate={printState?.template ?? defaultTpl}
@@ -135,6 +189,8 @@ export function SalesInvoicesPage({
         initialInvoiceId={quickReturnTarget?.invoiceId}
         onClose={() => setQuickReturnTarget(null)}
         onPostedCredit={(creditId) => setPrintState({ id: creditId, template: defaultTpl })}
+        onPostedClaim={returnsMode ? handlePostedClaim : undefined}
+        onViewClaim={!returnsMode ? () => onNavigate('sales-returns', { view: 'claims' }) : undefined}
       />
       <SalesCreditDrawer key={creditInvoiceId ?? 'sc-drawer'} invoiceId={creditInvoiceId} onClose={() => setCreditInvoiceId(null)} onPosted={(creditId) => setPrintState({ id: creditId, template: defaultTpl })} />
       {batchOpen && batchRegQuery.data && <BatchInvoiceDrawer isOpen data={batchRegQuery.data} onClose={() => setBatchOpen(false)} />}

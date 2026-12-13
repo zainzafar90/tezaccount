@@ -44,7 +44,7 @@ export function QuarantineStockTable({ lots, today, isSettling, onSettleLot }: Q
   }
 
   return (
-    <div className="rounded-xl border border-zinc-950/10 bg-white p-5 dark:border-white/10 dark:bg-zinc-900/60">
+    <div className="ui-card p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
           <PackageX className="size-4 text-amber-600 dark:text-amber-400" />

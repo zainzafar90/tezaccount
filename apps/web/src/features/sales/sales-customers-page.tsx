@@ -5,15 +5,17 @@ import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency, isolateLtr } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import type { NavActionValue, NavigateFn } from '../../app/nav-items';
+import { ActionMenu, type ActionMenuItem } from '../../components/ui/action-menu';
 import { Button } from '../../components/ui/button';
-import { SortableHeader } from '../../components/ui/sortable-header';
-import { StatusBadge } from '../../components/ui/status-badge';
-import { PartyContact, PartyFilters, useDirectoryFilters, useDirectoryPagePending } from '../masters/directory-filters';
 import { Money } from '../../components/ui/money';
 import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { PaginationBar } from '../../components/ui/pagination-bar';
 import { QueryErrorState } from '../../components/ui/query-error-state';
 import { SectionHeader } from '../../components/ui/section-header';
+import { SortableHeader } from '../../components/ui/sortable-header';
+import { StatusBadge } from '../../components/ui/status-badge';
+import { TableContainer } from '../../components/ui/table-container';
+import { PartyContact, PartyFilters, useDirectoryFilters, useDirectoryPagePending } from '../masters/directory-filters';
 import { PartyMasterDrawer, type PartyEditorTarget } from '../masters/party-master-drawer';
 import { useMasterCardPrint } from '../masters/use-master-card-print';
 import { CustomerStatementModal } from './customer-statement-modal';
@@ -77,80 +79,84 @@ export function SalesCustomersPage({
   const totalOpen = custQuery.data?.totalOpenBalance ?? 0;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <SectionHeader
         title={t('customers.title')}
         subtitle={t('customers.subtitle', { count: totalCustomers, total: totalCustomers.toLocaleString(), balance: isolateLtr(formatDisplayCurrency(totalOpen, currencyPrefix)) })}
-        actions={!review &&
-          <Button
-            size="xs"
-            variant="primary"
-            onClick={() => setEditor({ mode: 'create' })}
-          >
+        actions={!review && (
+          <Button size="sm" variant="primary" onClick={() => setEditor({ mode: 'create' })}>
             <Plus className="size-3.5" /> {t('customers.newCustomer')}
           </Button>
-        }
+        )}
       />
 
       <PartyFilters filters={filters} placeholder={t('customers.searchPlaceholder')} />
 
-      <div className="overflow-x-auto rounded-xl border border-zinc-950/10 bg-white dark:border-white/10 dark:bg-zinc-900/60">
-        <table className="w-full text-start text-xs">
+      <TableContainer>
+        <table className="w-full min-w-[760px] table-fixed text-start">
+          <colgroup>
+            <col style={{ width: '11%' }} />
+            <col style={{ width: '26%' }} />
+            <col style={{ width: '18%' }} />
+            <col style={{ width: '14%' }} />
+            <col style={{ width: '14%' }} />
+            <col style={{ width: '10%' }} />
+            <col style={{ width: 84 }} />
+          </colgroup>
           <thead>
-            <tr className="border-b border-zinc-950/10 bg-zinc-50/70 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:border-white/10 dark:bg-white/[3%] dark:text-zinc-400">
+            <tr>
               <SortableHeader {...sort} label={t('customers.columns.accountNo')} sortKey="code" />
               <SortableHeader {...sort} label={t('common:fields.customer')} sortKey="name" />
               <SortableHeader {...sort} label={t('common:fields.phone')} sortKey="phone" />
               <SortableHeader {...sort} label={t('customers.columns.creditLimit')} sortKey="creditLimit" align="end" />
               <SortableHeader {...sort} label={t('common:fields.balance')} sortKey="balance" align="end" />
               <SortableHeader {...sort} label={t('common:fields.status')} sortKey="status" />
-              <th className="px-4 py-3 text-end">{t('common:fields.actions')}</th>
+              <th className="sticky end-0 bg-[var(--ui-bg-subtle)] px-3.5 py-2.5 text-end">{t('common:fields.actions')}</th>
             </tr>
           </thead>
-          <tbody aria-busy={pending} className="divide-y divide-zinc-950/5 dark:divide-white/5">
+          <tbody aria-busy={pending}>
             {pending && <tr><td colSpan={7} className="px-4 py-3" role="status">{t('customers.loading')}</td></tr>}
-            {!pending && customers.map((c) => (
-              <tr key={c.id} className="hover:bg-zinc-950/[2%] dark:hover:bg-white/[2%]">
-                <td className="px-4 py-3 text-zinc-500">
-                  <span className="block font-mono-num">{c.accountNumber}</span>
-                  {cards.button('customers', c.id, c.accountNumber)}
-                </td>
-                <td className="px-4 py-3">
-                  <button
-                    type="button"
-                    onClick={() => setStatementId(c.id)}
-                    className="cursor-pointer font-semibold text-zinc-950 hover:text-emerald-700 hover:underline dark:text-white dark:hover:text-emerald-400"
-                  >
-                    {c.name}
-                  </button>
-                  <p className="text-[11px] text-zinc-500">{t('customers.term', { count: c.termDays })}</p>
-                </td>
-                <td className="px-4 py-3 text-zinc-600 dark:text-zinc-400"><PartyContact party={c} /></td>
-                <td className="font-mono-num px-4 py-3 text-end text-zinc-600 dark:text-zinc-400">
-                  {c.creditLimit > 0 ? formatDisplayCurrency(c.creditLimit, currencyPrefix) : '—'}
-                </td>
-                <td className="px-4 py-3 text-end">
-                  <Money amount={c.openBalance} prefix={currencyPrefix} mode="party" />
-                </td>
-                <td className="px-4 py-3"><StatusBadge status={c.status} /></td>
-                <td className="px-4 py-3 text-end">
-                  <div className="inline-flex items-center gap-1.5">
-                    <Button size="xs" variant="outline" disabled={review} onClick={() => setEditor({ mode: 'edit', id: c.id })}>
-                      <Pencil className="size-3" /> {t('common:actions.edit')}
-                    </Button>
-                    <Button size="xs" variant="outline" onClick={() => setStatementId(c.id)}>
-                      <FileText className="size-3" /> {t('customers.statement')}
-                    </Button>
-                    <Button size="xs" variant="outline" disabled={review} onClick={() => onNavigate('record-receipt', { customerId: c.id })}>
-                      <Receipt className="size-3" /> {t('customers.receipt')}
-                    </Button>
-                  </div>
-                </td>
-              </tr>
-            ))}
+            {!pending && customers.map((c) => {
+              const items: ActionMenuItem[] = [
+                { label: t('customers.statement'), icon: <FileText />, onClick: () => setStatementId(c.id) },
+                { label: t('common:actions.edit'), icon: <Pencil />, disabled: review, onClick: () => setEditor({ mode: 'edit', id: c.id }) },
+                { label: t('customers.receipt'), icon: <Receipt />, disabled: review, onClick: () => onNavigate('record-receipt', { customerId: c.id }) },
+              ];
+
+              return (
+                <tr key={c.id}>
+                  <td className="font-mono-num truncate px-3.5 py-2 text-[var(--ui-fg-muted)]">{c.accountNumber}</td>
+                  <td className="px-3.5 py-2">
+                    <button
+                      type="button"
+                      onClick={() => setStatementId(c.id)}
+                      className="block max-w-full cursor-pointer truncate font-medium text-[var(--ui-fg-base)] hover:text-emerald-700 hover:underline dark:hover:text-emerald-400"
+                      title={c.name}
+                    >
+                      {c.name}
+                    </button>
+                    <p className="truncate text-xs text-[var(--ui-fg-muted)]">{t('customers.term', { count: c.termDays })}</p>
+                  </td>
+                  <td className="truncate px-3.5 py-2 text-[var(--ui-fg-subtle)]"><PartyContact party={c} /></td>
+                  <td className="font-mono-num whitespace-nowrap px-3.5 py-2 text-end text-[var(--ui-fg-subtle)]">
+                    {c.creditLimit > 0 ? formatDisplayCurrency(c.creditLimit, currencyPrefix) : '—'}
+                  </td>
+                  <td className="whitespace-nowrap px-3.5 py-2 text-end">
+                    <Money amount={c.openBalance} prefix={currencyPrefix} mode="party" />
+                  </td>
+                  <td className="whitespace-nowrap px-3.5 py-2"><StatusBadge status={c.status} /></td>
+                  <td className="sticky end-0 whitespace-nowrap bg-[var(--ui-bg-base)] px-3.5 py-2 text-end">
+                    <div className="inline-flex items-center justify-end gap-0.5">
+                      {cards.button('customers', c.id, c.accountNumber)}
+                      <ActionMenu variant="icon" ariaLabel={t('common:fields.actions')} items={items} />
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
-      </div>
+      </TableContainer>
 
       <PaginationBar page={list.page} pageSize={list.pageSize} total={totalCustomers} onPageChange={list.setPage} />
 

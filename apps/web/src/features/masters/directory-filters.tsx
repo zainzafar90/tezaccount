@@ -75,8 +75,7 @@ export function DirectoryStatus({ status, onChange }: { status: MasterStatusFilt
           type="button"
           aria-pressed={status === opt.id}
           onClick={() => onChange(opt.id)}
-          className={cn(
-            'cursor-pointer rounded-md px-2.5 py-1 text-xs font-semibold transition-colors',
+          className={cn('cursor-pointer rounded-md px-2.5 py-1 text-xs font-semibold transition-colors',
             status === opt.id
               ? 'bg-white text-zinc-950 shadow-xs dark:bg-zinc-800 dark:text-white'
               : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white'

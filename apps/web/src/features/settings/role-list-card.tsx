@@ -17,10 +17,8 @@ export interface RoleListCardProps {
   onAdd: (name: string) => Promise<boolean>;
 }
 
-const ACTIVE_TILE_CLS =
-  'border-emerald-600/35 bg-emerald-50 text-zinc-950 ring-1 ring-emerald-600/15 dark:border-emerald-400/35 dark:bg-emerald-500/15 dark:text-white dark:ring-emerald-400/15';
-const INACTIVE_TILE_CLS =
-  'border-zinc-950/10 bg-white text-zinc-800 hover:border-zinc-950/20 hover:bg-zinc-50 dark:border-white/10 dark:bg-white/[2%] dark:text-zinc-200 dark:hover:border-white/20 dark:hover:bg-white/[5%]';
+const ACTIVE_TILE_CLS ='border-emerald-600/35 bg-emerald-50 text-zinc-950 ring-1 ring-emerald-600/15 dark:border-emerald-400/35 dark:bg-emerald-500/15 dark:text-white dark:ring-emerald-400/15';
+const INACTIVE_TILE_CLS ='border-zinc-950/10 bg-white text-zinc-800 hover:border-zinc-950/20 hover:bg-zinc-50 dark:border-white/10 dark:bg-white/[2%] dark:text-zinc-200 dark:hover:border-white/20 dark:hover:bg-white/[5%]';
 
 export function RoleListCard({ roles, selectedId, isAdding, canManage = true, onSelect, onDelete, onAdd }: RoleListCardProps) {
   const { t } = useTranslation(['settings', 'common']);
@@ -35,7 +33,7 @@ export function RoleListCard({ roles, selectedId, isAdding, canManage = true, on
   }
 
   return (
-    <div className="space-y-3 rounded-xl border border-zinc-950/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900">
+    <div className="space-y-3 ui-card p-4">
       <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">{t('roles.title')}</p>
       <div className="space-y-1.5">
         {roles.map((r) => {
@@ -53,8 +51,7 @@ export function RoleListCard({ roles, selectedId, isAdding, canManage = true, on
                 type="button"
                 aria-pressed={active}
                 onClick={() => onSelect(r.id)}
-                className={cn(
-                  'flex w-full cursor-pointer items-start justify-between gap-2 rounded-lg border px-3 py-2 text-start text-xs transition-colors',
+                className={cn('flex w-full cursor-pointer items-start justify-between gap-2 rounded-lg border px-3 py-2 text-start text-xs transition-colors',
                   tileCls
                 )}
               >
@@ -70,8 +67,7 @@ export function RoleListCard({ roles, selectedId, isAdding, canManage = true, on
           return (
             <div
               key={r.id}
-              className={cn(
-                'relative flex items-start justify-between gap-2 rounded-lg border px-3 py-2 text-xs transition-colors',
+              className={cn('relative flex items-start justify-between gap-2 rounded-lg border px-3 py-2 text-xs transition-colors',
                 tileCls
               )}
             >

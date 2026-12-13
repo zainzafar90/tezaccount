@@ -50,7 +50,7 @@ export function SalesOrderList({ data, filters, mutations, refreshing }: Props) 
 
   return (
     <div className="space-y-4" aria-busy={refreshing}>
-      <div className="rounded-xl border border-zinc-950/10 bg-white px-4 dark:border-white/10 dark:bg-zinc-900/60">
+      <div className="ui-card px-4">
         <div className="divide-y divide-zinc-950/5 dark:divide-white/5">
           {data.orders.length === 0 && (
             <p className="py-8 text-center text-xs text-zinc-500">{t('pipeline.noOrders')}</p>
@@ -92,7 +92,7 @@ export function SalesOrderList({ data, filters, mutations, refreshing }: Props) 
       </div>
       <PaginationBar page={page} pageSize={pageSize} total={data.totalOrders} onPageChange={setPage} />
       {data.dispatches.length > 0 && (
-        <div className="rounded-xl border border-zinc-950/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900/60">
+        <div className="ui-card p-4">
           <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">{t('pipeline.dispatchNotes')}</h3>
           <p className="text-xs text-zinc-500">{t('pipeline.dispatchesOnPage')}</p>
           <div className="mt-2 divide-y divide-zinc-950/5 dark:divide-white/5">

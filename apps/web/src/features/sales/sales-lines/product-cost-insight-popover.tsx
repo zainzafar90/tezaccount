@@ -106,7 +106,7 @@ export function ProductCostInsightPopover({ productId, currencyPrefix }: Product
 
           <PopoverPanel
             anchor="bottom end"
-            className="z-50 mt-1.5 w-72 rounded-xl border border-zinc-950/10 bg-white p-3 shadow-lg dark:border-white/15 dark:bg-zinc-900"
+            className="z-50 mt-1.5 w-72 rounded-lg border border-[var(--ui-border-base)] bg-[var(--ui-bg-base)] p-3 shadow-[var(--ui-elevation-flyout)]"
           >
             {open && <CostInsightBody productId={productId} currencyPrefix={currencyPrefix} />}
           </PopoverPanel>

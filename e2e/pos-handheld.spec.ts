@@ -137,13 +137,13 @@ test.describe('POS on a phone', () => {
     await expect(page.locator('[data-pos-line-control="remove"]')).toHaveCount(1);
 
     await page.setViewportSize({ width: 1280, height: 720 });
-    await expect(page.locator('[data-pos-product-id]').first()).toBeVisible();
+    await expect(page.locator('[data-pos-rapid-panel="true"]')).toBeVisible();
     await expect(page.locator('[data-pos-cart-layout="workstation"]')).toBeVisible();
     await expect(page.locator('[data-pos-line-control="remove"]')).toHaveCount(1);
 
     await page.setViewportSize({ width: 768, height: 1024 });
     await expect(page.locator('[data-pos-cart-layout="handheld"]')).toBeVisible();
-    await expect(page.locator('[data-pos-product-id]')).toHaveCount(0);
+    await expect(page.locator('[data-pos-rapid-panel="true"]')).toHaveCount(0);
     guard.assertClean();
   });
 });

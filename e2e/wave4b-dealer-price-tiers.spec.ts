@@ -81,9 +81,11 @@ test.describe('Wave 4B: Dealer Price Tiers across Admin, Sales Invoice, and POS'
     await expect(prodRow.getByRole('button', { name: new RegExp(`Remove custom rate for ${prodName}`, 'i') })).toBeVisible();
 
     await page.goto('/pos');
-    await expect(page.getByPlaceholder(/Scan barcode or search stocked items/i)).toBeVisible();
-    await page.getByPlaceholder(/Scan barcode or search stocked items/i).fill(prodCode);
-    await page.getByRole('button', { name: new RegExp(prodName, 'i') }).first().click();
+    const posSearch = page.locator('[data-pos-search="true"]');
+
+    await expect(posSearch).toBeVisible();
+    await posSearch.fill(prodCode);
+    await page.getByRole('option', { name: new RegExp(prodName, 'i') }).first().click();
 
     const cartPanel = page.locator('[data-pos-cart-layout="workstation"]');
 

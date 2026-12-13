@@ -4,9 +4,10 @@ import { Badge } from '../../components/ui/badge';
 import { DateText } from '../../components/ui/date-text';
 import { Money } from '../../components/ui/money';
 import type { SortDir } from '../../components/ui/sortable-header';
-import { useRegisterColumns } from '../views/register-columns';
 import { StatusBadge } from '../../components/ui/status-badge';
+import { TableContainer } from '../../components/ui/table-container';
 import type { VoidDocumentTarget } from '../../components/ui/void-document-dialog';
+import { useRegisterColumns } from '../views/register-columns';
 import type { PrintTemplateKind } from './invoice-print-modal';
 import { SalesInvoiceRowActions } from './sales-invoice-row-actions';
 import type { SalesRegisterInvoiceRow } from './sales-register.api';
@@ -54,71 +55,61 @@ export function SalesInvoicesTable({
   const columns = useRegisterColumns(returnsMode ? 'sales-returns' : 'sales-invoices', { sortBy, sortDir, onSort });
 
   return (
-    <>
+    <div className="space-y-2">
       {columns.editor}
-      <div className="overflow-x-auto rounded-xl border border-zinc-950/10 bg-white dark:border-white/10 dark:bg-zinc-900/60">
-        <table style={columns.style} className={`w-full text-start text-xs ${columns.wrap}`}>
+      <TableContainer>
+        <table style={columns.style} className={`w-full text-start ${columns.wrap}`}>
           {columns.widths}
           <thead>
-            <tr className="border-b border-zinc-950/10 bg-zinc-50/70 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:border-white/10 dark:bg-white/[3%] dark:text-zinc-400">
+            <tr>
               {columns.headers}
-              <th className="px-4 py-3 text-end">{t('common:fields.actions')}</th>
+              <th className="px-3.5 py-2.5 text-end">{t('common:fields.actions')}</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
+          <tbody>
             {rows.length === 0 ? (
               <tr>
-                <td colSpan={columns.span} className="px-4 py-10 text-center text-xs text-zinc-500 dark:text-zinc-400">
-                  {t('invoices.empty')}
+                <td colSpan={columns.span} className="px-4 py-10 text-center text-[13px] text-[var(--ui-fg-muted)]">
+                  {returnsMode ? t('returnsPage.empty') : t('invoices.empty')}
                 </td>
               </tr>
             ) : (
               rows.map((inv) => {
                 const displayStatus = inv.status !== 'voided' && inv.balanceDue <= 0 ? 'settled' : inv.status;
+                const docNote = inv.reference ? `${t('invoices.columns.docNo')}: ${inv.reference}` : inv.notes;
 
                 return (
-                  <tr key={inv.id} className={`hover:bg-zinc-950/[2%] dark:hover:bg-white/[2%] ${inv.status === 'voided' ? 'opacity-55' : ''}`}>
-                    <td hidden={columns.hidden('date')} className="whitespace-nowrap px-4 py-3">
-                      <div className="flex items-center gap-1.5 whitespace-nowrap">
-                        <Badge color={inv.docType === 'SC' ? 'amber' : 'zinc'} className="shrink-0 px-1.5 py-0 text-[10px]">
+                  <tr key={inv.id} className={inv.status === 'voided' ? 'opacity-55' : ''}>
+                    <td hidden={columns.hidden('date')} className="px-3.5 py-2">
+                      <div className="flex items-center gap-1.5">
+                        <Badge color={inv.docType === 'SC' ? 'amber' : 'zinc'}>
                           {inv.docType === 'SC' ? t('print.creditNote') : t('print.invoice')}
                         </Badge>
-                        <span className="font-mono-num whitespace-nowrap font-semibold text-zinc-950 dark:text-white">{inv.invoiceNumber}</span>
+                        <span className="font-mono-num truncate font-medium text-[var(--ui-fg-base)]">{inv.invoiceNumber}</span>
                       </div>
-                      <p className="mt-0.5 whitespace-nowrap text-[11px] text-zinc-500">
+                      <p className="truncate text-xs text-[var(--ui-fg-muted)]" title={docNote ? `${inv.invoiceDate} · ${docNote}` : undefined}>
                         <DateText value={inv.invoiceDate} /> · {t('invoices.due')} <DateText value={inv.dueDate} />
+                        {docNote ? ` · ${docNote}` : ''}
                       </p>
-                      {inv.reference && (
-                        <p className="mt-0.5 max-w-[220px] truncate text-[11px] text-zinc-400" title={inv.reference}>
-                          {t('invoices.columns.docNo')}: {inv.reference}
-                        </p>
-                      )}
-                      {inv.notes && (
-                        <p className="mt-0.5 max-w-[240px] truncate text-[11px] text-zinc-500 dark:text-zinc-400" title={inv.notes}>
-                          {inv.notes}
-                        </p>
-                      )}
                     </td>
-                    <td hidden={columns.hidden('customer')} className="px-4 py-3">
-                      <p className="font-medium text-zinc-900 dark:text-zinc-100">{inv.customerName}</p>
-                      <p className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">{inv.customerAccountNo} · {inv.divisions.join(', ') || t('common:status.general')}</p>
-                      {inv.docType === 'SC' && inv.returnItems && inv.returnItems.length > 0 && (
-                        <div className="mt-1 flex flex-wrap items-center gap-1 text-[11px]">
-                          <span className="max-w-[210px] truncate text-zinc-600 dark:text-zinc-300" title={inv.returnItems.map((it) => `${it.qty}× ${it.productName}`).join(', ')}>
-                            {inv.returnItems[0]?.qty}× {inv.returnItems[0]?.productName}
-                            {inv.returnItems.length > 1 && ` (+${inv.returnItems.length - 1})`}
-                          </span>
-                          {inv.restockType && (
-                            <Badge color={inv.restockType === 'quarantine_claim' ? 'amber' : 'emerald'} className="px-1.5 py-0 text-[10px]">
-                              {t(RESTOCK_LABEL_KEYS[inv.restockType])}
-                            </Badge>
-                          )}
-                        </div>
-                      )}
+                    <td hidden={columns.hidden('customer')} className="px-3.5 py-2">
+                      <p className="truncate font-medium text-[var(--ui-fg-base)]" title={inv.customerName}>{inv.customerName}</p>
+                      <div className="flex items-center gap-1.5 text-xs text-[var(--ui-fg-muted)]">
+                        <span className="truncate">{inv.customerAccountNo} · {inv.divisions.join(', ') || t('common:status.general')}</span>
+                        {inv.docType === 'SC' && inv.restockType && (
+                          <Badge color={inv.restockType === 'quarantine_claim' ? 'amber' : 'emerald'}>
+                            {t(RESTOCK_LABEL_KEYS[inv.restockType])}
+                          </Badge>
+                        )}
+                      </div>
                     </td>
-                    <td hidden={columns.hidden('total')} className="whitespace-nowrap px-4 py-3 text-end"><Money amount={inv.total} prefix={currencyPrefix} className="text-zinc-950 dark:text-white" /></td>
-                    <td hidden={columns.hidden('balanceDue')} className="whitespace-nowrap px-4 py-3 text-end"><Money amount={inv.balanceDue} prefix={currencyPrefix} mode="signed" /></td>
-                    <td hidden={columns.hidden('status')} className="px-4 py-3">
+                    <td hidden={columns.hidden('total')} className="whitespace-nowrap px-3.5 py-2 text-end">
+                      <Money amount={inv.total} prefix={currencyPrefix} className="font-medium text-[var(--ui-fg-base)]" />
+                    </td>
+                    <td hidden={columns.hidden('balanceDue')} className="whitespace-nowrap px-3.5 py-2 text-end">
+                      <Money amount={inv.balanceDue} prefix={currencyPrefix} mode="signed" />
+                    </td>
+                    <td hidden={columns.hidden('status')} className="px-3.5 py-2">
                       <div className="flex flex-wrap items-center gap-1">
                         <StatusBadge status={displayStatus} />
                         {inv.daysPastDue === 0 && <Badge color="amber">{t('invoices.dueToday')}</Badge>}
@@ -144,7 +135,7 @@ export function SalesInvoicesTable({
             )}
           </tbody>
         </table>
-      </div>
-    </>
+      </TableContainer>
+    </div>
   );
 }

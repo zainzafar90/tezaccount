@@ -1,7 +1,6 @@
 import { Printer } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '../../components/ui/button';
 import { VoucherPdfModal } from '../../components/ui/voucher-pdf-modal';
 import { canViewPurchaseAmounts, hasSessionPermission } from '../auth/auth.api';
 import { useSessionQuery } from '../auth/auth.queries';
@@ -31,11 +30,18 @@ export function useOperationPrint(hidden = false) {
   }
 
   function button(kind: Kind, id: string, number: string) {
+    const label = t('actions.print') + ' ' + number;
+
     return allowed(kind) && (
-      <Button size="xs" variant="outline" aria-label={t('actions.print') + ' ' + number}
-        onClick={() => setTarget({ kind, id, number, org, user })}>
-        <Printer className="size-3.5" /> {t('actions.print')}
-      </Button>
+      <button
+        type="button"
+        aria-label={label}
+        title={label}
+        onClick={() => setTarget({ kind, id, number, org, user })}
+        className="inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-[var(--ui-fg-subtle)] transition-colors hover:bg-[var(--ui-bg-base-hover)] hover:text-[var(--ui-fg-base)]"
+      >
+        <Printer className="size-3.5" />
+      </button>
     );
   }
 

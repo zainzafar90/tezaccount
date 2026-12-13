@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type Ref } from 'react';
 import { Combobox as HeadlessCombobox, ComboboxButton, ComboboxInput, ComboboxOption as HeadlessComboboxOption, ComboboxOptions } from '@headlessui/react';
 import { useTranslation } from 'react-i18next';
 import { Check, ChevronDown, Plus, Search, X } from 'lucide-react';
@@ -18,12 +18,15 @@ export interface ComboboxProps {
   clearable?: boolean;
   disabled?: boolean;
   loading?: boolean;
+  autoFocus?: boolean;
+  inputRef?: Ref<HTMLInputElement>;
   totalCount?: number;
   serverFiltered?: boolean;
   className?: string;
   createLabel?: string;
   onCreate?: (query: string) => void;
   onSearchChange?: (query: string) => void;
+  onCommitSelect?: (value: string) => void;
   onChange: (value: string) => void;
 }
 
@@ -31,8 +34,8 @@ const MAX_VISIBLE_OPTIONS = 80;
 
 export function Combobox({
   id, label, ariaLabel, value, options, placeholder, compact = false, clearable = true,
-  disabled = false, loading = false, totalCount, serverFiltered = false, className,
-  createLabel, onCreate, onSearchChange, onChange,
+  disabled = false, loading = false, autoFocus = false, inputRef: externalRef, totalCount,
+  serverFiltered = false, className, createLabel, onCreate, onSearchChange, onCommitSelect, onChange,
 }: ComboboxProps) {
   const { t } = useTranslation(['ui', 'common']);
   const resolvedPlaceholder = placeholder ?? t('combobox.placeholder');
@@ -50,6 +53,16 @@ export function Combobox({
     return filterComboboxOptions(options, query, MAX_VISIBLE_OPTIONS, value);
   }, [options, query, value, serverFiltered, totalCount]);
 
+  const setInputEl = useCallback((el: HTMLInputElement | null) => {
+    inputRef.current = el;
+
+    if (typeof externalRef === 'function') {
+      externalRef(el);
+    } else if (externalRef && 'current' in externalRef) {
+      externalRef.current = el;
+    }
+  }, [externalRef]);
+
   const selectedLabel = selected?.label ?? '';
 
   useEffect(() => {
@@ -63,7 +76,7 @@ export function Combobox({
 
   const showClear = clearable && !disabled && Boolean(value);
   const compactPad = showClear ? 'h-8 py-1 ps-7 pe-12 text-xs font-medium' : 'h-8 py-1 ps-7 pe-7 text-xs font-medium';
-  const regularPad = showClear ? 'py-2.5 ps-9 pe-14 text-base/6 sm:py-1.5 sm:ps-8 sm:text-sm/6' : 'py-2.5 ps-9 pe-9 text-base/6 sm:py-1.5 sm:ps-8 sm:text-sm/6';
+  const regularPad = showClear ? 'py-2 ps-8 pe-13 text-base/6 sm:py-1.5 sm:text-[13px]/5' : 'py-2 ps-8 pe-8 text-base/6 sm:py-1.5 sm:text-[13px]/5';
   const inputPad = compact ? compactPad : regularPad;
 
   const control = (
@@ -77,6 +90,10 @@ export function Combobox({
         }
 
         onChange(next);
+
+        if (next) {
+          onCommitSelect?.(next);
+        }
       }}
       onClose={() => {
         setQuery('');
@@ -85,10 +102,11 @@ export function Combobox({
     >
       {({ open }) => (
         <div className={cn('relative', className)}>
-          <Search className={cn('pointer-events-none absolute top-1/2 -translate-y-1/2 text-zinc-400 dark:text-zinc-500', compact ? 'start-2 size-3.5' : 'start-2.5 size-4 sm:size-3.5')} />
+          <Search className={cn('pointer-events-none absolute top-1/2 -translate-y-1/2 text-[var(--ui-fg-muted)]', compact ? 'start-2 size-3.5' : 'start-2.5 size-3.5')} />
           <ComboboxInput
-            ref={inputRef}
+            ref={setInputEl}
             id={inputId}
+            autoFocus={autoFocus}
             aria-label={ariaLabel ?? label ?? resolvedPlaceholder}
             displayValue={() => (selected ? selected.label : '')}
             onFocus={e => e.currentTarget.select()}
@@ -113,13 +131,14 @@ export function Combobox({
             }}
             placeholder={resolvedPlaceholder}
             className={cn(
-              'w-full rounded-lg border border-zinc-950/10 bg-white text-zinc-950 shadow-2xs transition-colors placeholder:text-zinc-400 hover:border-zinc-950/20 focus:border-emerald-500 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:bg-zinc-900/90 dark:text-zinc-100 dark:hover:border-white/20',
+              'w-full rounded-md border border-[var(--ui-border-base)] bg-[var(--ui-bg-field)] text-[var(--ui-fg-base)] transition-[background-color,border-color,box-shadow] placeholder:text-[var(--ui-fg-muted)] hover:bg-[var(--ui-bg-field-hover)] focus:border-emerald-600 focus:bg-[var(--ui-bg-base)] focus:shadow-[var(--ui-shadow-focus)] focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 dark:focus:border-emerald-500',
               inputPad
             )}
           />
           {showClear && (
             <button
               type="button"
+              tabIndex={-1}
               aria-label={t('combobox.clear')}
               onMouseDown={(e) => e.preventDefault()}
               onClick={(e) => {
@@ -129,8 +148,8 @@ export function Combobox({
                 onChange('');
               }}
               className={cn(
-                'absolute top-1/2 inline-flex size-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-white/10 dark:hover:text-zinc-200',
-                compact ? 'end-6' : 'end-8'
+                'absolute top-1/2 inline-flex size-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-[var(--ui-fg-muted)] transition-colors hover:bg-[var(--ui-bg-base-hover)] hover:text-[var(--ui-fg-base)]',
+                compact ? 'end-6' : 'end-7'
               )}
             >
               <X className="size-3" />
@@ -138,29 +157,29 @@ export function Combobox({
           )}
           <ComboboxButton
             aria-label={t('combobox.toggleOptions')}
-            className={cn('group absolute inset-y-0 end-0 flex cursor-pointer items-center text-zinc-400 hover:text-zinc-600 dark:text-zinc-500 dark:hover:text-zinc-300', compact ? 'pe-2' : 'pe-2.5')}
+            className={cn('group absolute inset-y-0 end-0 flex cursor-pointer items-center text-[var(--ui-fg-muted)] hover:text-[var(--ui-fg-base)]', compact ? 'pe-2' : 'pe-2')}
           >
             <ChevronDown className={cn('transition-transform duration-150', open && 'rotate-180', compact ? 'size-3.5' : 'size-4')} />
           </ComboboxButton>
 
           <ComboboxOptions
             modal={false}
-            anchor={{ to: 'bottom start', gap: 6, padding: 12 }}
-            className="z-[80] max-h-64 min-w-[var(--input-width)] max-w-[calc(100vw-2rem)] origin-top overflow-y-auto rounded-xl bg-white/95 p-1 shadow-xl ring-1 ring-zinc-950/10 backdrop-blur-xl empty:invisible focus:outline-none dark:bg-zinc-900/95 dark:ring-white/15"
+            anchor={{ to: 'bottom start', gap: 4, padding: 12 }}
+            className="z-[80] max-h-64 min-w-[var(--input-width)] max-w-[calc(100vw-2rem)] origin-top overflow-y-auto rounded-lg bg-[var(--ui-bg-base)] p-1 shadow-[var(--ui-elevation-flyout)] empty:invisible focus:outline-none"
           >
-            {loading && <div className="px-3 py-2 text-xs text-zinc-500 dark:text-zinc-400">{t('common:states.searching')}</div>}
+            {loading && <div className="px-2.5 py-2 text-xs text-[var(--ui-fg-muted)]">{t('common:states.searching')}</div>}
             {!loading && visible.length === 0 && (
-              <div className="px-3 py-2 text-xs text-zinc-500 dark:text-zinc-400">{t('combobox.noMatches', { query: query.trim() })}</div>
+              <div className="px-2.5 py-2 text-xs text-[var(--ui-fg-muted)]">{t('combobox.noMatches', { query: query.trim() })}</div>
             )}
             {!loading && visible.length > 0 && visible.map((opt) => (
               <HeadlessComboboxOption
                 key={opt.value}
                 value={opt.value}
-                className="group/opt flex cursor-pointer select-none items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-zinc-900 transition-colors data-focus:bg-zinc-100 data-focus:text-zinc-950 sm:text-sm/5 dark:text-zinc-100 dark:data-focus:bg-white/10 dark:data-focus:text-white"
+                className="group/opt flex cursor-pointer select-none items-center gap-2 rounded-md px-2 py-1.5 text-[13px]/5 text-[var(--ui-fg-base)] transition-colors data-focus:bg-[var(--ui-bg-base-hover)]"
               >
                 <Check className="size-3.5 shrink-0 text-emerald-600 opacity-0 group-data-selected/opt:opacity-100 dark:text-emerald-400" />
                 <span className="min-w-0 flex-1 truncate font-medium">{opt.label}</span>
-                {opt.description && <span className="shrink-0 font-mono-num text-[11px] text-zinc-500 dark:text-zinc-400">{opt.description}</span>}
+                {opt.description && <span className="shrink-0 font-mono-num text-[11px] text-[var(--ui-fg-muted)]">{opt.description}</span>}
               </HeadlessComboboxOption>
             ))}
             {onCreate && (
@@ -168,14 +187,14 @@ export function Combobox({
                 type="button"
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => onCreate(query.trim())}
-                className="mt-1 flex w-full cursor-pointer items-center gap-2 rounded-lg border-t border-zinc-950/10 px-2.5 py-2 text-start text-xs font-semibold text-emerald-700 hover:bg-zinc-100 dark:border-white/10 dark:text-emerald-400 dark:hover:bg-white/10"
+                className="mt-1 flex w-full cursor-pointer items-center gap-2 rounded-md border-t border-[var(--ui-border-base)] px-2 py-1.5 text-start text-xs font-medium text-emerald-700 hover:bg-[var(--ui-bg-base-hover)] dark:text-emerald-400"
               >
                 <Plus className="size-3.5 shrink-0" />
                 {createLabel}
               </button>
             )}
             {totalMatches > MAX_VISIBLE_OPTIONS && (
-              <div className="border-t border-zinc-950/10 px-2.5 py-1.5 text-[11px] text-zinc-500 dark:border-white/10 dark:text-zinc-400">
+              <div className="border-t border-[var(--ui-border-base)] px-2 py-1.5 text-[11px] text-[var(--ui-fg-muted)]">
                 {t('combobox.showingLimit', { shown: MAX_VISIBLE_OPTIONS, total: totalMatches.toLocaleString() })}
               </div>
             )}
@@ -190,8 +209,8 @@ export function Combobox({
   }
 
   return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={inputId} className="block text-sm/6 font-medium text-zinc-950 sm:text-xs/5 dark:text-zinc-200">{label}</label>
+    <div className="flex flex-col gap-1">
+      <label htmlFor={inputId} className="block text-xs/5 font-medium text-[var(--ui-fg-subtle)]">{label}</label>
       {control}
     </div>
   );

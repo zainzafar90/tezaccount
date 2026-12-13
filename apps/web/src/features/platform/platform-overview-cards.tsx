@@ -45,7 +45,7 @@ export function PlatformOverviewCards({ data: d, currencyPrefix, onOpenShopify }
 
   return (
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-      <div className="rounded-xl border border-zinc-950/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900/60">
+      <div className="ui-card p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-semibold text-zinc-950 dark:text-white">{t('integrations.title')}</h3>
           {onOpenShopify && <Button size="xs" variant="outline" onClick={onOpenShopify}>{t('website.overview')}</Button>}
@@ -67,7 +67,7 @@ export function PlatformOverviewCards({ data: d, currencyPrefix, onOpenShopify }
         </div>
       </div>
 
-      <div className="rounded-xl border border-zinc-950/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900/60">
+      <div className="ui-card p-4">
         <h3 className="text-sm font-semibold text-zinc-950 dark:text-white">{t('history.title')}</h3>
         <div className="mt-3 divide-y divide-zinc-950/5 dark:divide-white/5">
           {d.importBatches.length === 0 ? (
@@ -86,7 +86,7 @@ export function PlatformOverviewCards({ data: d, currencyPrefix, onOpenShopify }
         </div>
       </div>
 
-      <div className="rounded-xl border border-zinc-950/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900/60">
+      <div className="ui-card p-4">
         <h3 className="text-sm font-semibold text-zinc-950 dark:text-white">{t('portal.title')}</h3>
         <div className="mt-3 divide-y divide-zinc-950/5 dark:divide-white/5">
           {d.portalPayments.map((p) => (

@@ -93,6 +93,8 @@ export function createPosRoutes(db: TezAccountDb) {
         ...body,
         organizationId: c.get('organizationId'),
         actorId: c.get('actorId'),
+        permissions: c.get('permissions'),
+        isOrgAdmin: c.get('isOrgAdmin'),
         idempotencyKey: c.req.header('Idempotency-Key'),
         legacyTotalMinor: c.req.header('X-Pos-Expected-Total-Minor'),
       });

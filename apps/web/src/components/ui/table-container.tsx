@@ -7,14 +7,24 @@ export interface TableContainerProps {
   stickyHeader?: boolean;
 }
 
+const MEDUSA_TABLE_STYLES = [
+  '[&_table]:text-[13px]/5 [&_table]:text-[var(--ui-fg-subtle)]',
+  '[&_thead]:bg-[var(--ui-bg-subtle)]',
+  '[&_thead_tr]:border-b [&_thead_tr]:border-[var(--ui-border-base)]',
+  '[&_thead_th]:whitespace-nowrap [&_thead_th]:py-2.5 [&_thead_th]:text-xs/4 [&_thead_th]:font-medium [&_thead_th]:text-[var(--ui-fg-muted)]',
+  '[&_tbody_tr]:border-b [&_tbody_tr]:border-[var(--ui-border-base)] [&_tbody_tr:last-child]:border-b-0 [&_tbody_tr]:transition-colors',
+  '[&_tbody_tr:hover]:bg-[var(--ui-bg-base-hover)]',
+].join(' ');
+
 export function TableContainer({ children, className, stickyHeader = false }: TableContainerProps) {
   if (stickyHeader) {
     return (
       <div
         className={cn(
-          'min-h-0 flex-1 overflow-auto rounded-xl border border-zinc-950/10 bg-white dark:border-white/10 dark:bg-zinc-900/60',
-          '[&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-10 [&_thead_th]:bg-zinc-50 dark:[&_thead_th]:bg-zinc-900',
-          '[&_thead_th]:shadow-[inset_0_-1px_0_0_rgba(9,9,11,0.1)] dark:[&_thead_th]:shadow-[inset_0_-1px_0_0_rgba(255,255,255,0.1)]',
+          'min-h-0 flex-1 overflow-auto rounded-lg bg-[var(--ui-bg-base)] shadow-[var(--ui-elevation-card-rest)]',
+          '[&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-10 [&_thead_th]:bg-[var(--ui-bg-subtle)]',
+          '[&_thead_th]:shadow-[inset_0_-1px_0_0_var(--ui-border-base)]',
+          MEDUSA_TABLE_STYLES,
           className
         )}
       >
@@ -26,7 +36,8 @@ export function TableContainer({ children, className, stickyHeader = false }: Ta
   return (
     <div
       className={cn(
-        'overflow-x-auto whitespace-nowrap rounded-xl border border-zinc-950/10 bg-white dark:border-white/10 dark:bg-zinc-900/60',
+        'overflow-x-auto rounded-lg bg-[var(--ui-bg-base)] shadow-[var(--ui-elevation-card-rest)]',
+        MEDUSA_TABLE_STYLES,
         className
       )}
     >

@@ -17,8 +17,7 @@
     "method": "Method",
     "cost": "Cost",
     "accumulatedDep": "Accum Dep",
-    "nbv": "NBV",
-    "statusAction": "Status / Action"
+    "nbv": "NBV"
   },
   "empty": "No fixed assets registered yet.",
   "acquired": "Acq",

@@ -52,20 +52,20 @@ export function ProjectsBudgetsPage() {
       />
 
       <div className="space-y-2">
-        <h3 className="text-sm font-semibold">{t('profitability.title')}</h3>
+        <h3 className="text-[13px] font-medium text-[var(--ui-fg-base)]">{t('profitability.title')}</h3>
         <TableContainer>
-          <table className="min-w-full divide-y divide-zinc-950/10 text-xs dark:divide-white/10">
-            <thead className="bg-zinc-50 uppercase text-zinc-500 dark:bg-white/5">
+          <table className="min-w-full text-start">
+            <thead>
               <tr>
-                <th className="px-4 py-2.5 text-start">{t('profitability.project')}</th>
-                <th className="px-4 py-2.5 text-end">{t('budget')}</th>
-                <th className="px-4 py-2.5 text-end">{t('profitability.revenue')}</th>
-                <th className="px-4 py-2.5 text-end">{t('profitability.expenses')}</th>
-                <th className="px-4 py-2.5 text-end">{t('profitability.netPnl')}</th>
-                <th className="px-4 py-2.5 text-end">{t('profitability.usedPct')}</th>
+                <th className="px-3.5 py-2.5 text-start">{t('profitability.project')}</th>
+                <th className="px-3.5 py-2.5 text-end">{t('budget')}</th>
+                <th className="px-3.5 py-2.5 text-end">{t('profitability.revenue')}</th>
+                <th className="px-3.5 py-2.5 text-end">{t('profitability.expenses')}</th>
+                <th className="px-3.5 py-2.5 text-end">{t('profitability.netPnl')}</th>
+                <th className="px-3.5 py-2.5 text-end">{t('profitability.usedPct')}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
+            <tbody>
               {data.projects.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="px-4 py-5 text-center text-zinc-500">
@@ -93,30 +93,30 @@ export function ProjectsBudgetsPage() {
       </div>
 
       <div className="space-y-3">
-        <h3 className="text-sm font-semibold">{t('variance.title')}</h3>
+        <h3 className="text-[13px] font-medium text-[var(--ui-fg-base)]">{t('variance.title')}</h3>
         {data.budgets.length === 0 ? (
-          <div className="rounded-xl border border-zinc-950/10 p-6 text-center text-xs text-zinc-500 dark:border-white/10">
+          <div className="ui-card p-6 text-center text-xs text-[var(--ui-fg-muted)]">
             {t('variance.empty')}
           </div>
         ) : (
           data.budgets.map((b) => (
             <div key={b.id} className="space-y-2">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold">{b.name} ({b.fiscalYear})</span>
-                <span className="font-mono-num text-zinc-500">{b.startDate} → {b.endDate}</span>
+                <span className="font-medium text-[var(--ui-fg-base)]">{b.name} ({b.fiscalYear})</span>
+                <span className="font-mono-num text-[var(--ui-fg-muted)]">{b.startDate} → {b.endDate}</span>
               </div>
               <TableContainer>
-                <table className="min-w-full divide-y divide-zinc-950/10 text-xs dark:divide-white/10">
-                  <thead className="bg-zinc-50 uppercase text-zinc-500 dark:bg-white/5">
+                <table className="min-w-full text-start">
+                  <thead>
                     <tr>
-                      <th className="px-4 py-2 text-start">{t('common:fields.account')}</th>
-                      <th className="px-4 py-2 text-end">{t('budget')}</th>
-                      <th className="px-4 py-2 text-end">{t('variance.actual')}</th>
-                      <th className="px-4 py-2 text-end">{t('variance.variance')}</th>
-                      <th className="px-4 py-2 text-end">{t('common:fields.status')}</th>
+                      <th className="px-3.5 py-2.5 text-start">{t('common:fields.account')}</th>
+                      <th className="px-3.5 py-2.5 text-end">{t('budget')}</th>
+                      <th className="px-3.5 py-2.5 text-end">{t('variance.actual')}</th>
+                      <th className="px-3.5 py-2.5 text-end">{t('variance.variance')}</th>
+                      <th className="px-3.5 py-2.5 text-end">{t('common:fields.status')}</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
+                  <tbody>
                     {b.rows.map((r) => (
                       <tr key={r.accountCode}>
                         <td className="px-4 py-2 font-mono-num">{r.accountCode} · {r.accountName}</td>

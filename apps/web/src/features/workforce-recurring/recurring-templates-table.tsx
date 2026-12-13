@@ -1,8 +1,8 @@
 import { Pause, Play } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { ParseKeys } from 'i18next';
-import { Badge } from '../../components/ui/badge';
-import { Button } from '../../components/ui/button';
+import { ActionMenu, type ActionMenuItem } from '../../components/ui/action-menu';
+import { StatusBadge } from '../../components/ui/status-badge';
 import { TableContainer } from '../../components/ui/table-container';
 import type { RecurringOverviewDto } from './workforce-recurring.api';
 
@@ -46,54 +46,57 @@ export function RecurringTemplatesTable({ templates, today, runPending, togglePe
     return key ? t(key) : pattern;
   }
 
-  function statusLabel(status: string): string {
-    if (status === 'active') {
-      return t('common:status.active');
-    }
-
-    return status === 'paused' ? t('status.paused') : status;
-  }
-
   return (
     <TableContainer>
-      <table className="min-w-full divide-y divide-zinc-950/10 text-xs dark:divide-white/10">
-        <thead className="bg-zinc-50 uppercase text-zinc-500 dark:bg-white/5">
+      <table className="w-full min-w-[560px] table-fixed text-start">
+        <colgroup>
+          <col style={{ width: '48%' }} />
+          <col style={{ width: '20%' }} />
+          <col style={{ width: '18%' }} />
+          <col style={{ width: 64 }} />
+        </colgroup>
+        <thead>
           <tr>
-            <th className="px-4 py-2.5 text-start">{t('recurringTable.schedule')}</th>
-            <th className="px-4 py-2.5 text-start">{t('recurringTable.nextRun')}</th>
-            <th className="px-4 py-2.5 text-start">{t('common:fields.status')}</th>
-            <th className="px-4 py-2.5 text-end">{t('common:fields.actions')}</th>
+            <th className="px-3.5 py-2.5 text-start">{t('recurringTable.schedule')}</th>
+            <th className="px-3.5 py-2.5 text-start">{t('recurringTable.nextRun')}</th>
+            <th className="px-3.5 py-2.5 text-start">{t('common:fields.status')}</th>
+            <th className="px-3.5 py-2.5 text-end">{t('common:fields.actions')}</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
+        <tbody>
           {templates.length === 0 ? (
-            <tr><td colSpan={4} className="px-4 py-6 text-center text-zinc-500">{t('recurringTable.empty')}</td></tr>
+            <tr><td colSpan={4} className="px-4 py-8 text-center text-[var(--ui-fg-muted)]">{t('recurringTable.empty')}</td></tr>
           ) : (
-            templates.map((tpl) => (
-              <tr key={tpl.id}>
-                <td className="px-4 py-2.5">
-                  <p className="font-semibold text-zinc-900 dark:text-white">{tpl.name}</p>
-                  <p className="text-[11px] text-zinc-500">{templateTypeLabel(tpl.templateType)} · {patternLabel(tpl.pattern)}</p>
-                </td>
-                <td className="px-4 py-2.5 font-mono-num">{tpl.nextRunDate ?? '—'}</td>
-                <td className="px-4 py-2.5"><Badge color={tpl.status === 'active' ? 'emerald' : 'zinc'}>{statusLabel(tpl.status)}</Badge></td>
-                <td className="px-4 py-2.5 text-end">
-                  <div className="inline-flex items-center gap-1">
-                    {onRun && tpl.status === 'active' && tpl.nextRunDate && tpl.nextRunDate <= today && (
-                      <Button size="xs" variant="outline" disabled={runPending} onClick={() => onRun(tpl.id)}>
-                        <Play className="size-3" /> {t('recurringTable.run')}
-                      </Button>
-                    )}
-                    {onToggle && (tpl.status === 'active' || tpl.status === 'paused') && (
-                      <Button size="xs" variant="ghost" disabled={togglePending} onClick={() => onToggle(tpl.id, tpl.status)}>
-                        {tpl.status === 'active' ? <Pause className="size-3" /> : <Play className="size-3" />}
-                        <span>{tpl.status === 'active' ? t('recurringTable.pause') : t('recurringTable.resume')}</span>
-                      </Button>
-                    )}
-                  </div>
-                </td>
-              </tr>
-            ))
+            templates.map((tpl) => {
+              const items: ActionMenuItem[] = [];
+
+              if (onRun && tpl.status === 'active' && tpl.nextRunDate && tpl.nextRunDate <= today) {
+                items.push({ label: t('recurringTable.run'), icon: <Play />, disabled: runPending, onClick: () => onRun(tpl.id) });
+              }
+
+              if (onToggle && (tpl.status === 'active' || tpl.status === 'paused')) {
+                items.push({
+                  label: tpl.status === 'active' ? t('recurringTable.pause') : t('recurringTable.resume'),
+                  icon: tpl.status === 'active' ? <Pause /> : <Play />,
+                  disabled: togglePending,
+                  onClick: () => onToggle(tpl.id, tpl.status),
+                });
+              }
+
+              return (
+                <tr key={tpl.id}>
+                  <td className="px-3.5 py-2">
+                    <p className="truncate font-medium text-[var(--ui-fg-base)]" title={tpl.name}>{tpl.name}</p>
+                    <p className="truncate text-xs text-[var(--ui-fg-muted)]">{templateTypeLabel(tpl.templateType)} · {patternLabel(tpl.pattern)}</p>
+                  </td>
+                  <td className="font-mono-num whitespace-nowrap px-3.5 py-2 text-[var(--ui-fg-muted)]">{tpl.nextRunDate ?? '—'}</td>
+                  <td className="whitespace-nowrap px-3.5 py-2"><StatusBadge status={tpl.status} /></td>
+                  <td className="whitespace-nowrap px-3.5 py-2 text-end">
+                    <ActionMenu variant="icon" ariaLabel={`${t('common:fields.actions')} ${tpl.name}`} items={items} />
+                  </td>
+                </tr>
+              );
+            })
           )}
         </tbody>
       </table>

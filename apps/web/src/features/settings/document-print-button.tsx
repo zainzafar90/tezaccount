@@ -11,6 +11,7 @@ interface PrintTarget {
   template: keyof DocumentPreferences;
   id: string;
   number: string;
+  iconOnly?: boolean;
 }
 
 const DOCUMENT_PATHS = {
@@ -22,7 +23,7 @@ const DOCUMENT_PATHS = {
 
 const PAPER_TYPES = { salesOrderTemplate: 'SO', purchaseOrderTemplate: 'PO', dispatchTemplate: 'GDNSO', journalTemplate: undefined } as const;
 
-function DocumentPreview({ template, id, number, onClose }: PrintTarget & { onClose: () => void }) {
+function DocumentPreview({ template, id, number, onClose }: Omit<PrintTarget, 'iconOnly'> & { onClose: () => void }) {
   const labels = useDocumentPrintLabels();
   const settings = useSmartSettings();
   const url = '/api/' + DOCUMENT_PATHS[template] + '/' + encodeURIComponent(id) + '/pdf';
@@ -40,16 +41,29 @@ function DocumentPreview({ template, id, number, onClose }: PrintTarget & { onCl
   );
 }
 
-export function DocumentPrintButton(target: PrintTarget) {
+export function DocumentPrintButton({ iconOnly = false, ...target }: PrintTarget) {
   const { t } = useTranslation('common');
   const [open, setOpen] = useState(false);
+  const ariaLabel = t('actions.print') + ' ' + target.number;
 
   return (
     <>
-      <Button size="xs" variant="outline" aria-label={t('actions.print') + ' ' + target.number} onClick={() => setOpen(true)}>
-        <Printer className="size-3.5" />
-        {t('actions.print')}
-      </Button>
+      {iconOnly ? (
+        <button
+          type="button"
+          aria-label={ariaLabel}
+          title={ariaLabel}
+          onClick={() => setOpen(true)}
+          className="inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-[var(--ui-fg-subtle)] transition-colors hover:bg-[var(--ui-bg-base-hover)] hover:text-[var(--ui-fg-base)]"
+        >
+          <Printer className="size-3.5" />
+        </button>
+      ) : (
+        <Button size="xs" variant="outline" aria-label={ariaLabel} onClick={() => setOpen(true)}>
+          <Printer className="size-3.5" />
+          {t('actions.print')}
+        </Button>
+      )}
       {open && <DocumentPreview {...target} onClose={() => setOpen(false)} />}
     </>
   );

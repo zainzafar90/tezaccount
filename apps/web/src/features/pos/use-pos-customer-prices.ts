@@ -1,21 +1,31 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { minorStringToBigInt, minorToNumber } from '@tezaccount/shared';
+import { minorStringToBigInt, minorToNumber, toMinor } from '@tezaccount/shared';
 import { toPriceListOverride } from '../sales/sales-preview.api';
 import { fetchPosCustomerPrices, type PosCustomerPricesResponse } from './pos.api';
 import type { PosCartLine } from './pos-cart-panel';
+
+const CUSTOM_PRICE_RE = /^\d+(\.\d{1,4})?$/;
 
 export function applyCustomerPriceRates(
   cart: PosCartLine[],
   prices: PosCustomerPricesResponse['prices'] | undefined
 ): PosCartLine[] {
-  if (!prices) {
-    return cart;
-  }
-
   let changed = false;
   const next = cart.map((line) => {
-    const price = prices[line.productId];
+    if (line.customUnitPrice && CUSTOM_PRICE_RE.test(line.customUnitPrice)) {
+      const overrideMinor = toMinor(line.customUnitPrice).toString();
+
+      if (overrideMinor !== line.unitPriceMinor) {
+        changed = true;
+
+        return { ...line, unitPriceMinor: overrideMinor, unitPrice: minorToNumber(minorStringToBigInt(overrideMinor)) };
+      }
+
+      return line;
+    }
+
+    const price = prices?.[line.productId];
 
     if (!price || (price.unitPriceMinor === line.unitPriceMinor && price.defaultDiscountBps === line.defaultDiscountBps)) {
       return line;

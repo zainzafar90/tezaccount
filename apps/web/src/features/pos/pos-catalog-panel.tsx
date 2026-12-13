@@ -52,8 +52,7 @@ export function PosCatalogPanel({
   const mastersCatsQuery = useCategoryOptions();
   const activeCategories = orderedCategoriesOf(mastersCatsQuery.data?.categories ?? []).filter((c) => c.status === 'active');
 
-  const catalogQuery = useMastersSearch<SearchProductHit>(
-    'products', debouncedTerm, true, POS_PAGE_SIZE, { inStock: true, categoryIds }, page * POS_PAGE_SIZE
+  const catalogQuery = useMastersSearch<SearchProductHit>('products', debouncedTerm, true, POS_PAGE_SIZE, { inStock: true, categoryIds }, page * POS_PAGE_SIZE
   );
   const catalog = catalogQuery.data?.items ?? [];
   const totalCatalog = catalogQuery.data?.total ?? catalog.length;

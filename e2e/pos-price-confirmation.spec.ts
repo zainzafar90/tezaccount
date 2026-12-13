@@ -10,7 +10,7 @@ const checkout = (page: Page) => page.waitForResponse(r => r.url().endsWith('/ap
 async function addDisplay(page: Page) {
   await page.goto('/pos');
   await page.locator('[data-pos-search="true"]').fill(key);
-  await page.getByRole('button', { name: new RegExp(`Display ${key}`) }).first().click();
+  await page.getByRole('option', { name: new RegExp(`Display ${key}`) }).first().click();
 
   const pay = page.locator('[data-pos-checkout-btn="true"]');
 

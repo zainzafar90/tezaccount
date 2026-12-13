@@ -1,18 +1,18 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Plus, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
+import { apiErrorMessage } from '../../app/api-error-message';
 import { requestJson } from '../../app/http-client';
 import { invalidateLedgerQueries } from '../../app/query-keys';
 import { Button } from '../../components/ui/button';
 import { Combobox } from '../../components/ui/combobox';
 import { Input } from '../../components/ui/input';
-import { usePostingForm } from '../../components/ui/use-posting-form';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
+import { usePostingForm } from '../../components/ui/use-posting-form';
 import { ReviewOption } from '../governance/document-review';
 import type { PurchasesOverviewDto } from './purchases.types';
-import { apiErrorMessage } from '../../app/api-error-message';
 
 interface PoLineDraft {
   key: string;
@@ -40,6 +40,28 @@ export function PurchaseOrderDrawer({ isOpen, data, onClose }: PurchaseOrderDraw
   ]);
   const [submitting, setSubmitting] = useState(false);
   const idemKeyRef = useRef(crypto.randomUUID());
+  const prodRefs = useRef<Map<number, HTMLInputElement>>(new Map());
+  const qtyRefs = useRef<Map<number, HTMLInputElement>>(new Map());
+  const pendingFocusRow = useRef<number | null>(null);
+
+  useEffect(() => {
+    const row = pendingFocusRow.current;
+
+    if (row === null || row >= lines.length) {
+      return;
+    }
+
+    pendingFocusRow.current = null;
+    const input = prodRefs.current.get(row);
+
+    input?.focus();
+    input?.select();
+  }, [lines.length]);
+
+  function addLineAndFocus() {
+    pendingFocusRow.current = lines.length;
+    setLines((prev) => [...prev, { key: `po-${Date.now()}-${prev.length}`, productId: '', qty: '1', unitCostMajor: '' }]);
+  }
 
   async function handlePost() {
     if (submitting) {
@@ -104,13 +126,8 @@ export function PurchaseOrderDrawer({ isOpen, data, onClose }: PurchaseOrderDraw
 
         <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">{t('order.orderLines')}</span>
-            <Button
-              type="button"
-              size="xs"
-              variant="outline"
-              onClick={() => setLines((prev) => [...prev, { key: `po-${Date.now()}`, productId: '', qty: '1', unitCostMajor: '' }])}
-            >
+            <span className="text-xs font-medium text-[var(--ui-fg-subtle)]">{t('order.orderLines')}</span>
+            <Button type="button" size="xs" variant="outline" onClick={addLineAndFocus}>
               <Plus className="size-3" /> {t('actions.addLine')}
             </Button>
           </div>
@@ -120,7 +137,22 @@ export function PurchaseOrderDrawer({ isOpen, data, onClose }: PurchaseOrderDraw
                 <Combobox
                   ariaLabel={t('order.productAria', { number: idx + 1 })}
                   value={line.productId}
+                  inputRef={(el) => {
+                    if (el) {
+                      prodRefs.current.set(idx, el);
+                    } else {
+                      prodRefs.current.delete(idx);
+                    }
+                  }}
                   options={data.products.map((p) => ({ value: p.id, label: `${p.code} · ${p.name}`, description: String(p.purchaseCost) }))}
+                  onCommitSelect={() => {
+                    globalThis.requestAnimationFrame(() => {
+                      const q = qtyRefs.current.get(idx);
+
+                      q?.focus();
+                      q?.select();
+                    });
+                  }}
                   onChange={(productId) => {
                     const p = data.products.find((item) => item.id === productId);
 
@@ -131,13 +163,37 @@ export function PurchaseOrderDrawer({ isOpen, data, onClose }: PurchaseOrderDraw
                 />
               </div>
               <div className="col-span-2">
-                <Input type="number" min="1" step="1" inputMode="numeric" value={line.qty} onChange={(e) => setLines((prev) => prev.map((r, i) => (i === idx ? { ...r, qty: e.target.value } : r)))} isMono />
+                <Input
+                  ref={(el) => {
+                    if (el) {
+                      qtyRefs.current.set(idx, el);
+                    } else {
+                      qtyRefs.current.delete(idx);
+                    }
+                  }}
+                  type="number" min="1" step="1" inputMode="numeric" value={line.qty}
+                  onFocus={(e) => e.currentTarget.select()}
+                  onChange={(e) => setLines((prev) => prev.map((r, i) => (i === idx ? { ...r, qty: e.target.value } : r)))}
+                  isMono
+                />
               </div>
               <div className="col-span-3">
-                <Input placeholder={t('order.unitCost')} value={line.unitCostMajor} onChange={(e) => setLines((prev) => prev.map((r, i) => (i === idx ? { ...r, unitCostMajor: e.target.value } : r)))} isMono />
+                <Input
+                  placeholder={t('order.unitCost')} value={line.unitCostMajor}
+                  onFocus={(e) => e.currentTarget.select()}
+                  onKeyDown={(e) => {
+                    if (((e.key === 'Tab' && !e.shiftKey) || e.key === 'Enter') && line.productId && idx === lines.length - 1) {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      addLineAndFocus();
+                    }
+                  }}
+                  onChange={(e) => setLines((prev) => prev.map((r, i) => (i === idx ? { ...r, unitCostMajor: e.target.value } : r)))}
+                  isMono
+                />
               </div>
               <div className="col-span-1 text-end">
-                <Button type="button" size="xs" variant="ghost" disabled={lines.length === 1} onClick={() => setLines((prev) => prev.filter((_, i) => i !== idx))}>
+                <Button type="button" tabIndex={-1} size="xs" variant="ghost" disabled={lines.length === 1} onClick={() => setLines((prev) => prev.filter((_, i) => i !== idx))}>
                   <Trash2 className="size-3.5" />
                 </Button>
               </div>
@@ -146,7 +202,7 @@ export function PurchaseOrderDrawer({ isOpen, data, onClose }: PurchaseOrderDraw
         </div>
 
         <ReviewOption checked={requestApproval} onChange={setRequestApproval} />
-        <div className="flex justify-end gap-2 pt-2">
+        <div className="flex justify-end gap-2 border-t border-[var(--ui-border-base)] pt-3">
           <Button type="button" size="sm" variant="outline" onClick={onClose}>{t('common:actions.cancel')}</Button>
           <Button {...postButtonProps} size="sm" variant="primary" disabled={submitting}>
             {submitting ? t('actions.creatingPo') : t('actions.createPurchaseOrder')}

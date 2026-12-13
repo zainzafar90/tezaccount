@@ -25,28 +25,28 @@ export function StockAdjustmentsTable({ currencyPrefix }: StockAdjustmentsTableP
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold text-zinc-950 dark:text-white">{t('adjustments.history', { count: total })}</h3>
+        <h3 className="text-[13px] font-medium text-[var(--ui-fg-base)]">{t('adjustments.history', { count: total })}</h3>
         <ListSearchInput value={list.search} onChange={list.setSearch} />
       </div>
       {totalValue !== null && (
-        <p className="font-mono-num text-xs text-zinc-500">
+        <p className="font-mono-num text-xs text-[var(--ui-fg-muted)]">
           {t('adjustments.filteredTotal', { count: total, amount: formatDisplayCurrency(totalValue, currencyPrefix) })}
         </p>
       )}
       <TableContainer>
-        <table className="min-w-full divide-y divide-zinc-950/10 text-xs dark:divide-white/10">
-          <thead className="bg-zinc-50 uppercase text-zinc-500 dark:bg-white/5 dark:text-zinc-400">
+        <table className="min-w-full text-start">
+          <thead>
             <tr>
-              <th className="px-3 py-2 text-start">{t('adjustments.columns.ref')}</th>
-              <th className="px-3 py-2 text-start">{t('adjustments.columns.date')}</th>
-              <th className="px-3 py-2 text-start">{t('adjustments.columns.itemType')}</th>
-              <th className="px-3 py-2 text-end">{t('adjustments.columns.value')}</th>
+              <th className="px-3.5 py-2.5 text-start">{t('adjustments.columns.ref')}</th>
+              <th className="px-3.5 py-2.5 text-start">{t('adjustments.columns.date')}</th>
+              <th className="px-3.5 py-2.5 text-start">{t('adjustments.columns.itemType')}</th>
+              <th className="px-3.5 py-2.5 text-end">{t('adjustments.columns.value')}</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
+          <tbody>
             {adjustments.length === 0 ? (
               <tr>
-                <td colSpan={4} className="px-3 py-5 text-center text-zinc-500">
+                <td colSpan={4} className="px-3.5 py-6 text-center text-[var(--ui-fg-muted)]">
                   {t('adjustments.empty')}
                 </td>
               </tr>

@@ -1,5 +1,4 @@
-import { stockLotLabel } from '../stock-lot-label';
-import type { KeyboardEvent } from 'react';
+import { useRef, type KeyboardEvent } from 'react';
 import { AlertTriangle, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatCurrency } from '../../../app/format-currency';
@@ -8,6 +7,7 @@ import type { ComboboxOption } from '../../../components/ui/combobox';
 import { Select } from '../../../components/ui/select';
 import type { SearchProductHit } from '../../masters/masters-search.api';
 import type { InvoicePreviewResponse } from '../sales-preview.api';
+import { stockLotLabel } from '../stock-lot-label';
 import { InvoiceLineContext } from './invoice-line-context';
 import { InvoicePriceWarnings } from './invoice-price-warnings';
 import { ProductCostInsightPopover } from './product-cost-insight-popover';
@@ -15,6 +15,7 @@ import type { SalesDraftLine } from './sales-line-draft.reducer';
 
 export interface SalesLineRowProps {
   index: number;
+  isLastRow: boolean;
   kind: 'quotation' | 'invoice';
   line: SalesDraftLine;
   product?: SearchProductHit;
@@ -30,36 +31,64 @@ export interface SalesLineRowProps {
   customerId?: string;
   showDiscount?: boolean;
   showTax?: boolean;
+  registerProductInput?: (el: HTMLInputElement | null) => void;
+  onAdvanceNextRow?: () => void;
   onCreateProduct?: (idx: number, query: string) => void;
   onSelectProduct: (idx: number, productId: string, hit?: SearchProductHit) => void;
   onUpdateLine: (idx: number, patch: Partial<SalesDraftLine>) => void;
   onRemoveLine: (idx: number) => void;
 }
 
-const cellInputCls =
-  'font-mono-num h-8 w-full rounded-md border border-zinc-950/10 bg-white px-2 text-end text-xs outline-none focus:border-emerald-500 dark:border-white/10 dark:bg-zinc-950';
-
-function blockEnter(e: KeyboardEvent<HTMLInputElement>) {
-  if (e.key === 'Enter') {
-    e.preventDefault();
-  }
-}
+const cellInputCls ='font-mono-num h-8 w-full rounded-md border border-[var(--ui-border-base)] bg-[var(--ui-bg-field)] px-2 text-end text-[13px]/5 text-[var(--ui-fg-base)] outline-none transition-[background-color,border-color,box-shadow] hover:bg-[var(--ui-bg-field-hover)] focus:border-emerald-600 focus:bg-[var(--ui-bg-base)] focus:shadow-[var(--ui-shadow-focus)] dark:focus:border-emerald-500';
 
 export function SalesLineRow({
-  index, kind, line, product, fallbackOption, businessUnits, currencyPrefix,
+  index, isLastRow, kind, line, product, fallbackOption, businessUnits, currencyPrefix,
   previewLine, fallbackTotal, showAdvancedCols, warnOnOversale, canViewCost, canRemove,
-  customerId = '', showDiscount = true, showTax = true, onCreateProduct,
-  onSelectProduct, onUpdateLine, onRemoveLine,
+  customerId = '', showDiscount = true, showTax = true, registerProductInput, onAdvanceNextRow,
+  onCreateProduct, onSelectProduct, onUpdateLine, onRemoveLine,
 }: SalesLineRowProps) {
   const { t } = useTranslation('sales');
+  const qtyRef = useRef<HTMLInputElement | null>(null);
   const lots = product?.lots ?? [];
   const qtyNum = Number(line.qty) || 0;
   const isOversold = kind === 'invoice' && warnOnOversale && product !== undefined && qtyNum > product.stockOnHand;
   const lineTotal = previewLine ? previewLine.lineTotal : fallbackTotal;
+  let lastEditable: 'rate' | 'disc' | 'tax' = 'rate';
+
+  if (showTax) {
+    lastEditable = 'tax';
+  } else if (showDiscount) {
+    lastEditable = 'disc';
+  }
+
+  function handleCellKeyDown(field: 'qty' | 'rate' | 'disc' | 'tax', e: KeyboardEvent<HTMLInputElement>) {
+    const isRowEnd = field === lastEditable;
+
+    if (isRowEnd && ((e.key === 'Tab' && !e.shiftKey) || e.key === 'Enter')) {
+      if (line.productId && onAdvanceNextRow && (isLastRow || e.key === 'Enter')) {
+        e.preventDefault();
+        e.stopPropagation();
+        onAdvanceNextRow();
+
+        return;
+      }
+    }
+
+    if (e.key === 'Enter') {
+      e.preventDefault();
+    }
+  }
+
+  function handleProductCommitted() {
+    globalThis.requestAnimationFrame(() => {
+      qtyRef.current?.focus();
+      qtyRef.current?.select();
+    });
+  }
 
   return (
-    <tr className="hover:bg-zinc-950/[1.5%] dark:hover:bg-white/[1.5%]">
-      <td className="px-3 py-2">
+    <tr className="transition-colors hover:bg-[var(--ui-bg-base-hover)]">
+      <td className="px-3 py-1.5">
         <AsyncEntityCombobox<SearchProductHit>
           ariaLabel={t('lines.productAria', { n: index + 1 })}
           entityType="products"
@@ -67,6 +96,7 @@ export function SalesLineRow({
           fallbackOption={fallbackOption}
           placeholder={t('lines.productPlaceholder')}
           compact
+          inputRef={registerProductInput}
           createLabel={onCreateProduct ? t('lines.addProductInline') : undefined}
           onCreate={onCreateProduct ? (q) => onCreateProduct(index, q) : undefined}
           mapOption={(p) => ({
@@ -75,6 +105,7 @@ export function SalesLineRow({
             description: t('lines.stockQty', { qty: p.stockOnHand }),
             keywords: `${p.code} ${p.name}`,
           })}
+          onCommitSelect={handleProductCommitted}
           onSelect={(prodId, hit) => onSelectProduct(index, prodId, hit)}
         />
         {kind === 'invoice' && line.productId && (
@@ -94,7 +125,7 @@ export function SalesLineRow({
       </td>
 
       {kind === 'invoice' && showAdvancedCols && (
-        <td className="px-2 py-2">
+        <td className="px-2 py-1.5">
           <Select
             ariaLabel={t('lines.lotAria', { n: index + 1 })}
             compact
@@ -109,7 +140,7 @@ export function SalesLineRow({
       )}
 
       {kind === 'invoice' && showAdvancedCols && (
-        <td className="px-2 py-2">
+        <td className="px-2 py-1.5">
           <Select
             ariaLabel={t('lines.divisionAria', { n: index + 1 })}
             compact
@@ -123,40 +154,62 @@ export function SalesLineRow({
         </td>
       )}
 
-      <td className="px-2 py-2">
-        <input type="number" step="1" min="1" inputMode="numeric" value={line.qty} onKeyDown={blockEnter}
-          onChange={(e) => onUpdateLine(index, { qty: e.target.value })} className={cellInputCls} />
+      <td className="px-2 py-1.5">
+        <input
+          ref={qtyRef} type="number" step="1" min="1" inputMode="numeric" value={line.qty}
+          onFocus={(e) => e.currentTarget.select()}
+          onKeyDown={(e) => handleCellKeyDown('qty', e)}
+          onChange={(e) => onUpdateLine(index, { qty: e.target.value })}
+          className={cellInputCls}
+        />
       </td>
-      <td className="px-2 py-2">
-        <input value={line.unitPrice} onKeyDown={blockEnter}
+      <td className="px-2 py-1.5">
+        <input
+          value={line.unitPrice}
           aria-invalid={previewLine?.requiredUnitPriceMinor !== undefined}
+          onFocus={(e) => e.currentTarget.select()}
+          onKeyDown={(e) => handleCellKeyDown('rate', e)}
           onChange={(e) => onUpdateLine(index, { unitPrice: e.target.value })}
-          placeholder={t('lines.auto')} className={cellInputCls} />
+          placeholder={t('lines.auto')}
+          className={cellInputCls}
+        />
       </td>
       {showDiscount && (
-        <td className="px-2 py-2">
-          <input type="number" min="0" max="100" value={line.discountPct} onKeyDown={blockEnter}
+        <td className="px-2 py-1.5">
+          <input
+            type="number" min="0" max="100" value={line.discountPct}
+            onFocus={(e) => e.currentTarget.select()}
+            onKeyDown={(e) => handleCellKeyDown('disc', e)}
             onChange={(e) => onUpdateLine(index, { discountPct: e.target.value })}
-            placeholder="0" className={cellInputCls} />
+            placeholder="0"
+            className={cellInputCls}
+          />
         </td>
       )}
       {showTax && (
-        <td className="px-2 py-2">
-          <input type="number" min="0" max="100" value={line.taxRatePct} onKeyDown={blockEnter}
-            onChange={(e) => onUpdateLine(index, { taxRatePct: e.target.value })} className={cellInputCls} />
+        <td className="px-2 py-1.5">
+          <input
+            type="number" min="0" max="100" value={line.taxRatePct}
+            onFocus={(e) => e.currentTarget.select()}
+            onKeyDown={(e) => handleCellKeyDown('tax', e)}
+            onChange={(e) => onUpdateLine(index, { taxRatePct: e.target.value })}
+            className={cellInputCls}
+          />
         </td>
       )}
-      <td className="font-mono-num px-3 py-2 text-end font-semibold text-zinc-950 dark:text-white">
+      <td className="font-mono-num whitespace-nowrap px-3 py-1.5 text-end font-medium text-[var(--ui-fg-base)]">
         {lineTotal === undefined ? '—' : formatCurrency(lineTotal, '')}
       </td>
-      <td className="px-2 py-2 text-end">
+      <td className="px-2 py-1.5 text-end">
         <div className="inline-flex items-center gap-0.5">
           {canViewCost && line.productId && (
             <ProductCostInsightPopover productId={line.productId} currencyPrefix={currencyPrefix} />
           )}
-          <button type="button" onClick={() => onRemoveLine(index)} disabled={!canRemove}
+          <button
+            type="button" tabIndex={-1} onClick={() => onRemoveLine(index)} disabled={!canRemove}
             title={t('lines.removeLine')}
-            className="rounded p-1 text-zinc-400 hover:bg-rose-500/10 hover:text-rose-500 disabled:opacity-30">
+            className="inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-[var(--ui-fg-muted)] transition-colors hover:bg-rose-500/10 hover:text-rose-600 disabled:opacity-30 dark:hover:text-rose-400"
+          >
             <Trash2 className="size-3.5" />
           </button>
         </div>

@@ -81,8 +81,8 @@ export function ReportResultView({ result, sort, onSort, variance }: ResultProps
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <p className="text-sm font-semibold text-zinc-950 dark:text-white">{rt.title(result)}</p>
-          <p className="text-xs text-zinc-500">{labels.presetLabel(result.engineId, result.presetName)} · {t('result.rows', { count: result.rows.length })}</p>
+          <p className="text-[13px] font-medium text-[var(--ui-fg-base)]">{rt.title(result)}</p>
+          <p className="text-xs text-[var(--ui-fg-muted)]">{labels.presetLabel(result.engineId, result.presetName)} · {t('result.rows', { count: result.rows.length })}</p>
         </div>
         <div className="flex flex-wrap gap-1.5">
           {Object.entries(result.totals).map(([k, v]) => (
@@ -92,32 +92,32 @@ export function ReportResultView({ result, sort, onSort, variance }: ResultProps
       </div>
 
       {result.rows.length === 0 ? (
-        <div className="rounded-lg border border-zinc-950/10 bg-zinc-50 p-4 text-xs text-zinc-600 dark:border-white/10 dark:bg-white/[3%] dark:text-zinc-300">
-          <p className="font-semibold">
+        <div className="rounded-lg border border-[var(--ui-border-base)] bg-[var(--ui-bg-subtle)] p-4 text-xs text-[var(--ui-fg-subtle)]">
+          <p className="font-medium text-[var(--ui-fg-base)]">
             {result.emptyReason === 'missing_prerequisite' ? t('result.setupNeeded') : t('result.noRecords')}
           </p>
           {rt.hint(result) && <p className="mt-1">{rt.hint(result)}</p>}
         </div>
       ) : (
-        <div className="max-h-80 overflow-auto rounded-lg border border-zinc-950/10 dark:border-white/10">
-          <table className="w-full text-start text-xs">
-            <thead className="sticky top-0 z-10 bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
+        <div className="ui-card max-h-96 overflow-auto">
+          <table className="w-full border-collapse text-start text-[13px]">
+            <thead className="sticky top-0 z-10 border-b border-[var(--ui-border-base)] bg-[var(--ui-bg-subtle)] text-xs font-medium text-[var(--ui-fg-subtle)]">
               <tr>
-                {compact && <th className="sticky start-0 w-12 bg-zinc-100 dark:bg-zinc-800" scope="col">#</th>}
+                {compact && <th className="sticky start-0 w-12 bg-[var(--ui-bg-subtle)]" scope="col">#</th>}
                 {result.columns.map((c) => (
                   <SortableHeader
                     key={c.key} sortKey={c.key} label={rt.column(c)} onSort={changeSort}
-                    className="whitespace-nowrap px-3 py-2 font-semibold" align={c.type === 'number' ? 'end' : 'start'}
+                    className="whitespace-nowrap px-3.5 py-2.5 font-medium" align={c.type === 'number' ? 'end' : 'start'}
                     activeSortBy={sort?.key} activeSortDir={sort?.direction}
                   />
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
+            <tbody className="divide-y divide-[var(--ui-border-base)]">
               {rows.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE).map((row, idx) => (
-                <tr key={idx} className={typeof row.groupTotal === 'number' ? 'bg-emerald-50 font-medium dark:bg-emerald-500/10' : 'hover:bg-zinc-50 dark:hover:bg-white/[3%]'}>
+                <tr key={idx} className={typeof row.groupTotal === 'number' ? 'bg-emerald-50/70 font-medium dark:bg-emerald-500/10' : 'hover:bg-[var(--ui-bg-base-hover)]'}>
                   {compact && (
-                    <td className="sticky start-0 w-12 bg-white shadow-sm dark:bg-zinc-900">
+                    <td className="sticky start-0 w-12 bg-[var(--ui-bg-base)] shadow-xs">
                       <button
                         type="button" aria-label={t('result.openRow', { number: page * PAGE_SIZE + idx + 1 })}
                         className="flex size-12 items-center justify-center rounded-md text-emerald-700 focus-visible:ring-2 dark:text-emerald-400"

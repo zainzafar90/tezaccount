@@ -78,7 +78,7 @@ export function OrganizationSwitcher({ orgName, subtitle, compact = false, iconO
 
         <MenuItems
           anchor="bottom start"
-          className="z-50 mt-1.5 w-64 rounded-xl border border-zinc-950/10 bg-white p-1.5 shadow-lg focus:outline-none dark:border-white/10 dark:bg-zinc-900"
+          className="z-50 mt-1.5 w-64 rounded-lg border border-[var(--ui-border-base)] bg-[var(--ui-bg-base)] p-1 shadow-[var(--ui-elevation-flyout)] focus:outline-none"
         >
           <p className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
             {t('orgs.heading')}

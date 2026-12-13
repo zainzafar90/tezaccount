@@ -17,8 +17,7 @@
     "method": "Tareeqa",
     "cost": "Laagat",
     "accumulatedDep": "Jama Dep",
-    "nbv": "NBV",
-    "statusAction": "Halat / Amal"
+    "nbv": "NBV"
   },
   "empty": "Abhi tak koi fixed asset register nahi hua.",
   "acquired": "Khareed",

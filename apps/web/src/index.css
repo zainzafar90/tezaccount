@@ -4,8 +4,61 @@
 
 @layer base {
   :root {
+    color-scheme: light;
     --ease-out-ui: cubic-bezier(0.23, 1, 0.32, 1);
     --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
+    --ui-bg-subtle: #fafafa;
+    --ui-bg-subtle-hover: #f4f4f5;
+    --ui-bg-base: #ffffff;
+    --ui-bg-base-hover: #f4f4f5;
+    --ui-bg-component: #fafafa;
+    --ui-bg-field: #fafafa;
+    --ui-bg-field-hover: #f4f4f5;
+    --ui-border-base: #e4e4e7;
+    --ui-border-strong: #d4d4d8;
+    --ui-fg-base: #18181b;
+    --ui-fg-subtle: #52525b;
+    --ui-fg-muted: #71717a;
+    --ui-accent: #059669;
+    --ui-accent-hover: #047857;
+
+    --ui-elevation-card-rest: 0px 0px 0px 1px rgba(0, 0, 0, 0.08), 0px 1px 2px -1px rgba(0, 0, 0, 0.08), 0px 2px 4px 0px rgba(0, 0, 0, 0.04);
+    --ui-elevation-flyout: 0px 0px 0px 1px rgba(0, 0, 0, 0.08), 0px 4px 8px 0px rgba(0, 0, 0, 0.08), 0px 8px 16px 0px rgba(0, 0, 0, 0.08);
+    --ui-elevation-modal: 0px 0px 0px 1px rgba(255, 255, 255, 1) inset, 0px 0px 0px 1.5px rgba(228, 228, 231, 0.6) inset, 0px 0px 0px 1px rgba(0, 0, 0, 0.08), 0px 8px 16px 0px rgba(0, 0, 0, 0.08), 0px 16px 32px 0px rgba(0, 0, 0, 0.08);
+    --ui-shadow-btn-neutral: 0px 1px 2px 0px rgba(0, 0, 0, 0.1), 0px 0px 0px 1px rgba(0, 0, 0, 0.08);
+    --ui-shadow-btn-primary: 0px 0.75px 0px 0px rgba(255, 255, 255, 0.22) inset, 0px 1px 2px 0px rgba(4, 120, 87, 0.35), 0px 0px 0px 1px rgba(4, 120, 87, 0.95);
+    --ui-shadow-btn-dark: 0px 0.75px 0px 0px rgba(255, 255, 255, 0.2) inset, 0px 1px 2px 0px rgba(0, 0, 0, 0.35), 0px 0px 0px 1px rgba(24, 24, 27, 1);
+    --ui-shadow-btn-danger: 0px 0.75px 0px 0px rgba(255, 255, 255, 0.2) inset, 0px 1px 2px 0px rgba(190, 18, 60, 0.35), 0px 0px 0px 1px rgba(190, 18, 60, 1);
+    --ui-shadow-focus: 0px 0px 0px 1px rgba(5, 150, 105, 1), 0px 0px 0px 3px rgba(5, 150, 105, 0.18);
+  }
+
+  .dark {
+    color-scheme: dark;
+
+    --ui-bg-subtle: #18181b;
+    --ui-bg-subtle-hover: #212124;
+    --ui-bg-base: #212124;
+    --ui-bg-base-hover: #27272a;
+    --ui-bg-component: #27272a;
+    --ui-bg-field: rgba(255, 255, 255, 0.04);
+    --ui-bg-field-hover: rgba(255, 255, 255, 0.08);
+    --ui-border-base: rgba(255, 255, 255, 0.08);
+    --ui-border-strong: rgba(255, 255, 255, 0.16);
+    --ui-fg-base: #f4f4f5;
+    --ui-fg-subtle: #a1a1aa;
+    --ui-fg-muted: #71717a;
+    --ui-accent: #10b981;
+    --ui-accent-hover: #059669;
+
+    --ui-elevation-card-rest: 0px -1px 0px 0px rgba(255, 255, 255, 0.06), 0px 0px 0px 1px rgba(255, 255, 255, 0.08);
+    --ui-elevation-flyout: 0px -1px 0px 0px rgba(255, 255, 255, 0.06), 0px 0px 0px 1px rgba(255, 255, 255, 0.12), 0px 8px 20px 0px rgba(0, 0, 0, 0.45);
+    --ui-elevation-modal: 0px 0px 0px 1px rgba(24, 24, 27, 1) inset, 0px 0px 0px 1.5px rgba(255, 255, 255, 0.06) inset, 0px 0px 0px 1px rgba(255, 255, 255, 0.12), 0px 12px 24px 0px rgba(0, 0, 0, 0.5);
+    --ui-shadow-btn-neutral: 0px -1px 0px 0px rgba(255, 255, 255, 0.06), 0px 0px 0px 1px rgba(255, 255, 255, 0.09);
+    --ui-shadow-btn-primary: 0px -1px 0px 0px rgba(255, 255, 255, 0.16), 0px 0px 0px 1px rgba(16, 185, 129, 0.45);
+    --ui-shadow-btn-dark: 0px -1px 0px 0px rgba(255, 255, 255, 0.12), 0px 0px 0px 1px rgba(255, 255, 255, 0.14);
+    --ui-shadow-btn-danger: 0px -1px 0px 0px rgba(255, 255, 255, 0.16), 0px 0px 0px 1px rgba(225, 29, 72, 0.6);
+    --ui-shadow-focus: 0px 0px 0px 1px rgba(16, 185, 129, 1), 0px 0px 0px 3px rgba(16, 185, 129, 0.25);
   }
 
   html {
@@ -15,6 +68,23 @@
   .font-mono-num {
     font-variant-numeric: tabular-nums;
     unicode-bidi: isolate;
+  }
+}
+
+@layer components {
+  .ui-card {
+    border-radius: 0.5rem;
+    background-color: var(--ui-bg-base);
+    box-shadow: var(--ui-elevation-card-rest);
+  }
+
+  .ui-divider-dashed {
+    height: 1px;
+    width: 100%;
+    background-image: linear-gradient(90deg, var(--ui-border-strong) 0 4px, transparent 4px 8px);
+    background-size: 8px 1px;
+    background-repeat: repeat-x;
+    opacity: 0.7;
   }
 }
 

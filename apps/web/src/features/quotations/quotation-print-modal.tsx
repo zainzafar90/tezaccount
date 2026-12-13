@@ -31,11 +31,8 @@ function QuotationPdfBody({ quoteId }: { quoteId: string }) {
   const pdfUrl = `/api/sales/quotes/${encodeURIComponent(quoteId)}/pdf?template=${template}${verSuffix}`;
 
   const summary = d
-    ? [
-        `${d.org.name} — ${t('quotations.print.docLabel')} ${d.quotation.docNumber}`,
-        `${t('quotations.print.dateLine', { date: formatDisplayDate(d.quotation.docDate, dateFormat), party: d.customer.name })}`,
-        d.quotation.reference ? `${t('quotations.columns.docNo')}: ${d.quotation.reference}` : '',
-        `${t('quotations.print.totalsLine', { qty: d.quotation.totalQty, total: formatCurrency(d.quotation.total, d.org.currency) })}`,
+    ? [`${d.org.name} — ${t('quotations.print.docLabel')} ${d.quotation.docNumber}`,`${t('quotations.print.dateLine', { date: formatDisplayDate(d.quotation.docDate, dateFormat), party: d.customer.name })}`,
+        d.quotation.reference ? `${t('quotations.columns.docNo')}: ${d.quotation.reference}` : '',`${t('quotations.print.totalsLine', { qty: d.quotation.totalQty, total: formatCurrency(d.quotation.total, d.org.currency) })}`,
       ]
         .filter(Boolean)
         .join('\n')

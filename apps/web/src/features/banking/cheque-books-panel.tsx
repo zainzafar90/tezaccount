@@ -79,8 +79,8 @@ export function ChequeBooksPanel({ bankAccounts }: ChequeBooksPanelProps) {
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <BookMarked className="size-4 text-zinc-500" />
-          <h3 className="text-sm font-semibold text-zinc-950 dark:text-white">
+          <BookMarked className="size-4 text-[var(--ui-fg-muted)]" />
+          <h3 className="text-[13px] font-medium text-[var(--ui-fg-base)]">
             {t('banking:books.title', { count: books.length })}
           </h3>
         </div>
@@ -90,14 +90,14 @@ export function ChequeBooksPanel({ bankAccounts }: ChequeBooksPanelProps) {
       </div>
 
       <TableContainer>
-        <table className="min-w-full divide-y divide-zinc-950/10 text-xs dark:divide-white/10">
-          <thead className="bg-zinc-50 uppercase text-zinc-500 dark:bg-white/5 dark:text-zinc-400">
+        <table className="min-w-full text-start">
+          <thead>
             <tr>
-              <th className="px-4 py-2.5 text-start">{t('banking:books.bank')}</th>
-              <th className="px-4 py-2.5 text-start">{t('banking:books.bookNo')}</th>
-              <th className="px-4 py-2.5 text-start">{t('banking:books.leafRange')}</th>
-              <th className="px-4 py-2.5 text-end">{t('banking:books.nextLeaf')}</th>
-              <th className="px-4 py-2.5 text-end">{t('banking:books.remaining')}</th>
+              <th className="px-3.5 py-2.5 text-start">{t('banking:books.bank')}</th>
+              <th className="px-3.5 py-2.5 text-start">{t('banking:books.bookNo')}</th>
+              <th className="px-3.5 py-2.5 text-start">{t('banking:books.leafRange')}</th>
+              <th className="px-3.5 py-2.5 text-end">{t('banking:books.nextLeaf')}</th>
+              <th className="px-3.5 py-2.5 text-end">{t('banking:books.remaining')}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">

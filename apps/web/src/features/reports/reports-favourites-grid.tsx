@@ -44,7 +44,7 @@ export function ReportsFavouritesGrid({
       {items.map((item, idx) => (
         <div
           key={item.key}
-          className="flex items-center justify-between gap-3 rounded-xl border border-zinc-950/10 bg-white px-4 py-3 transition hover:border-zinc-950/20 dark:border-white/10 dark:bg-zinc-900/60 dark:hover:border-white/20"
+          className="flex items-center justify-between gap-3 ui-card px-4 py-3 transition hover:border-zinc-950/20 dark:hover:border-white/20"
         >
           <button
             type="button"

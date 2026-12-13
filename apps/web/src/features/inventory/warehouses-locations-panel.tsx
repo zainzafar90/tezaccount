@@ -37,7 +37,7 @@ export function WarehousesLocationsPanel({ currencyPrefix, isUpdating, onSetDefa
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {warehouses.map((wh) => (
-          <div key={wh.id} className="rounded-xl border border-zinc-950/10 bg-white p-4 dark:border-white/10 dark:bg-zinc-900/60">
+          <div key={wh.id} className="ui-card p-4">
             <div className="flex items-center justify-between gap-2">
               <span className="font-mono-num text-xs font-semibold text-zinc-500">{wh.code}</span>
               <div className="flex items-center gap-1">

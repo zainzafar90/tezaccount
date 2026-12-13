@@ -29,13 +29,15 @@ test('receive part of a Purchase Order and bill only received stock', async ({ p
   const row = page.getByRole('row').filter({ hasText: supplierName });
 
   await expect(row).toContainText('10 / 0 / 0');
-  await row.getByRole('button', { name: 'Receive goods' }).click();
+  await row.getByRole('button', { name: /Actions|More/i }).click();
+  await page.getByRole('menuitem', { name: 'Receive goods' }).click();
   await dialog.getByLabel('Receive qty').fill('6');
   await expect(dialog).toContainText('PKR 7,200.00');
   await purchaseDraft(page, 'Drafts', 'Goods ' + suffix, 'Save draft');
   await page.reload();
   await expect(row).toContainText('10 / 0 / 0');
-  await row.getByRole('button', { name: 'Receive goods' }).click();
+  await row.getByRole('button', { name: /Actions|More/i }).click();
+  await page.getByRole('menuitem', { name: 'Receive goods' }).click();
   await purchaseDraft(page, 'Drafts', 'Goods ' + suffix, 'Resume');
   await expect(dialog.getByLabel('Receive qty')).toHaveValue('6');
   await dialog.getByRole('button', { name: 'Post receipt' }).click();
@@ -65,8 +67,9 @@ test('receive part of a Purchase Order and bill only received stock', async ({ p
   await page.keyboard.press('Escape');
   await page.reload();
   await expect(row).toContainText('10 / 6 / 4');
-  await expect(row.getByRole('button', { name: 'Convert to Bill' })).toHaveCount(0);
-  await row.getByRole('button', { name: 'Goods receipts' }).click();
+  await row.getByRole('button', { name: /Actions|More/i }).click();
+  await expect(page.getByRole('menuitem', { name: 'Convert to Bill' })).toHaveCount(0);
+  await page.getByRole('menuitem', { name: 'Goods receipts' }).click();
   await expect(dialog).toContainText('Pending delivery · 4');
   await expect(dialog).toContainText('Received, unbilled · 2');
   await expect(dialog).toContainText('Received 6 · Billed 4');

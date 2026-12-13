@@ -11,7 +11,7 @@ export interface SalesInvoicesHeaderActionsProps {
   onOpenQuickReturn: () => void;
 }
 
-const MENU_ITEM_CLASS = 'block w-full cursor-pointer rounded-lg px-3 py-2 text-start text-xs font-medium text-zinc-800 data-focus:bg-zinc-950/5 dark:text-zinc-200 dark:data-focus:bg-white/10';
+const MENU_ITEM_CLASS = 'block w-full cursor-pointer rounded-md px-2.5 py-1.5 text-start text-[13px] font-medium text-[var(--ui-fg-base)] data-focus:bg-[var(--ui-bg-base-hover)]';
 
 export function SalesInvoicesHeaderActions({ returnsMode, onNavigate, onOpenBatch, onOpenQuickReturn }: SalesInvoicesHeaderActionsProps) {
   const { t } = useTranslation('sales');
@@ -33,8 +33,8 @@ export function SalesInvoicesHeaderActions({ returnsMode, onNavigate, onOpenBatc
         <MenuButton
           className={
             returnsMode
-              ? 'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-950/15 bg-white px-2.5 text-sm font-semibold text-zinc-900 shadow-xs hover:bg-zinc-50 sm:h-7 sm:text-xs dark:border-white/15 dark:bg-white/5 dark:text-zinc-100 dark:hover:bg-white/10'
-              : 'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-emerald-700/90 bg-emerald-600 px-2.5 text-sm font-semibold text-white shadow-xs hover:bg-emerald-500 sm:h-7 sm:text-xs'
+              ? 'inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md bg-[var(--ui-bg-base)] px-2.5 text-xs font-medium text-[var(--ui-fg-base)] shadow-[var(--ui-shadow-btn-neutral)] transition-colors hover:bg-[var(--ui-bg-base-hover)]'
+              : 'inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md bg-emerald-600 px-2.5 text-xs font-medium text-white shadow-[var(--ui-shadow-btn-primary)] transition-colors hover:bg-emerald-500'
           }
         >
           <FilePlus2 className="size-3.5" />
@@ -43,7 +43,7 @@ export function SalesInvoicesHeaderActions({ returnsMode, onNavigate, onOpenBatc
         </MenuButton>
         <MenuItems
           anchor={{ to: 'bottom end', gap: 6, padding: 12 }}
-          className="z-[60] w-52 rounded-xl border border-zinc-950/10 bg-white/95 p-1.5 shadow-xl ring-1 ring-zinc-950/5 backdrop-blur-xl focus:outline-none dark:border-white/10 dark:bg-zinc-900/95 dark:ring-white/10"
+          className="z-[60] w-52 rounded-lg border border-[var(--ui-border-base)] bg-[var(--ui-bg-base)] p-1 shadow-[var(--ui-elevation-flyout)] focus:outline-none"
         >
           <MenuItem>
             <button type="button" onClick={() => onNavigate('new-invoice')} className={MENU_ITEM_CLASS}>

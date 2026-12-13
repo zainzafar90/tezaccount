@@ -66,22 +66,22 @@ export function SupplierRmaQueue({
   }
 
   return (
-    <div className="rounded-xl border border-zinc-950/10 bg-white p-5 dark:border-white/10 dark:bg-zinc-900/60">
+    <div className="ui-card p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+        <h3 className="text-xs font-medium text-[var(--ui-fg-subtle)]">
           {t('rma.heading', { count: total })}
         </h3>
         <ListSearchInput value={list.search} onChange={list.setSearch} />
       </div>
-      <p className="mt-1 font-mono-num text-xs text-zinc-500">
+      <p className="mt-1 font-mono-num text-xs text-[var(--ui-fg-muted)]">
         {t('ui:list.filteredTotal')}: {formatDisplayCurrency(approvedTotal, currencyPrefix)}
       </p>
       {claims.length === 0 ? (
-        <p className="mt-3 text-base/7 text-zinc-500 sm:text-sm/6 dark:text-zinc-400">
+        <p className="mt-3 text-[13px]/6 text-[var(--ui-fg-muted)]">
           <Trans t={t} i18nKey="rma.empty" components={{ b: <strong /> }} />
         </p>
       ) : (
-        <div className="mt-3 divide-y divide-zinc-950/5 dark:divide-white/5">
+        <div className="mt-3 divide-y divide-[var(--ui-border-base)]">
           {claims.map((claim) => {
             const pickedSupplierId = supplierByClaim[claim.id] || undefined;
             const notes = notesByClaim[claim.id] ?? '';
@@ -92,13 +92,21 @@ export function SupplierRmaQueue({
               <div key={claim.id} role="group" aria-label={claim.claimNumber} className="flex flex-wrap items-center justify-between gap-4 py-3.5">
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono-num text-sm font-semibold text-zinc-950 dark:text-white">
+                    <span className="font-mono-num text-[13px] font-medium text-[var(--ui-fg-base)]">
                       {claim.claimNumber}
                     </span>
                     <Badge color="zinc">
                       {claim.productName} ({claim.businessUnitName})
                     </Badge>
                     <Badge color="zinc">{t('lots.units', { count: claim.qty })}</Badge>
+                    <Badge color={claim.resolution === 'direct_swap' ? 'sky' : 'emerald'}>
+                      {claim.resolution.replace(/_/g, ' ')}
+                    </Badge>
+                    {claim.approvedAmount > 0 && (
+                      <span className="font-mono-num text-xs font-semibold text-[var(--ui-fg-base)]" dir="ltr">
+                        {formatDisplayCurrency(claim.approvedAmount, currencyPrefix)}
+                      </span>
+                    )}
                     <Badge color={claim.supplierName ? 'sky' : 'rose'}>
                       {claim.supplierName ?? t('rma.unassignedSupplier')}
                     </Badge>

@@ -32,7 +32,7 @@ function RailToggle({ isRail, onToggleRail }: RailToggleProps) {
       onClick={onToggleRail}
       aria-label={label}
       title={label}
-      className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-zinc-500 hover:bg-zinc-950/5 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/10 dark:hover:text-white"
+      className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-[var(--ui-fg-muted)] transition-colors hover:bg-[var(--ui-bg-subtle-hover)] hover:text-[var(--ui-fg-base)]"
     >
       {isRail ? <PanelLeftOpen className="size-4 rtl:-scale-x-100" /> : <PanelLeftClose className="size-4 rtl:-scale-x-100" />}
     </button>
@@ -52,27 +52,35 @@ export function DesktopSidebarFooter({ userEmail, canSignOut, isRail, onSignOut,
     );
   }
 
+  const initial = (userEmail?.trim().charAt(0) || 'U').toUpperCase();
+
   return (
     <SidebarFooter>
       {canSignOut && onSignOut && (
-        <div className="mb-2 flex items-center justify-between gap-2 rounded-lg border border-zinc-950/10 px-2.5 py-1.5 text-xs dark:border-white/10">
-          <span dir="ltr" className="truncate text-zinc-600 dark:text-zinc-300">{userEmail}</span>
+        <div className="mb-2 flex items-center justify-between gap-2 rounded-md px-1.5 py-1 text-xs">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="flex size-6 shrink-0 items-center justify-center rounded-full border border-[var(--ui-border-base)] bg-[var(--ui-bg-base)] text-[11px] font-medium text-[var(--ui-fg-subtle)]">
+              {initial}
+            </span>
+            <span dir="ltr" className="truncate font-medium text-[var(--ui-fg-subtle)]">{userEmail}</span>
+          </div>
           <button
             type="button"
             onClick={onSignOut}
             aria-label={t('shell.signOut')}
-            className="cursor-pointer rounded p-1 text-zinc-500 hover:bg-zinc-950/5 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/10 dark:hover:text-white"
+            title={t('shell.signOut')}
+            className="cursor-pointer rounded-md p-1 text-[var(--ui-fg-muted)] transition-colors hover:bg-[var(--ui-bg-subtle-hover)] hover:text-[var(--ui-fg-base)]"
           >
             <LogOut className="size-3.5" />
           </button>
         </div>
       )}
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1.5">
         <button
           type="button"
           onClick={cycleLocale}
           aria-label={t('shell.switchLanguage', { current: shortLabel })}
-          className="flex h-8 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-zinc-950/10 bg-white px-2.5 text-xs font-semibold text-zinc-900 shadow-2xs hover:bg-zinc-50 dark:border-white/10 dark:bg-white/5 dark:text-white dark:hover:bg-white/10"
+          className="flex h-7 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-md bg-[var(--ui-bg-base)] px-2 text-xs font-medium text-[var(--ui-fg-subtle)] shadow-[var(--ui-shadow-btn-neutral)] transition-colors hover:bg-[var(--ui-bg-base-hover)] hover:text-[var(--ui-fg-base)] dark:bg-white/[0.04] dark:hover:bg-white/[0.08]"
         >
           <Languages className="size-3.5 shrink-0" />
           <span>{shortLabel}</span>
@@ -81,7 +89,7 @@ export function DesktopSidebarFooter({ userEmail, canSignOut, isRail, onSignOut,
           type="button"
           onClick={toggleTheme}
           aria-label={t('shell.toggleTheme')}
-          className="flex h-8 w-20 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-zinc-950/10 bg-white px-2.5 text-xs font-semibold text-zinc-900 shadow-2xs hover:bg-zinc-50 dark:border-white/10 dark:bg-white/5 dark:text-white dark:hover:bg-white/10"
+          className="flex h-7 w-20 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-md bg-[var(--ui-bg-base)] px-2 text-xs font-medium text-[var(--ui-fg-subtle)] shadow-[var(--ui-shadow-btn-neutral)] transition-colors hover:bg-[var(--ui-bg-base-hover)] hover:text-[var(--ui-fg-base)] dark:bg-white/[0.04] dark:hover:bg-white/[0.08]"
         >
           {isDark ? <Sun className="size-3.5 shrink-0" /> : <Moon className="size-3.5 shrink-0" />}
           <span>{isDark ? t('shell.themeLight') : t('shell.themeDark')}</span>

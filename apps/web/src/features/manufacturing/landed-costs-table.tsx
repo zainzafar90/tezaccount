@@ -18,21 +18,21 @@ export function LandedCostsTable({ rows, cost }: LandedCostsTableProps) {
 
   return (
     <div className="space-y-2">
-      <h3 className="text-sm font-semibold">Landed Cost Capitalizations (LND)</h3>
+      <h3 className="text-[13px] font-medium text-[var(--ui-fg-base)]">Landed Cost Capitalizations (LND)</h3>
       <TableContainer>
-        <table className="min-w-full divide-y divide-zinc-950/10 text-xs dark:divide-white/10">
-          <thead className="bg-zinc-50 uppercase text-zinc-500 dark:bg-white/5">
+        <table className="min-w-full text-start">
+          <thead>
             <tr>
-              <th className="px-3 py-2 text-start">Voucher / Shipment</th>
-              <th className="px-3 py-2 text-start">Reference</th>
-              <th className="px-3 py-2 text-start">Date</th>
-              <th className="px-3 py-2 text-start">Basis</th>
-              <th className="px-3 py-2 text-end">Capitalized</th>
-              <th className="px-3 py-2 text-end">COGS Catch-Up</th>
-              <th className="px-3 py-2 text-end">Total</th>
+              <th className="px-3.5 py-2.5 text-start">Voucher / Shipment</th>
+              <th className="px-3.5 py-2.5 text-start">Reference</th>
+              <th className="px-3.5 py-2.5 text-start">Date</th>
+              <th className="px-3.5 py-2.5 text-start">Basis</th>
+              <th className="px-3.5 py-2.5 text-end">Capitalized</th>
+              <th className="px-3.5 py-2.5 text-end">COGS Catch-Up</th>
+              <th className="px-3.5 py-2.5 text-end">Total</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
+          <tbody>
             {rows.map((row) => (
               <tr key={row.id}>
                 <td className="px-3 py-2 font-mono-num font-semibold">

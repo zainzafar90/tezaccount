@@ -1,16 +1,18 @@
 import { useState } from 'react';
 import type { ParseKeys } from 'i18next';
-import { Pencil, Plus, Search } from 'lucide-react';
+import { Pencil, Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { apiErrorMessage } from '../../app/api-error-message';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
+import { ActionMenu } from '../../components/ui/action-menu';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
+import { ListSearchInput } from '../../components/ui/list-search-input';
 import { TableContainer } from '../../components/ui/table-container';
-import { categoryLabel } from './accounting-labels';
 import { AccountFormDrawer, type EditableAccountSeed } from './account-form-drawer';
+import { categoryLabel } from './accounting-labels';
 import { useChartOfAccounts } from './accounts.queries';
-import { apiErrorMessage } from '../../app/api-error-message';
 
 type CoaTabKey = ParseKeys<['accounting', 'common']>;
 
@@ -34,7 +36,7 @@ export function CoaManagerPanel() {
 
   if (coaQuery.isError) {
     return (
-      <div className="flex items-center justify-between rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-700 dark:text-rose-300">
+      <div className="flex items-center justify-between rounded-lg border border-rose-500/20 bg-rose-500/10 p-4 text-[13px] text-rose-700 dark:text-rose-300">
         <span>{t('coa.loadFailed', { message: apiErrorMessage(coaQuery.error) })}</span>
         <Button size="xs" variant="outline" onClick={() => void coaQuery.refetch()}>{t('common:actions.retry')}</Button>
       </div>
@@ -42,7 +44,7 @@ export function CoaManagerPanel() {
   }
 
   if (coaQuery.isPending || !coaQuery.data) {
-    return <div className="py-8 text-center text-sm text-zinc-500">{t('coa.loading')}</div>;
+    return <div className="py-8 text-center text-[13px] text-[var(--ui-fg-muted)]">{t('coa.loading')}</div>;
   }
 
   const data = coaQuery.data;
@@ -85,56 +87,53 @@ export function CoaManagerPanel() {
           ))}
         </div>
         <div className="flex items-center gap-2">
-          <div className="relative">
-            <Search className="pointer-events-none absolute start-2.5 top-2 size-3.5 text-zinc-400" />
-            <input
-              type="search"
-              aria-label={t('coa.searchAria')}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={t('coa.searchPlaceholder')}
-              className="h-8 w-52 rounded-lg border border-zinc-950/15 bg-white ps-8 pe-3 text-xs text-zinc-950 placeholder:text-zinc-400 focus:border-zinc-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 dark:border-white/15 dark:bg-zinc-900 dark:text-white"
-            />
-          </div>
+          <ListSearchInput value={search} onChange={setSearch} ariaLabel={t('coa.searchAria')} placeholder={t('coa.searchPlaceholder')} />
           <Button size="sm" variant="primary" onClick={openCreate}>
-            <Plus className="size-4" />
+            <Plus className="size-3.5" />
             <span>{t('coa.newAccount')}</span>
           </Button>
         </div>
       </div>
 
       <TableContainer>
-        <table className="min-w-full divide-y divide-zinc-950/10 text-sm dark:divide-white/10">
-          <thead className="bg-zinc-50 text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:bg-white/5 dark:text-zinc-400">
+        <table className="w-full min-w-[680px] table-fixed text-start">
+          <colgroup>
+            <col style={{ width: '12%' }} />
+            <col style={{ width: '38%' }} />
+            <col style={{ width: '24%' }} />
+            <col style={{ width: '18%' }} />
+            <col style={{ width: 64 }} />
+          </colgroup>
+          <thead>
             <tr>
-              <th className="px-4 py-2.5 text-start">{t('common:fields.code')}</th>
-              <th className="px-4 py-2.5 text-start">{t('coa.columns.accountSection')}</th>
-              <th className="px-4 py-2.5 text-start">{t('coa.columns.typeFlags')}</th>
-              <th className="px-4 py-2.5 text-end">{t('coa.columns.liveBalance')}</th>
-              <th className="px-4 py-2.5 text-end">{t('common:fields.actions')}</th>
+              <th className="px-3.5 py-2.5 text-start">{t('common:fields.code')}</th>
+              <th className="px-3.5 py-2.5 text-start">{t('coa.columns.accountSection')}</th>
+              <th className="px-3.5 py-2.5 text-start">{t('coa.columns.typeFlags')}</th>
+              <th className="px-3.5 py-2.5 text-end">{t('coa.columns.liveBalance')}</th>
+              <th className="px-3.5 py-2.5 text-end">{t('common:fields.actions')}</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
+          <tbody>
             {rows.length === 0 ? (
               <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-sm text-zinc-500 dark:text-zinc-400">
+                <td colSpan={5} className="px-4 py-10 text-center text-[13px] text-[var(--ui-fg-muted)]">
                   {t('coa.empty')}
                 </td>
               </tr>
             ) : (
               rows.map((acct) => (
                 <tr key={acct.id} className={acct.status === 'inactive' ? 'opacity-50' : ''}>
-                  <td className="px-4 py-2.5 font-mono-num text-xs font-semibold text-zinc-950 dark:text-white">
+                  <td className="font-mono-num whitespace-nowrap px-3.5 py-2 font-medium text-[var(--ui-fg-base)]">
                     {acct.code}
                   </td>
-                  <td className="px-4 py-2.5">
-                    <p className="font-medium text-zinc-950 dark:text-white">{acct.name}</p>
-                    <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                  <td className="px-3.5 py-2">
+                    <p className="truncate font-medium text-[var(--ui-fg-base)]" title={acct.name}>{acct.name}</p>
+                    <p className="truncate text-xs text-[var(--ui-fg-muted)]">
                       {acct.sectionCode} · {acct.sectionName}
                       {acct.bankName ? ` · ${acct.bankName}` : ''}
                     </p>
                   </td>
-                  <td className="px-4 py-2.5">
+                  <td className="px-3.5 py-2">
                     <div className="flex flex-wrap items-center gap-1">
                       <Badge color="zinc">{categoryLabel(t, acct.category)}</Badge>
                       {acct.isBankOrCash && <Badge color="emerald">{t('coa.bankCash')}</Badge>}
@@ -142,14 +141,15 @@ export function CoaManagerPanel() {
                       {acct.status === 'inactive' && <Badge color="rose">{t('coa.inactive')}</Badge>}
                     </div>
                   </td>
-                  <td className={`px-4 py-2.5 text-end font-mono-num font-semibold ${acct.balance < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-zinc-950 dark:text-white'}`}>
+                  <td className={`font-mono-num whitespace-nowrap px-3.5 py-2 text-end font-medium ${acct.balance < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-[var(--ui-fg-base)]'}`}>
                     {formatDisplayCurrency(acct.balance, currencyPrefix)}
                   </td>
-                  <td className="px-4 py-2.5 text-end">
-                    <Button size="xs" variant="outline" onClick={() => openEdit(acct)}>
-                      <Pencil className="size-3" />
-                      <span>{t('common:actions.edit')}</span>
-                    </Button>
+                  <td className="whitespace-nowrap px-3.5 py-2 text-end">
+                    <ActionMenu
+                      variant="icon"
+                      ariaLabel={`${t('common:fields.actions')} ${acct.code}`}
+                      items={[{ label: t('common:actions.edit'), icon: <Pencil />, onClick: () => openEdit(acct) }]}
+                    />
                   </td>
                 </tr>
               ))

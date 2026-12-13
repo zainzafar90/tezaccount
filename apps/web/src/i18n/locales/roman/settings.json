@@ -64,7 +64,8 @@
     },
     "links": {
       "accounting": "Journals aur Chart of Accounts",
-      "tax": "Taxes aur Saal ka Akhir"
+      "tax": "Taxes aur Saal ka Akhir",
+      "warehouses": "Warehouses"
     }
   },
   "features": {
@@ -352,7 +353,6 @@
       "action": "Amal"
     },
     "editAccess": "Access Edit karein",
-    "suspended": "Muattal",
     "lock": {
       "fixed": "{{date}} tak lock",
       "none": "Koi Date Lock nahi",

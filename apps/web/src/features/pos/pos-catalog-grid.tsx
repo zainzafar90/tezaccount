@@ -97,18 +97,14 @@ export function PosCatalogGrid({
         const cartQty = cartQtyById.get(prod.id) ?? 0;
         const isFlashing = flashingIds.has(prod.id);
         const isHighlighted = idx === highlightedIndex;
-        let cardTone =
-          'border-zinc-950/10 bg-white hover:border-emerald-500/50 dark:border-white/10 dark:bg-zinc-900/60';
+        let cardTone ='border-[var(--ui-border-base)] bg-[var(--ui-bg-base)] shadow-[var(--ui-elevation-card-rest)] hover:border-emerald-500/50';
 
         if (isFlashing) {
-          cardTone =
-            'border-emerald-500 bg-emerald-500/10 ring-2 ring-emerald-500/35 dark:border-emerald-400 dark:bg-emerald-500/15';
+          cardTone ='border-emerald-500 bg-emerald-500/10 ring-2 ring-emerald-500/35 dark:border-emerald-400 dark:bg-emerald-500/15';
         } else if (isHighlighted) {
-          cardTone =
-            'border-emerald-600/70 bg-emerald-500/[0.04] ring-2 ring-emerald-500/30 dark:border-emerald-400/70 dark:bg-emerald-500/10';
+          cardTone ='border-emerald-600/70 bg-emerald-500/[0.04] ring-2 ring-emerald-500/30 dark:border-emerald-400/70 dark:bg-emerald-500/10';
         } else if (cartQty > 0) {
-          cardTone =
-            'border-emerald-500/40 bg-white hover:border-emerald-500/60 dark:border-emerald-400/35 dark:bg-zinc-900/60';
+          cardTone ='border-emerald-500/40 bg-[var(--ui-bg-base)] hover:border-emerald-500/60 dark:border-emerald-400/35';
         }
 
         return (
@@ -124,7 +120,7 @@ export function PosCatalogGrid({
             data-pos-highlighted={isHighlighted ? '1' : '0'}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => handleCardTap(prod)}
-            className={`group relative flex min-h-[94px] scroll-my-3 cursor-pointer flex-col justify-between gap-2 rounded-xl border p-3 text-start transition-[transform,border-color,background-color,box-shadow] duration-150 hover:z-20 focus-visible:z-20 active:scale-[0.985] ${cardTone}`}
+            className={`group relative flex min-h-[94px] scroll-my-3 cursor-pointer flex-col justify-between gap-2 rounded-lg border p-3 text-start transition-[transform,border-color,background-color,box-shadow] duration-150 hover:z-20 focus-visible:z-20 active:scale-[0.985] ${cardTone}`}
           >
             <span
               role="tooltip"

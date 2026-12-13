@@ -15,23 +15,23 @@ export function BankActivityTable({ rows, currencyPrefix }: BankActivityTablePro
 
   return (
     <div className="space-y-2">
-      <h2 className="text-sm font-semibold text-zinc-950 dark:text-white">{t('banking:activity.title')}</h2>
+      <h2 className="text-[13px] font-medium text-[var(--ui-fg-base)]">{t('banking:activity.title')}</h2>
       <TableContainer>
-        <table className="min-w-full divide-y divide-zinc-950/10 text-xs dark:divide-white/10">
-          <thead className="bg-zinc-50 uppercase text-zinc-500 dark:bg-white/5 dark:text-zinc-400">
+        <table className="min-w-full text-start">
+          <thead>
             <tr>
-              <th className="px-3 py-2.5 text-start">{t('common:fields.date')}</th>
-              <th className="px-3 py-2.5 text-start">{t('common:fields.account')}</th>
-              <th className="px-3 py-2.5 text-start">{t('banking:columns.typeNumber')}</th>
-              <th className="px-3 py-2.5 text-start">{t('common:fields.description')}</th>
-              <th className="px-3 py-2.5 text-end">{t('banking:columns.moneyIn')}</th>
-              <th className="px-3 py-2.5 text-end">{t('banking:columns.moneyOut')}</th>
+              <th className="px-3.5 py-2.5 text-start">{t('common:fields.date')}</th>
+              <th className="px-3.5 py-2.5 text-start">{t('common:fields.account')}</th>
+              <th className="px-3.5 py-2.5 text-start">{t('banking:columns.typeNumber')}</th>
+              <th className="px-3.5 py-2.5 text-start">{t('common:fields.description')}</th>
+              <th className="px-3.5 py-2.5 text-end">{t('banking:columns.moneyIn')}</th>
+              <th className="px-3.5 py-2.5 text-end">{t('banking:columns.moneyOut')}</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-zinc-950/5 dark:divide-white/5">
+          <tbody>
             {rows.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-zinc-500">
+                <td colSpan={6} className="px-4 py-8 text-center text-[var(--ui-fg-muted)]">
                   {t('banking:activity.empty')}
                 </td>
               </tr>

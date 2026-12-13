@@ -1,4 +1,5 @@
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
+import { cn } from './cn';
 
 export type SortDir = 'asc' | 'desc';
 
@@ -31,7 +32,7 @@ export function SortableHeader({
   activeSortBy,
   activeSortDir = 'asc',
   align = 'start',
-  className = 'px-4 py-3',
+  className = 'px-3.5 py-2.5',
   onSort,
 }: SortableHeaderProps) {
   const isActive = activeSortBy === sortKey;
@@ -50,17 +51,23 @@ export function SortableHeader({
   return (
     <th
       aria-sort={ariaSort}
-      className={`${className} ${align === 'end' ? 'text-end' : 'text-start'}`}
+      className={cn(
+        'whitespace-nowrap text-xs/4 font-medium text-[var(--ui-fg-muted)]',
+        className,
+        align === 'end' ? 'text-end' : 'text-start'
+      )}
     >
       <button
         type="button"
         onClick={() => onSort(sortKey)}
-        className={`inline-flex cursor-pointer items-center gap-1 uppercase transition-colors hover:text-zinc-900 dark:hover:text-zinc-100 ${
-          align === 'end' ? 'flex-row-reverse' : ''
-        } ${isActive ? 'text-zinc-900 dark:text-white' : ''}`}
+        className={cn(
+          'inline-flex cursor-pointer items-center gap-1 whitespace-nowrap font-medium transition-colors hover:text-[var(--ui-fg-base)]',
+          align === 'end' && 'flex-row-reverse',
+          isActive && 'text-[var(--ui-fg-base)]'
+        )}
       >
-        <span>{label}</span>
-        <Icon className={`size-3 shrink-0 ${isActive ? 'text-emerald-600 dark:text-emerald-400' : 'opacity-45'}`} />
+        <span className="whitespace-nowrap">{label}</span>
+        <Icon className={cn('size-3 shrink-0', isActive ? 'text-emerald-600 dark:text-emerald-400' : 'opacity-45')} />
       </button>
     </th>
   );

@@ -59,13 +59,13 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
   const stock = views.shows('stock');
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <DashboardHeader d={d} onNavigate={onNavigate} branchId={branchId} setBranchId={setBranchId} period={period} onPeriod={setPeriodParam} />
       <DashboardViews {...views} />
 
       <DashboardTopSection showSummary={views.shows('summary')} kpis={d.kpis} currencyPrefix={currencyPrefix} branchScoped={d.branchScoped} onNavigate={onNavigate} />
 
-      <div className="grid grid-cols-1 gap-5 empty:hidden xl:grid-cols-[repeat(auto-fit,minmax(min(100%,320px),1fr))]">
+      <div className="grid grid-cols-1 gap-4 empty:hidden xl:grid-cols-[repeat(auto-fit,minmax(min(100%,320px),1fr))]">
         {views.shows('receivable') && (
           <DashboardAgingRing
             title={t('receivable.title')}
@@ -100,7 +100,7 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
         )}
       </div>
 
-      <div className="grid gap-5 empty:hidden xl:grid-cols-[2fr_1fr] xl:[&>*:only-child]:col-span-full">
+      <div className="grid gap-4 empty:hidden xl:grid-cols-[2fr_1fr] xl:[&>*:only-child]:col-span-full">
         {views.shows('cashflow') && (
           <DashboardCashflowChart
             series={d.cashFlowSeries}
@@ -121,7 +121,7 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
         )}
       </div>
 
-      <div className="grid grid-cols-1 gap-5 empty:hidden xl:grid-cols-2 xl:[&>*:only-child]:col-span-full">
+      <div className="grid grid-cols-1 gap-4 empty:hidden xl:grid-cols-2 xl:[&>*:only-child]:col-span-full">
         {views.shows('pnlTrend') && (
           <DashboardPnlTrendChart
             series={d.pnlSeries ?? []}
@@ -139,7 +139,7 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
         )}
       </div>
 
-      <div className="grid grid-cols-1 gap-5 empty:hidden xl:grid-cols-2 xl:[&>*:only-child]:col-span-full">
+      <div className="grid grid-cols-1 gap-4 empty:hidden xl:grid-cols-2 xl:[&>*:only-child]:col-span-full">
         {views.shows('topCustomers') && (
           <DashboardPartyCard
             title={t('topCustomers.title')}

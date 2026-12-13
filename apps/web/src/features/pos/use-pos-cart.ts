@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import type { SearchProductHit } from '../masters/masters-search.api';
-import { addCartLine, changeCartLineQty, removeCartLine } from './pos-cart-lines';
+import { addCartLine, changeCartLineQty, removeCartLine, setCartLineCustomPrice, setCartLineQty } from './pos-cart-lines';
 import type { PosCartLine } from './pos-cart-panel';
 
 export interface PosCartOptions {
@@ -27,9 +27,32 @@ export function usePosCart(initial: PosCartLine[], { isLocked, onChange }: PosCa
   }
 
   function changeQty(productId: string, delta: number) {
+    if (isLocked()) {
+      return;
+    }
+
     lastAddedIdRef.current = productId;
     onChange();
     setCart((prev) => changeCartLineQty(prev, productId, delta));
+  }
+
+  function setQty(productId: string, nextQty: number) {
+    if (isLocked()) {
+      return;
+    }
+
+    lastAddedIdRef.current = productId;
+    onChange();
+    setCart((prev) => setCartLineQty(prev, productId, nextQty));
+  }
+
+  function setCustomPrice(productId: string, priceStr: string) {
+    if (isLocked()) {
+      return;
+    }
+
+    onChange();
+    setCart((prev) => setCartLineCustomPrice(prev, productId, priceStr));
   }
 
   function adjustLastQty(delta: number) {
@@ -41,6 +64,10 @@ export function usePosCart(initial: PosCartLine[], { isLocked, onChange }: PosCa
   }
 
   function remove(productId: string) {
+    if (isLocked()) {
+      return;
+    }
+
     onChange();
     setCart((prev) => removeCartLine(prev, productId));
   }
@@ -52,5 +79,5 @@ export function usePosCart(initial: PosCartLine[], { isLocked, onChange }: PosCa
     setCart([]);
   }
 
-  return { cart, saleEpoch, cartQtyById, add, changeQty, adjustLastQty, remove, reset };
+  return { cart, saleEpoch, cartQtyById, add, changeQty, setQty, setCustomPrice, adjustLastQty, remove, reset };
 }

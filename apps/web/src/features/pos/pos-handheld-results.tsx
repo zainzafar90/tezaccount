@@ -24,7 +24,7 @@ export function PosHandheldResults({ items, query, isSearching, cartQtyById, cur
   }
 
   return (
-    <ul data-pos-handheld-results="true" className="divide-y divide-zinc-950/5 overflow-hidden rounded-xl border border-zinc-950/10 bg-white dark:divide-white/5 dark:border-white/10 dark:bg-zinc-900/60">
+    <ul data-pos-handheld-results="true" className="divide-y divide-zinc-950/5 overflow-hidden ui-card dark:divide-white/5">
       {items.map((prod) => {
         const inCart = cartQtyById.get(prod.id) ?? 0;
 
