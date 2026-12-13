@@ -349,8 +349,7 @@
       "member": "Member",
       "role": "Role",
       "dateLock": "Accounting Date Lock",
-      "billingPrivacy": "Billing & Privacy",
-      "action": "Actions"
+      "billingPrivacy": "Billing & Privacy"
     },
     "editAccess": "Edit Access",
     "lock": {

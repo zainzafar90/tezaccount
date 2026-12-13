@@ -1,16 +1,18 @@
 import { Trans, useTranslation } from 'react-i18next';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from './button';
+import { cn } from './cn';
 
 export interface PaginationBarProps {
   page: number;
   pageSize: number;
   total: number;
   disabled?: boolean;
+  flush?: boolean;
   onPageChange: (nextPage: number) => void;
 }
 
-export function PaginationBar({ page, pageSize, total, disabled = false, onPageChange }: PaginationBarProps) {
+export function PaginationBar({ page, pageSize, total, disabled = false, flush = false, onPageChange }: PaginationBarProps) {
   const { t } = useTranslation('ui');
 
   if (total <= pageSize && page === 0) {
@@ -23,7 +25,14 @@ export function PaginationBar({ page, pageSize, total, disabled = false, onPageC
   const end = Math.min(total, (safePage + 1) * pageSize);
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[var(--ui-bg-base)] px-3.5 py-2 text-xs text-[var(--ui-fg-subtle)] shadow-[var(--ui-elevation-card-rest)]">
+    <div
+      className={cn(
+        'flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ui-fg-subtle)]',
+        flush
+          ? 'px-4 py-2.5 sm:px-6'
+          : 'rounded-lg bg-[var(--ui-bg-base)] px-3.5 py-2 shadow-[var(--ui-elevation-card-rest)]'
+      )}
+    >
       <span className="font-mono-num">
         <Trans
           t={t}

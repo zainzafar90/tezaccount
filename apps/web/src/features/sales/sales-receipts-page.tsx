@@ -8,12 +8,12 @@ import type { NavigateFn } from '../../app/nav-items';
 import { ActionMenu, type ActionMenuItem } from '../../components/ui/action-menu';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
+import { Container, ContainerHeader, ContainerSection } from '../../components/ui/container';
 import { DateText } from '../../components/ui/date-text';
 import { Money } from '../../components/ui/money';
 import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { PaginationBar } from '../../components/ui/pagination-bar';
 import { QueryErrorState } from '../../components/ui/query-error-state';
-import { SectionHeader } from '../../components/ui/section-header';
 import { StatusBadge } from '../../components/ui/status-badge';
 import { TableContainer } from '../../components/ui/table-container';
 import { VoidDocumentDialog, type VoidDocumentTarget } from '../../components/ui/void-document-dialog';
@@ -57,30 +57,34 @@ export function SalesReceiptsPage({ onNavigate }: SalesReceiptsPageProps) {
 
   return (
     <div className="space-y-4">
-      <SectionHeader
-        title={t('receipts.title')}
-        subtitle={t('receipts.subtitle', { count: totalReceipts, total: totalReceipts.toLocaleString(), collected: isolateLtr(formatDisplayCurrency(query.data?.totalCollected ?? 0, currencyPrefix)) })}
-        actions={!review && (
-          <div className="flex flex-wrap gap-2">
-            <ReceiptRowsButton />
-            <Button size="sm" variant="primary" onClick={() => onNavigate('record-receipt')}>
-              <Plus className="size-3.5" /> {t('invoices.recordReceipt')}
-            </Button>
-          </div>
-        )}
-      />
+      <Container>
+        <ContainerHeader
+          level="h1"
+          title={t('receipts.title')}
+          subtitle={t('receipts.subtitle', { count: totalReceipts, total: totalReceipts.toLocaleString(), collected: isolateLtr(formatDisplayCurrency(query.data?.totalCollected ?? 0, currencyPrefix)) })}
+          actions={!review && (
+            <>
+              <ReceiptRowsButton />
+              <Button size="sm" variant="primary" onClick={() => onNavigate('record-receipt')}>
+                <Plus className="size-3.5" /> {t('invoices.recordReceipt')}
+              </Button>
+            </>
+          )}
+        />
 
-      <SalesRegisterFilters filters={filters} bankAccounts={query.data?.bankAccounts} trailing={columns.editor} />
+        <ContainerSection>
+          <SalesRegisterFilters filters={filters} bankAccounts={query.data?.bankAccounts} trailing={columns.editor} />
+        </ContainerSection>
 
-      <TableContainer>
-        <table style={columns.style} className={`w-full text-start ${columns.wrap}`}>
-          {columns.widths}
-          <thead>
-            <tr>
-              {columns.headers}
-              <th className="px-3.5 py-2.5 text-end">{t('common:fields.actions')}</th>
-            </tr>
-          </thead>
+        <TableContainer flush>
+          <table style={columns.style} className={`w-full text-start ${columns.wrap}`}>
+            {columns.widths}
+            <thead>
+              <tr>
+                {columns.headers}
+                <th className="ui-actions px-3.5 py-2.5 text-end" aria-label={t('common:fields.actions')} />
+              </tr>
+            </thead>
           <tbody>
             {rows.length === 0 ? (
               <tr>
@@ -183,11 +187,12 @@ export function SalesReceiptsPage({ onNavigate }: SalesReceiptsPageProps) {
                 );
               })
             )}
-          </tbody>
-        </table>
-      </TableContainer>
+            </tbody>
+          </table>
+        </TableContainer>
 
-      <PaginationBar page={page} pageSize={pageSize} total={totalReceipts} onPageChange={setPage} />
+        <PaginationBar flush page={page} pageSize={pageSize} total={totalReceipts} onPageChange={setPage} />
+      </Container>
 
       <VoucherPdfModal
         isOpen={Boolean(pdfReceipt)}

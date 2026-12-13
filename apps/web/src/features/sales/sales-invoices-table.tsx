@@ -1,6 +1,7 @@
 import type { ParseKeys } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { Badge } from '../../components/ui/badge';
+import { ContainerSection } from '../../components/ui/container';
 import { DateText } from '../../components/ui/date-text';
 import { Money } from '../../components/ui/money';
 import type { SortDir } from '../../components/ui/sortable-header';
@@ -10,7 +11,9 @@ import type { VoidDocumentTarget } from '../../components/ui/void-document-dialo
 import { useRegisterColumns } from '../views/register-columns';
 import type { PrintTemplateKind } from './invoice-print-modal';
 import { SalesInvoiceRowActions } from './sales-invoice-row-actions';
+import { SalesRegisterFilters } from './sales-register-filters';
 import type { SalesRegisterInvoiceRow } from './sales-register.api';
+import type { useSalesRegisterFilters } from './use-sales-register-filters';
 
 const RESTOCK_LABEL_KEYS: Record<'good_stock' | 'quarantine_claim' | 'mixed', ParseKeys<'sales'>> = {
   good_stock: 'invoices.returnRestock.good_stock',
@@ -21,6 +24,8 @@ const RESTOCK_LABEL_KEYS: Record<'good_stock' | 'quarantine_claim' | 'mixed', Pa
 export interface SalesInvoicesTableProps {
   rows: SalesRegisterInvoiceRow[];
   returnsMode: boolean;
+  flush?: boolean;
+  filters?: ReturnType<typeof useSalesRegisterFilters>;
   sortBy?: string;
   sortDir?: SortDir;
   onSort?: (key: string) => void;
@@ -38,6 +43,8 @@ export interface SalesInvoicesTableProps {
 export function SalesInvoicesTable({
   rows,
   returnsMode,
+  flush = false,
+  filters,
   sortBy,
   sortDir = 'desc',
   onSort,
@@ -55,15 +62,21 @@ export function SalesInvoicesTable({
   const columns = useRegisterColumns(returnsMode ? 'sales-returns' : 'sales-invoices', { sortBy, sortDir, onSort });
 
   return (
-    <div className="space-y-2">
-      {columns.editor}
-      <TableContainer>
+    <div className={flush ? 'divide-y divide-[var(--ui-border-base)]' : 'space-y-2'}>
+      {filters ? (
+        <ContainerSection>
+          <SalesRegisterFilters filters={filters} trailing={columns.editor} />
+        </ContainerSection>
+      ) : (
+        columns.editor
+      )}
+      <TableContainer flush={flush}>
         <table style={columns.style} className={`w-full text-start ${columns.wrap}`}>
           {columns.widths}
           <thead>
             <tr>
               {columns.headers}
-              <th className="px-3.5 py-2.5 text-end">{t('common:fields.actions')}</th>
+              <th className="ui-actions px-3.5 py-2.5 text-end" aria-label={t('common:fields.actions')} />
             </tr>
           </thead>
           <tbody>

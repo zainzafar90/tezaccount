@@ -5,6 +5,7 @@ import { useLocale } from '../../app/locale-context';
 import type { NavActionValue, NavigateFn } from '../../app/nav-items';
 import { useUrlParam } from '../../app/url-state';
 import { useUrlPagedList } from '../../app/use-url-paged-list';
+import { Container } from '../../components/ui/container';
 import { parseIsoDate } from '../../components/ui/date-picker-utils';
 import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { PaginationBar } from '../../components/ui/pagination-bar';
@@ -160,54 +161,48 @@ export function PurchasesPage({
 
   return (
     <div className="space-y-4">
-      <PurchasesPageHeader
-        tab={tab}
-        currencyPrefix={currencyPrefix}
-        hideCost={hideCost}
-        summary={data.summary}
-        canAddPo={canAddPo}
-        canAddBill={canAddBill}
-        canAddCredit={canAddCredit}
-        canAddPayment={canAddPayment}
-        onNewPo={() => setIsPoOpen(true)}
-        onNewBill={() => onNavigate('new-supplier-bill')}
-        onNewCredit={() => setIsVcOpen(true)}
-        onPaySupplier={openPaymentDrawer}
-      />
+      <Container>
+        <PurchasesPageHeader
+          tab={tab} currencyPrefix={currencyPrefix} hideCost={hideCost} summary={data.summary}
+          canAddPo={canAddPo} canAddBill={canAddBill} canAddCredit={canAddCredit} canAddPayment={canAddPayment}
+          onNewPo={() => setIsPoOpen(true)} onNewBill={() => onNavigate('new-supplier-bill')}
+          onNewCredit={() => setIsVcOpen(true)} onPaySupplier={openPaymentDrawer}
+        />
 
-      <PurchasesFilterBar
-        tab={tab} totals={totalByTab} search={list.search} statusFilter={statusFilter} paymentMode={paymentMode}
-        filter={filter} onFilterChange={resetPage(setFilter)}
-        dateFrom={dateFrom} dateTo={dateTo} onSelectTab={selectTab} onSearchChange={list.setSearch}
-        onStatusFilterChange={resetPage(setStatusFilter)} onPaymentModeChange={resetPage(setPaymentMode)}
-        onDateFromChange={resetPage(setDateFrom)} onDateToChange={resetPage(setDateTo)}
-        supplierId={supplierId} suppliers={data.suppliers} canFilterSupplier={hasSessionPermission(session, 'suppliers', 'view')}
-        bankAccountId={bankAccountId} bankAccounts={data.bankAccounts} ranges={ranges.controls}
-        onSupplierChange={resetPage(setSupplier)} onBankChange={resetPage(setBank)}
-      />
+        <PurchasesFilterBar
+          tab={tab} totals={totalByTab} search={list.search} statusFilter={statusFilter} paymentMode={paymentMode}
+          filter={filter} onFilterChange={resetPage(setFilter)}
+          dateFrom={dateFrom} dateTo={dateTo} onSelectTab={selectTab} onSearchChange={list.setSearch}
+          onStatusFilterChange={resetPage(setStatusFilter)} onPaymentModeChange={resetPage(setPaymentMode)}
+          onDateFromChange={resetPage(setDateFrom)} onDateToChange={resetPage(setDateTo)}
+          supplierId={supplierId} suppliers={data.suppliers} canFilterSupplier={hasSessionPermission(session, 'suppliers', 'view')}
+          bankAccountId={bankAccountId} bankAccounts={data.bankAccounts} ranges={ranges.controls}
+          onSupplierChange={resetPage(setSupplier)} onBankChange={resetPage(setBank)}
+        />
 
-      {tab === 'bills' && (
-        <PurchaseBillsTable
-          bills={data.bills} supById={supById} currencyPrefix={currencyPrefix} today={data.today}
-          hideCost={hideCost} canVoid={canVoidBill} sortBy={sortBy} sortDir={sortDir}
-          onSort={handleSort} onOpenPdf={setPdfTarget} onOpenVoid={setVoidTarget}
-        />
-      )}
-      {tab === 'orders' && (
-        <PurchaseOrdersTable
-          orders={data.purchaseOrders} currencyPrefix={currencyPrefix} hideCost={hideCost}
-          sortBy={sortBy} sortDir={sortDir} onSort={handleSort}
-          onConvertToBill={canAddBill ? (po) => onNavigate('new-supplier-bill', { poId: po.id }) : undefined}
-        />
-      )}
-      {tab === 'payments' && (
-        <PurchasePaymentsTable
-          payments={data.payments} supById={supById} currencyPrefix={currencyPrefix} today={data.today}
-          hideCost={hideCost} canVoid={canVoidPayment} sortBy={sortBy} sortDir={sortDir}
-          onSort={handleSort} onOpenPdf={setPdfTarget} onOpenVoid={setVoidTarget}
-        />
-      )}
-      <PaginationBar page={list.page} pageSize={list.pageSize} total={totalByTab[tab]} onPageChange={list.setPage} />
+        {tab === 'bills' && (
+          <PurchaseBillsTable
+            flush bills={data.bills} supById={supById} currencyPrefix={currencyPrefix} today={data.today}
+            hideCost={hideCost} canVoid={canVoidBill} sortBy={sortBy} sortDir={sortDir}
+            onSort={handleSort} onOpenPdf={setPdfTarget} onOpenVoid={setVoidTarget}
+          />
+        )}
+        {tab === 'orders' && (
+          <PurchaseOrdersTable
+            flush orders={data.purchaseOrders} currencyPrefix={currencyPrefix} hideCost={hideCost}
+            sortBy={sortBy} sortDir={sortDir} onSort={handleSort}
+            onConvertToBill={canAddBill ? (po) => onNavigate('new-supplier-bill', { poId: po.id }) : undefined}
+          />
+        )}
+        {tab === 'payments' && (
+          <PurchasePaymentsTable
+            flush payments={data.payments} supById={supById} currencyPrefix={currencyPrefix} today={data.today}
+            hideCost={hideCost} canVoid={canVoidPayment} sortBy={sortBy} sortDir={sortDir}
+            onSort={handleSort} onOpenPdf={setPdfTarget} onOpenVoid={setVoidTarget}
+          />
+        )}
+        <PaginationBar flush page={list.page} pageSize={list.pageSize} total={totalByTab[tab]} onPageChange={list.setPage} />
+      </Container>
 
       <PurchasesDrawers
         drawerData={drawerPurchQuery.data} isPoOpen={isPoOpen} isVcOpen={isVcOpen} isPayOpen={isPayOpen}

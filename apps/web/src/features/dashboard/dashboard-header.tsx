@@ -1,12 +1,12 @@
 import { useTranslation } from 'react-i18next';
 import type { ParseKeys } from 'i18next';
-import { CheckCircle2, ShieldAlert } from 'lucide-react';
 import { BranchFilterSelect } from '../../app/branch-filter-select';
-import { Badge } from '../../components/ui/badge';
+import type { NavigateFn } from '../../app/nav-items';
+import { StatusDot } from '../../components/ui/badge';
 import { DateText } from '../../components/ui/date-text';
 import { Select } from '../../components/ui/select';
-import type { NavigateFn } from '../../app/nav-items';
 import type { DashboardOverviewResponse, DashboardPeriod } from './dashboard.api';
+import { DashboardStatusLink } from './dashboard-status-link';
 
 type DashboardKey = ParseKeys<'dashboard'>;
 
@@ -33,7 +33,7 @@ interface HeaderProps {
 }
 
 export function dashboardPeriod(raw: string) {
-  return PERIOD_OPTIONS.find(option => option.id === raw)?.id ?? 'fy';
+  return PERIOD_OPTIONS.find((option) => option.id === raw)?.id ?? 'fy';
 }
 
 export function DashboardHeader({ d, onNavigate, branchId, setBranchId, period, onPeriod }: HeaderProps) {
@@ -41,45 +41,39 @@ export function DashboardHeader({ d, onNavigate, branchId, setBranchId, period, 
   const pendingCheques = (d.kpis.pendingPdcr ?? 0) + (d.kpis.pendingPdcp ?? 0);
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <h1 className="text-lg/7 font-medium tracking-tight text-[var(--ui-fg-base)]">{d.orgName}</h1>
-        <p className="mt-0.5 text-xs text-[var(--ui-fg-muted)]">
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+      <div className="min-w-0">
+        <h1 className="text-lg/7 font-medium tracking-[-0.01em] text-[var(--ui-fg-base)]">{d.orgName}</h1>
+        <p className="mt-0.5 text-[13px]/5 text-[var(--ui-fg-muted)]">
           {t('overview')} · {t('asOf')} <DateText value={d.today} /> ({d.baseCurrency})
         </p>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2">
         {d.kpis.atRiskLots > 0 && (
-          <button
-            type="button"
-            onClick={() => onNavigate('warranty')}
-            className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-rose-500/20 bg-rose-500/10 px-2.5 text-xs font-medium text-rose-700 transition-colors hover:bg-rose-500/15 dark:text-rose-300"
-          >
-            <ShieldAlert className="size-3.5" /> {t('warrantyExpiring', { count: d.kpis.atRiskLots })}
-          </button>
+          <DashboardStatusLink color="rose" onClick={() => onNavigate('warranty')}>
+            {t('warrantyExpiring', { count: d.kpis.atRiskLots })}
+          </DashboardStatusLink>
         )}
         {pendingCheques > 0 && (
-          <button
-            type="button"
-            onClick={() => onNavigate('banking')}
-            className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-amber-500/20 bg-amber-500/10 px-2.5 text-xs font-medium text-amber-800 transition-colors hover:bg-amber-500/15 dark:text-amber-300"
-          >
+          <DashboardStatusLink color="amber" onClick={() => onNavigate('banking')}>
             {t('pendingCheques', { count: pendingCheques })}
-          </button>
+          </DashboardStatusLink>
         )}
-        <Badge color={d.kpis.trialBalanceBalanced ? 'emerald' : 'rose'} className="h-8 rounded-md px-2.5">
-          <CheckCircle2 className="size-3.5" /> {d.kpis.trialBalanceBalanced ? t('booksBalanced') : t('checkTrialBalance')}
-        </Badge>
-        <BranchFilterSelect value={branchId} onChange={setBranchId} className="w-[160px]" />
-        <Select
-          compact
-          ariaLabel={t('periodAria')}
-          value={period}
-          options={PERIOD_OPTIONS.map((opt) => ({ value: opt.id, label: t(opt.labelKey) }))}
-          className="w-[176px]"
-          onChange={onPeriod}
-        />
+        <StatusDot color={d.kpis.trialBalanceBalanced ? 'emerald' : 'rose'}>
+          {d.kpis.trialBalanceBalanced ? t('booksBalanced') : t('checkTrialBalance')}
+        </StatusDot>
+        <div className="flex flex-wrap items-center gap-2">
+          <BranchFilterSelect value={branchId} onChange={setBranchId} className="w-[160px]" />
+          <Select
+            compact
+            ariaLabel={t('periodAria')}
+            value={period}
+            options={PERIOD_OPTIONS.map((opt) => ({ value: opt.id, label: t(opt.labelKey) }))}
+            className="w-[176px]"
+            onChange={onPeriod}
+          />
+        </div>
       </div>
     </div>
   );

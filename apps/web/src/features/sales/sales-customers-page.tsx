@@ -7,11 +7,11 @@ import { useLocale } from '../../app/locale-context';
 import type { NavActionValue, NavigateFn } from '../../app/nav-items';
 import { ActionMenu, type ActionMenuItem } from '../../components/ui/action-menu';
 import { Button } from '../../components/ui/button';
+import { Container, ContainerHeader, ContainerSection } from '../../components/ui/container';
 import { Money } from '../../components/ui/money';
 import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { PaginationBar } from '../../components/ui/pagination-bar';
 import { QueryErrorState } from '../../components/ui/query-error-state';
-import { SectionHeader } from '../../components/ui/section-header';
 import { SortableHeader } from '../../components/ui/sortable-header';
 import { StatusBadge } from '../../components/ui/status-badge';
 import { TableContainer } from '../../components/ui/table-container';
@@ -80,40 +80,44 @@ export function SalesCustomersPage({
 
   return (
     <div className="space-y-4">
-      <SectionHeader
-        title={t('customers.title')}
-        subtitle={t('customers.subtitle', { count: totalCustomers, total: totalCustomers.toLocaleString(), balance: isolateLtr(formatDisplayCurrency(totalOpen, currencyPrefix)) })}
-        actions={!review && (
-          <Button size="sm" variant="primary" onClick={() => setEditor({ mode: 'create' })}>
-            <Plus className="size-3.5" /> {t('customers.newCustomer')}
-          </Button>
-        )}
-      />
+      <Container>
+        <ContainerHeader
+          level="h1"
+          title={t('customers.title')}
+          subtitle={t('customers.subtitle', { count: totalCustomers, total: totalCustomers.toLocaleString(), balance: isolateLtr(formatDisplayCurrency(totalOpen, currencyPrefix)) })}
+          actions={!review && (
+            <Button size="sm" variant="primary" onClick={() => setEditor({ mode: 'create' })}>
+              <Plus className="size-3.5" /> {t('customers.newCustomer')}
+            </Button>
+          )}
+        />
 
-      <PartyFilters filters={filters} placeholder={t('customers.searchPlaceholder')} />
+        <ContainerSection>
+          <PartyFilters filters={filters} placeholder={t('customers.searchPlaceholder')} />
+        </ContainerSection>
 
-      <TableContainer>
-        <table className="w-full min-w-[760px] table-fixed text-start">
-          <colgroup>
-            <col style={{ width: '11%' }} />
-            <col style={{ width: '26%' }} />
-            <col style={{ width: '18%' }} />
-            <col style={{ width: '14%' }} />
-            <col style={{ width: '14%' }} />
-            <col style={{ width: '10%' }} />
-            <col style={{ width: 84 }} />
-          </colgroup>
-          <thead>
-            <tr>
-              <SortableHeader {...sort} label={t('customers.columns.accountNo')} sortKey="code" />
-              <SortableHeader {...sort} label={t('common:fields.customer')} sortKey="name" />
-              <SortableHeader {...sort} label={t('common:fields.phone')} sortKey="phone" />
-              <SortableHeader {...sort} label={t('customers.columns.creditLimit')} sortKey="creditLimit" align="end" />
-              <SortableHeader {...sort} label={t('common:fields.balance')} sortKey="balance" align="end" />
-              <SortableHeader {...sort} label={t('common:fields.status')} sortKey="status" />
-              <th className="sticky end-0 bg-[var(--ui-bg-subtle)] px-3.5 py-2.5 text-end">{t('common:fields.actions')}</th>
-            </tr>
-          </thead>
+        <TableContainer flush>
+          <table className="w-full min-w-[760px] table-fixed text-start">
+            <colgroup>
+              <col style={{ width: '11%' }} />
+              <col style={{ width: '26%' }} />
+              <col style={{ width: '18%' }} />
+              <col style={{ width: '14%' }} />
+              <col style={{ width: '14%' }} />
+              <col style={{ width: '10%' }} />
+              <col style={{ width: 84 }} />
+            </colgroup>
+            <thead>
+              <tr>
+                <SortableHeader {...sort} label={t('customers.columns.accountNo')} sortKey="code" />
+                <SortableHeader {...sort} label={t('common:fields.customer')} sortKey="name" />
+                <SortableHeader {...sort} label={t('common:fields.phone')} sortKey="phone" />
+                <SortableHeader {...sort} label={t('customers.columns.creditLimit')} sortKey="creditLimit" align="end" />
+                <SortableHeader {...sort} label={t('common:fields.balance')} sortKey="balance" align="end" />
+                <SortableHeader {...sort} label={t('common:fields.status')} sortKey="status" />
+                <th className="ui-actions px-3.5 py-2.5 text-end" aria-label={t('common:fields.actions')} />
+              </tr>
+            </thead>
           <tbody aria-busy={pending}>
             {pending && <tr><td colSpan={7} className="px-4 py-3" role="status">{t('customers.loading')}</td></tr>}
             {!pending && customers.map((c) => {
@@ -145,7 +149,7 @@ export function SalesCustomersPage({
                     <Money amount={c.openBalance} prefix={currencyPrefix} mode="party" />
                   </td>
                   <td className="whitespace-nowrap px-3.5 py-2"><StatusBadge status={c.status} /></td>
-                  <td className="sticky end-0 whitespace-nowrap bg-[var(--ui-bg-base)] px-3.5 py-2 text-end">
+                  <td className="whitespace-nowrap px-3.5 py-2 text-end">
                     <div className="inline-flex items-center justify-end gap-0.5">
                       {cards.button('customers', c.id, c.accountNumber)}
                       <ActionMenu variant="icon" ariaLabel={t('common:fields.actions')} items={items} />
@@ -154,11 +158,12 @@ export function SalesCustomersPage({
                 </tr>
               );
             })}
-          </tbody>
-        </table>
-      </TableContainer>
+            </tbody>
+          </table>
+        </TableContainer>
 
-      <PaginationBar page={list.page} pageSize={list.pageSize} total={totalCustomers} onPageChange={list.setPage} />
+        <PaginationBar flush page={list.page} pageSize={list.pageSize} total={totalCustomers} onPageChange={list.setPage} />
+      </Container>
 
       <CustomerStatementModal customerId={statementId} onClose={() => setStatementId(null)} />
       {cards.preview}

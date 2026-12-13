@@ -8,6 +8,7 @@ import { useLocale } from '../../app/locale-context';
 import type { UrlPagedList } from '../../app/use-url-paged-list';
 import { ActionMenu, type ActionMenuItem } from '../../components/ui/action-menu';
 import { Button } from '../../components/ui/button';
+import { Container, ContainerHeader } from '../../components/ui/container';
 import { DateText } from '../../components/ui/date-text';
 import { Input } from '../../components/ui/input';
 import { ListSearchInput } from '../../components/ui/list-search-input';
@@ -60,17 +61,17 @@ export function JournalRegisterPanel({ register, list }: JournalRegisterPanelPro
   }
 
   return (
-    <div className="space-y-2.5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-medium text-[var(--ui-fg-base)]">{t('journal.registerTitle')}</h3>
-        <ListSearchInput value={list.search} onChange={list.setSearch} />
-      </div>
-      {register.filteredTotalDebit !== null && (
-        <p className="font-mono-num text-xs text-[var(--ui-fg-muted)]">
-          {t('journal.filteredTotal', { count: register.totalEntries, amount: formatDisplayCurrency(register.filteredTotalDebit, currencyPrefix) })}
-        </p>
-      )}
-      <TableContainer>
+    <Container>
+      <ContainerHeader
+        title={t('journal.registerTitle')}
+        subtitle={register.filteredTotalDebit !== null ? (
+          <span className="font-mono-num">
+            {t('journal.filteredTotal', { count: register.totalEntries, amount: formatDisplayCurrency(register.filteredTotalDebit, currencyPrefix) })}
+          </span>
+        ) : undefined}
+        actions={<ListSearchInput value={list.search} onChange={list.setSearch} />}
+      />
+      <TableContainer flush>
         <table className="w-full min-w-[700px] table-fixed text-start">
           <colgroup>
             <col style={{ width: '17%' }} />
@@ -87,7 +88,7 @@ export function JournalRegisterPanel({ register, list }: JournalRegisterPanelPro
               <th className="px-3.5 py-2.5 text-start">{t('common:fields.memo')}</th>
               <th className="px-3.5 py-2.5 text-end">{t('common:fields.amount')}</th>
               <th className="px-3.5 py-2.5 text-start">{t('common:fields.status')}</th>
-              <th className="px-3.5 py-2.5 text-end">{t('common:fields.actions')}</th>
+              <th className="ui-actions px-3.5 py-2.5 text-end" aria-label={t('common:fields.actions')} />
             </tr>
           </thead>
           <tbody>
@@ -141,7 +142,7 @@ export function JournalRegisterPanel({ register, list }: JournalRegisterPanelPro
         </table>
       </TableContainer>
 
-      <PaginationBar page={list.page} pageSize={list.pageSize} total={register.totalEntries} onPageChange={list.setPage} />
+      <PaginationBar flush page={list.page} pageSize={list.pageSize} total={register.totalEntries} onPageChange={list.setPage} />
 
       <JournalDetailDrawer journalId={detailId} currencyPrefix={currencyPrefix} onClose={() => setDetailId(null)} />
 
@@ -163,6 +164,6 @@ export function JournalRegisterPanel({ register, list }: JournalRegisterPanelPro
           </div>
         </form>
       </SheetDialog>
-    </div>
+    </Container>
   );
 }

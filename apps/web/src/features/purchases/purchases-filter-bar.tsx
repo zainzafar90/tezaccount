@@ -3,7 +3,8 @@ import { PAYMENT_MODES } from '@tezaccount/shared';
 import { Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { AsyncEntityCombobox } from '../../components/ui/async-entity-combobox';
-import { Button } from '../../components/ui/button';
+import { cn } from '../../components/ui/cn';
+import { ContainerSection } from '../../components/ui/container';
 import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
 import type { SearchPartyHit } from '../masters/masters-search.api';
@@ -73,21 +74,29 @@ export function PurchasesFilterBar({
   };
   const filterLabel = tab === 'bills' ? t('page.billType') : t('common:fields.status');
 
+  const tabClass = (active: boolean) => cn(
+    '-mb-px inline-flex h-10 shrink-0 cursor-pointer items-center whitespace-nowrap border-b-2 px-1 text-[13px]/5 font-medium transition-colors',
+    active
+      ? 'border-[var(--ui-fg-base)] text-[var(--ui-fg-base)]'
+      : 'border-transparent text-[var(--ui-fg-subtle)] hover:text-[var(--ui-fg-base)]'
+  );
+
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-1.5">
-        <Button size="xs" variant={tab === 'orders' ? 'dark' : 'outline'} onClick={() => onSelectTab('orders')}>
+    <div className="divide-y divide-[var(--ui-border-base)]">
+      <div className="flex max-w-full items-center gap-5 overflow-x-auto px-4 sm:px-6">
+        <button type="button" aria-pressed={tab === 'orders'} className={tabClass(tab === 'orders')} onClick={() => onSelectTab('orders')}>
           {t('page.tabs.orders', { total: totals.orders })}
-        </Button>
-        <Button size="xs" variant={tab === 'bills' ? 'dark' : 'outline'} onClick={() => onSelectTab('bills')}>
+        </button>
+        <button type="button" aria-pressed={tab === 'bills'} className={tabClass(tab === 'bills')} onClick={() => onSelectTab('bills')}>
           {t('page.tabs.bills', { total: totals.bills })}
-        </Button>
-        <Button size="xs" variant={tab === 'payments' ? 'dark' : 'outline'} onClick={() => onSelectTab('payments')}>
+        </button>
+        <button type="button" aria-pressed={tab === 'payments'} className={tabClass(tab === 'payments')} onClick={() => onSelectTab('payments')}>
           {t('page.tabs.payments', { total: totals.payments })}
-        </Button>
+        </button>
       </div>
 
-      <div className="flex flex-wrap items-end gap-2.5">
+      <ContainerSection>
+        <div className="flex flex-wrap items-end gap-2.5">
         <div className="relative min-w-[220px] flex-1 max-w-sm">
           <Search className="pointer-events-none absolute start-3 top-2.5 size-4 text-zinc-400" />
           <Input
@@ -159,7 +168,8 @@ export function PurchasesFilterBar({
           </div>
         )}
         {ranges}
-      </div>
+        </div>
+      </ContainerSection>
     </div>
   );
 }

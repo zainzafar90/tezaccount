@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { ActionMenu } from '../../components/ui/action-menu';
 import { Button } from '../../components/ui/button';
+import { ContainerHeader } from '../../components/ui/container';
 import type { PurchasesTab } from './purchases-page';
 import type { PurchasesOverviewDto } from './purchases.types';
 
@@ -62,33 +63,35 @@ export function PurchasesPageHeader({
     }
   }
 
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight text-zinc-950 dark:text-white">{t(TAB_TITLES[tab])}</h1>
-        <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
-          {tab === 'orders' && t('page.openOrders', { count: summary.openOrders })}
-          {tab !== 'orders' && (
-            <>
-              {tab === 'payments' ? t('payments.columns.totalSettled') : t('page.payable')}{' '}
-              <span className="font-mono-num font-semibold text-rose-600 dark:text-rose-400">
-                {hideCost ? t('page.hidden') : formatDisplayCurrency(amount, currencyPrefix)}
-              </span>
-            </>
-          )}
-          {tab === 'bills' && <> · {t('page.unpaidBills', { count: summary.openBills })}</>}
-        </p>
-      </div>
+  const subtitle = (
+    <>
+      {tab === 'orders' && t('page.openOrders', { count: summary.openOrders })}
+      {tab !== 'orders' && (
+        <>
+          {tab === 'payments' ? t('payments.columns.totalSettled') : t('page.payable')}{' '}
+          <span className="font-mono-num font-medium text-[var(--ui-fg-base)]">
+            {hideCost ? t('page.hidden') : formatDisplayCurrency(amount, currencyPrefix)}
+          </span>
+        </>
+      )}
+      {tab === 'bills' && <> · {t('page.unpaidBills', { count: summary.openBills })}</>}
+    </>
+  );
 
-      {(canAddPo || canAddBill || canAddCredit || canAddPayment) && (
-        <div className="flex items-center gap-2">
+  return (
+    <ContainerHeader
+      level="h1"
+      title={t(TAB_TITLES[tab])}
+      subtitle={subtitle}
+      actions={(canAddPo || canAddBill || canAddCredit || canAddPayment) ? (
+        <>
           <ActionMenu
             label={t('page.more')}
             items={[
-              ...(canAddPo ? [{ label: t('actions.newPurchaseOrder'), icon: <ClipboardList className="size-3.5 text-zinc-400" />, onClick: onNewPo }] : []),
-              ...(canAddBill ? [{ label: t('actions.newSupplierBill'), icon: <FilePlus2 className="size-3.5 text-zinc-400" />, onClick: onNewBill }] : []),
-              ...(canAddCredit ? [{ label: t('actions.purchaseReturn'), icon: <RotateCcw className="size-3.5 text-zinc-400" />, onClick: onNewCredit }] : []),
-              ...(canAddPayment ? [{ label: t('actions.paySupplier'), icon: <Banknote className="size-3.5 text-zinc-400" />, onClick: onPaySupplier }] : []),
+              ...(canAddPo ? [{ label: t('actions.newPurchaseOrder'), icon: <ClipboardList className="size-3.5 text-[var(--ui-fg-muted)]" />, onClick: onNewPo }] : []),
+              ...(canAddBill ? [{ label: t('actions.newSupplierBill'), icon: <FilePlus2 className="size-3.5 text-[var(--ui-fg-muted)]" />, onClick: onNewBill }] : []),
+              ...(canAddCredit ? [{ label: t('actions.purchaseReturn'), icon: <RotateCcw className="size-3.5 text-[var(--ui-fg-muted)]" />, onClick: onNewCredit }] : []),
+              ...(canAddPayment ? [{ label: t('actions.paySupplier'), icon: <Banknote className="size-3.5 text-[var(--ui-fg-muted)]" />, onClick: onPaySupplier }] : []),
             ]}
           />
           {canPrimary && (
@@ -96,8 +99,8 @@ export function PurchasesPageHeader({
               <FilePlus2 className="size-3.5" /> {t(PRIMARY_LABELS[tab])}
             </Button>
           )}
-        </div>
-      )}
-    </div>
+        </>
+      ) : undefined}
+    />
   );
 }

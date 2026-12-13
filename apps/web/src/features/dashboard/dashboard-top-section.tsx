@@ -28,24 +28,33 @@ export function DashboardTopSection({ kpis, currencyPrefix, branchScoped, onNavi
 
   return (
     <section className="space-y-3">
-      {showSummary && <DashboardSummaryCards kpis={kpis} currencyPrefix={currencyPrefix} branchScoped={branchScoped} onOpen={(section) => onNavigate(section)} />}
+      {showSummary && (
+        <DashboardSummaryCards
+          kpis={kpis}
+          currencyPrefix={currencyPrefix}
+          branchScoped={branchScoped}
+          onOpen={(section) => onNavigate(section)}
+        />
+      )}
 
-      <div className="flex flex-wrap gap-2">
-        <Button size="sm" variant="primary" onClick={() => onNavigate('pos')}>
-          <Plus className="size-3.5" /> {t('actions.sale')}
-        </Button>
-        <Button size="sm" variant="outline" onClick={() => setDrawer('receive')}>
-          <Plus className="size-3.5" /> {t('actions.receivePayment')}
-        </Button>
-        <Button size="sm" variant="outline" onClick={() => onNavigate('new-supplier-bill')}>
-          <Plus className="size-3.5" /> {t('actions.purchase')}
-        </Button>
-        <Button size="sm" variant="outline" onClick={() => setDrawer('expense')}>
-          <Plus className="size-3.5" /> {t('actions.expense')}
-        </Button>
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
+          <Button size="sm" variant="primary" onClick={() => onNavigate('pos')}>
+            <Plus className="size-3.5" /> {t('actions.sale')}
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => setDrawer('receive')}>
+            <Plus className="size-3.5" /> {t('actions.receivePayment')}
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => onNavigate('new-supplier-bill')}>
+            <Plus className="size-3.5" /> {t('actions.purchase')}
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => setDrawer('expense')}>
+            <Plus className="size-3.5" /> {t('actions.expense')}
+          </Button>
+        </div>
+
+        <DashboardAttentionRow kpis={kpis} offlineCount={offlineCount} onOpen={(section) => onNavigate(section)} />
       </div>
-
-      <DashboardAttentionRow kpis={kpis} offlineCount={offlineCount} onOpen={(section) => onNavigate(section)} />
 
       {drawer === 'receive' && <ReceivePaymentDrawer open onClose={close} />}
       {drawer === 'expense' && <QuickExpenseDrawer open onClose={close} />}

@@ -16,6 +16,7 @@ import { QuotationStatusMenu } from './quotation-status-menu';
 import type { QuotationListRow } from './quotations.api';
 
 export interface QuotationsTableProps {
+  flush?: boolean;
   rows: QuotationListRow[];
   currencyPrefix: string;
   sortBy: string;
@@ -30,7 +31,7 @@ export interface QuotationsTableProps {
 }
 
 export function QuotationsTable({
-  rows, currencyPrefix, sortBy, sortDir, onSort, busy, onNavigate, onApprove, onAction, onPrintQuote, onPrintInvoice,
+  flush = false, rows, currencyPrefix, sortBy, sortDir, onSort, busy, onNavigate, onApprove, onAction, onPrintQuote, onPrintInvoice,
 }: QuotationsTableProps) {
   const { t } = useTranslation(['sales', 'common']);
   const { data: session } = useSessionQuery();
@@ -42,7 +43,7 @@ export function QuotationsTable({
 
   return (
     <>
-      <TableContainer>
+      <TableContainer flush={flush}>
         <table className="w-full min-w-[820px] table-fixed text-start">
           <colgroup>
             <col style={{ width: '11%' }} />
@@ -63,7 +64,7 @@ export function QuotationsTable({
             <SortableHeader {...sort} label={t('lines.columns.qty')} sortKey="qty" align="end" />
             <SortableHeader {...sort} label={t('common:fields.total')} sortKey="total" align="end" />
             <SortableHeader {...sort} label={t('common:fields.status')} sortKey="status" />
-            <th className="px-3.5 py-2.5 text-end">{t('common:fields.actions')}</th>
+            <th className="ui-actions px-3.5 py-2.5 text-end" aria-label={t('common:fields.actions')} />
           </tr>
         </thead>
         <tbody>

@@ -18,6 +18,15 @@ const COLOR_CLASSES: Record<BadgeColor, string> = {
   zinc: 'border-[var(--ui-border-base)] bg-[var(--ui-bg-subtle)] text-[var(--ui-fg-subtle)]',
 };
 
+export const STATUS_DOT_CLASSES: Record<BadgeColor, string> = {
+  emerald: 'bg-emerald-500',
+  lime: 'bg-lime-500',
+  amber: 'bg-amber-500',
+  rose: 'bg-rose-500',
+  sky: 'bg-sky-500',
+  zinc: 'bg-zinc-400 dark:bg-zinc-500',
+};
+
 export function Badge({ color = 'zinc', children, className }: BadgeProps) {
   return (
     <span
@@ -28,6 +37,23 @@ export function Badge({ color = 'zinc', children, className }: BadgeProps) {
       )}
     >
       {children}
+    </span>
+  );
+}
+
+export interface StatusDotProps {
+  color?: BadgeColor;
+  children: ReactNode;
+  className?: string;
+}
+
+export function StatusDot({ color = 'zinc', children, className }: StatusDotProps) {
+  return (
+    <span className={cn('inline-flex w-fit shrink-0 select-none items-center gap-x-2 text-[13px]/5 whitespace-nowrap text-[var(--ui-fg-subtle)]', className)}>
+      <span role="presentation" className="flex h-5 w-1.5 shrink-0 items-center justify-center">
+        <span className={cn('size-1.5 rounded-[1.5px] shadow-[inset_0_0_0_1px_rgba(0,0,0,0.12)]', STATUS_DOT_CLASSES[color])} />
+      </span>
+      <span>{children}</span>
     </span>
   );
 }

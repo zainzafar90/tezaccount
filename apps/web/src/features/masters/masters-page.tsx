@@ -8,6 +8,7 @@ import type { NavActionValue, StockFilterValue } from '../../app/nav-items';
 import { useUrlParam } from '../../app/url-state';
 import { useDirectoryFilters, useDirectoryPagePending } from './directory-filters';
 import { Button } from '../../components/ui/button';
+import { Container, ContainerHeader, ContainerSection } from '../../components/ui/container';
 import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { PaginationBar } from '../../components/ui/pagination-bar';
 import { QueryErrorState } from '../../components/ui/query-error-state';
@@ -146,51 +147,54 @@ export function MastersPage({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight text-zinc-950 dark:text-white">{title}</h1>
-          <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">{t('masters:page.recordCount', { count: tabTotal })}</p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {isProducts && <ProductBrandsButton filter={brandId} onFilter={updateFilter(setBrandId)} />}
-          {isProducts && onBarcodeLabels && (
-            <Button size="sm" variant="outline" onClick={onBarcodeLabels}>
-              <Barcode className="size-3.5" /> {t('masters:page.barcodeLabels')}
-            </Button>
+      <Container>
+        <ContainerHeader
+          level="h1"
+          title={title}
+          subtitle={t('masters:page.recordCount', { count: tabTotal })}
+          actions={(
+            <>
+              {isProducts && <ProductBrandsButton filter={brandId} onFilter={updateFilter(setBrandId)} />}
+              {isProducts && onBarcodeLabels && (
+                <Button size="sm" variant="outline" onClick={onBarcodeLabels}>
+                  <Barcode className="size-3.5" /> {t('masters:page.barcodeLabels')}
+                </Button>
+              )}
+              {isProducts && (
+                <Button size="sm" variant={showCategories ? 'dark' : 'outline'} onClick={() => setShowCategories((v) => !v)}>
+                  <Tag className="size-3.5" /> {t('masters:page.categoriesButton', { count: activeCategoryCount })}
+                </Button>
+              )}
+              <Button size="sm" variant="primary" disabled={review} onClick={handleOpenNew}>
+                <Plus className="size-4" />
+                <span>{t(`masters:addButton.${activeTab}`)}</span>
+              </Button>
+            </>
           )}
-          {isProducts && (
-            <Button size="sm" variant={showCategories ? 'dark' : 'outline'} onClick={() => setShowCategories((v) => !v)}>
-              <Tag className="size-3.5" /> {t('masters:page.categoriesButton', { count: activeCategoryCount })}
-            </Button>
-          )}
-          <Button size="sm" variant="primary" disabled={review} onClick={handleOpenNew}>
-            <Plus className="size-4" />
-            <span>{t(`masters:addButton.${activeTab}`)}</span>
-          </Button>
-        </div>
-      </div>
+        />
 
-      <MastersFilterBar
-        showTabs={!lockedTab} visibleTabs={visibleTabs} activeTab={activeTab} isProducts={isProducts}
-        statusFilter={statusFilter} stockFilter={stockFilter} categoryId={categoryId}
-        categories={data.categories ?? []} search={list.search}
-        businessUnits={showDivisions ? data.businessUnits : []} businessUnitId={businessUnitId}
-        onUnitChange={updateFilter(setBusinessUnitId)}
-        onTabChange={handleTabChange} onStatusFilterChange={filters.updateStatus}
-        onStockFilterChange={updateFilter(setStockFilter)} onCategoryChange={updateFilter(setCategoryId)} onSearchChange={list.setSearch}
-      />
+        <ContainerSection className="space-y-3">
+          <MastersFilterBar
+            showTabs={!lockedTab} visibleTabs={visibleTabs} activeTab={activeTab} isProducts={isProducts}
+            statusFilter={statusFilter} stockFilter={stockFilter} categoryId={categoryId}
+            categories={data.categories ?? []} search={list.search}
+            businessUnits={showDivisions ? data.businessUnits : []} businessUnitId={businessUnitId}
+            onUnitChange={updateFilter(setBusinessUnitId)}
+            onTabChange={handleTabChange} onStatusFilterChange={filters.updateStatus}
+            onStockFilterChange={updateFilter(setStockFilter)} onCategoryChange={updateFilter(setCategoryId)} onSearchChange={list.setSearch}
+          />
+          {filters.ranges.controls}
+        </ContainerSection>
 
-      {filters.ranges.controls}
+        <MastersDirectoryTable
+          flush rows={pending ? [] : rows} pending={pending} isProducts={isProducts} sortable={activeTab !== 'units'}
+          sortBy={sort.activeSortBy} sortDir={sort.activeSortDir} onSort={sort.onSort} currencyPrefix={currencyPrefix}
+          onEdit={handleOpenEdit} onTransfer={(row) => setTransferProductId(row.id)}
+          onToggleStatus={(row) => void handleToggle(row)}
+        />
 
-      <MastersDirectoryTable
-        rows={pending ? [] : rows} pending={pending} isProducts={isProducts} sortable={activeTab !== 'units'}
-        sortBy={sort.activeSortBy} sortDir={sort.activeSortDir} onSort={sort.onSort} currencyPrefix={currencyPrefix}
-        onEdit={handleOpenEdit} onTransfer={(row) => setTransferProductId(row.id)}
-        onToggleStatus={(row) => void handleToggle(row)}
-      />
-
-      {activeTab !== 'units' && <PaginationBar page={list.page} pageSize={list.pageSize} total={tabTotal} onPageChange={list.setPage} />}
+        {activeTab !== 'units' && <PaginationBar flush page={list.page} pageSize={list.pageSize} total={tabTotal} onPageChange={list.setPage} />}
+      </Container>
 
       <MastersDrawers
         activeTab={activeTab} isProducts={isProducts} data={data} showCategories={showCategories}

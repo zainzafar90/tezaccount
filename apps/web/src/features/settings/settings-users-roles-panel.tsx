@@ -118,7 +118,7 @@ export function SettingsUsersRolesPanel() {
                 <th className="px-3.5 py-2.5 text-start">{t('users.columns.dateLock')}</th>
                 <th className="px-3.5 py-2.5 text-start">{t('users.columns.billingPrivacy')}</th>
                 <th className="px-3.5 py-2.5 text-start">{t('common:fields.status')}</th>
-                {isOrgAdmin && <th className="px-3.5 py-2.5 text-end">{t('users.columns.action')}</th>}
+                {isOrgAdmin && <th className="ui-actions px-3.5 py-2.5 text-end" aria-label={t('common:fields.actions')} />}
               </tr>
             </thead>
             <tbody>

@@ -349,8 +349,7 @@
       "member": "Member",
       "role": "Role",
       "dateLock": "Accounting Date Lock",
-      "billingPrivacy": "Billing aur Privacy",
-      "action": "Amal"
+      "billingPrivacy": "Billing aur Privacy"
     },
     "editAccess": "Access Edit karein",
     "lock": {

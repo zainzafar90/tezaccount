@@ -110,7 +110,7 @@ export function CoaManagerPanel() {
               <th className="px-3.5 py-2.5 text-start">{t('coa.columns.accountSection')}</th>
               <th className="px-3.5 py-2.5 text-start">{t('coa.columns.typeFlags')}</th>
               <th className="px-3.5 py-2.5 text-end">{t('coa.columns.liveBalance')}</th>
-              <th className="px-3.5 py-2.5 text-end">{t('common:fields.actions')}</th>
+              <th className="ui-actions px-3.5 py-2.5 text-end" aria-label={t('common:fields.actions')} />
             </tr>
           </thead>
           <tbody>

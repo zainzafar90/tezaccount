@@ -15,6 +15,7 @@ import { canBillOrderDirectly, formatPurchaseAmount } from './supplier-bill-rows
 import type { PurchaseOrderDto, PurchasesOverviewDto } from './purchases.types';
 
 export interface PurchaseOrdersTableProps {
+  flush?: boolean;
   orders: PurchasesOverviewDto['purchaseOrders'];
   currencyPrefix: string;
   hideCost?: boolean;
@@ -25,6 +26,7 @@ export interface PurchaseOrdersTableProps {
 }
 
 export function PurchaseOrdersTable({
+  flush = false,
   orders,
   currencyPrefix,
   hideCost = false,
@@ -45,7 +47,7 @@ export function PurchaseOrdersTable({
 
   return (
     <>
-      <TableContainer>
+      <TableContainer flush={flush}>
         <table className="w-full min-w-[960px] table-fixed text-start">
           <colgroup>
             <col style={{ width: '15%' }} />
@@ -81,7 +83,7 @@ export function PurchaseOrdersTable({
                   <th className="px-3.5 py-2.5 text-start">{t('common:fields.status')}</th>
                 </>
               )}
-              <th className="px-3.5 py-2.5 text-end">{t('orders.columns.action')}</th>
+              <th className="ui-actions px-3.5 py-2.5 text-end" aria-label={t('common:fields.actions')} />
             </tr>
           </thead>
           <tbody>

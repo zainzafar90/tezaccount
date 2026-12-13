@@ -133,7 +133,7 @@ export function BankingPdcPanel({ pdcs, today, currencyPrefix }: BankingPdcPanel
               <th className="px-3.5 py-2.5 text-start">{t('banking:pdc.depositDate')}</th>
               <th className="px-3.5 py-2.5 text-end">{t('common:fields.amount')}</th>
               <th className="px-3.5 py-2.5 text-start">{t('common:fields.status')}</th>
-              <th className="px-3.5 py-2.5 text-end">{t('common:fields.actions')}</th>
+              <th className="ui-actions px-3.5 py-2.5 text-end" aria-label={t('common:fields.actions')} />
             </tr>
           </thead>
           <tbody>

@@ -9,6 +9,7 @@ import { useDebouncedValue } from '../../app/use-debounced-value';
 import { ActionMenu, type ActionMenuItem } from '../../components/ui/action-menu';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
+import { ContainerSection } from '../../components/ui/container';
 import { DateText } from '../../components/ui/date-text';
 import { ListSearchInput } from '../../components/ui/list-search-input';
 import { PaginationBar } from '../../components/ui/pagination-bar';
@@ -21,6 +22,7 @@ import { useSmartSettings } from '../settings/smart-settings.queries';
 import { CLAIM_RESOLUTION_KEYS, CLAIM_RMA_STATUS_BADGE, parseClaimStatusFilter, resolveClaimsEmptyKey, useWarrantyClaims, type ClaimStatusFilter } from './sales-claims.api';
 
 export interface SalesClaimsTableProps {
+  flush?: boolean;
   highlightClaimNumber?: string | null;
   onClearHighlight?: () => void;
   onNavigate: NavigateFn;
@@ -28,7 +30,7 @@ export interface SalesClaimsTableProps {
 
 const PAGE_SIZE = 50;
 
-export function SalesClaimsTable({ highlightClaimNumber, onClearHighlight, onNavigate }: SalesClaimsTableProps) {
+export function SalesClaimsTable({ flush = false, highlightClaimNumber, onClearHighlight, onNavigate }: SalesClaimsTableProps) {
   const { currencyPrefix } = useLocale();
   const { t } = useTranslation(['sales', 'common', 'warranty']);
   const [urlSearch, setUrlSearch] = useUrlParam('cq', '');
@@ -100,40 +102,40 @@ export function SalesClaimsTable({ highlightClaimNumber, onClearHighlight, onNav
   });
   const emptyStateMessage = emptyKey ? t(emptyKey) : null;
 
-  return (
-    <div className="space-y-3" data-claims-register="true">
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {(['all', 'open', 'settled', 'rejected'] as const).map((tab) => (
-            <Button
-              key={tab} size="xs" variant={status === tab ? 'dark' : 'outline'}
-              onClick={() => {
-                setUrlStatus(tab);
-                setUrlPage('0');
-              }}
-            >
-              {tabLabels[tab]}
-            </Button>
-          ))}
-        </div>
-        <ListSearchInput
-          value={search} maxLength={120} placeholder={t('returnsPage.claims.searchPlaceholder')}
-          onChange={(v) => {
-            if (highlightClaimNumber && v.trim() !== highlightClaimNumber) {
-              onClearHighlight?.();
-            }
-
-            setUrlSearch(v);
+  const filterStrip = (
+    <div className="flex flex-wrap items-center justify-between gap-2.5">
+      <div className="flex flex-wrap items-center gap-1.5">
+        {(['all', 'open', 'settled', 'rejected'] as const).map((tab) => (
+          <Button key={tab} size="xs" variant={status === tab ? 'dark' : 'outline'} onClick={() => {
+            setUrlStatus(tab);
             setUrlPage('0');
-          }}
-        />
+          }}>
+            {tabLabels[tab]}
+          </Button>
+        ))}
       </div>
+      <ListSearchInput value={search} maxLength={120} placeholder={t('returnsPage.claims.searchPlaceholder')} onChange={(v) => {
+        if (highlightClaimNumber && v.trim() !== highlightClaimNumber) {
+          onClearHighlight?.();
+        }
+
+        setUrlSearch(v);
+        setUrlPage('0');
+      }} />
+    </div>
+  );
+
+  return (
+    <div className={flush ? 'divide-y divide-[var(--ui-border-base)]' : 'space-y-3'} data-claims-register="true">
+      {flush ? <ContainerSection>{filterStrip}</ContainerSection> : filterStrip}
 
       {claimsQuery.isError && (!claimsQuery.data || claimsQuery.isPlaceholderData) ? (
-        <QueryErrorState title={t('invoices.loadFailed')} error={claimsQuery.error} onRetry={() => void claimsQuery.refetch()} />
+        <div className={flush ? 'p-4 sm:p-6' : undefined}>
+          <QueryErrorState title={t('invoices.loadFailed')} error={claimsQuery.error} onRetry={() => void claimsQuery.refetch()} />
+        </div>
       ) : (
         <>
-          <TableContainer>
+          <TableContainer flush={flush}>
         <table className="w-full min-w-[920px] table-fixed border-collapse text-start">
           <colgroup>
             <col style={{ width: '17%' }} /><col style={{ width: '17%' }} /><col style={{ width: '19%' }} />
@@ -147,7 +149,7 @@ export function SalesClaimsTable({ highlightClaimNumber, onClearHighlight, onNav
               <th className="px-3.5 py-2.5 text-start">{t('returnsPage.claims.columns.resolution')}</th>
               <th className="px-3.5 py-2.5 text-end">{t('returnsPage.claims.columns.amount')}</th>
               <th className="px-3.5 py-2.5 text-start">{t('returnsPage.claims.columns.rmaStatus')}</th>
-              <th className="px-3.5 py-2.5 text-end">{t('common:fields.actions')}</th>
+              <th className="ui-actions px-3.5 py-2.5 text-end" aria-label={t('common:fields.actions')} />
             </tr>
           </thead>
           <tbody>
@@ -206,7 +208,7 @@ export function SalesClaimsTable({ highlightClaimNumber, onClearHighlight, onNav
         </table>
       </TableContainer>
 
-      <PaginationBar page={page} pageSize={PAGE_SIZE} total={total} disabled={isStaleQuery} onPageChange={setPage} />
+      <PaginationBar flush={flush} page={page} pageSize={PAGE_SIZE} total={total} disabled={isStaleQuery} onPageChange={setPage} />
       </>
       )}
     </div>

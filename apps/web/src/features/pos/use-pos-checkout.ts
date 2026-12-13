@@ -35,6 +35,7 @@ export function usePosCheckout(params: UsePosCheckoutParams) {
   const qc = useQueryClient();
   const clientOfflineIdRef = useRef<string | null>(params.initialClientOfflineId);
   const submittedRef = useRef<SubmittedPosSale | null>(params.initialSubmitted);
+  const inFlightRef = useRef(false);
   const [hasPendingRetry, setHasPendingRetry] = useState(() => Boolean(params.initialSubmitted));
   const [pendingRetryIsCredit, setPendingRetryIsCredit] = useState(() => params.initialSubmitted?.payload.saleType === 'credit');
   const [isBusy, setIsBusy] = useState(false);
@@ -65,6 +66,10 @@ export function usePosCheckout(params: UsePosCheckoutParams) {
   }
 
   async function checkout() {
+    if (inFlightRef.current) {
+      return;
+    }
+
     const pendingPayload = submittedRef.current?.payload;
     const finish = beginWorkflow({ workflow: 'pos_checkout', retry: Boolean(pendingPayload) });
 
@@ -118,6 +123,9 @@ export function usePosCheckout(params: UsePosCheckoutParams) {
       const previousSubmitted = submittedRef.current;
 
       /* Persist offline key before enqueue, then clear */
+      clientOfflineIdRef.current = clientOfflineId;
+      inFlightRef.current = true;
+      setIsBusy(true);
       persistCart(clientOfflineId, sale);
 
       try {
@@ -128,6 +136,9 @@ export function usePosCheckout(params: UsePosCheckoutParams) {
         persistCart(clientOfflineId, previousSubmitted);
 
         return blocked(t('attention.storageError'));
+      } finally {
+        inFlightRef.current = false;
+        setIsBusy(false);
       }
 
       persistCart(null, null, true);
@@ -149,6 +160,7 @@ export function usePosCheckout(params: UsePosCheckoutParams) {
     setPendingRetryIsCredit(sale.payload.saleType === 'credit');
     persistCart(clientOfflineId, sale);
 
+    inFlightRef.current = true;
     setIsBusy(true);
 
     try {
@@ -185,6 +197,7 @@ export function usePosCheckout(params: UsePosCheckoutParams) {
 
       toast.error(apiErrorMessage(error));
     } finally {
+      inFlightRef.current = false;
       setIsBusy(false);
     }
   }

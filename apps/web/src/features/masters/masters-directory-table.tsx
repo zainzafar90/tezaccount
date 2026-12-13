@@ -10,6 +10,7 @@ import type { DirectoryRow } from './masters-directory-rows';
 import { useMasterCardPrint } from './use-master-card-print';
 
 export interface MastersDirectoryTableProps {
+  flush?: boolean;
   rows: DirectoryRow[];
   pending?: boolean;
   isProducts: boolean;
@@ -24,7 +25,7 @@ export interface MastersDirectoryTableProps {
 }
 
 export function MastersDirectoryTable({
-  rows, pending,
+  flush = false, rows, pending,
   isProducts,
   sortable = false,
   sortBy,
@@ -40,7 +41,7 @@ export function MastersDirectoryTable({
   const cards = useMasterCardPrint();
 
   return (
-    <TableContainer>
+    <TableContainer flush={flush}>
       <table className="w-full min-w-[920px] table-fixed text-start">
         <colgroup>
           <col style={{ width: '13%' }} />
@@ -97,7 +98,7 @@ export function MastersDirectoryTable({
             ) : (
               <th className="px-3.5 py-2.5 text-start">{t('common:fields.status')}</th>
             )}
-            <th className="sticky end-0 bg-[var(--ui-bg-subtle)] px-3.5 py-2.5 text-end">{t('masters:table.action')}</th>
+            <th className="ui-actions px-3.5 py-2.5 text-end" aria-label={t('common:fields.actions')} />
           </tr>
         </thead>
         <tbody>
@@ -143,7 +144,7 @@ export function MastersDirectoryTable({
                     <td className="truncate px-3.5 py-2 text-[var(--ui-fg-muted)]">{row.details}</td>
                   )}
                   <td className="whitespace-nowrap px-3.5 py-2"><StatusBadge status={row.status} /></td>
-                  <td className="sticky end-0 whitespace-nowrap bg-[var(--ui-bg-base)] px-3.5 py-2 text-end">
+                  <td className="whitespace-nowrap px-3.5 py-2 text-end">
                     <div className="inline-flex items-center justify-end gap-0.5">
                       {cards.button(row.entity, row.id, row.code)}
                       <ActionMenu variant="icon" ariaLabel={t('common:fields.actions')} items={items} />

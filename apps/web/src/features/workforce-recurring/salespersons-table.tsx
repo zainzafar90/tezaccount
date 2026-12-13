@@ -89,7 +89,7 @@ export function SalespersonsTable({ employees }: SalespersonsTableProps) {
               <th className="px-3.5 py-2.5 text-start">{t('common:fields.phone')}</th>
               <th className="px-3.5 py-2.5 text-end">{t('salespersons.commissionPct')}</th>
               <th className="px-3.5 py-2.5 text-start">{t('common:fields.status')}</th>
-              <th className="px-3.5 py-2.5 text-end">{t('common:fields.actions')}</th>
+              <th className="ui-actions px-3.5 py-2.5 text-end" aria-label={t('common:fields.actions')} />
             </tr>
           </thead>
           <tbody>

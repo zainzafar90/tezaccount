@@ -24,6 +24,7 @@
     --ui-accent-hover: #065f46;
 
     --ui-elevation-card-rest: 0px 0px 0px 1px rgba(0, 0, 0, 0.08), 0px 1px 2px -1px rgba(0, 0, 0, 0.08), 0px 2px 4px 0px rgba(0, 0, 0, 0.04);
+    --ui-elevation-card-hover: 0px 0px 0px 1px rgba(0, 0, 0, 0.12), 0px 1px 2px -1px rgba(0, 0, 0, 0.1), 0px 2px 8px 0px rgba(0, 0, 0, 0.06);
     --ui-elevation-flyout: 0px 0px 0px 1px rgba(0, 0, 0, 0.08), 0px 4px 8px 0px rgba(0, 0, 0, 0.08), 0px 8px 16px 0px rgba(0, 0, 0, 0.08);
     --ui-elevation-modal: 0px 0px 0px 1px rgba(255, 255, 255, 1) inset, 0px 0px 0px 1.5px rgba(228, 228, 231, 0.6) inset, 0px 0px 0px 1px rgba(0, 0, 0, 0.08), 0px 8px 16px 0px rgba(0, 0, 0, 0.08), 0px 16px 32px 0px rgba(0, 0, 0, 0.08);
     --ui-shadow-btn-neutral: 0px 1px 2px 0px rgba(0, 0, 0, 0.1), 0px 0px 0px 1px rgba(0, 0, 0, 0.08);
@@ -52,6 +53,7 @@
     --ui-accent-hover: #059669;
 
     --ui-elevation-card-rest: 0px -1px 0px 0px rgba(255, 255, 255, 0.06), 0px 0px 0px 1px rgba(255, 255, 255, 0.08);
+    --ui-elevation-card-hover: 0px -1px 0px 0px rgba(255, 255, 255, 0.1), 0px 0px 0px 1px rgba(255, 255, 255, 0.14), 0px 2px 8px 0px rgba(0, 0, 0, 0.25);
     --ui-elevation-flyout: 0px -1px 0px 0px rgba(255, 255, 255, 0.06), 0px 0px 0px 1px rgba(255, 255, 255, 0.12), 0px 8px 20px 0px rgba(0, 0, 0, 0.45);
     --ui-elevation-modal: 0px 0px 0px 1px rgba(24, 24, 27, 1) inset, 0px 0px 0px 1.5px rgba(255, 255, 255, 0.06) inset, 0px 0px 0px 1px rgba(255, 255, 255, 0.12), 0px 12px 24px 0px rgba(0, 0, 0, 0.5);
     --ui-shadow-btn-neutral: 0px -1px 0px 0px rgba(255, 255, 255, 0.06), 0px 0px 0px 1px rgba(255, 255, 255, 0.09);
@@ -85,6 +87,33 @@
     background-size: 8px 1px;
     background-repeat: repeat-x;
     opacity: 0.7;
+  }
+}
+
+@media (width < 64rem) {
+  table td[colspan]:only-child {
+    text-align: start;
+  }
+
+  table:has(th.ui-actions:last-child) :where(th.ui-actions, td:last-child:not([colspan])) {
+    position: sticky;
+    inset-inline-end: 0;
+    z-index: 1;
+    background-color: var(--ui-bg-base);
+    box-shadow: -1px 0 0 var(--ui-border-base);
+  }
+
+  :dir(rtl) table:has(th.ui-actions:last-child) :where(th.ui-actions, td:last-child:not([colspan])) {
+    box-shadow: 1px 0 0 var(--ui-border-base);
+  }
+
+  table:has(th.ui-actions:last-child) th.ui-actions {
+    z-index: 2;
+    background-color: var(--ui-bg-subtle);
+  }
+
+  table:has(th.ui-actions:last-child) tbody tr:hover td:last-child:not([colspan]) {
+    background-color: var(--ui-bg-base-hover);
   }
 }
 

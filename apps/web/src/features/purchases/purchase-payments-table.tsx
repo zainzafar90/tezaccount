@@ -22,6 +22,7 @@ export interface PurchasePdfTarget {
 }
 
 interface PurchasePaymentsTableProps {
+  flush?: boolean;
   payments: PurchasesOverviewDto['payments'];
   supById: Map<string, PurchasesOverviewDto['suppliers'][number]>;
   currencyPrefix: string;
@@ -36,6 +37,7 @@ interface PurchasePaymentsTableProps {
 }
 
 export function PurchasePaymentsTable({
+  flush = false,
   payments,
   supById,
   currencyPrefix,
@@ -52,15 +54,15 @@ export function PurchasePaymentsTable({
   const columns = useRegisterColumns('purchase-payments', { sortBy, sortDir, onSort, hideCost });
 
   return (
-    <div className="space-y-2">
-      {columns.editor}
-      <TableContainer>
+    <div className={flush ? 'divide-y divide-[var(--ui-border-base)]' : 'space-y-2'}>
+      {flush ? <div className="px-4 py-2 sm:px-6">{columns.editor}</div> : columns.editor}
+      <TableContainer flush={flush}>
         <table style={columns.style} className={`w-full text-start ${columns.wrap}`}>
           {columns.widths}
           <thead>
             <tr>
               {columns.headers}
-              <th className="px-3.5 py-2.5 text-end">{t('common:fields.actions')}</th>
+              <th className="ui-actions px-3.5 py-2.5 text-end" aria-label={t('common:fields.actions')} />
             </tr>
           </thead>
           <tbody>
