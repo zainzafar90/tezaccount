@@ -25,10 +25,37 @@ export interface PosQueueAttentionProps {
   onDiscardLegacy: (clientOfflineId: string) => void;
 }
 
+const POS_ENTRY_MODE_KEY = 'tezaccount_pos_entry_mode';
 const MODE_BTN_CLS = 'inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors';
 const MODE_ACTIVE_CLS = `${MODE_BTN_CLS} bg-[var(--ui-bg-base)] text-[var(--ui-fg-base)] shadow-[var(--ui-shadow-btn-neutral)]`;
 const MODE_IDLE_CLS = `${MODE_BTN_CLS} text-[var(--ui-fg-subtle)] hover:text-[var(--ui-fg-base)]`;
 const MODES = [{ mode: 'rapid', Icon: ListOrdered }, { mode: 'catalog', Icon: LayoutGrid }] as const;
+
+export function readPosEntryMode(): PosWorkstationMode {
+  try {
+    const stored = typeof window === 'undefined' ? null : window.localStorage.getItem(POS_ENTRY_MODE_KEY);
+
+    if (stored === 'rapid' || stored === 'catalog') {
+      return stored;
+    }
+
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches) {
+      return 'catalog';
+    }
+  } catch {
+    /* Private mode blocks storage */
+  }
+
+  return 'rapid';
+}
+
+export function writePosEntryMode(mode: PosWorkstationMode): void {
+  try {
+    window.localStorage.setItem(POS_ENTRY_MODE_KEY, mode);
+  } catch {
+    /* Private mode blocks storage */
+  }
+}
 
 function confirmThen(message: string, run: () => void) {
   if (window.confirm(message)) {

@@ -1,6 +1,9 @@
 name: Verify TezAccount
 on:
+  pull_request:
   push:
+    branches:
+      - main
     tags:
       - 'v[0-9]+.[0-9]+.[0-9]+'
   workflow_dispatch:
@@ -10,12 +13,12 @@ permissions:
 
 concurrency:
   group: verify-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/') }}
 
 jobs:
-  verify:
+  core-and-pg:
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 25
     services:
       postgres:
         image: postgres:17-alpine
@@ -30,8 +33,6 @@ jobs:
       DATABASE_ADMIN_URL: postgresql://postgres@127.0.0.1:5432/tezaccount_ci
       DATABASE_URL: postgresql://tezaccount_app:tezaccount_app_dev@127.0.0.1:5432/tezaccount_ci
       DATABASE_AUTH_URL: postgresql://tezaccount_auth:tezaccount_auth_dev@127.0.0.1:5432/tezaccount_ci
-      E2E_PG_SUPER: postgres
-      E2E_SKIP_BUILD: 1
       TZ: UTC
     steps:
       - uses: actions/checkout@v4
@@ -42,17 +43,59 @@ jobs:
           node-version: 22
       - run: npm install --global pnpm@10.0.0
       - run: pnpm install --frozen-lockfile
-      - name: Validate structure, statecharts, operational checks and web build
+      - name: Validate invariants, structure, lint, types, statecharts, unit tests and web build
         run: pnpm check
-      - name: Migrate twice and snapshot a clean browser template
+      - name: Verify idempotent double db:push
         run: |
           createdb -h 127.0.0.1 -U postgres tezaccount_ci
           pnpm db:push
           pnpm db:push
-          createdb -h 127.0.0.1 -U postgres -T tezaccount_ci tezaccount_e2e_base
-      - name: Test against PostgreSQL 17
-        run: RUN_PG_TESTS=1 pnpm --filter @tezaccount/api test --maxWorkers=3
-      - name: Exercise browser workflows without retries
+      - name: Test API and E2E runner against PostgreSQL 17
         run: |
-          pnpm exec playwright install --with-deps chromium
-          pnpm test:e2e
+          RUN_PG_TESTS=1 node --test scripts/run-e2e.test.mjs
+          RUN_PG_TESTS=1 pnpm --filter @tezaccount/api test --maxWorkers=3
+
+  e2e:
+    needs: core-and-pg
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 3s --health-timeout 3s --health-retries 15
+    env:
+      E2E_PG_HOST: 127.0.0.1
+      E2E_PG_PORT: 5432
+      E2E_PG_SUPER: postgres
+      TZ: UTC
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --global pnpm@10.0.0
+      - run: pnpm install --frozen-lockfile
+      - name: Install Chromium for Playwright
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Exercise browser workflows without retries (shard ${{ matrix.shard }}/4)
+        run: pnpm test:e2e -- --shard=${{ matrix.shard }}/4
+      - name: Upload Playwright failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-failures-shard-${{ matrix.shard }}
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7

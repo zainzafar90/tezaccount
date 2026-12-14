@@ -25,6 +25,7 @@ import { useShellSummary } from './shell-summary.queries';
 import { useTheme } from './theme-provider';
 import { TopBar } from './top-bar';
 import { useAppNavigation } from './url-state';
+import { useMediaQuery } from './use-media-query';
 import { usePaletteHotkey } from './use-palette-hotkey';
 import { useSettingsReturnMemory } from './use-settings-return-memory';
 
@@ -37,6 +38,7 @@ export function AppShell() {
 
   const { t } = useTranslation('nav');
   const { isDark } = useTheme();
+  const isMobile = useMediaQuery('(max-width: 639px)');
   const sessionQuery = useSessionQuery();
   const signOutMutation = useSignOutMutation();
   const reviewAsOf = sessionQuery.data?.organization?.reviewAsOf;
@@ -110,7 +112,7 @@ export function AppShell() {
     return (
       <>
         <AuthGatePage session={sessionQuery.data ?? null} />
-        <Toaster richColors position="bottom-right" mobileOffset={{ bottom: 80, right: 12, left: 12 }} theme={isDark ? 'dark' : 'light'} />
+        <Toaster richColors position={isMobile ? 'top-center' : 'bottom-right'} mobileOffset={{ top: 12, right: 12, left: 12 }} theme={isDark ? 'dark' : 'light'} />
       </>
     );
   }
@@ -191,7 +193,7 @@ export function AppShell() {
         onClose={() => setIsPaletteOpen(false)}
         onNavigate={handleNavigate}
       />
-      <Toaster richColors position={isPos ? 'top-center' : 'bottom-right'} mobileOffset={{ bottom: 80, right: 12, left: 12 }} theme={isDark ? 'dark' : 'light'} />
+      <Toaster richColors position={isPos || isMobile ? 'top-center' : 'bottom-right'} mobileOffset={{ top: 12, right: 12, left: 12 }} theme={isDark ? 'dark' : 'light'} />
     </ActiveOrganization.Provider>
   );
 }

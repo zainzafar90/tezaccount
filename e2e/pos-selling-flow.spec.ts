@@ -17,6 +17,7 @@ async function openPos(page: Page) {
   const tiles = page.locator('[data-pos-product-id]');
 
   await expect(tiles.nth(1)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Filter by product category' })).toBeVisible();
   const codes = await tiles.locator('p .font-mono-num').allInnerTexts();
   const names = await tiles.locator('p.line-clamp-2').allInnerTexts();
 
@@ -85,6 +86,7 @@ test.describe('POS selling by keyboard', () => {
   }
 
   test('a pending Customer search never offers the previous results for keyboard selection', async ({ page }) => {
+    const guard = attachBrowserErrorGuards(page);
     const customer = page.locator('#pos-customer-input');
     const options = page.getByRole('option');
     const lookup = (url: URL) => url.pathname === '/api/masters/search' && url.searchParams.get('q') === 'Bism';
@@ -119,6 +121,7 @@ test.describe('POS selling by keyboard', () => {
     await expect(options).toHaveCount(0);
     await customer.press('Escape');
     await expect(customer).toHaveValue(/Bismillah/);
+    guard.assertClean();
   });
 
   test('credit sale to a regular customer with a part payment, keyboard only', async ({ page }) => {
@@ -147,6 +150,7 @@ test.describe('POS selling by keyboard', () => {
     await tabUntil(page, /^Paid Now/);
     await page.keyboard.type('500');
     await expect(page.getByText('Adding to customer account')).toBeVisible();
+    await expect(page.locator('[data-pos-checkout-btn="true"]')).toBeEnabled();
 
     const [res] = await Promise.all([
       page.waitForResponse((r) => r.url().includes('/api/pos/checkout') && r.request().method() === 'POST'),

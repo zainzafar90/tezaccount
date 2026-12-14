@@ -221,10 +221,14 @@
     "locationCount_other": "{{count}} locations",
     "adjustmentCount_one": "{{count}} adjustment",
     "adjustmentCount_other": "{{count}} adjustments",
+    "adjustmentCountLoading": "loading adjustments...",
+    "adjustmentCountUnavailable": "adjustments unavailable",
     "labelCount_one": "{{count}} label",
     "labelCount_other": "{{count}} labels"
   },
   "adjustments": {
+    "loading": "Loading stock adjustments...",
+    "loadFailed": "Failed to load stock adjustments",
     "empty": "No stock adjustments posted yet.",
     "stockIn": "Stock In",
     "stockOut": "Stock Out",

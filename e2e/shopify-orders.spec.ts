@@ -38,8 +38,10 @@ for (const width of [1440, 375]) {
     const calls: string[] = [];
 
     page.on('request', req => {
-      if (req.url().includes('shopify')) {
-        calls.push(req.method() + ' ' + new URL(req.url()).pathname);
+      const path = new URL(req.url()).pathname;
+
+      if (path.startsWith('/api/') && path.includes('shopify')) {
+        calls.push(req.method() + ' ' + path);
       }
     });
     await page.setViewportSize({ width, height: width === 375 ? 812 : 900 });

@@ -33,7 +33,7 @@ export function usePosRapidSearch(params: UsePosRapidSearchParams) {
   const parsed = parsePosSearchQuery(search);
   const debouncedTerm = useDebouncedValue(parsed.term, 120);
   const searchQuery = useMastersSearch<SearchProductHit>('products', debouncedTerm, !isOffline, RAPID_PAGE_SIZE, { posSellable: true }, 0);
-  const queryMatches = !isOffline && !searchQuery.isPlaceholderData && (searchQuery.data?.query.trim().toLowerCase() ?? '') === parsed.term.trim().toLowerCase();
+  const queryMatches = !isOffline && !searchQuery.isPlaceholderData && (searchQuery.data?.query?.trim().toLowerCase() ?? '') === parsed.term.trim().toLowerCase();
   const cachedLists = cachedPosProductLists(qc);
   const liveItems = queryMatches ? (searchQuery.data?.items ?? []) : [];
   const catalog = isOffline ? searchCachedProducts(cachedLists, parsed.term, RAPID_PAGE_SIZE) : liveItems;

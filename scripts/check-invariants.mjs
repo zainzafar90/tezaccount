@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { checkE2eCoverageAndHygiene } from './check-e2e-invariants.mjs';
 
 const DEFAULT_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SKIP_DIRS = new Set(['node_modules', 'dist', '.turbo', 'build', 'coverage', 'test-results', 'playwright-report']);
@@ -136,14 +137,26 @@ function quotedStrings(text) {
   return [...text.matchAll(/'([^']*)'|"([^"]*)"/g)].map(m => m[1] ?? m[2]);
 }
 
+function stripTsComments(content) {
+  return content.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|[^:\\])\/\/[^\n]*/g, '$1');
+}
+
 export function parseSchemaTables(content) {
+  const clean = stripTsComments(content);
   const tables = [];
 
-  for (const match of content.matchAll(/pgTable\(\s*['"]([a-z0-9_]+)['"]\s*,/g)) {
-    const braceAt = content.indexOf('{', match.index + match[0].length);
-    const block = braceAt === -1 ? '' : balancedBlock(content, braceAt);
+  for (const match of clean.matchAll(/pgTable\s*\(\s*['"]([a-z0-9_]+)['"]\s*,/g)) {
+    const braceAt = clean.indexOf('{', match.index + match[0].length);
+    const block = braceAt === -1 ? '' : balancedBlock(clean, braceAt);
 
-    tables.push({ name: match[1], tenant: /['"]organization_id['"]/.test(block) });
+    tables.push({
+      name: match[1],
+      tenant: /['"]organization_id['"]/.test(block),
+      hasCreatedAt: /['"]created_at['"]/.test(block),
+      hasUpdatedAt: /['"]updated_at['"]/.test(block),
+      hasDeletedAt: /['"]deleted_at['"]|\bdeletedAt\b/.test(block),
+      hasOnUpdate: /\.\$onUpdate(?:Fn)?\s*\(/.test(block),
+    });
   }
 
   return tables;
@@ -810,8 +823,85 @@ export function checkStatechartCoverage(root = DEFAULT_ROOT) {
   return errors;
 }
 
+const APPEND_ONLY_TABLES = new Set([
+  'audit_logs',
+  'depreciation_runs',
+  'journal_lines',
+  'message_credits',
+  'message_outcomes',
+  'message_tariffs',
+  'quotation_billings',
+]);
+const MASTER_STATUS_TABLES = [
+  'accounts', 'branches', 'business_units', 'categories', 'customers', 'employees',
+  'org_member_policies', 'price_lists', 'product_brands', 'products', 'suppliers', 'tax_rates', 'warehouses',
+];
+
+export function checkSchemaTimestampAndStatus(root = DEFAULT_ROOT, masterTables = MASTER_STATUS_TABLES) {
+  const sql = stripSqlComments(read(root, 'packages/db/src/sql/rls-and-invariants.sql'));
+  const errors = [];
+  const seenTables = new Set();
+
+  if (!/CREATE OR REPLACE FUNCTION public\.set_updated_at\(\)[\s\S]*?GREATEST\(\s*clock_timestamp\(\)\s*,\s*COALESCE\(\s*OLD\.updated_at\b/i.test(sql)
+      || !/CREATE OR REPLACE TRIGGER trg_zz_set_updated_at/.test(sql)) {
+    errors.push('packages/db/src/sql/rls-and-invariants.sql: missing monotonic set_updated_at() or trg_zz_set_updated_at trigger');
+  }
+
+  for (const rel of listFiles(root, 'packages/db/src/schema')) {
+    for (const table of parseSchemaTables(read(root, rel))) {
+      seenTables.add(table.name);
+
+      if (!table.hasCreatedAt) {
+        errors.push(`${rel}: table '${table.name}' is missing created_at`);
+      }
+
+      if (table.hasDeletedAt) {
+        errors.push(`${rel}: table '${table.name}' defines deleted_at (use archive status or reversal instead)`);
+      }
+
+      if (table.hasOnUpdate) {
+        errors.push(`${rel}: table '${table.name}' uses .$onUpdate()/.\$onUpdateFn() (trg_zz_set_updated_at owns updated_at)`);
+      }
+
+      if (APPEND_ONLY_TABLES.has(table.name)) {
+        if (table.hasUpdatedAt) {
+          errors.push(`${rel}: append-only table '${table.name}' must not define updated_at`);
+        }
+
+        if (!new RegExp(`BEFORE\\s+(?:INSERT\\s+OR\\s+)?UPDATE\\s+OR\\s+DELETE\\s+ON\\s+(?:public\\.)?"?${table.name}"?\\b`, 'i').test(sql)) {
+          errors.push(`${rel}: append-only table '${table.name}' has no BEFORE UPDATE OR DELETE guard trigger`);
+        }
+      } else if (!table.hasUpdatedAt) {
+        errors.push(`${rel}: mutable table '${table.name}' is missing updated_at`);
+      }
+    }
+  }
+
+  for (const table of masterTables) {
+    if (!seenTables.has(table)) {
+      errors.push(`packages/db/src/schema: expected master table '${table}' not found (update MASTER_STATUS_TABLES if renamed)`);
+      continue;
+    }
+
+    const allowed = table === 'org_member_policies'
+      ? `'active'\\s*,\\s*'inactive'\\s*,\\s*'suspended'`
+      : `'active'\\s*,\\s*'inactive'`;
+    const checkRe = new RegExp(
+      `ALTER TABLE\\s+(?:public\\.)?"?${table}"?\\s+ADD CONSTRAINT\\s+chk_${table}_status\\s+CHECK\\s*\\(\\s*status\\s+IN\\s*\\(\\s*${allowed}\\s*\\)\\s*\\)`,
+      'i'
+    );
+
+    if (!checkRe.test(sql)) {
+      errors.push(`packages/db/src/sql/rls-and-invariants.sql: master table '${table}' is missing valid chk_${table}_status CHECK constraint`);
+    }
+  }
+
+  return errors;
+}
+
 export const CHECKS = [
   ['RLS parity', checkRlsParity],
+  ['Schema timestamps & status', checkSchemaTimestampAndStatus],
   ['Write route RBAC', checkWriteRouteRbac],
   ['GET route RBAC', checkGetRouteRbac],
   ['Tenant transactions', checkTenantTransactions],
@@ -824,6 +914,7 @@ export const CHECKS = [
   ['Dead files', checkDeadFiles],
   ['Draft-first journals', checkDraftFirstJournals],
   ['Statechart coverage', checkStatechartCoverage],
+  ['E2E coverage & hygiene', checkE2eCoverageAndHygiene],
 ];
 
 export function runAll(root = DEFAULT_ROOT) {
