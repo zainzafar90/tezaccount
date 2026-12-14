@@ -22,7 +22,7 @@ import {
   checkZodPatchDefaults,
   runAll,
 } from './check-invariants.mjs';
-import { hasSlashLineComment, scanTsTokens, sourceHygiene } from './check-standards.mjs';
+import { checkRepoStandards, countLines, hasSlashLineComment, scanTsTokens, sourceHygiene } from './check-standards.mjs';
 
 const roots = [];
 const { z } = createRequire(new URL('../packages/shared/package.json', import.meta.url))('zod');
@@ -301,6 +301,17 @@ describe('check-invariants', () => {
     assert.match(sourceHygiene(money, scanTsTokens('let n = 5; const r = n++ / parseFloat(x);\n'))[0], /parseFloat/);
     assert.equal(hasSlashLineComment(scanTsTokens("const url = 'https://x'; const re = /\\/\\//;\n")), false);
     assert.equal(hasSlashLineComment(scanTsTokens("const a = 1; // narration\n")), true);
+  });
+
+  test('standards enforces 200L source / 220L test limit, CR newlines, and .mts/.cts', () => {
+    const lines = (n, sep = '\n') => Array.from({ length: n }, (_, i) => `export const v${i} = ${i};`).join(sep);
+
+    assert.equal(countLines(lines(201, '\r')), 201);
+    assert.deepEqual(checkRepoStandards(fixture({ 'packages/shared/src/ok.ts': lines(200), 'packages/shared/src/ok.test.ts': lines(220) })), []);
+    assert.match(checkRepoStandards(fixture({ 'packages/shared/src/over.ts': lines(201) }))[0], /200-line limit/);
+    assert.match(checkRepoStandards(fixture({ 'packages/shared/src/over.test.ts': lines(221) }))[0], /220-line limit/);
+    assert.match(checkRepoStandards(fixture({ 'packages/shared/src/cr.mts': lines(201, '\r') }))[0], /200-line limit/);
+    assert.match(checkRepoStandards(fixture({ 'packages/shared/src/bad.cts': 'const a = 1; // nope\r' }))[0], /block comments/);
   });
 
   test('draft-first journals flags direct posted insert', () => {

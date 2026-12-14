@@ -1,15 +1,40 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, gt } from 'drizzle-orm';
 import { lcMachine, transition, type LcStatus } from '@tezaccount/accounting-core';
-import { accounts, lettersOfCredit, withTenantTx, type TezAccountDb } from '@tezaccount/db';
+import { accounts, journalEntries, lettersOfCredit, withTenantTx, type TezAccountDb, type TezAccountTx } from '@tezaccount/db';
 import type { CancelLcInput } from '@tezaccount/shared';
-import { DomainError } from '../../infra/errors.js';
+import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
 import { assertDateNotLockedTx } from '../ledger/lock-date.helper.js';
-import { lockLcForEventTx } from './lc-event.query.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
+
+export async function lockLcForEventTx(tx: TezAccountTx, organizationId: string, lcId: string, date: string) {
+  const [lc] = await tx.select().from(lettersOfCredit)
+    .where(and(eq(lettersOfCredit.id, lcId), eq(lettersOfCredit.organizationId, organizationId))).for('update');
+
+  if (!lc) {
+    throw new NotFoundError('Letter of Credit not found');
+  }
+
+  if (date < lc.openDate) {
+    throw new DomainError('The event cannot precede the opening date of the Letter of Credit', 400, 'LC_EVENT_DATE');
+  }
+
+  const [later] = await tx.select({ id: journalEntries.id }).from(journalEntries).where(and(
+    eq(journalEntries.organizationId, organizationId),
+    eq(journalEntries.voucherType, 'LC'),
+    eq(journalEntries.reference, lc.lcNumber),
+    gt(journalEntries.entryDate, date)
+  )).limit(1);
+
+  if (later) {
+    throw new DomainError('The event cannot precede a previous Letter of Credit posting', 400, 'LC_EVENT_DATE');
+  }
+
+  return lc;
+}
 
 export async function cancelLc(
   db: TezAccountDb,
@@ -18,9 +43,7 @@ export async function cancelLc(
   return withTenantTx(db, input.organizationId, async (tx) => {
     const { organizationId, lcId, actorId, idempotencyKey, ...payload } = input;
     const { result, replayed } = await runIdempotentTx(tx, {
-      organizationId,
-      scope: 'POST:/api/manufacturing/lcs/cancel',
-      idempotencyKey,
+      organizationId, scope: 'POST:/api/manufacturing/lcs/cancel', idempotencyKey,
       requestPayload: { lcId, ...payload },
       statusCode: 200,
       execute: async () => {

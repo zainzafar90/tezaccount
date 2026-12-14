@@ -23,11 +23,7 @@ export async function postLandedCost(
   return withTenantTx(db, input.organizationId, async (tx) => {
     const { organizationId, actorId, idempotencyKey, ...payload } = input;
     const { result, replayed } = await runIdempotentTx(tx, {
-      organizationId,
-      scope: 'POST:/api/manufacturing/landed-costs',
-      idempotencyKey,
-      requestPayload: payload,
-      statusCode: 201,
+      organizationId, scope: 'POST:/api/manufacturing/landed-costs', idempotencyKey, requestPayload: payload, statusCode: 201,
       execute: async () => {
         const { baseCurrency, baseDigits } = await resolveOrgBaseCurrencyTx(tx, organizationId);
         const totalChargesMinor = resolveMoneyMinor(payload.totalChargesMinor, payload.totalChargesMajor, 'landed cost charges', baseDigits);
@@ -48,19 +44,11 @@ export async function postLandedCost(
         ]);
 
         if (!creditAcct || creditAcct.status !== 'active' || creditAcct.isControlAccount) {
-          throw new DomainError(
-            `Credit account ${creditCode} must be an active non-control nominal`,
-            400,
-            'INVALID_CREDIT_ACCOUNT'
-          );
+          throw new DomainError(`Credit account ${creditCode} must be an active non-control nominal`, 400, 'INVALID_CREDIT_ACCOUNT');
         }
 
         if (creditAcct.currencyCode.toUpperCase() !== baseCurrency) {
-          throw new DomainError(
-            `Landed cost offset account ${creditCode} must be in ${baseCurrency}`,
-            400,
-            'INVALID_CREDIT_ACCOUNT_CURRENCY'
-          );
+          throw new DomainError(`Landed cost offset account ${creditCode} must be in ${baseCurrency}`, 400, 'INVALID_CREDIT_ACCOUNT_CURRENCY');
         }
 
         const quarantineIds = new Set(whRows.filter((w) => w.warehouseType === 'quarantine_claim').map((w) => w.id));
@@ -82,16 +70,9 @@ export async function postLandedCost(
         const basis = payload.allocationMethod === 'by_value' ? await originalCostByLayerTx(tx, layerRows) : undefined;
         const allocated = applyLandedCostAllocation(
           layerRows.map((l) => ({
-            id: l.id,
-            productId: l.productId,
-            warehouseId: l.warehouseId,
-            lotId: l.lotId ?? undefined,
-            layerDate: l.layerDate,
-            qtyIn: Number(l.qtyInBase),
-            qtyRemaining: Number(l.qtyRemainingBase),
-            unitCostMinor: l.unitCostMinor,
-            originalCostMinor: basis?.get(l.id),
-            landedCostPerUnitMinor: l.landedCostPerUnitMinor,
+            id: l.id, productId: l.productId, warehouseId: l.warehouseId, lotId: l.lotId ?? undefined, layerDate: l.layerDate,
+            qtyIn: Number(l.qtyInBase), qtyRemaining: Number(l.qtyRemainingBase), unitCostMinor: l.unitCostMinor,
+            originalCostMinor: basis?.get(l.id), landedCostPerUnitMinor: l.landedCostPerUnitMinor,
             remainingCostMinor: l.remainingCostMinor ?? undefined,
           })),
           totalChargesMinor,
@@ -136,36 +117,24 @@ export async function postLandedCost(
           }
 
           storedAllocations.push({
-            layerId: layer.id,
-            productId: layer.productId,
-            allocatedTotalMinor: alloc.allocatedTotalMinor.toString(),
+            layerId: layer.id, productId: layer.productId, allocatedTotalMinor: alloc.allocatedTotalMinor.toString(),
             addedPerUnitMinor: alloc.addedPerUnitMinor.toString(),
             inventoryCapitalizedMinor: alloc.inventoryCapitalizedMinor.toString(),
-            cogsCatchupMinor: alloc.cogsCatchupMinor.toString(),
-            cogsByConsumption: sold?.shares,
+            cogsCatchupMinor: alloc.cogsCatchupMinor.toString(), cogsByConsumption: sold?.shares,
           });
         }
 
         journalLines.push({
           accountCode: creditAcct.code,
           description: `${voucherNo} landed cost offset (${payload.reference})`,
-          debitBaseMinor: 0n,
-          creditBaseMinor: totalChargesMinor,
-          partyType: payload.supplierId ? 'supplier' : undefined,
+          debitBaseMinor: 0n, creditBaseMinor: totalChargesMinor, partyType: payload.supplierId ? 'supplier' : undefined,
           partyId: payload.supplierId,
           cashSettledAt: creditAcct.isBankOrCash ? `${payload.date}T00:00:00.000Z` : undefined,
         });
 
         const journal = await postJournalInTx(tx, {
-          organizationId,
-          branchId: defaults.branchId,
-          actorId,
-          voucherType: 'LND',
-          voucherNo,
-          entryDate: payload.date,
-          reference: payload.reference,
-          memo: payload.notes ?? `Landed Cost ${voucherNo}: ${payload.reference}`,
-          lines: journalLines,
+          organizationId, branchId: defaults.branchId, actorId, voucherType: 'LND', voucherNo, entryDate: payload.date,
+          reference: payload.reference, memo: payload.notes ?? `Landed Cost ${voucherNo}: ${payload.reference}`, lines: journalLines,
         });
         const normalizedBreakdown = payload.chargesBreakdown
           ? Object.fromEntries(Object.entries(payload.chargesBreakdown).map(([k, v]) => [k, String(v)]))
@@ -174,40 +143,23 @@ export async function postLandedCost(
           .insert(landedCosts)
           .values({
             organizationId, voucherNo, reference: payload.reference,
-            shipmentRef: payload.shipmentRef?.trim() || null,
-            date: payload.date,
-            allocationMethod: payload.allocationMethod,
-            totalChargesMinor,
-            capitalizedMinor: allocated.totalCapitalizedMinor,
-            cogsCatchupMinor: allocated.totalCogsCatchupMinor,
-            targetCostLayerIds: uniqueIds,
-            allocationsJson: storedAllocations,
-            chargesBreakdownJson: normalizedBreakdown,
-            creditAccountId: creditAcct.id,
-            supplierId: payload.supplierId ?? null,
-            lcId: payload.lcId ?? null,
-            journalEntryId: journal.id,
-            notes: payload.notes ?? null,
-            createdBy: actorId,
+            shipmentRef: payload.shipmentRef?.trim() || null, date: payload.date, allocationMethod: payload.allocationMethod,
+            totalChargesMinor, capitalizedMinor: allocated.totalCapitalizedMinor,
+            cogsCatchupMinor: allocated.totalCogsCatchupMinor, targetCostLayerIds: uniqueIds, allocationsJson: storedAllocations,
+            chargesBreakdownJson: normalizedBreakdown, creditAccountId: creditAcct.id, supplierId: payload.supplierId ?? null,
+            lcId: payload.lcId ?? null, journalEntryId: journal.id, notes: payload.notes ?? null, createdBy: actorId,
           })
           .returning();
 
         await tx.insert(auditLogs).values({
-          organizationId,
-          actorId,
-          eventType: 'post',
-          entityType: 'landed_cost',
-          entityId: record?.id,
+          organizationId, actorId, eventType: 'post', entityType: 'landed_cost', entityId: record?.id,
           diffJson: { voucherNo, totalChargesMinor: totalChargesMinor.toString(), capitalizedMinor: allocated.totalCapitalizedMinor.toString(), cogsCatchupMinor: allocated.totalCogsCatchupMinor.toString() },
         });
 
         return {
-          id: record?.id ?? '',
-          voucherNo,
-          totalCharges: minorToNumber(totalChargesMinor, baseDigits),
+          id: record?.id ?? '', voucherNo, totalCharges: minorToNumber(totalChargesMinor, baseDigits),
           capitalized: minorToNumber(allocated.totalCapitalizedMinor, baseDigits),
-          cogsCatchup: minorToNumber(allocated.totalCogsCatchupMinor, baseDigits),
-          allocationCount: storedAllocations.length,
+          cogsCatchup: minorToNumber(allocated.totalCogsCatchupMinor, baseDigits), allocationCount: storedAllocations.length,
         };
       },
     });

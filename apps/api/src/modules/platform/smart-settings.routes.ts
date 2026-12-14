@@ -5,9 +5,7 @@ import { ForbiddenError } from '../../infra/errors.js';
 import { requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { getOrganizationProfile, updateOrganizationProfile } from './organization-profile.service.js';
 import {
-  getOrgSmartSettings,
-  toggleFavouriteReport,
-  updateOrgSmartSettings,
+  getOrgSmartSettings, toggleFavouriteReport, updateOrgSmartSettings,
 } from './smart-settings.service.js';
 import { apiRoute } from '../../infra/route-helpers.js';
 
@@ -41,8 +39,7 @@ export function createSmartSettingsRoutes(db: TezAccountDb, adminDb: TezAccountD
       const data = await updateOrganizationProfile(adminDb, db, {
         ...body,
         ...(demo && { fiscalMode: undefined, fbrPosId: undefined }),
-        organizationId: c.get('organizationId'),
-        actorId: c.get('actorId'),
+        organizationId: c.get('organizationId'), actorId: c.get('actorId'),
       });
 
       return c.json({ ok: true, ...data });
@@ -66,10 +63,7 @@ export function createSmartSettingsRoutes(db: TezAccountDb, adminDb: TezAccountD
     async (c) => {
       const body = c.req.valid('json');
       const settings = await updateOrgSmartSettings(db, {
-        ...body,
-        organizationId: c.get('organizationId'),
-        actorId: c.get('actorId'),
-        actorRole: c.get('actorRole'),
+        ...body, organizationId: c.get('organizationId'), actorId: c.get('actorId'), actorRole: c.get('actorRole'),
         isOrgAdmin: c.get('isOrgAdmin'),
       });
 
@@ -82,9 +76,7 @@ export function createSmartSettingsRoutes(db: TezAccountDb, adminDb: TezAccountD
     async (c) => {
       const { reportKey } = c.req.valid('json');
       const data = await toggleFavouriteReport(db, {
-        organizationId: c.get('organizationId'),
-        reportKey,
-        actorId: c.get('actorId'),
+        organizationId: c.get('organizationId'), reportKey, actorId: c.get('actorId'),
       });
 
       return c.json({ ok: true, ...data });

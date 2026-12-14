@@ -1,15 +1,7 @@
 import { resolveBranchQuarantineWarehouseTx } from '../inventory/quarantine-warehouse.js';
 import { and, eq } from 'drizzle-orm';
 import { transitionInvoiceSettlement } from '@tezaccount/accounting-core';
-import {
-  auditLogs,
-  customers,
-  invoiceUnitSlices,
-  salesInvoiceLines,
-  salesInvoices,
-  withTenantTx,
-  type TezAccountDb,
-} from '@tezaccount/db';
+import { auditLogs, customers, invoiceUnitSlices, salesInvoiceLines, salesInvoices, withTenantTx, type TezAccountDb } from '@tezaccount/db';
 import { isWalkInCustomerName, minorToNumber, type CreateSalesCreditInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
@@ -20,28 +12,16 @@ import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { assertSettlementAvailableTx } from '../ledger/settlement-availability.js';
 import { prepareSalesCreditLinesTx } from './sales-credit-lines.helper.js';
 import { persistCreditRestockLotsTx } from './sales-credit-restock.helper.js';
-import {
-  postSalesCreditCashRefundTx,
-  resolveCreditRefundDecision,
-} from './sales-credit-refund.helper.js';
+import { postSalesCreditCashRefundTx, resolveCreditRefundDecision } from './sales-credit-refund.helper.js';
 
 export async function createSalesCreditNote(
   db: TezAccountDb,
-  input: CreateSalesCreditInput & {
-    organizationId: string;
-    actorId?: string;
-    canPostCashRefund?: boolean;
-    idempotencyKey?: string;
-  }
+  input: CreateSalesCreditInput & { organizationId: string; actorId?: string; canPostCashRefund?: boolean; idempotencyKey?: string }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {
     const { organizationId, actorId, canPostCashRefund = true, idempotencyKey, ...payload } = input;
     const { result, replayed } = await runIdempotentTx(tx, {
-      organizationId,
-      scope: 'POST:/api/sales/credits',
-      idempotencyKey,
-      requestPayload: payload,
-      statusCode: 201,
+      organizationId, scope: 'POST:/api/sales/credits', idempotencyKey, requestPayload: payload, statusCode: 201,
       execute: async () => {
         const [defaults, [invMeta]] = await Promise.all([
           resolveTenantDefaultsTx(tx, organizationId),
@@ -114,12 +94,7 @@ export async function createSalesCreditNote(
         await assertSettlementAvailableTx(tx, 'SI', [invoice.id], payload.creditDate);
 
         const isWalkIn = isWalkInCustomerName(custRow?.businessName ?? '');
-        const effectiveRefundMode = resolveCreditRefundDecision({
-          requestedMode: payload.refundMode,
-          isWalkIn,
-          surplusMinor,
-          canPostCashRefund,
-        });
+        const effectiveRefundMode = resolveCreditRefundDecision({ requestedMode: payload.refundMode, isWalkIn, surplusMinor, canPostCashRefund });
         const cashRefundMinor = effectiveRefundMode === 'cash_refund' ? surplusMinor : 0n;
         const branchId = invoice.branchId ?? defaults.branchId;
         const quarWhId = payload.restockType === 'quarantine_claim'
@@ -153,13 +128,11 @@ export async function createSalesCreditNote(
             const whId = payload.restockType === 'quarantine_claim' ? quarWhId : (item.warehouseId ?? defaults.mainWarehouseId);
 
             return {
-              organizationId, invoiceId: scDoc.id, lineNo: idx + 1, productId: item.productId,
-              creditSourceLineId: item.origLineId,
+              organizationId, invoiceId: scDoc.id, lineNo: idx + 1, productId: item.productId, creditSourceLineId: item.origLineId,
               serialNumber: item.serialNumber, soldProductCode: item.soldProductCode, soldProductName: item.soldProductName,
               businessUnitId: item.businessUnitId, warehouseId: whId, uomId: item.uomId,
               qtyUom: qtyStr, qtyBase: qtyStr, unitPriceMinor: item.unitPriceMinor,
-              discountBps: item.discountBps, discountMinor: 0n, taxBps: item.taxBps, taxMinor: item.lineTaxMinor,
-              lineTotalMinor: item.lineCreditMinor,
+              discountBps: item.discountBps, discountMinor: 0n, taxBps: item.taxBps, taxMinor: item.lineTaxMinor, lineTotalMinor: item.lineCreditMinor,
             };
           })
         );
@@ -172,12 +145,9 @@ export async function createSalesCreditNote(
 
         const nextBalance = invoice.balanceDueMinor > appliedToInvoice ? invoice.balanceDueMinor - appliedToInvoice : 0n;
         const nextCredited = invoice.creditedMinor + appliedToInvoice;
-        const nextStatus =
-          invoice.status === 'paid' || appliedToInvoice === 0n
-            ? invoice.status
-            : transitionInvoiceSettlement(invoice.status, {
-                balanceDueMinor: nextBalance, paidMinor: invoice.paidMinor, creditedMinor: nextCredited,
-              });
+        const nextStatus = invoice.status === 'paid' || appliedToInvoice === 0n
+          ? invoice.status
+          : transitionInvoiceSettlement(invoice.status, { balanceDueMinor: nextBalance, paidMinor: invoice.paidMinor, creditedMinor: nextCredited });
 
         await tx.update(salesInvoices).set({ creditedMinor: nextCredited, balanceDueMinor: nextBalance, status: nextStatus })
           .where(and(eq(salesInvoices.id, invoice.id), eq(salesInvoices.organizationId, organizationId)));

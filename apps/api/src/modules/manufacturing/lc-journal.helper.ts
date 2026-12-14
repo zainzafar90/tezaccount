@@ -51,10 +51,7 @@ export function buildLcMarginJournalLines(params: {
     lines.push({
       accountCode: NOMINAL_CODES.LC_MARGIN_DEPOSIT,
       description: `${params.lcNumber} margin deposit`,
-      debitBaseMinor: params.marginMinor,
-      creditBaseMinor: 0n,
-      businessUnitId: params.businessUnitId,
-      partyType: 'supplier',
+      debitBaseMinor: params.marginMinor, creditBaseMinor: 0n, businessUnitId: params.businessUnitId, partyType: 'supplier',
       partyId: params.supplierId,
     });
   }
@@ -63,18 +60,14 @@ export function buildLcMarginJournalLines(params: {
     lines.push({
       accountCode: NOMINAL_CODES.BANK_LC_CHARGES,
       description: `${params.lcNumber} bank charges`,
-      debitBaseMinor: params.feesMinor,
-      creditBaseMinor: 0n,
-      businessUnitId: params.businessUnitId,
+      debitBaseMinor: params.feesMinor, creditBaseMinor: 0n, businessUnitId: params.businessUnitId,
     });
   }
 
   lines.push({
     accountCode: params.bankCode,
     description: `${params.lcNumber} margin and fees`,
-    debitBaseMinor: 0n,
-    creditBaseMinor: params.marginMinor + params.feesMinor,
-    businessUnitId: params.businessUnitId,
+    debitBaseMinor: 0n, creditBaseMinor: params.marginMinor + params.feesMinor, businessUnitId: params.businessUnitId,
     cashSettledAt: `${params.date}T00:00:00.000Z`,
   });
 
@@ -100,14 +93,9 @@ export function buildLcSettlementJournalLines(params: {
     {
       accountCode: params.liabilityCode,
       description: `${params.lcNumber} settle import liability`,
-      currencyCode: params.currencyCode,
-      exchangeRate: params.exchangeRate,
-      debitTxnMinor: params.foreignAmountMinor ?? params.bookedBaseMinor,
-      creditTxnMinor: 0n,
-      debitBaseMinor: params.bookedBaseMinor,
-      creditBaseMinor: 0n,
-      businessUnitId: params.businessUnitId,
-      partyType: 'supplier',
+      currencyCode: params.currencyCode, exchangeRate: params.exchangeRate,
+      debitTxnMinor: params.foreignAmountMinor ?? params.bookedBaseMinor, creditTxnMinor: 0n,
+      debitBaseMinor: params.bookedBaseMinor, creditBaseMinor: 0n, businessUnitId: params.businessUnitId, partyType: 'supplier',
       partyId: params.supplierId,
     },
   ];

@@ -1,12 +1,6 @@
 import { eq } from 'drizzle-orm';
 import {
-  accountSections,
-  accounts,
-  customers,
-  priceListCustomers,
-  priceListItems,
-  priceLists,
-  products,
+  accountSections, accounts, customers, priceListCustomers, priceListItems, priceLists, products,
   type TezAccountTx,
 } from '@tezaccount/db';
 import { sanitizeMoneyCsv } from './csv-parser.helper.js';

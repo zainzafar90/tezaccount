@@ -22,11 +22,7 @@ export async function registerFixedAsset(
   return withTenantTx(db, input.organizationId, async (tx) => {
     const { organizationId, actorId, idempotencyKey, ...payload } = input;
     const { result, replayed } = await runIdempotentTx(tx, {
-      organizationId,
-      scope: 'POST:/api/fixed-assets',
-      idempotencyKey,
-      requestPayload: payload,
-      statusCode: 201,
+      organizationId, scope: 'POST:/api/fixed-assets', idempotencyKey, requestPayload: payload, statusCode: 201,
       execute: async () => {
         const { baseDigits } = await resolveOrgBaseCurrencyTx(tx, organizationId);
         const costMinor = resolveMoneyMinor(payload.costMinor, payload.costMajor, 'asset cost', baseDigits);
@@ -93,10 +89,7 @@ export async function registerFixedAsset(
             lines.push({
               accountCode: fundingAcct.code,
               description: `${payload.assetCode} funding`,
-              debitBaseMinor: 0n,
-              creditBaseMinor: nbvMinor,
-              businessUnitId: payload.businessUnitId,
-              projectId: payload.projectId,
+              debitBaseMinor: 0n, creditBaseMinor: nbvMinor, businessUnitId: payload.businessUnitId, projectId: payload.projectId,
               cashSettledAt: fundingAcct.isBankOrCash ? `${payload.acquisitionDate}T00:00:00.000Z` : undefined,
             });
           }
@@ -117,27 +110,14 @@ export async function registerFixedAsset(
         const [asset] = await tx
           .insert(fixedAssets)
           .values({
-            organizationId,
-            assetCode: payload.assetCode.toUpperCase(),
-            name: payload.name,
-            category: payload.category ?? 'Equipment',
-            branchId,
-            acquisitionDate: payload.acquisitionDate,
-            costMinor,
-            salvageMinor,
-            usefulLifeMonths: payload.usefulLifeMonths,
-            depreciationMethod: payload.depreciationMethod,
+            organizationId, assetCode: payload.assetCode.toUpperCase(), name: payload.name,
+            category: payload.category ?? 'Equipment', branchId, acquisitionDate: payload.acquisitionDate, costMinor,
+            salvageMinor, usefulLifeMonths: payload.usefulLifeMonths, depreciationMethod: payload.depreciationMethod,
             depreciationStartPolicy: payload.depreciationStartPolicy ?? 'full_month',
-            wdvRateBps: pctToBps(payload.wdvRatePct ?? 0),
-            openingAccumulatedDepMinor: openingAccumMinor,
-            accumulatedDepMinor: openingAccumMinor,
-            assetAccountId: assetAcct.id,
-            depreciationExpenseAccountId: depExpAcct.id,
-            accumulatedDepAccountId: accumAcct.id,
-            businessUnitId: payload.businessUnitId ?? null,
-            projectId: payload.projectId ?? null,
-            acquisitionJournalEntryId,
-            status: initialStatus,
+            wdvRateBps: pctToBps(payload.wdvRatePct ?? 0), openingAccumulatedDepMinor: openingAccumMinor,
+            accumulatedDepMinor: openingAccumMinor, assetAccountId: assetAcct.id, depreciationExpenseAccountId: depExpAcct.id,
+            accumulatedDepAccountId: accumAcct.id, businessUnitId: payload.businessUnitId ?? null,
+            projectId: payload.projectId ?? null, acquisitionJournalEntryId, status: initialStatus,
           })
           .returning();
 
@@ -151,12 +131,8 @@ export async function registerFixedAsset(
         });
 
         return {
-          id: asset.id,
-          assetCode: asset.assetCode,
-          name: asset.name,
-          category: asset.category,
-          cost: minorToNumber(costMinor, baseDigits),
-          openingAccumulatedDep: minorToNumber(openingAccumMinor, baseDigits),
+          id: asset.id, assetCode: asset.assetCode, name: asset.name, category: asset.category,
+          cost: minorToNumber(costMinor, baseDigits), openingAccumulatedDep: minorToNumber(openingAccumMinor, baseDigits),
           netBookValue: minorToNumber(costMinor - openingAccumMinor, baseDigits),
         };
       },

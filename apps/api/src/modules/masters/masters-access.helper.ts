@@ -74,9 +74,7 @@ export function canReadBanks(actor: MastersActorContext | undefined): boolean {
 }
 
 const SEARCH_CHECKERS: Record<'products' | 'customers' | 'suppliers', (actor: MastersActorContext | undefined) => boolean> = {
-  customers: canReadCustomers,
-  suppliers: canReadSuppliers,
-  products: canReadProducts,
+  customers: canReadCustomers, suppliers: canReadSuppliers, products: canReadProducts,
 };
 
 export function assertMastersSearchAccess(

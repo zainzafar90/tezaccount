@@ -9,7 +9,7 @@ import {
   stockLots,
   type TezAccountTx,
 } from '@tezaccount/db';
-import { perBaseUnitMinor } from './invoice-last-rate.js';
+import { perBaseUnitMinor } from './invoice-line-context.query.js';
 import { DomainError } from '../../infra/errors.js';
 import { returnCostsTx } from '../inventory/return-cost.js';
 import { orderLineConsumptions } from '../inventory/consumption-order.helper.js';

@@ -1,13 +1,6 @@
 import { and, eq } from 'drizzle-orm';
 import type { JournalLineInput } from '@tezaccount/accounting-core';
-import {
-  accounts,
-  auditLogs,
-  customers,
-  salesReceipts,
-  withTenantTx,
-  type TezAccountDb,
-} from '@tezaccount/db';
+import { accounts, auditLogs, customers, salesReceipts, withTenantTx, type TezAccountDb } from '@tezaccount/db';
 import { toMinor, type RefundSalesReceiptInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError, StateConflictError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
@@ -24,21 +17,14 @@ export async function refundSalesReceipt(
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {
     const { result, replayed } = await runIdempotentTx(tx, {
-      organizationId: input.organizationId,
-      scope: 'refund_sales_receipt',
-      idempotencyKey: input.idempotencyKey,
+      organizationId: input.organizationId, scope: 'refund_sales_receipt', idempotencyKey: input.idempotencyKey,
       requestPayload: {
-        receiptId: input.receiptId,
-        refundDate: input.refundDate,
-        amountMajor: input.amountMajor,
-        bankAccountCode: input.bankAccountCode ?? null,
-        reason: input.reason,
+        receiptId: input.receiptId, refundDate: input.refundDate, amountMajor: input.amountMajor,
+        bankAccountCode: input.bankAccountCode ?? null, reason: input.reason,
       },
       statusCode: 201,
       execute: async () => {
-        const [rcpMeta] = await tx
-          .select({ customerId: salesReceipts.customerId })
-          .from(salesReceipts)
+        const [rcpMeta] = await tx.select({ customerId: salesReceipts.customerId }).from(salesReceipts)
           .where(and(eq(salesReceipts.id, input.receiptId), eq(salesReceipts.organizationId, input.organizationId)))
           .limit(1);
 
@@ -47,14 +33,10 @@ export async function refundSalesReceipt(
         }
 
         /* Lock customer before receipt rows to prevent deadlocks */
-        await tx
-          .select({ id: customers.id })
-          .from(customers)
+        await tx.select({ id: customers.id }).from(customers)
           .where(and(eq(customers.id, rcpMeta.customerId), eq(customers.organizationId, input.organizationId)))
           .for('no key update');
-        const [rcp] = await tx
-          .select()
-          .from(salesReceipts)
+        const [rcp] = await tx.select().from(salesReceipts)
           .where(and(eq(salesReceipts.id, input.receiptId), eq(salesReceipts.organizationId, input.organizationId)))
           .for('update');
 
@@ -67,11 +49,7 @@ export async function refundSalesReceipt(
         }
 
         if (input.refundDate < rcp.receiptDate) {
-          throw new DomainError(
-            `Refund date (${input.refundDate}) cannot precede original receipt date (${rcp.receiptDate})`,
-            400,
-            'REFUND_DATE_BEFORE_RECEIPT'
-          );
+          throw new DomainError(`Refund date (${input.refundDate}) cannot precede original receipt date (${rcp.receiptDate})`, 400, 'REFUND_DATE_BEFORE_RECEIPT');
         }
 
         const refundMinor = toMinor(input.amountMajor);
@@ -90,11 +68,8 @@ export async function refundSalesReceipt(
         }
 
         const bankCode = input.bankAccountCode ?? NOMINAL_CODES.CASH_ON_HAND;
-        const [bank] = await tx
-          .select()
-          .from(accounts)
-          .where(and(eq(accounts.organizationId, input.organizationId), eq(accounts.code, bankCode)))
-          .limit(1);
+        const [bank] = await tx.select().from(accounts)
+          .where(and(eq(accounts.organizationId, input.organizationId), eq(accounts.code, bankCode))).limit(1);
 
         if (!bank || !bank.isBankOrCash || bank.status !== 'active' || !bank.allowPaymentReceipt) {
           throw new DomainError(`Account ${bankCode} is not an active payment bank/cash account`, 400, 'INVALID_BANK_NOMINAL');
@@ -104,15 +79,11 @@ export async function refundSalesReceipt(
         const branchId = rcp.branchId ?? defaults.branchId;
         const voucherNo = await nextDocumentNumberTx(tx, input.organizationId, branchId, 'RSR', input.refundDate);
         const provenance = await consumeRefundProvenanceTx(tx, {
-          organizationId: input.organizationId,
-          customerId: rcp.customerId,
-          targetReceipt: rcp,
-          refundDate: input.refundDate,
-          refundMinor,
-          voucherNo,
-          actorId: input.actorId,
+          organizationId: input.organizationId, customerId: rcp.customerId, targetReceipt: rcp,
+          refundDate: input.refundDate, refundMinor, voucherNo, actorId: input.actorId,
         });
         const settledIso = `${input.refundDate}T00:00:00.000Z`;
+        const party = { partyType: 'customer' as const, partyId: rcp.customerId, cashSettledAt: settledIso };
         const journalLines: JournalLineInput[] = [];
         const unitClearings: Array<{ unitId: string; amountMinor: bigint }> = [];
         let totalUnitRefundMinor = 0n;
@@ -122,16 +93,8 @@ export async function refundSalesReceipt(
             totalUnitRefundMinor += amt;
             unitClearings.push({ unitId, amountMinor: amt });
             journalLines.push(
-              {
-                accountCode: NOMINAL_CODES.DEBTORS, description: `${voucherNo} customer credit refund`,
-                debitBaseMinor: amt, creditBaseMinor: 0n, businessUnitId: unitId,
-                partyType: 'customer', partyId: rcp.customerId, cashSettledAt: settledIso,
-              },
-              {
-                accountCode: NOMINAL_CODES.INTER_UNIT_CLEARING, description: `${voucherNo} shared till refund clearing`,
-                debitBaseMinor: 0n, creditBaseMinor: amt, businessUnitId: unitId,
-                partyType: 'customer', partyId: rcp.customerId, cashSettledAt: settledIso,
-              }
+              { accountCode: NOMINAL_CODES.DEBTORS, description: `${voucherNo} customer credit refund`, debitBaseMinor: amt, creditBaseMinor: 0n, businessUnitId: unitId, ...party },
+              { accountCode: NOMINAL_CODES.INTER_UNIT_CLEARING, description: `${voucherNo} shared till refund clearing`, debitBaseMinor: 0n, creditBaseMinor: amt, businessUnitId: unitId, ...party }
             );
           }
         }
@@ -139,32 +102,18 @@ export async function refundSalesReceipt(
         if (totalUnitRefundMinor > 0n) {
           journalLines.push({
             accountCode: NOMINAL_CODES.INTER_UNIT_CLEARING, description: `${voucherNo} shared till refund offset`,
-            debitBaseMinor: totalUnitRefundMinor, creditBaseMinor: 0n,
-            partyType: 'customer', partyId: rcp.customerId, cashSettledAt: settledIso,
+            debitBaseMinor: totalUnitRefundMinor, creditBaseMinor: 0n, ...party,
           });
         }
 
         if (provenance.unassignedDebitMinor > 0n) {
           journalLines.push({
-            accountCode: NOMINAL_CODES.DEBTORS,
-            description: `${voucherNo} customer credit refund`,
-            debitBaseMinor: provenance.unassignedDebitMinor,
-            creditBaseMinor: 0n,
-            partyType: 'customer',
-            partyId: rcp.customerId,
-            cashSettledAt: settledIso,
+            accountCode: NOMINAL_CODES.DEBTORS, description: `${voucherNo} customer credit refund`,
+            debitBaseMinor: provenance.unassignedDebitMinor, creditBaseMinor: 0n, ...party,
           });
         }
 
-        journalLines.push({
-          accountCode: bank.code,
-          description: `${voucherNo} refund payout`,
-          debitBaseMinor: 0n,
-          creditBaseMinor: refundMinor,
-          partyType: 'customer',
-          partyId: rcp.customerId,
-          cashSettledAt: settledIso,
-        });
+        journalLines.push({ accountCode: bank.code, description: `${voucherNo} refund payout`, debitBaseMinor: 0n, creditBaseMinor: refundMinor, ...party });
 
         const journal = await postJournalInTx(tx, {
           organizationId: input.organizationId, branchId, actorId: input.actorId, voucherType: 'RSR',
@@ -175,23 +124,12 @@ export async function refundSalesReceipt(
         });
 
         await persistRefundLinksTx(tx, {
-          organizationId: input.organizationId,
-          refundDate: input.refundDate,
-          voucherNo,
-          receiptId: rcp.id,
-          receiptVoucherNo: rcp.voucherNo,
-          journalId: journal.id,
-          bankAccountId: bank.id,
-          unitClearings,
-          creditAllocations: provenance.creditAllocations,
+          organizationId: input.organizationId, refundDate: input.refundDate, voucherNo, receiptId: rcp.id, receiptVoucherNo: rcp.voucherNo,
+          journalId: journal.id, bankAccountId: bank.id, unitClearings, creditAllocations: provenance.creditAllocations,
         });
 
         await tx.insert(auditLogs).values({
-          organizationId: input.organizationId,
-          actorId: input.actorId,
-          eventType: 'refund',
-          entityType: 'sales_receipt',
-          entityId: rcp.id,
+          organizationId: input.organizationId, actorId: input.actorId, eventType: 'refund', entityType: 'sales_receipt', entityId: rcp.id,
           diffJson: { voucherNo, refundMinor: refundMinor.toString(), reason: input.reason },
         });
 

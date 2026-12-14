@@ -7,7 +7,7 @@ import {
   type TezAccountTx,
 } from '@tezaccount/db';
 import { minorStringToBigInt, minorToNumber, type StatementLineItemDto } from '@tezaccount/shared';
-import { soldProductFields } from './sold-product-fields.js';
+import { soldProductFields } from './sales-invoice-detail.query.js';
 
 interface StatementEntry {
   journalId: string;

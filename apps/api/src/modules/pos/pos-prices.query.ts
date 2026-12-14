@@ -20,10 +20,7 @@ export async function selectPosCustomerTx(tx: TezAccountTx, organizationId: stri
 }
 
 export async function getPosCustomerPrices(
-  db: TezAccountDb,
-  organizationId: string,
-  customerId?: string,
-  productIds?: string[],
+  db: TezAccountDb, organizationId: string, customerId?: string, productIds?: string[],
   priceListId?: string | null
 ) {
   return withTenantTx(db, organizationId, async (tx) => {
@@ -31,10 +28,7 @@ export async function getPosCustomerPrices(
     const resolved = await resolvePriceOverridesTx(tx, { organizationId, customerId: customer.id, priceListId, productIds });
     const rows = productIds?.length
       ? await tx.select({
-        id: products.id,
-        name: products.name,
-        retail: products.salePriceMinor,
-        discount: products.itemDiscountBps,
+        id: products.id, name: products.name, retail: products.salePriceMinor, discount: products.itemDiscountBps,
         defaultBusinessUnitId: products.defaultBusinessUnitId,
       })
         .from(products)
@@ -52,8 +46,7 @@ export async function getPosCustomerPrices(
       const tier = resolved.rates.get(row.id);
 
       prices[row.id] = {
-        name: row.name,
-        unitPriceMinor: (tier?.customPriceMinor ?? row.retail).toString(),
+        name: row.name, unitPriceMinor: (tier?.customPriceMinor ?? row.retail).toString(),
         defaultDiscountBps: defaultSalesDiscountBps(customer.defaultDiscountBps, row.discount, tier?.overrideDiscounts),
         customerDiscountBps: tier?.overrideDiscounts ? 0 : customer.defaultDiscountBps,
         defaultBusinessUnitId: row.defaultBusinessUnitId,
@@ -61,11 +54,8 @@ export async function getPosCustomerPrices(
     }
 
     return {
-      priceListId: resolved.priceListId,
-      priceListName: resolved.priceListName,
-      customerDiscountBps: customer.defaultDiscountBps,
-      rates: serializeRatesMap(resolved.rates),
-      prices,
+      priceListId: resolved.priceListId, priceListName: resolved.priceListName, customerDiscountBps: customer.defaultDiscountBps,
+      rates: serializeRatesMap(resolved.rates), prices,
     };
   }, { isolationLevel: 'repeatable read', accessMode: 'read only' });
 }

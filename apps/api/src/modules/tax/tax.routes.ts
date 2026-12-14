@@ -1,10 +1,7 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { withTenantTx, type TezAccountDb } from '@tezaccount/db';
 import {
-  createTaxRateSchema,
-  enqueueFiscalOutboxSchema,
-  irisAnnexQuerySchema,
-  remitWhtPaymentSchema,
+  createTaxRateSchema, enqueueFiscalOutboxSchema, irisAnnexQuerySchema, remitWhtPaymentSchema,
 } from '@tezaccount/shared';
 import { ForbiddenError } from '../../infra/errors.js';
 import { requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
@@ -16,8 +13,7 @@ import { apiRoute, writeActorOf } from '../../infra/route-helpers.js';
 
 async function assertTaxExportAccess(db: TezAccountDb, orgId: string, actor: CostActorContext) {
   const hidden = await withTenantTx(
-    db,
-    orgId,
+    db, orgId,
     (tx) => isCostHiddenForActorTx(tx, orgId, actor.actorId, actor.actorRole, actor.permissions, actor.hideCostAndMargin),
     { accessMode: 'read only' }
   );
@@ -39,9 +35,7 @@ export function createTaxRoutes(db: TezAccountDb) {
     async (c) =>
       c.json(
         await getTaxOverview(db, c.get('organizationId'), {
-          actorId: c.get('actorId'),
-          actorRole: c.get('actorRole'),
-          hideCostAndMargin: c.get('hideCostAndMargin'),
+          actorId: c.get('actorId'), actorRole: c.get('actorRole'), hideCostAndMargin: c.get('hideCostAndMargin'),
           permissions: c.get('permissions'),
         })
       )
@@ -75,9 +69,7 @@ export function createTaxRoutes(db: TezAccountDb) {
     async (c) => {
       const body = c.req.valid('json');
       const res = await enqueueFiscalInvoiceOutbox(db, {
-        ...body,
-        organizationId: c.get('organizationId'),
-        actorId: c.get('actorId'),
+        ...body, organizationId: c.get('organizationId'), actorId: c.get('actorId'),
       });
 
       return c.json({ ok: true, ...res }, 201);

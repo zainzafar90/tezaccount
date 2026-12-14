@@ -74,8 +74,7 @@ export async function netCommissionSales(tx: TezAccountTx, org: string, req: Bas
 }
 
 export function periodCommission(
-  sales: Awaited<ReturnType<typeof netCommissionSales>>,
-  commissionRateBps: number,
+  sales: Awaited<ReturnType<typeof netCommissionSales>>, commissionRateBps: number,
   taxBasis: CommissionTaxBasis
 ) {
   let subtotalMinor = 0n;

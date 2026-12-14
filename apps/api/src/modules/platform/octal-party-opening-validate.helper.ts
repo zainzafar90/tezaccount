@@ -123,14 +123,8 @@ export function validatePartyOpeningRows(params: {
 
     seenBatchKeys.add(dupKey);
     validRows.push({
-      partyId: party.id,
-      partyCode: party.accountNumber,
-      partyName: party.businessName,
-      unitId,
-      amountMinor,
-      docRef,
-      docDate: parsedDocDate,
-      dueDate: parsedDueDate,
+      partyId: party.id, partyCode: party.accountNumber, partyName: party.businessName, unitId, amountMinor, docRef,
+      docDate: parsedDocDate, dueDate: parsedDueDate,
     });
   }
 

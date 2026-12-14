@@ -1,9 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 import { auditLogs, employees, salesTargets, withTenantTx, type TezAccountDb } from '@tezaccount/db';
 import {
-  minorToNumber,
-  pctToBps,
-  toMinor,
+  minorToNumber, pctToBps, toMinor,
   type CreateEmployeeInput,
   type CreateSalesTargetInput,
 } from '@tezaccount/shared';
@@ -18,14 +16,8 @@ export async function createEmployee(
     const [emp] = await tx
       .insert(employees)
       .values({
-        organizationId: input.organizationId,
-        code: input.code.toUpperCase(),
-        name: input.name,
-        email: input.email ?? null,
-        phone: input.phone ?? null,
-        commissionEligible: input.commissionEligible,
-        commissionRateBps: rateBps,
-        status: 'active',
+        organizationId: input.organizationId, code: input.code.toUpperCase(), name: input.name, email: input.email ?? null,
+        phone: input.phone ?? null, commissionEligible: input.commissionEligible, commissionRateBps: rateBps, status: 'active',
       })
       .returning();
 
@@ -34,20 +26,13 @@ export async function createEmployee(
     }
 
     await tx.insert(auditLogs).values({
-      organizationId: input.organizationId,
-      actorId: input.actorId,
-      eventType: 'create',
-      entityType: 'employee',
-      entityId: emp.id,
+      organizationId: input.organizationId, actorId: input.actorId, eventType: 'create', entityType: 'employee', entityId: emp.id,
       diffJson: { code: emp.code, name: emp.name, commissionRateBps: rateBps },
     });
 
     return {
       employee: {
-        id: emp.id,
-        code: emp.code,
-        name: emp.name,
-        commissionEligible: emp.commissionEligible,
+        id: emp.id, code: emp.code, name: emp.name, commissionEligible: emp.commissionEligible,
         commissionRatePct: emp.commissionRateBps / 100,
       },
     };
@@ -77,15 +62,8 @@ export async function createSalesTarget(
     const [target] = await tx
       .insert(salesTargets)
       .values({
-        organizationId: input.organizationId,
-        employeeId: emp.id,
-        periodType: input.periodType,
-        startDate: input.startDate,
-        endDate: input.endDate,
-        revenueTargetMinor,
-        countTarget: input.countTarget,
-        notes: input.notes ?? null,
-        status: 'active',
+        organizationId: input.organizationId, employeeId: emp.id, periodType: input.periodType, startDate: input.startDate,
+        endDate: input.endDate, revenueTargetMinor, countTarget: input.countTarget, notes: input.notes ?? null, status: 'active',
       })
       .returning();
 
@@ -94,19 +72,14 @@ export async function createSalesTarget(
     }
 
     await tx.insert(auditLogs).values({
-      organizationId: input.organizationId,
-      actorId: input.actorId,
-      eventType: 'create',
-      entityType: 'sales_target',
+      organizationId: input.organizationId, actorId: input.actorId, eventType: 'create', entityType: 'sales_target',
       entityId: target.id,
       diffJson: { employeeId: emp.id, revenueTargetMinor: revenueTargetMinor.toString() },
     });
 
     return {
       target: {
-        id: target.id,
-        employeeId: target.employeeId,
-        revenueTarget: minorToNumber(revenueTargetMinor),
+        id: target.id, employeeId: target.employeeId, revenueTarget: minorToNumber(revenueTargetMinor),
         countTarget: target.countTarget,
       },
     };

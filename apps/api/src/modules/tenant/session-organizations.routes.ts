@@ -1,9 +1,7 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import { and, asc, eq } from 'drizzle-orm';
 import {
-  orgMemberPolicies,
-  organizations,
-  roles,
+  orgMemberPolicies, organizations, roles,
   type TezAccountDb,
 } from '@tezaccount/db';
 import { switchActiveOrganizationSchema } from '@tezaccount/shared';
@@ -46,12 +44,8 @@ export function createSessionOrganizationRoutes(options: SessionOrgRoutesOptions
         const activeOrgId = activeResolved?.membership.organizationId ?? null;
         const rows = await options.adminDb
           .select({
-            id: organizations.id,
-            name: organizations.name,
-            slug: organizations.slug,
-            baseCurrency: organizations.baseCurrency,
-            isOrgAdmin: orgMemberPolicies.isOrgAdmin,
-            roleName: roles.name,
+            id: organizations.id, name: organizations.name, slug: organizations.slug, baseCurrency: organizations.baseCurrency,
+            isOrgAdmin: orgMemberPolicies.isOrgAdmin, roleName: roles.name,
           })
           .from(orgMemberPolicies)
           .innerJoin(organizations, eq(organizations.id, orgMemberPolicies.organizationId))
@@ -61,13 +55,8 @@ export function createSessionOrganizationRoutes(options: SessionOrgRoutesOptions
 
         return c.json({
           organizations: rows.map((row) => ({
-            id: row.id,
-            name: row.name,
-            slug: row.slug,
-            baseCurrency: row.baseCurrency,
-            roleName: row.roleName ?? 'Member',
-            isOrgAdmin: row.isOrgAdmin,
-            isActive: row.id === activeOrgId,
+            id: row.id, name: row.name, slug: row.slug, baseCurrency: row.baseCurrency, roleName: row.roleName ?? 'Member',
+            isOrgAdmin: row.isOrgAdmin, isActive: row.id === activeOrgId,
           })),
         });
       }
@@ -83,13 +72,8 @@ export function createSessionOrganizationRoutes(options: SessionOrgRoutesOptions
           organizations: orgRow
             ? [
                 {
-                  id: orgRow.id,
-                  name: orgRow.name,
-                  slug: orgRow.slug,
-                  baseCurrency: orgRow.baseCurrency,
-                  roleName: 'Organization Owner',
-                  isOrgAdmin: true,
-                  isActive: true,
+                  id: orgRow.id, name: orgRow.name, slug: orgRow.slug, baseCurrency: orgRow.baseCurrency,
+                  roleName: 'Organization Owner', isOrgAdmin: true, isActive: true,
                 },
               ]
             : [],

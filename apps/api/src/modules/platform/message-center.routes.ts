@@ -14,8 +14,7 @@ import { verifyBillingAdminToken } from './saas-plans.service.js';
 import { apiRoute, writeActorOf } from '../../infra/route-helpers.js';
 
 const query = z.strictObject({
-  channel: z.enum(messageChannels),
-  offset: z.coerce.number().int().min(0).max(1_000_000).default(0),
+  channel: z.enum(messageChannels), offset: z.coerce.number().int().min(0).max(1_000_000).default(0),
 });
 const path = '/api/platform/messaging';
 

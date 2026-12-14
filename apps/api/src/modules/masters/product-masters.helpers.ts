@@ -4,8 +4,7 @@ import { minorStringToBigInt, toMinor } from '@tezaccount/shared';
 import { DomainError } from '../../infra/errors.js';
 
 export function resolveProductMinor(
-  minorStr: string | undefined,
-  major: string | number | undefined,
+  minorStr: string | undefined, major: string | number | undefined,
   fallback: bigint
 ): bigint {
   if (minorStr !== undefined) {

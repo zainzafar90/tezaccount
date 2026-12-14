@@ -1,13 +1,6 @@
 import { asc, desc } from 'drizzle-orm';
 import {
-  accounts,
-  branches,
-  businessUnits,
-  depreciationRuns,
-  fixedAssets,
-  projects,
-  supplierBills,
-  withTenantTx,
+  accounts, branches, businessUnits, depreciationRuns, fixedAssets, projects, supplierBills, withTenantTx,
   type TezAccountDb,
 } from '@tezaccount/db';
 import { minorToNumber } from '@tezaccount/shared';
@@ -24,8 +17,7 @@ const EXCLUDED_ASSET_CODES = new Set<string>([
 ]);
 
 export async function getFixedAssetsOverview(
-  db: TezAccountDb,
-  organizationId: string,
+  db: TezAccountDb, organizationId: string,
   actor?: CostActorContext & { isOrgAdmin?: boolean }
 ) {
   const canReports = hasActorPermission(actor, 'asset_reports', 'view');
@@ -41,8 +33,7 @@ export async function getFixedAssetsOverview(
   const canBanks = canAddAsset || canAddDisposal || hasActorPermission(actor, 'bank_accounts', 'view');
 
   return withTenantTx(
-    db,
-    organizationId,
+    db, organizationId,
     async (tx) => {
       const [assetRows, runRows, acctRows, unitRows, projRows, branchRows, billRows, hideCost, { baseCurrency, baseDigits }] = await Promise.all([
         tx.select().from(fixedAssets).orderBy(asc(fixedAssets.assetCode)),
@@ -74,50 +65,28 @@ export async function getFixedAssetsOverview(
       const totalAccum = activeAssets.reduce((s, a) => s + a.accumulatedDepMinor, 0n);
 
       return {
-        today: todayIsoDate(),
-        hideCostAndMargin: hideCost,
-        currentPeriodYm: todayIsoDate().slice(0, 7),
+        today: todayIsoDate(), hideCostAndMargin: hideCost, currentPeriodYm: todayIsoDate().slice(0, 7),
         summary: {
-          assetCount: visibleAssets.length,
-          activeCount: visibleAssets.filter((a) => a.status === 'active').length,
-          totalCost: m(totalCost),
-          totalAccumulatedDep: m(totalAccum),
-          totalNetBookValue: m(totalCost - totalAccum),
+          assetCount: visibleAssets.length, activeCount: visibleAssets.filter((a) => a.status === 'active').length,
+          totalCost: m(totalCost), totalAccumulatedDep: m(totalAccum), totalNetBookValue: m(totalCost - totalAccum),
         },
         assets: visibleAssets.map((a) => ({
-          id: a.id,
-          assetCode: a.assetCode,
-          name: a.name,
-          category: a.category,
-          branchId: a.branchId,
-          branchName: a.branchId ? (branchById.get(a.branchId) ?? 'Main') : 'Main',
-          sourceBillId: a.sourceBillId,
-          sourceBillNumber: a.sourceBillId ? (billNumById.get(a.sourceBillId) ?? null) : null,
-          acquisitionDate: a.acquisitionDate,
-          method: a.depreciationMethod,
-          depreciationStartPolicy: a.depreciationStartPolicy,
-          usefulLifeMonths: a.usefulLifeMonths,
-          wdvRatePct: a.wdvRateBps / 100,
-          cost: m(a.costMinor),
-          salvage: m(a.salvageMinor),
-          openingAccumulatedDep: m(a.openingAccumulatedDepMinor),
-          accumulatedDep: m(a.accumulatedDepMinor),
-          netBookValue: m(a.costMinor - a.accumulatedDepMinor),
-          lastDepreciationDate: a.lastDepreciationDate,
+          id: a.id, assetCode: a.assetCode, name: a.name, category: a.category, branchId: a.branchId,
+          branchName: a.branchId ? (branchById.get(a.branchId) ?? 'Main') : 'Main', sourceBillId: a.sourceBillId,
+          sourceBillNumber: a.sourceBillId ? (billNumById.get(a.sourceBillId) ?? null) : null, acquisitionDate: a.acquisitionDate,
+          method: a.depreciationMethod, depreciationStartPolicy: a.depreciationStartPolicy, usefulLifeMonths: a.usefulLifeMonths,
+          wdvRatePct: a.wdvRateBps / 100, cost: m(a.costMinor), salvage: m(a.salvageMinor),
+          openingAccumulatedDep: m(a.openingAccumulatedDepMinor), accumulatedDep: m(a.accumulatedDepMinor),
+          netBookValue: m(a.costMinor - a.accumulatedDepMinor), lastDepreciationDate: a.lastDepreciationDate,
           disposalDate: a.disposalDate,
           disposalGainLoss: hideCost || a.disposalGainLossMinor === null ? null : minorToNumber(a.disposalGainLossMinor, baseDigits),
           status: a.status,
         })),
         depreciationRuns: runRows.map((r) => ({
-          id: r.id,
-          assetCode: assetById.get(r.fixedAssetId)?.assetCode ?? 'ASSET',
+          id: r.id, assetCode: assetById.get(r.fixedAssetId)?.assetCode ?? 'ASSET',
           assetName: assetById.get(r.fixedAssetId)?.name ?? 'Asset',
-          category: assetById.get(r.fixedAssetId)?.category ?? 'Equipment',
-          periodYm: r.periodYm,
-          runDate: r.runDate,
-          method: r.method,
-          depreciation: m(r.depreciationMinor),
-          nbvAfter: m(r.nbvAfterMinor),
+          category: assetById.get(r.fixedAssetId)?.category ?? 'Equipment', periodYm: r.periodYm, runDate: r.runDate,
+          method: r.method, depreciation: m(r.depreciationMinor), nbvAfter: m(r.nbvAfterMinor),
         })),
         branches: canBranches ? branchRows.filter((b) => b.status === 'active').map((b) => ({ id: b.id, code: b.code, name: b.name })) : [],
         assetAccounts: canAssetAccts

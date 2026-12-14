@@ -1,18 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 import {
-  DEFAULT_COA_ACCOUNTS,
-  DEFAULT_ROLE_TEMPLATES,
-  accountSections,
-  accounts,
-  branches,
-  orgMemberPolicies,
-  organizations,
-  rolePermissions,
-  roles,
-  users,
-  warehouses,
-  withTenantTx,
-  type TezAccountDb,
+  DEFAULT_COA_ACCOUNTS, DEFAULT_ROLE_TEMPLATES, accountSections, accounts, branches, orgMemberPolicies, organizations,
+  rolePermissions, roles, users, warehouses, withTenantTx, type TezAccountDb,
 } from '@tezaccount/db';
 import { getDefaultRolePermissions } from '@tezaccount/shared';
 import { DomainError } from '../../infra/errors.js';
@@ -26,13 +15,7 @@ export interface BootstrapTenantInput {
 export async function bootstrapTenantOrg(adminDb: TezAccountDb, input: BootstrapTenantInput) {
   const [org] = await adminDb
     .insert(organizations)
-    .values({
-      name: input.name,
-      slug: input.slug,
-      baseCurrency: 'PKR',
-      fiscalMode: 'off',
-      businessUnitLabel: input.businessUnitLabel ?? 'Division',
-    })
+    .values({ name: input.name, slug: input.slug, baseCurrency: 'PKR', fiscalMode: 'off', businessUnitLabel: input.businessUnitLabel ?? 'Division' })
     .returning();
 
   if (!org) {
@@ -42,12 +25,7 @@ export async function bootstrapTenantOrg(adminDb: TezAccountDb, input: Bootstrap
   return withTenantTx(adminDb, org.id, async (tx) => {
     const [branch] = await tx
       .insert(branches)
-      .values({
-        organizationId: org.id,
-        code: 'MAIN',
-        name: 'Main Branch',
-        isDefault: true,
-      })
+      .values({ organizationId: org.id, code: 'MAIN', name: 'Main Branch', isDefault: true })
       .returning();
 
     if (!branch) {
@@ -56,25 +34,13 @@ export async function bootstrapTenantOrg(adminDb: TezAccountDb, input: Bootstrap
 
     const [mainWarehouse] = await tx
       .insert(warehouses)
-      .values({
-        organizationId: org.id,
-        branchId: branch.id,
-        code: 'WH-MAIN',
-        name: 'Main Shop Stock',
-        warehouseType: 'standard',
-        isDefault: true,
-      })
+      .values({ organizationId: org.id, branchId: branch.id, code: 'WH-MAIN', name: 'Main Shop Stock', warehouseType: 'standard', isDefault: true })
       .returning();
 
     const [quarantineWarehouse] = await tx
       .insert(warehouses)
       .values({
-        organizationId: org.id,
-        branchId: branch.id,
-        code: 'WH-QUAR',
-        name: 'Quarantine Claim Stock',
-        warehouseType: 'quarantine_claim',
-        isDefault: false,
+        organizationId: org.id, branchId: branch.id, code: 'WH-QUAR', name: 'Quarantine Claim Stock', warehouseType: 'quarantine_claim', isDefault: false,
       })
       .returning();
 
@@ -91,12 +57,7 @@ export async function bootstrapTenantOrg(adminDb: TezAccountDb, input: Bootstrap
 
       const [section] = await tx
         .insert(accountSections)
-        .values({
-          organizationId: org.id,
-          category: seed.category,
-          code: seed.sectionCode,
-          name: seed.sectionName,
-        })
+        .values({ organizationId: org.id, category: seed.category, code: seed.sectionCode, name: seed.sectionName })
         .returning();
 
       if (section) {
@@ -113,15 +74,9 @@ export async function bootstrapTenantOrg(adminDb: TezAccountDb, input: Bootstrap
         }
 
         return {
-          organizationId: org.id,
-          sectionId,
-          category: seed.category,
-          code: seed.code,
-          name: seed.name,
-          isBankOrCash: seed.isBankOrCash ?? false,
-          isControlAccount: seed.isControlAccount ?? false,
-          isSystemAccount: seed.isSystemAccount ?? false,
-          allowOverdraft: seed.allowOverdraft ?? false,
+          organizationId: org.id, sectionId, category: seed.category, code: seed.code, name: seed.name,
+          isBankOrCash: seed.isBankOrCash ?? false, isControlAccount: seed.isControlAccount ?? false,
+          isSystemAccount: seed.isSystemAccount ?? false, allowOverdraft: seed.allowOverdraft ?? false,
         };
       })
     );
@@ -129,22 +84,13 @@ export async function bootstrapTenantOrg(adminDb: TezAccountDb, input: Bootstrap
     const insertedRoles = await tx
       .insert(roles)
       .values(
-        DEFAULT_ROLE_TEMPLATES.map((template) => ({
-          organizationId: org.id,
-          name: template.name,
-          description: template.description,
-          isSystemTemplate: true,
-        }))
+        DEFAULT_ROLE_TEMPLATES.map((template) => ({ organizationId: org.id, name: template.name, description: template.description, isSystemTemplate: true }))
       )
       .returning();
 
     const defaultPermRows = insertedRoles.flatMap((role) =>
       getDefaultRolePermissions(role.name).map((perm) => ({
-        organizationId: org.id,
-        roleId: role.id,
-        permissionGroup: perm.permissionGroup,
-        resourceKey: perm.resourceKey,
-        actionsJson: perm.actions,
+        organizationId: org.id, roleId: role.id, permissionGroup: perm.permissionGroup, resourceKey: perm.resourceKey, actionsJson: perm.actions,
       }))
     );
 
@@ -156,11 +102,7 @@ export async function bootstrapTenantOrg(adminDb: TezAccountDb, input: Bootstrap
   });
 }
 
-export async function ensureOrgOwnerUser(
-  adminDb: TezAccountDb,
-  organizationId: string,
-  email: string
-): Promise<string> {
+export async function ensureOrgOwnerUser(adminDb: TezAccountDb, organizationId: string, email: string): Promise<string> {
   const [existing] = await adminDb.select({ id: users.id }).from(users).where(eq(users.email, email)).limit(1);
   let userId = existing?.id;
 
@@ -184,20 +126,10 @@ export async function ensureOrgOwnerUser(
     .limit(1);
 
   if (!existingMember) {
-    const [ownerRole] = await adminDb
-      .select({ id: roles.id })
-      .from(roles)
-      .where(eq(roles.organizationId, organizationId))
-      .limit(1);
+    const [ownerRole] = await adminDb.select({ id: roles.id }).from(roles).where(eq(roles.organizationId, organizationId)).limit(1);
 
     if (ownerRole) {
-      await adminDb.insert(orgMemberPolicies).values({
-        organizationId,
-        userId,
-        roleId: ownerRole.id,
-        isOrgAdmin: true,
-        status: 'active',
-      });
+      await adminDb.insert(orgMemberPolicies).values({ organizationId, userId, roleId: ownerRole.id, isOrgAdmin: true, status: 'active' });
     }
   }
 

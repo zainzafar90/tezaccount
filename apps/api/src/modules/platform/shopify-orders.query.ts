@@ -18,8 +18,7 @@ function successfulImports(tx: TezAccountTx, organizationId: string) {
   return tx.select({
     orderId: orderId.as('order_id'),
     salesNumber: sql<string>`${events.responseJson} ->> 'docNumber'`.as('sales_number'),
-    shopifyNumber: shopifyNumber.as('shopify_number'),
-    receivedAt: events.createdAt,
+    shopifyNumber: shopifyNumber.as('shopify_number'), receivedAt: events.createdAt,
     links: sql<number>`count(*) over (partition by ${orderId})`.as('links'),
   }).from(events).where(and(
     eq(events.organizationId, organizationId),
@@ -58,8 +57,7 @@ export function queryShopifyOrders(db: TezAccountDb, organizationId: string, fil
       .groupBy(orders.status, orders.currencyCode).orderBy(orders.status, orders.currencyCode);
     const summary = groups.filter(group => !filters.status || group.status === filters.status);
     const rows = await tx.select({
-      docNumber: orders.docNumber, docDate: orders.docDate,
-      shopifyNumber: imports.shopifyNumber, receivedAt: imports.receivedAt,
+      docNumber: orders.docNumber, docDate: orders.docDate, shopifyNumber: imports.shopifyNumber, receivedAt: imports.receivedAt,
       status: orders.status, currencyCode: orders.currencyCode, totalMinor: orders.totalMinor,
     }).from(orders).innerJoin(imports, link)
       .where(and(scope, filters.status ? eq(orders.status, filters.status) : undefined))
@@ -67,8 +65,7 @@ export function queryShopifyOrders(db: TezAccountDb, organizationId: string, fil
       .limit(filters.limit).offset(filters.offset);
 
     return {
-      statuses: [...new Set(groups.map(group => group.status))],
-      total: summary.reduce((sum, group) => sum + group.count, 0),
+      statuses: [...new Set(groups.map(group => group.status))], total: summary.reduce((sum, group) => sum + group.count, 0),
       summary,
       rows: rows.map(row => ({
         docNumber: row.docNumber, docDate: row.docDate,

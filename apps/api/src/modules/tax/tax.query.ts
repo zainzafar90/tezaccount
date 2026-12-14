@@ -1,13 +1,6 @@
 import { asc, desc, eq, inArray } from 'drizzle-orm';
 import {
-  accounts,
-  fiscalOutboxEvents,
-  journalEntries,
-  journalLines,
-  organizations,
-  taxRates,
-  taxRegions,
-  withTenantTx,
+  accounts, fiscalOutboxEvents, journalEntries, journalLines, organizations, taxRates, taxRegions, withTenantTx,
   type TezAccountDb,
 } from '@tezaccount/db';
 import { minorToNumber } from '@tezaccount/shared';
@@ -17,8 +10,7 @@ import { isCostHiddenForActorTx, type CostActorContext } from '../pdf/pdf-access
 
 export async function getTaxOverview(db: TezAccountDb, organizationId: string, actor?: CostActorContext) {
   return withTenantTx(
-    db,
-    organizationId,
+    db, organizationId,
     async (tx) => {
       const [[org], regionRows, rateRows, outboxRows, acctRows, entryRows, lineRows, hideCost] = await Promise.all([
         tx.select().from(organizations).where(eq(organizations.id, organizationId)).limit(1),
@@ -68,40 +60,23 @@ export async function getTaxOverview(db: TezAccountDb, organizationId: string, a
       return {
         today: todayIsoDate(),
         organization: {
-          ntn: org?.ntn ?? null,
-          stn: org?.stn ?? null,
-          fiscalMode: org?.fiscalMode ?? 'off',
+          ntn: org?.ntn ?? null, stn: org?.stn ?? null, fiscalMode: org?.fiscalMode ?? 'off',
         },
         summary: {
-          outputGst: minorToNumber(outputGstMinor),
-          inputGst: hideCost ? 0 : minorToNumber(inputGstMinor),
-          netGstPayable: hideCost ? 0 : minorToNumber(netGstPayableMinor),
-          adtPayable: minorToNumber(adtPayableMinor),
-          fedPayable: minorToNumber(fedPayableMinor),
-          whtPayable: hideCost ? 0 : minorToNumber(whtPayableMinor),
-          whtPayableMinor: hideCost ? '0' : whtPayableMinor.toString(),
-          customerWhtReceivable: minorToNumber(customerWhtMinor),
+          outputGst: minorToNumber(outputGstMinor), inputGst: hideCost ? 0 : minorToNumber(inputGstMinor),
+          netGstPayable: hideCost ? 0 : minorToNumber(netGstPayableMinor), adtPayable: minorToNumber(adtPayableMinor),
+          fedPayable: minorToNumber(fedPayableMinor), whtPayable: hideCost ? 0 : minorToNumber(whtPayableMinor),
+          whtPayableMinor: hideCost ? '0' : whtPayableMinor.toString(), customerWhtReceivable: minorToNumber(customerWhtMinor),
         },
         regions: regionRows.map((r) => ({ id: r.id, code: r.code, name: r.name })),
         rates: rateRows.map((r) => ({
-          id: r.id,
-          taxType: r.taxType,
-          code: r.code,
-          name: r.name,
-          ratePct: r.rateBps / 100,
-          additionalRatePct: r.additionalRateBps / 100,
-          appliesToNonFiler: r.appliesToNonFiler,
-          printLabel: r.printLabel,
+          id: r.id, taxType: r.taxType, code: r.code, name: r.name, ratePct: r.rateBps / 100,
+          additionalRatePct: r.additionalRateBps / 100, appliesToNonFiler: r.appliesToNonFiler, printLabel: r.printLabel,
           status: r.status,
         })),
         outboxEvents: outboxRows.map((ev) => ({
-          id: ev.id,
-          invoiceId: ev.invoiceId,
-          fiscalMode: ev.fiscalMode,
-          status: ev.status,
-          fbrInvoiceNo: ev.fbrInvoiceNo,
-          errorMessage: ev.errorMessage,
-          createdAt: ev.createdAt.toISOString(),
+          id: ev.id, invoiceId: ev.invoiceId, fiscalMode: ev.fiscalMode, status: ev.status, fbrInvoiceNo: ev.fbrInvoiceNo,
+          errorMessage: ev.errorMessage, createdAt: ev.createdAt.toISOString(),
         })),
         bankAccounts: acctRows
           .filter((a) => a.isBankOrCash && a.status === 'active' && a.allowPaymentReceipt)

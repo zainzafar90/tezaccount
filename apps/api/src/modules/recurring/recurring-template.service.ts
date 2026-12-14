@@ -49,20 +49,11 @@ export async function createRecurringTemplate(
     const [created] = await tx
       .insert(recurringTemplates)
       .values({
-        organizationId: input.organizationId,
-        templateType: input.templateType,
-        name: input.name,
-        processAsDraft: input.processAsDraft,
-        pattern: input.pattern,
-        intervalCount: input.intervalCount,
-        leadDays: input.leadDays,
-        nextRunDate: input.nextRunDate,
-        endDate: input.endDate ?? null,
-        ordinalWeek: input.ordinalWeek ?? null,
-        ordinalWeekday: input.ordinalWeekday ?? null,
-        remainingOccurrences: input.remainingOccurrences ?? null,
-        payloadJson: input.payload,
-        status: 'active',
+        organizationId: input.organizationId, templateType: input.templateType, name: input.name,
+        processAsDraft: input.processAsDraft, pattern: input.pattern, intervalCount: input.intervalCount,
+        leadDays: input.leadDays, nextRunDate: input.nextRunDate, endDate: input.endDate ?? null,
+        ordinalWeek: input.ordinalWeek ?? null, ordinalWeekday: input.ordinalWeekday ?? null,
+        remainingOccurrences: input.remainingOccurrences ?? null, payloadJson: input.payload, status: 'active',
         createdBy: input.actorId,
       })
       .returning();
@@ -72,20 +63,14 @@ export async function createRecurringTemplate(
     }
 
     await tx.insert(auditLogs).values({
-      organizationId: input.organizationId,
-      actorId: input.actorId,
-      eventType: 'create',
-      entityType: 'recurring_template',
+      organizationId: input.organizationId, actorId: input.actorId, eventType: 'create', entityType: 'recurring_template',
       entityId: created.id,
       diffJson: { name: created.name, templateType: created.templateType, pattern: created.pattern },
     });
 
     return {
       template: {
-        id: created.id,
-        name: created.name,
-        templateType: created.templateType,
-        nextRunDate: created.nextRunDate,
+        id: created.id, name: created.name, templateType: created.templateType, nextRunDate: created.nextRunDate,
         status: created.status,
       },
     };

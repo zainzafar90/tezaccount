@@ -1,8 +1,6 @@
 import { and, eq } from 'drizzle-orm';
 import {
-  accounts,
-  businessUnits,
-  withTenantTx,
+  accounts, businessUnits, withTenantTx,
   type TezAccountDb,
   type TezAccountTx,
 } from '@tezaccount/db';
@@ -12,8 +10,7 @@ import { runIdempotentTx } from '../../infra/idempotency.js';
 import { serializeBusinessUnit } from './masters.query.js';
 
 async function assertValidCashAccountTx(
-  tx: TezAccountTx,
-  organizationId: string,
+  tx: TezAccountTx, organizationId: string,
   accountId: string | null | undefined
 ): Promise<void> {
   if (!accountId) {
@@ -42,10 +39,7 @@ export async function createBusinessUnit(
   return withTenantTx(db, input.organizationId, async (tx) => {
     const { organizationId, idempotencyKey, ...payload } = input;
     const { result, replayed } = await runIdempotentTx(tx, {
-      organizationId,
-      idempotencyKey,
-      scope: 'POST:/api/masters/business-units',
-      requestPayload: payload,
+      organizationId, idempotencyKey, scope: 'POST:/api/masters/business-units', requestPayload: payload,
       execute: async () => {
         await assertValidCashAccountTx(tx, organizationId, payload.defaultCashAccountId);
 
@@ -59,12 +53,8 @@ export async function createBusinessUnit(
         const [created] = await tx
           .insert(businessUnits)
           .values({
-            organizationId,
-            code: payload.code.toUpperCase(),
-            name: payload.name,
-            colorHex: payload.colorHex,
-            priorityRank: payload.priorityRank,
-            defaultCashAccountId: payload.defaultCashAccountId ?? null,
+            organizationId, code: payload.code.toUpperCase(), name: payload.name, colorHex: payload.colorHex,
+            priorityRank: payload.priorityRank, defaultCashAccountId: payload.defaultCashAccountId ?? null,
             isDefault: payload.isDefault,
           })
           .returning();
@@ -108,16 +98,13 @@ export async function updateBusinessUnit(
     const [updated] = await tx
       .update(businessUnits)
       .set({
-        code: input.code ? input.code.toUpperCase() : existing.code,
-        name: input.name ?? existing.name,
-        colorHex: input.colorHex ?? existing.colorHex,
-        priorityRank: input.priorityRank ?? existing.priorityRank,
+        code: input.code ? input.code.toUpperCase() : existing.code, name: input.name ?? existing.name,
+        colorHex: input.colorHex ?? existing.colorHex, priorityRank: input.priorityRank ?? existing.priorityRank,
         defaultCashAccountId:
           input.defaultCashAccountId !== undefined
             ? input.defaultCashAccountId
             : existing.defaultCashAccountId,
-        isDefault: input.isDefault ?? existing.isDefault,
-        status: input.status ?? existing.status,
+        isDefault: input.isDefault ?? existing.isDefault, status: input.status ?? existing.status,
       })
       .where(and(eq(businessUnits.id, existing.id), eq(businessUnits.organizationId, input.organizationId)))
       .returning();

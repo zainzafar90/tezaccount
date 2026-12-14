@@ -18,30 +18,13 @@ export const LEGACY_FAVOURITE_REMAP: Record<string, string> = {
 };
 
 export const DEFAULT_SMART_MODULES: SmartModulesConfig = {
-  divisions: true,
-  warranty: true,
-  priceLists: true,
-  chequePrinting: true,
-  workforce: true,
-  pos: false,
-  projects: false,
-  manufacturing: false,
-  fixedAssets: false,
-  fx: false,
-  quotations: true,
-  orders: true,
-  purchaseOrders: true,
-  pdc: true,
+  divisions: true, warranty: true, priceLists: true, chequePrinting: true, workforce: true, pos: false, projects: false,
+  manufacturing: false, fixedAssets: false, fx: false, quotations: true, orders: true, purchaseOrders: true, pdc: true,
 };
 
 export const DEFAULT_SMART_PREFERENCES: SmartPreferencesConfig = {
-  ...DOCUMENT_PRINT_DEFAULTS,
-  defaultInvoiceTemplate: 'mini',
-  warnOnOversale: true,
-  roundOffSales: false,
-  dateFormat: 'dd-mm-yyyy',
-  zeroCreditLimitPolicy: 'unlimited',
-  allowPosCreditSales: true,
+  ...DOCUMENT_PRINT_DEFAULTS, defaultInvoiceTemplate: 'mini', warnOnOversale: true, roundOffSales: false,
+  dateFormat: 'dd-mm-yyyy', zeroCreditLimitPolicy: 'unlimited', allowPosCreditSales: true,
 };
 
 export const DEFAULT_FAVOURITE_REPORTS: string[] = [

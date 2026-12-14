@@ -1,15 +1,12 @@
 import { OpenAPIHono, z } from '@hono/zod-openapi';
 import type { TezAccountDb } from '@tezaccount/db';
 import {
-  createRecurringTemplateSchema,
-  executeRecurringSchema,
-  updateRecurringStatusSchema,
+  createRecurringTemplateSchema, executeRecurringSchema, updateRecurringStatusSchema,
 } from '@tezaccount/shared';
 import { hasActorPermission, requireAnyPermission, requirePermission, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { executeRecurringTemplate, runDueRecurringForOrg } from './recurring-executor.service.js';
 import { createRecurringTemplate, updateRecurringTemplateStatus } from './recurring-template.service.js';
-import { getRecurringHistory } from './recurring-history.query.js';
-import { getRecurringOverview } from './recurring.query.js';
+import { getRecurringHistory, getRecurringOverview } from './recurring.query.js';
 import { apiRoute, idParamSchema, writeActorOf } from '../../infra/route-helpers.js';
 
 export function createRecurringRoutes(db: TezAccountDb) {
@@ -36,8 +33,7 @@ export function createRecurringRoutes(db: TezAccountDb) {
       method: 'get', path: '/api/recurring/history', tag: 'Recurring Transactions', summary: 'Execution records in this Organization',
       query: z.object({
         limit: z.coerce.number().int().min(1).max(100).default(25),
-        offset: z.coerce.number().int().min(0).max(1_000_000).default(0),
-        q: z.string().trim().max(160).optional(),
+        offset: z.coerce.number().int().min(0).max(1_000_000).default(0), q: z.string().trim().max(160).optional(),
         status: z.enum(['posted', 'draft_created']).optional(),
       }).strict(),
     }),
@@ -52,8 +48,7 @@ export function createRecurringRoutes(db: TezAccountDb) {
     async (c) => {
       const res = await createRecurringTemplate(db, {
         ...c.req.valid('json'),
-        organizationId: c.get('organizationId'),
-        actorId: c.get('actorId'),
+        organizationId: c.get('organizationId'), actorId: c.get('actorId'),
       });
 
       return c.json({ ok: true, ...res }, 201);
@@ -92,9 +87,7 @@ export function createRecurringRoutes(db: TezAccountDb) {
     async (c) => {
       const res = await updateRecurringTemplateStatus(db, {
         ...c.req.valid('json'),
-        templateId: c.req.valid('param').id,
-        organizationId: c.get('organizationId'),
-        actorId: c.get('actorId'),
+        templateId: c.req.valid('param').id, organizationId: c.get('organizationId'), actorId: c.get('actorId'),
       });
 
       return c.json({ ok: true, ...res });

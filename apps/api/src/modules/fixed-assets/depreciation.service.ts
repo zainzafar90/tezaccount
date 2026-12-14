@@ -32,11 +32,7 @@ export async function runMonthlyDepreciation(db: TezAccountDb, input: Depreciati
 
   return withTenantTx(db, organizationId, async (tx) => {
     const { result } = await runIdempotentTx(tx, {
-      organizationId,
-      scope: 'POST:/api/fixed-assets/depreciation/run',
-      idempotencyKey,
-      requestPayload,
-      statusCode: 201,
+      organizationId, scope: 'POST:/api/fixed-assets/depreciation/run', idempotencyKey, requestPayload, statusCode: 201,
       execute: () => postDepreciationRunsTx(tx, { organizationId, actorId, ...requestPayload }),
     });
 
@@ -130,13 +126,9 @@ async function postDepreciationRunsTx(tx: TezAccountTx, input: DepreciationRunIn
       ? computeProRataDays(asset.acquisitionDate, input.periodYm)
       : undefined;
     const calc = computeMonthlyDepreciation({
-      costMinor: asset.costMinor,
-      salvageMinor: asset.salvageMinor,
-      usefulLifeMonths: asset.usefulLifeMonths,
-      method: asset.depreciationMethod as DepreciationMethod,
-      wdvRateBps: asset.wdvRateBps,
-      accumulatedDepMinor: asset.accumulatedDepMinor,
-      proRataDays,
+      costMinor: asset.costMinor, salvageMinor: asset.salvageMinor, usefulLifeMonths: asset.usefulLifeMonths,
+      method: asset.depreciationMethod as DepreciationMethod, wdvRateBps: asset.wdvRateBps,
+      accumulatedDepMinor: asset.accumulatedDepMinor, proRataDays,
     });
 
     if (calc.depreciationMinor <= 0n) {
@@ -149,11 +141,7 @@ async function postDepreciationRunsTx(tx: TezAccountTx, input: DepreciationRunIn
     const assetBranchId = acqBranchId ?? asset.branchId ?? defaults.branchId;
     const voucherNo = await nextDocumentNumberTx(tx, input.organizationId, assetBranchId, 'DEP', input.runDate);
     const journal = await postJournalInTx(tx, {
-      organizationId: input.organizationId,
-      branchId: assetBranchId,
-      actorId: input.actorId,
-      voucherType: 'DEP',
-      voucherNo,
+      organizationId: input.organizationId, branchId: assetBranchId, actorId: input.actorId, voucherType: 'DEP', voucherNo,
       entryDate: input.runDate,
       reference: `${asset.assetCode}:${input.periodYm}`,
       memo: `Depreciation ${input.periodYm} — ${asset.assetCode} (${asset.depreciationMethod.toUpperCase()})`,
@@ -171,15 +159,9 @@ async function postDepreciationRunsTx(tx: TezAccountTx, input: DepreciationRunIn
     ).to;
 
     await tx.insert(depreciationRuns).values({
-      organizationId: input.organizationId,
-      fixedAssetId: asset.id,
-      periodYm: input.periodYm,
-      runDate: input.runDate,
-      method: asset.depreciationMethod,
-      depreciationMinor: calc.depreciationMinor,
-      nbvAfterMinor: calc.nbvAfterMinor,
-      journalEntryId: journal.id,
-      createdBy: input.actorId,
+      organizationId: input.organizationId, fixedAssetId: asset.id, periodYm: input.periodYm, runDate: input.runDate,
+      method: asset.depreciationMethod, depreciationMinor: calc.depreciationMinor, nbvAfterMinor: calc.nbvAfterMinor,
+      journalEntryId: journal.id, createdBy: input.actorId,
     });
 
     await tx
@@ -188,9 +170,7 @@ async function postDepreciationRunsTx(tx: TezAccountTx, input: DepreciationRunIn
       .where(eq(fixedAssets.id, asset.id));
 
     posted.push({
-      assetCode: asset.assetCode,
-      voucherNo,
-      depreciation: minorToNumber(calc.depreciationMinor, baseDigits),
+      assetCode: asset.assetCode, voucherNo, depreciation: minorToNumber(calc.depreciationMinor, baseDigits),
       nbvAfter: minorToNumber(calc.nbvAfterMinor, baseDigits),
     });
   }

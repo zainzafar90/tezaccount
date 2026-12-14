@@ -10,20 +10,11 @@ import { getCustomerPriceListMapTx, listActivePriceListsSummaryTx } from '../inv
 import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
 import { listMasterProductsTx, type MastersOverviewOptions } from './master-products.query.js';
 import {
-  assertMastersReadAccess,
-  canReadBanks,
-  canReadCustomers,
-  canReadProducts,
-  canReadSuppliers,
-  canReadUnits,
+  assertMastersReadAccess, canReadBanks, canReadCustomers, canReadProducts, canReadSuppliers, canReadUnits,
   type MastersActorContext,
 } from './masters-access.helper.js';
 import {
-  buildMastersCategoryTree,
-  serializeBusinessUnit,
-  serializeCustomer,
-  serializeProduct,
-  serializeSupplier,
+  buildMastersCategoryTree, serializeBusinessUnit, serializeCustomer, serializeProduct, serializeSupplier,
 } from './masters-serializers.helper.js';
 
 export { serializeBusinessUnit, serializeCustomer, serializeProduct, serializeSupplier };
@@ -40,9 +31,7 @@ export function listCategoryOptions(db: TezAccountDb, organizationId: string, ac
 }
 
 export async function getMastersOverview(
-  db: TezAccountDb,
-  organizationId: string,
-  actor?: MastersActorContext,
+  db: TezAccountDb, organizationId: string, actor?: MastersActorContext,
   opts?: MastersOverviewOptions
 ) {
   const limit = opts?.limit !== undefined ? Math.min(Math.max(opts.limit, 1), 500) : undefined;
@@ -62,8 +51,7 @@ export async function getMastersOverview(
   const loadSuppliers = allowSuppliers && (!targetEntity || targetEntity === 'suppliers') && (!partyEditor || Boolean(opts?.supplierId));
 
   return withTenantTx(
-    db,
-    organizationId,
+    db, organizationId,
     async (tx) => {
       const hideCost = actor && allowProducts
         ? await isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole, actor.permissions, actor.hideCostAndMargin)
@@ -127,18 +115,14 @@ export async function getMastersOverview(
 
       return {
         totals: {
-          products: productRows.total,
-          customers: custCnt?.cnt ?? customerRows.length,
+          products: productRows.total, customers: custCnt?.cnt ?? customerRows.length,
           suppliers: supCnt?.cnt ?? supplierRows.length,
         },
         customers: customerRows.map((c) => serializeCustomer(c, hideTokens, custPriceMap.get(c.id) ?? null)),
-        suppliers: supplierRows.map(serializeSupplier),
-        products: productRows.rows,
-        businessUnits: unitRows.map(serializeBusinessUnit),
-        bankAccounts,
+        suppliers: supplierRows.map(serializeSupplier), products: productRows.rows,
+        businessUnits: unitRows.map(serializeBusinessUnit), bankAccounts,
         uoms: uomRows.map((uom) => ({ id: uom.id, code: uom.code, name: uom.name })),
-        categories: orderedCategories,
-        priceLists,
+        categories: orderedCategories, priceLists,
       };
     },
     { isolationLevel: 'repeatable read', accessMode: 'read only' }

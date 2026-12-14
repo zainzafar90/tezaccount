@@ -15,8 +15,7 @@ function pickFreeCode(base: string, suffix: string, taken: Set<string>): string 
 }
 
 export async function createBranchWarehousesTx(
-  tx: TezAccountTx,
-  organizationId: string,
+  tx: TezAccountTx, organizationId: string,
   branch: { id: string; code: string; name: string }
 ): Promise<string> {
   const existing = await tx

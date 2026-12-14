@@ -1,11 +1,7 @@
 import { OpenAPIHono, z } from '@hono/zod-openapi';
 import type { TezAccountDb } from '@tezaccount/db';
 import {
-  configureIntegrationSchema,
-  octalImportSchema,
-  portalPaymentNotifySchema,
-  queueOutboundMessageSchema,
-  toggleOrgAddonSchema,
+  configureIntegrationSchema, octalImportSchema, portalPaymentNotifySchema, queueOutboundMessageSchema, toggleOrgAddonSchema,
   updateOrgPlanSchema,
 } from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
@@ -13,9 +9,7 @@ import { requireOrgAdmin, requireRoles, type ApiEnv } from '../../infra/tenant-c
 import { getPublicKhataByToken } from '../khata/public-khata.query.js';
 import { serializeSafeCsv } from '../reports/ooxml-xlsx.js';
 import {
-  configureIntegration,
-  ingestShopifyWebhookOrder,
-  submitPublicPortalPaymentProof,
+  configureIntegration, ingestShopifyWebhookOrder, submitPublicPortalPaymentProof,
 } from './integrations.service.js';
 import { createMessageCenterRoutes } from './message-center.routes.js';
 import { createSmsLogRoutes } from './sms-log.routes.js';
@@ -137,13 +131,8 @@ export function createPlatformRoutes(db: TezAccountDb, adminDb: TezAccountDb) {
           { key: 'status', label: 'Status', type: 'string' },
         ],
         data.party.invoices.map((i) => ({
-          invoiceNumber: i.invoiceNumber,
-          invoiceDate: i.invoiceDate,
-          dueDate: i.dueDate,
-          total: i.total,
-          paid: i.paid,
-          balanceDue: i.balanceDue,
-          status: i.status,
+          invoiceNumber: i.invoiceNumber, invoiceDate: i.invoiceDate, dueDate: i.dueDate, total: i.total, paid: i.paid,
+          balanceDue: i.balanceDue, status: i.status,
         }))
       );
 
@@ -169,9 +158,7 @@ export function createPlatformRoutes(db: TezAccountDb, adminDb: TezAccountDb) {
       const { orgSlug } = c.req.valid('param');
       const rawBody = await c.req.text();
       const data = await ingestShopifyWebhookOrder(adminDb, db, {
-        orgSlug,
-        rawBody,
-        signatureHeader: c.req.header('X-Shopify-Hmac-Sha256'),
+        orgSlug, rawBody, signatureHeader: c.req.header('X-Shopify-Hmac-Sha256'),
       });
 
       return c.json({ ok: true, ...data }, 201);

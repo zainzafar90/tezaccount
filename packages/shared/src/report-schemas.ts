@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { ANALYTICAL_MEASURES } from './analytical-presets.js';
 import { auditUserIdSchema } from './governance-pos-schemas.js';
-import { reportFilters } from './report-registry.js';
+import { reportFilters } from './report-filters.js';
 import { validListRanges } from './list-ranges.js';
 import { normalizeReportLocale, REPORT_LOCALES } from './report-i18n/report-catalogs.js';
 import { isoDateSchema } from './schemas.js';

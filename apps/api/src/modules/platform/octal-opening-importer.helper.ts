@@ -1,9 +1,6 @@
 import { and, asc, eq } from 'drizzle-orm';
 import {
-  businessUnits,
-  inventoryCostLayers,
-  products,
-  stockLots,
+  businessUnits, inventoryCostLayers, products, stockLots,
   type TezAccountTx,
 } from '@tezaccount/db';
 import { mulQtyMinor } from '@tezaccount/shared';
@@ -101,8 +98,7 @@ export async function importProductsOpeningStockTx(
 
     validRows.push({
       code, name, saleMinor, costMinor, qtyRounded, lotCode,
-      shelfExpiryDate: optionalDate(r.shelfexpirydate),
-      supplierWarrantyUntil: optionalDate(r.supplierwarrantyuntil),
+      shelfExpiryDate: optionalDate(r.shelfexpirydate), supplierWarrantyUntil: optionalDate(r.supplierwarrantyuntil),
     });
   }
 

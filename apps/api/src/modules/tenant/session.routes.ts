@@ -47,15 +47,9 @@ export function createSessionRoutes(options: SessionRoutesOptions) {
 
         if (!resolvedMember) {
           return c.json({
-            authenticated: true,
-            hasOrganization: false,
-            devMode: false,
+            authenticated: true, hasOrganization: false, devMode: false,
             user: userRow ?? { id: realUserId, email: authSession.user?.email ?? '', name: '' },
-            organization: null,
-            actorRole: null,
-            isOrgAdmin: false,
-            canOverrideWarranty: false,
-            canOverridePrice: false,
+            organization: null, actorRole: null, isOrgAdmin: false, canOverrideWarranty: false, canOverridePrice: false,
             canViewCost: false,
             permissions: {},
           });
@@ -64,32 +58,18 @@ export function createSessionRoutes(options: SessionRoutesOptions) {
         const orgRow = resolvedMember.organization;
 
         return c.json({
-          authenticated: true,
-          hasOrganization: true,
-          devMode: false,
+          authenticated: true, hasOrganization: true, devMode: false,
           user: userRow ?? { id: realUserId, email: authSession.user?.email ?? '', name: '' },
           organization: {
-            id: orgRow.id,
-            name: orgRow.name,
-            slug: orgRow.slug,
-            legalName: orgRow.legalName ?? '',
-            ntn: orgRow.ntn ?? '',
-            stn: orgRow.stn ?? '',
-            address: orgRow.address ?? '',
-            phone: orgRow.phone ?? '',
-            baseCurrency: orgRow.baseCurrency,
-            fiscalMode: orgRow.fiscalMode,
-            fbrPosId: orgRow.fbrPosId ?? '',
-            businessUnitLabel: orgRow.businessUnitLabel,
+            id: orgRow.id, name: orgRow.name, slug: orgRow.slug, legalName: orgRow.legalName ?? '', ntn: orgRow.ntn ?? '',
+            stn: orgRow.stn ?? '', address: orgRow.address ?? '', phone: orgRow.phone ?? '', baseCurrency: orgRow.baseCurrency,
+            fiscalMode: orgRow.fiscalMode, fbrPosId: orgRow.fbrPosId ?? '', businessUnitLabel: orgRow.businessUnitLabel,
             ...(orgRow.isolatedDemo ? { isolatedDemo: true } : {}),
             ...(orgRow.reviewAsOf && !orgRow.isolatedDemo ? { reviewAsOf: orgRow.reviewAsOf } : {}),
           },
-          actorRole: resolvedMember.actorRole,
-          isOrgAdmin: resolvedMember.membership.isOrgAdmin,
-          canOverrideWarranty: resolvedMember.canOverrideWarranty,
-          canOverridePrice: resolvedMember.canOverridePrice,
-          canViewCost: resolvedMember.canViewCost,
-          permissions: resolvedMember.permissions,
+          actorRole: resolvedMember.actorRole, isOrgAdmin: resolvedMember.membership.isOrgAdmin,
+          canOverrideWarranty: resolvedMember.canOverrideWarranty, canOverridePrice: resolvedMember.canOverridePrice,
+          canViewCost: resolvedMember.canViewCost, permissions: resolvedMember.permissions,
         });
       }
 
@@ -118,30 +98,19 @@ export function createSessionRoutes(options: SessionRoutesOptions) {
           Boolean(options.devFallbackSession.permissions?.price_override?.includes('approve'));
 
         return c.json({
-          authenticated: true,
-          hasOrganization: Boolean(orgRow),
-          devMode: true,
+          authenticated: true, hasOrganization: Boolean(orgRow), devMode: true,
           user: userRow ?? { id: options.devFallbackSession.actorId, email: 'demo@tezaccount.local', name: 'Demo Owner' },
           organization: orgRow
             ? {
-                id: orgRow.id,
-                name: orgRow.name,
-                slug: orgRow.slug,
-                legalName: orgRow.legalName ?? '',
-                ntn: orgRow.ntn ?? '',
-                stn: orgRow.stn ?? '',
-                address: orgRow.address ?? '',
-                phone: orgRow.phone ?? '',
-                baseCurrency: orgRow.baseCurrency,
-                fiscalMode: orgRow.fiscalMode,
-                fbrPosId: orgRow.fbrPosId ?? '',
+                id: orgRow.id, name: orgRow.name, slug: orgRow.slug, legalName: orgRow.legalName ?? '', ntn: orgRow.ntn ?? '',
+                stn: orgRow.stn ?? '', address: orgRow.address ?? '', phone: orgRow.phone ?? '',
+                baseCurrency: orgRow.baseCurrency, fiscalMode: orgRow.fiscalMode, fbrPosId: orgRow.fbrPosId ?? '',
                 businessUnitLabel: orgRow.businessUnitLabel,
               }
             : null,
           actorRole: options.devFallbackSession.actorRole,
           isOrgAdmin: Boolean(options.devFallbackSession.isOrgAdmin ?? options.devFallbackSession.actorRole === 'owner'),
-          canOverrideWarranty: options.devFallbackSession.canOverrideWarranty,
-          canOverridePrice: devCanOverridePrice,
+          canOverrideWarranty: options.devFallbackSession.canOverrideWarranty, canOverridePrice: devCanOverridePrice,
           canViewCost: devCanViewCost,
           permissions: options.devFallbackSession.permissions ?? {},
         });
@@ -170,9 +139,7 @@ export function createSessionRoutes(options: SessionRoutesOptions) {
 
       const body = c.req.valid('json');
       const provisioned = await onboardUserOrganization(options.adminDb, {
-        ...body,
-        userId,
-        sessionId: authSession?.session?.id,
+        ...body, userId, sessionId: authSession?.session?.id,
       });
 
       return c.json({ ok: true, ...provisioned }, 201);

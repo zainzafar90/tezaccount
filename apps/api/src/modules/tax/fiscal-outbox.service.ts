@@ -1,10 +1,6 @@
 import { and, eq } from 'drizzle-orm';
 import {
-  customers,
-  fiscalOutboxEvents,
-  organizations,
-  salesInvoices,
-  withTenantTx,
+  customers, fiscalOutboxEvents, organizations, salesInvoices, withTenantTx,
   type TezAccountDb,
 } from '@tezaccount/db';
 import type { EnqueueFiscalOutboxInput } from '@tezaccount/shared';
@@ -50,19 +46,11 @@ export async function enqueueFiscalInvoiceOutbox(
     const [inserted] = await tx
       .insert(fiscalOutboxEvents)
       .values({
-        organizationId: input.organizationId,
-        invoiceId: invoice.id,
-        fiscalMode: org.fiscalMode,
-        status,
+        organizationId: input.organizationId, invoiceId: invoice.id, fiscalMode: org.fiscalMode, status,
         payloadJson: {
-          sellerNtn: org.ntn ?? null,
-          buyerName: customer?.businessName ?? 'Walk-in Customer',
-          buyerNtn: customer?.ntn ?? null,
-          invoiceNumber: invoice.invoiceNumber,
-          invoiceDate: invoice.invoiceDate,
-          subtotalMinor: invoice.subtotalMinor.toString(),
-          taxMinor: invoice.taxMinor.toString(),
-          totalMinor: invoice.totalMinor.toString(),
+          sellerNtn: org.ntn ?? null, buyerName: customer?.businessName ?? 'Walk-in Customer', buyerNtn: customer?.ntn ?? null,
+          invoiceNumber: invoice.invoiceNumber, invoiceDate: invoice.invoiceDate, subtotalMinor: invoice.subtotalMinor.toString(),
+          taxMinor: invoice.taxMinor.toString(), totalMinor: invoice.totalMinor.toString(),
         },
         processedAt: status === 'skipped_off' ? new Date() : null,
       })

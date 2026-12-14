@@ -1,13 +1,6 @@
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
-import {
-  customers,
-  integrationConfigs,
-  organizations,
-  products,
-  withTenantTx,
-  type TezAccountDb,
-} from '@tezaccount/db';
+import { customers, integrationConfigs, organizations, products, withTenantTx, type TezAccountDb } from '@tezaccount/db';
 import { shopifyOrderWebhookSchema } from '@tezaccount/shared';
 import { loadApiConfig } from '../../config/env.js';
 import { DomainError, NotFoundError, UnauthorizedError } from '../../infra/errors.js';
@@ -27,7 +20,7 @@ export function encryptWebhookSecret(plaintext: string): string {
   return `${iv.toString('hex')}.${tag.toString('hex')}.${encrypted.toString('hex')}`;
 }
 
-export function decryptWebhookSecret(stored: string): string {
+function decryptWebhookSecret(stored: string): string {
   const [ivHex, tagHex, dataHex] = stored.split('.');
 
   if (!ivHex || !tagHex || !dataHex) {
@@ -67,8 +60,7 @@ function verifyShopifyHmac(secret: string, rawBody: string, signatureHeader?: st
 }
 
 export async function ingestShopifyWebhookOrder(
-  adminDb: TezAccountDb,
-  appDb: TezAccountDb,
+  adminDb: TezAccountDb, appDb: TezAccountDb,
   params: { orgSlug: string; rawBody: string; signatureHeader?: string }
 ) {
   const [org] = await adminDb.select().from(organizations).where(eq(organizations.slug, params.orgSlug)).limit(1);
@@ -113,11 +105,9 @@ export async function ingestShopifyWebhookOrder(
 
   return withTenantTx(appDb, org.id, async (tx) => {
     const { result, replayed } = await runIdempotentTx(tx, {
-      organizationId: org.id,
-      scope: 'POST:/api/public/webhooks/shopify',
+      organizationId: org.id, scope: 'POST:/api/public/webhooks/shopify',
       idempotencyKey: `shopify:${payload.orderNumber}`,
-      requestPayload: payload,
-      statusCode: 201,
+      requestPayload: payload, statusCode: 201,
       execute: async () => {
         const [custRows, prodRows] = await Promise.all([tx.select().from(customers), tx.select().from(products)]);
         const prodByCode = new Map(prodRows.map((p) => [p.code.toUpperCase(), p]));
@@ -146,12 +136,8 @@ export async function ingestShopifyWebhookOrder(
           const [created] = await tx
             .insert(customers)
             .values({
-              organizationId: org.id,
-              accountNumber: deterministicAcc,
-              businessName: payload.customerName.trim(),
-              email: normalizedEmail,
-              portalEnabled: true,
-              liveKhataToken: randomBytes(16).toString('hex'),
+              organizationId: org.id, accountNumber: deterministicAcc, businessName: payload.customerName.trim(),
+              email: normalizedEmail, portalEnabled: true, liveKhataToken: randomBytes(16).toString('hex'),
             })
             .onConflictDoNothing()
             .returning();
@@ -184,12 +170,8 @@ export async function ingestShopifyWebhookOrder(
         });
 
         const doc = await createSalesPipelineDocTx(tx, {
-          organizationId: org.id,
-          docType: 'SO',
-          customerId: cust.id,
-          docDate: payload.orderDate,
-          notes: `Shopify Order ${payload.orderNumber}`,
-          lines,
+          organizationId: org.id, docType: 'SO', customerId: cust.id, docDate: payload.orderDate,
+          notes: `Shopify Order ${payload.orderNumber}`, lines,
         });
 
         await tx.update(integrationConfigs).set({ lastSyncedAt: new Date() }).where(eq(integrationConfigs.id, cfg.id));

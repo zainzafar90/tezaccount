@@ -1,23 +1,14 @@
 import { and, eq, isNull, ne, sql } from 'drizzle-orm';
 import { categories, withTenantTx, type TezAccountDb, type TezAccountTx } from '@tezaccount/db';
-import {
-  MAX_CATEGORY_DEPTH,
-  type CreateCategoryInput,
-  type UpdateCategoryInput,
-} from '@tezaccount/shared';
+import { MAX_CATEGORY_DEPTH, type CreateCategoryInput, type UpdateCategoryInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
-
-export { applyFlatCategorySplits } from './category-split.service.js';
 
 function parentMatchClause(parentId: string | null) {
   return parentId === null ? isNull(categories.parentId) : eq(categories.parentId, parentId);
 }
 
 async function assertUniqueSiblingNameTx(
-  tx: TezAccountTx,
-  orgId: string,
-  parentId: string | null,
-  name: string,
+  tx: TezAccountTx, orgId: string, parentId: string | null, name: string,
   excludeId?: string
 ) {
   const clauses = [

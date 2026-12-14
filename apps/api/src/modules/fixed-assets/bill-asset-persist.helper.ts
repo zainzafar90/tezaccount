@@ -73,27 +73,13 @@ export async function persistBillFixedAssetsTx(
     const [created] = await tx
       .insert(fixedAssets)
       .values({
-        organizationId: params.organizationId,
-        assetCode: meta.assetCode.toUpperCase(),
-        name: meta.name ?? item.description,
-        category: meta.category,
-        branchId: params.branchId,
-        sourceBillId: params.billId,
-        acquisitionDate: params.billDate,
-        costMinor: item.costBaseMinor,
-        salvageMinor,
-        usefulLifeMonths: meta.usefulLifeMonths,
-        depreciationMethod: meta.depreciationMethod,
-        depreciationStartPolicy: meta.depreciationStartPolicy,
-        wdvRateBps: pctToBps(meta.wdvRatePct ?? 0),
-        openingAccumulatedDepMinor: 0n,
-        accumulatedDepMinor: 0n,
-        assetAccountId: assetAcct.id,
-        depreciationExpenseAccountId: depExpAcct.id,
-        accumulatedDepAccountId: accumAcct.id,
-        businessUnitId: item.businessUnitId,
-        acquisitionJournalEntryId: params.journalEntryId,
-        status: 'active',
+        organizationId: params.organizationId, assetCode: meta.assetCode.toUpperCase(), name: meta.name ?? item.description,
+        category: meta.category, branchId: params.branchId, sourceBillId: params.billId, acquisitionDate: params.billDate,
+        costMinor: item.costBaseMinor, salvageMinor, usefulLifeMonths: meta.usefulLifeMonths,
+        depreciationMethod: meta.depreciationMethod, depreciationStartPolicy: meta.depreciationStartPolicy,
+        wdvRateBps: pctToBps(meta.wdvRatePct ?? 0), openingAccumulatedDepMinor: 0n, accumulatedDepMinor: 0n,
+        assetAccountId: assetAcct.id, depreciationExpenseAccountId: depExpAcct.id, accumulatedDepAccountId: accumAcct.id,
+        businessUnitId: item.businessUnitId, acquisitionJournalEntryId: params.journalEntryId, status: 'active',
       })
       .returning();
 
@@ -102,10 +88,7 @@ export async function persistBillFixedAssetsTx(
     }
 
     await tx.insert(auditLogs).values({
-      organizationId: params.organizationId,
-      actorId: params.actorId,
-      eventType: 'create',
-      entityType: 'fixed_asset',
+      organizationId: params.organizationId, actorId: params.actorId, eventType: 'create', entityType: 'fixed_asset',
       entityId: created.id,
       diffJson: { assetCode: created.assetCode, sourceBillId: params.billId, costMinor: item.costBaseMinor.toString() },
     });
