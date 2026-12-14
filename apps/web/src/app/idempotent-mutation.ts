@@ -2,23 +2,55 @@ import { useMutation, type UseMutationOptions, type UseMutationResult } from '@t
 import { useState } from 'react';
 import { getActiveBranchId } from './active-branch';
 import { ApiHttpError } from './http-client';
+import { defaultIdemStorage, fingerprintOf, readStoredIdemKeys, writeStoredIdemKeys } from './idempotent-fingerprint';
+
+export { fingerprintOf } from './idempotent-fingerprint';
 
 export type IdempotentMutationFn<TVariables, TData> = (variables: TVariables, idempotencyKey: string) => Promise<TData>;
-
 export type IdempotencyTracker = { run<TVars, TData>(vars: TVars, fn: IdempotentMutationFn<TVars, TData>): Promise<TData> };
 
 export interface IdempotencyTrackerOptions {
   scope: string;
   mintKey?: () => string;
   getScopeContext?: () => string;
+  storage?: Storage | null;
+  now?: () => number;
+  ttlMs?: number;
 }
 
-type PendingEntry = { key: string; ambiguous: boolean; inFlight: number };
+type PendingEntry = { key: string; ambiguous: boolean; inFlight: number; createdAt: number };
 
 const SCOPE_SEPARATOR = '::';
+const DEFAULT_TTL_MS = 10 * 60 * 1000;
 const pendingKeys = new Map<string, PendingEntry>();
-const blobIds = new WeakMap<Blob, number>();
-let nextBlobId = 1;
+let hydratedStorage: Storage | null | undefined;
+
+function hydrate(storage: Storage | null, now: number, ttlMs: number): void {
+  if (!storage || hydratedStorage === storage) {
+    return;
+  }
+
+  hydratedStorage = storage;
+
+  for (const [slot, { key, createdAt }] of readStoredIdemKeys(storage)) {
+    if (now - createdAt < ttlMs && !pendingKeys.has(slot)) {
+      pendingKeys.set(slot, { key, ambiguous: true, inFlight: 0, createdAt });
+    }
+  }
+}
+
+function pruneExpired(now: number, ttlMs: number): boolean {
+  let removed = false;
+
+  for (const [slot, entry] of [...pendingKeys]) {
+    if (entry.inFlight === 0 && now - entry.createdAt >= ttlMs) {
+      pendingKeys.delete(slot);
+      removed = true;
+    }
+  }
+
+  return removed;
+}
 
 export function idempotencyHeaders(idempotencyKey?: string): Record<string, string> {
   return idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {};
@@ -28,7 +60,8 @@ export function isDefinitiveRejection(error: unknown): boolean {
   return error instanceof ApiHttpError && error.status >= 400 && error.status < 500 && error.status !== 408 && error.status !== 429;
 }
 
-export function clearIdempotencyScope(scope: string): void {
+export function clearIdempotencyScope(scope: string, storage: Storage | null = defaultIdemStorage()): void {
+  hydrate(storage, Date.now(), DEFAULT_TTL_MS);
   const prefix = `${scope}${SCOPE_SEPARATOR}`;
 
   for (const slot of [...pendingKeys.keys()]) {
@@ -36,79 +69,14 @@ export function clearIdempotencyScope(scope: string): void {
       pendingKeys.delete(slot);
     }
   }
+
+  writeStoredIdemKeys(storage, pendingKeys);
 }
 
-export function clearAllIdempotencyKeys(): void {
+export function clearAllIdempotencyKeys(storage: Storage | null = defaultIdemStorage()): void {
   pendingKeys.clear();
-}
-
-function sortedEntries(entries: Array<[string, unknown]>): Array<[string, unknown]> {
-  return entries.sort(([a], [b]) => (a < b ? -1 : Number(a > b)));
-}
-
-function canonicalObject(value: object, ancestors: WeakSet<object>): unknown {
-  if (value instanceof Date) {
-    return { __t: 'Date', v: Number.isNaN(value.getTime()) ? 'Invalid' : value.toISOString() };
-  }
-
-  if (value instanceof Blob) {
-    const file = value instanceof File ? value : null;
-    const id = blobIds.get(value) ?? nextBlobId++;
-
-    blobIds.set(value, id);
-
-    return { __t: 'File', id, name: file?.name, size: value.size, type: value.type, lastModified: file?.lastModified };
-  }
-
-  if (ancestors.has(value)) {
-    return { __t: 'Circular' };
-  }
-
-  ancestors.add(value);
-
-  const result = canonicalContainer(value, ancestors);
-
-  ancestors.delete(value);
-
-  return result;
-}
-
-function canonicalContainer(value: object, ancestors: WeakSet<object>): unknown {
-  const walk = (item: unknown): unknown => canonical(item, ancestors);
-
-  if (Array.isArray(value)) {
-    return value.map(walk);
-  }
-
-  if (value instanceof Map) {
-    return { __t: 'Map', v: sortedEntries([...value].map(([k, v]) => [JSON.stringify(walk(k)), walk(v)])) };
-  }
-
-  if (value instanceof Set) {
-    return { __t: 'Set', v: [...value].map(item => JSON.stringify(walk(item))).sort() };
-  }
-
-  return Object.fromEntries(sortedEntries(Object.entries(value).map(([k, v]): [string, unknown] => [k, walk(v)])));
-}
-
-function canonical(value: unknown, ancestors: WeakSet<object>): unknown {
-  if (value === undefined) {
-    return { __t: 'Undefined' };
-  }
-
-  if (typeof value === 'bigint') {
-    return { __t: 'BigInt', v: value.toString() };
-  }
-
-  if (value !== null && typeof value === 'object') {
-    return canonicalObject(value, ancestors);
-  }
-
-  return value;
-}
-
-export function fingerprintOf(value: unknown): string {
-  return JSON.stringify(canonical(value, new WeakSet()));
+  hydratedStorage = undefined;
+  writeStoredIdemKeys(storage, pendingKeys);
 }
 
 function explicitKey(variables: unknown): string | null {
@@ -117,24 +85,33 @@ function explicitKey(variables: unknown): string | null {
   return typeof raw === 'string' && raw.length > 0 ? raw : null;
 }
 
-function acquire(slot: string, mintKey: () => string): PendingEntry {
-  const entry = pendingKeys.get(slot) ?? { key: mintKey(), ambiguous: false, inFlight: 0 };
+function acquire(slot: string, mintKey: () => string, now: number, storage: Storage | null): PendingEntry {
+  const entry = pendingKeys.get(slot) ?? { key: mintKey(), ambiguous: false, inFlight: 0, createdAt: now };
 
   entry.inFlight += 1;
   pendingKeys.set(slot, entry);
+  writeStoredIdemKeys(storage, pendingKeys);
 
   return entry;
 }
 
-function resolveEntry(slot: string, entry: PendingEntry): void {
+function resolveEntry(slot: string, scopeContextPrefix: string, entry: PendingEntry, storage: Storage | null): void {
   entry.inFlight -= 1;
 
   if (pendingKeys.get(slot) === entry) {
     pendingKeys.delete(slot);
   }
+
+  for (const [otherSlot, other] of [...pendingKeys]) {
+    if (otherSlot.startsWith(scopeContextPrefix) && other.inFlight === 0) {
+      pendingKeys.delete(otherSlot);
+    }
+  }
+
+  writeStoredIdemKeys(storage, pendingKeys);
 }
 
-function rejectEntry(slot: string, entry: PendingEntry, error: unknown): void {
+function rejectEntry(slot: string, entry: PendingEntry, error: unknown, storage: Storage | null): void {
   entry.inFlight -= 1;
 
   if (pendingKeys.get(slot) !== entry) {
@@ -143,17 +120,22 @@ function rejectEntry(slot: string, entry: PendingEntry, error: unknown): void {
 
   if (!isDefinitiveRejection(error)) {
     entry.ambiguous = true;
+    writeStoredIdemKeys(storage, pendingKeys);
 
     return;
   }
 
   if (!entry.ambiguous && entry.inFlight === 0) {
     pendingKeys.delete(slot);
+    writeStoredIdemKeys(storage, pendingKeys);
   }
 }
 
 export function createIdempotencyTracker(options: IdempotencyTrackerOptions): IdempotencyTracker {
-  const { scope, mintKey = () => crypto.randomUUID(), getScopeContext = () => getActiveBranchId() ?? 'all' } = options;
+  const {
+    scope, mintKey = () => crypto.randomUUID(), getScopeContext = () => getActiveBranchId() ?? 'all',
+    storage = defaultIdemStorage(), now = () => Date.now(), ttlMs = DEFAULT_TTL_MS,
+  } = options;
 
   return {
     run(variables, mutationFn) {
@@ -163,17 +145,26 @@ export function createIdempotencyTracker(options: IdempotencyTrackerOptions): Id
         return mutationFn(variables, explicit);
       }
 
-      const slot = [scope, getScopeContext(), fingerprintOf(variables)].join(SCOPE_SEPARATOR);
-      const entry = acquire(slot, mintKey);
+      const currentNow = now();
+
+      hydrate(storage, currentNow, ttlMs);
+
+      if (pruneExpired(currentNow, ttlMs)) {
+        writeStoredIdemKeys(storage, pendingKeys);
+      }
+
+      const scopeContextPrefix = `${scope}${SCOPE_SEPARATOR}${getScopeContext()}${SCOPE_SEPARATOR}`;
+      const slot = `${scopeContextPrefix}${fingerprintOf(variables)}`;
+      const entry = acquire(slot, mintKey, currentNow, storage);
 
       return mutationFn(variables, entry.key).then(
         (data) => {
-          resolveEntry(slot, entry);
+          resolveEntry(slot, scopeContextPrefix, entry, storage);
 
           return data;
         },
         (error: unknown) => {
-          rejectEntry(slot, entry, error);
+          rejectEntry(slot, entry, error, storage);
 
           throw error;
         }

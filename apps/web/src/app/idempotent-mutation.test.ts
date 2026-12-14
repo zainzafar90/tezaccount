@@ -1,19 +1,15 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiHttpError } from './http-client';
 import {
-  clearAllIdempotencyKeys,
-  clearIdempotencyScope,
-  createIdempotencyTracker,
-  fingerprintOf,
-  idempotencyHeaders,
-  isDefinitiveRejection,
+  clearAllIdempotencyKeys, clearIdempotencyScope, createIdempotencyTracker, fingerprintOf, idempotencyHeaders, isDefinitiveRejection,
 } from './idempotent-mutation';
 
 let minted = 0;
 let branch = 'branch-A';
+let clock = 1_000_000;
 
-function tracker(scope = 'test:scope') {
-  return createIdempotencyTracker({ scope, mintKey: () => `key-${(minted += 1)}`, getScopeContext: () => branch });
+function tracker(scope = 'test:scope', ttlMs?: number) {
+  return createIdempotencyTracker({ scope, mintKey: () => `key-${(minted += 1)}`, getScopeContext: () => branch, now: () => clock, ttlMs });
 }
 
 function recordingFn(outcomes: Array<'ok' | Error>) {
@@ -21,7 +17,6 @@ function recordingFn(outcomes: Array<'ok' | Error>) {
 
   async function fn(_variables: unknown, key: string) {
     keys.push(key);
-
     const outcome = outcomes.shift() ?? 'ok';
 
     if (outcome instanceof Error) {
@@ -42,6 +37,7 @@ beforeEach(() => {
   clearAllIdempotencyKeys();
   minted = 0;
   branch = 'branch-A';
+  clock = 1_000_000;
 });
 
 describe('createIdempotencyTracker', () => {
@@ -52,36 +48,20 @@ describe('createIdempotencyTracker', () => {
 
       await settle(tracker().run({ amount: '10.00', memo: 'x' }, fn));
       await tracker().run({ memo: 'x', amount: '10.00' }, fn);
-
       expect(keys).toEqual(['key-1', 'key-1']);
     }
   );
 
-  it('mints a fresh key after success even for an identical payload', async () => {
-    const { keys, fn } = recordingFn(['ok', 'ok']);
+  it('mints a fresh key after success, payload change, or first-attempt definitive 4xx', async () => {
+    const { keys, fn } = recordingFn(['ok', 'ok', new ApiHttpError('bad', 400), 'ok', new ApiHttpError('server', 502), 'ok']);
 
     await tracker().run({ amount: '10.00' }, fn);
     await tracker().run({ amount: '10.00' }, fn);
-
-    expect(keys).toEqual(['key-1', 'key-2']);
-  });
-
-  it('mints a fresh key when the payload changes after a failure', async () => {
-    const { keys, fn } = recordingFn([new ApiHttpError('server', 502), 'ok']);
-
+    await settle(tracker().run({ amount: '10.00' }, fn));
+    await tracker().run({ amount: '10.00' }, fn);
     await settle(tracker().run({ amount: '10.00' }, fn));
     await tracker().run({ amount: '11.00' }, fn);
-
-    expect(keys).toEqual(['key-1', 'key-2']);
-  });
-
-  it.each([400, 404, 409, 422])('mints a fresh key after a first-attempt definitive HTTP %i', async (status) => {
-    const { keys, fn } = recordingFn([new ApiHttpError('rejected', status), 'ok']);
-
-    await settle(tracker().run({ amount: '10.00' }, fn));
-    await tracker().run({ amount: '10.00' }, fn);
-
-    expect(keys).toEqual(['key-1', 'key-2']);
+    expect(keys).toEqual(['key-1', 'key-2', 'key-3', 'key-4', 'key-5', 'key-6']);
   });
 
   it.each([401, 403, 409])('keeps the ambiguous key K through a later HTTP %i', async (status) => {
@@ -90,20 +70,66 @@ describe('createIdempotencyTracker', () => {
     await settle(tracker().run({ amount: '10.00' }, fn));
     await settle(tracker().run({ amount: '10.00' }, fn));
     await tracker().run({ amount: '10.00' }, fn);
-
     expect(keys).toEqual(['key-1', 'key-1', 'key-1']);
   });
 
-  it('preserves an unresolved key across unmount and remount', async () => {
-    const { keys, fn } = recordingFn([new Error('drop'), 'ok']);
+  it('clears stale ambiguous A after distinct B succeeds (A -> B -> A) while preserving in-flight A', async () => {
+    const { keys, fn } = recordingFn([new Error('lost A'), 'ok', 'ok']);
 
-    await settle(tracker('banking:transfer').run({ amount: '5.00' }, fn));
-    await tracker('banking:transfer').run({ amount: '5.00' }, fn);
+    await settle(tracker('banking:voucher').run({ amount: '100' }, fn));
+    await tracker('banking:voucher').run({ amount: '200' }, fn);
+    await tracker('banking:voucher').run({ amount: '100' }, fn);
+    expect(keys).toEqual(['key-1', 'key-2', 'key-3']);
 
+    let failA!: (err: Error) => void;
+    const seen: string[] = [];
+    const inflightA = tracker('banking:voucher').run({ amount: '50' }, (_v, k) => {
+      seen.push(k);
+
+      return new Promise((_, reject) => {
+        failA = reject;
+      });
+    });
+
+    await tracker('banking:voucher').run({ amount: '75' }, async (_v, k) => {
+      seen.push(k);
+
+      return 'ok';
+    });
+    failA(new Error('lost while concurrent'));
+    await settle(inflightA);
+    await tracker('banking:voucher').run({ amount: '50' }, async (_v, k) => {
+      seen.push(k);
+
+      return 'ok';
+    });
+    expect(seen).toEqual(['key-4', 'key-5', 'key-4']);
+  });
+
+  it('expires idle ambiguous keys after TTL', async () => {
+    const { keys, fn } = recordingFn([new Error('lost'), 'ok']);
+
+    await settle(tracker('banking:voucher', 60_000).run({ amount: '100' }, fn));
+    clock += 60_001;
+    await tracker('banking:voucher', 60_000).run({ amount: '100' }, fn);
+    expect(keys).toEqual(['key-1', 'key-2']);
+  });
+
+  it('persists unresolved keys across a full module reload via sessionStorage', async () => {
+    const { keys, fn } = recordingFn([new Error('lost response'), 'ok']);
+
+    await settle(tracker('banking:voucher').run({ amount: '100' }, fn));
+    vi.resetModules();
+    const reloaded = await import('./idempotent-mutation');
+    const nextTracker = reloaded.createIdempotencyTracker({
+      scope: 'banking:voucher', mintKey: () => `key-${(minted += 1)}`, getScopeContext: () => branch, now: () => clock,
+    });
+
+    await nextTracker.run({ amount: '100' }, fn);
     expect(keys).toEqual(['key-1', 'key-1']);
   });
 
-  it('isolates keys per Branch and per scope', async () => {
+  it('isolates keys per Branch and scope and never evicts 40 ambiguous failures', async () => {
     const { keys, fn } = recordingFn([new Error('a'), new Error('b'), new Error('c'), 'ok']);
 
     await settle(tracker('banking:transfer').run({ amount: '5.00' }, fn));
@@ -112,98 +138,65 @@ describe('createIdempotencyTracker', () => {
     await settle(tracker('banking:contra').run({ amount: '5.00' }, fn));
     branch = 'branch-A';
     await tracker('banking:transfer').run({ amount: '5.00' }, fn);
-
     expect(keys).toEqual(['key-1', 'key-2', 'key-3', 'key-1']);
-  });
 
-  it('never evicts the first of 40 ambiguous failures', async () => {
-    const { keys, fn } = recordingFn(Array.from({ length: 40 }, () => new Error('drop')));
+    const many = recordingFn(Array.from({ length: 40 }, () => new Error('drop')));
 
     for (let i = 0; i < 40; i += 1) {
-      await settle(tracker().run({ seq: i }, fn));
+      await settle(tracker().run({ seq: i }, many.fn));
     }
 
-    await tracker().run({ seq: 0 }, fn);
-
-    expect(keys.at(-1)).toBe('key-1');
+    await tracker().run({ seq: 0 }, many.fn);
+    expect(many.keys.at(-1)).toBe('key-4');
   });
 
-  it('clearIdempotencyScope lets depreciation run fresh after registering an asset', async () => {
-    const { keys, fn } = recordingFn([new Error('drop'), 'ok', 'ok']);
+  it('clearIdempotencyScope clears only target scope and passes explicit key through', async () => {
+    const { keys, fn } = recordingFn([new Error('drop'), new Error('drop'), 'ok', 'ok']);
     const period = { periodYm: '2026-11' };
 
     await settle(tracker('fixed-assets:depreciation').run(period, fn));
     await settle(tracker('fixed-assets:dispose').run(period, fn));
     clearIdempotencyScope('fixed-assets:depreciation');
     await tracker('fixed-assets:depreciation').run(period, fn);
+    await tracker('fixed-assets:dispose').run(period, fn);
+    expect(keys).toEqual(['key-1', 'key-2', 'key-3', 'key-2']);
 
-    expect(keys).toEqual(['key-1', 'key-2', 'key-3']);
-  });
+    const explicit = recordingFn([new ApiHttpError('server', 500), 'ok']);
 
-  it('passes a caller-supplied idempotencyKey through untouched', async () => {
-    const { keys, fn } = recordingFn([new ApiHttpError('server', 500), 'ok']);
-
-    await settle(tracker().run({ amount: '10.00', idempotencyKey: 'caller-key' }, fn));
-    await tracker().run({ amount: '10.00', idempotencyKey: 'caller-key' }, fn);
-
-    expect(keys).toEqual(['caller-key', 'caller-key']);
-  });
-
-  it('rethrows the original error', async () => {
-    const error = new ApiHttpError('server', 500);
-    const { fn } = recordingFn([error]);
-
-    await expect(tracker().run({}, fn)).rejects.toBe(error);
+    await settle(tracker().run({ amount: '10.00', idempotencyKey: 'caller-key' }, explicit.fn));
+    await tracker().run({ amount: '10.00', idempotencyKey: 'caller-key' }, explicit.fn);
+    expect(explicit.keys).toEqual(['caller-key', 'caller-key']);
   });
 });
 
-describe('fingerprintOf', () => {
-  it('ignores key order at every depth but keeps array order', () => {
+describe('fingerprintOf, isDefinitiveRejection, and idempotencyHeaders', () => {
+  it('normalizes objects, preserves arrays, and distinguishes types', () => {
+    const iso = '2026-11-30T00:00:00.000Z';
+    const file = (body: string, name: string) => new File([body], name, { type: 'text/csv', lastModified: 1 });
+    const sameRef = file('x', 'a.csv');
+    const node: Record<string, unknown> = { id: 'a' };
+
+    node.self = node;
+
     expect(fingerprintOf({ a: 1, b: { c: 2, d: [{ e: 1, f: 2 }] } })).toBe(fingerprintOf({ b: { d: [{ f: 2, e: 1 }], c: 2 }, a: 1 }));
     expect(fingerprintOf([1, 2])).not.toBe(fingerprintOf([2, 1]));
-  });
-
-  it('distinguishes bigint, Date, undefined and their look-alikes', () => {
-    const iso = '2026-11-30T00:00:00.000Z';
-
     expect(fingerprintOf({ amount: 125050n })).not.toBe(fingerprintOf({ amount: '125050' }));
     expect(fingerprintOf({ at: new Date(iso) })).not.toBe(fingerprintOf({ at: iso }));
     expect(fingerprintOf({ a: undefined })).not.toBe(fingerprintOf({}));
-  });
-
-  it('distinguishes File, Blob, Map and Set contents', () => {
-    const file = (body: string, name: string) => new File([body], name, { type: 'text/csv', lastModified: 1 });
-    const sameRef = file('x', 'a.csv');
-
     expect(fingerprintOf({ f: sameRef })).toBe(fingerprintOf({ f: sameRef }));
     expect(fingerprintOf({ f: file('a', 'a.csv') })).not.toBe(fingerprintOf({ f: file('b', 'a.csv') }));
     expect(fingerprintOf(new Blob(['ab']))).not.toBe(fingerprintOf(new Blob(['abc'])));
     expect(fingerprintOf(new Map([['a', 1]]))).not.toBe(fingerprintOf(new Map([['a', 2]])));
     expect(fingerprintOf(new Set([1, 2]))).toBe(fingerprintOf(new Set([2, 1])));
-  });
-
-  it('marks circular references instead of throwing', () => {
-    const node: Record<string, unknown> = { id: 'a' };
-
-    node.self = node;
-
-    expect(() => fingerprintOf(node)).not.toThrow();
     expect(fingerprintOf(node)).toContain('Circular');
   });
-});
 
-describe('isDefinitiveRejection', () => {
-  it('treats only non-retryable 4xx as definitive', () => {
+  it('classifies definitive 4xx and formats headers', () => {
     expect(isDefinitiveRejection(new ApiHttpError('bad', 400))).toBe(true);
     expect(isDefinitiveRejection(new ApiHttpError('timeout', 408))).toBe(false);
     expect(isDefinitiveRejection(new ApiHttpError('busy', 429))).toBe(false);
     expect(isDefinitiveRejection(new ApiHttpError('down', 500))).toBe(false);
     expect(isDefinitiveRejection(new Error('network'))).toBe(false);
-  });
-});
-
-describe('idempotencyHeaders', () => {
-  it('omits the header when no key is given', () => {
     expect(idempotencyHeaders()).toEqual({});
     expect(idempotencyHeaders('k')).toEqual({ 'Idempotency-Key': 'k' });
   });

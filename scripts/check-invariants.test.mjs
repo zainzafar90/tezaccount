@@ -144,17 +144,26 @@ describe('check-invariants', () => {
     assert.match(checkWriteRouteRbac(root)[0], /unresolvable/);
   });
 
-  test('GET route RBAC flags new unguarded GET file', () => {
+  test('GET route RBAC enforces per-route coverage and ignores unrelated write guards', () => {
     const rel = 'apps/api/src/modules/widgets/widgets.routes.ts';
     const unguarded = "router.openapi(createRoute({ method: 'get', path: '/api/widgets' }), c => c.json(list(db)));";
+    const postOnly = `router.post('/api/widgets', requireRoles('owner'));\n${unguarded}`;
+    const otherGet = `router.get('/api/other', requirePermission('widgets', 'view'));\n${unguarded}`;
+    const multilineFollowedByPost = `router.openapi(\n  createRoute({ method: 'get', path: '/api/widgets' }),\n  c => c.json(list(db, c.var.organizationId))\n);\nrouter.openapi(\n  createRoute({ method: 'post', path: '/api/widgets' }),\n  c => c.json(create(db, actorOf(c)))\n);`;
+    const routeMiddleware = "router.openapi(createRoute({ method: 'get', path: '/api/widgets', middleware: [requirePermission('widgets', 'view')] }), c => c.json(list(db)));";
 
     redGreen(
       checkGetRouteRbac,
       { [rel]: unguarded },
       { [rel]: `router.get('/api/widgets', requirePermission('widgets', 'view'));\n${unguarded}` },
     );
-    assert.deepEqual(checkGetRouteRbac(fixture({ [rel]: unguarded.replace('list(db)', 'list(db, c.var)') }), new Map([[rel, 'actor']])), []);
-    assert.notDeepEqual(checkGetRouteRbac(fixture({ [rel]: unguarded }), new Map([[rel, 'actor']])), []);
+    assert.notDeepEqual(checkGetRouteRbac(fixture({ [rel]: postOnly })), []);
+    assert.notDeepEqual(checkGetRouteRbac(fixture({ [rel]: otherGet })), []);
+    assert.notDeepEqual(checkGetRouteRbac(fixture({ [rel]: multilineFollowedByPost })), []);
+    assert.notDeepEqual(checkGetRouteRbac(fixture({ [rel]: unguarded.replace('list(db)', 'list(db, c.var.organizationId)') })), []);
+    assert.deepEqual(checkGetRouteRbac(fixture({ [rel]: routeMiddleware })), []);
+    assert.deepEqual(checkGetRouteRbac(fixture({ [rel]: unguarded.replace('list(db)', 'list(db, c.var)') })), []);
+    assert.deepEqual(checkGetRouteRbac(fixture({ [rel]: unguarded }), new Set(['/api/widgets'])), []);
   });
 
   test('write route RBAC reads apiRoute helper calls', () => {
