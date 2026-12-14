@@ -8,8 +8,9 @@ export function buildAllowlistedOrder<K extends string>(params: {
   sortDir: SortDirection | undefined;
   fallback: SQL[];
   tieBreaker: Column;
+  dateTieBreaker?: Column;
 }): SQL[] {
-  const { map, sortBy, sortDir, fallback, tieBreaker } = params;
+  const { map, sortBy, sortDir, fallback, tieBreaker, dateTieBreaker } = params;
 
   if (!sortBy || !Object.prototype.hasOwnProperty.call(map, sortBy)) {
     return fallback;
@@ -25,8 +26,9 @@ export function buildAllowlistedOrder<K extends string>(params: {
 
   if (sortBy === 'date' && 'notNull' in expr && expr.notNull) {
     const order = dir === 'desc' ? desc : asc;
+    const secondary = dateTieBreaker && dateTieBreaker !== expr ? [order(dateTieBreaker)] : [];
 
-    return [order(expr), order(tieBreaker)];
+    return [order(expr), ...secondary, order(tieBreaker)];
   }
 
   return dir === 'desc'

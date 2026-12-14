@@ -1987,20 +1987,28 @@ CREATE INDEX IF NOT EXISTS idx_products_org_status_name
 CREATE INDEX IF NOT EXISTS idx_products_org_status_price
   ON products (organization_id, status, sale_price_minor, id);
 
-CREATE INDEX IF NOT EXISTS idx_si_org_date_id
-  ON sales_invoices (organization_id, invoice_date DESC, id DESC);
+DROP INDEX IF EXISTS idx_si_org_date_id;
+CREATE INDEX IF NOT EXISTS idx_si_org_date_created_id
+  ON sales_invoices (organization_id, invoice_date DESC, created_at DESC, id DESC);
 
-CREATE INDEX IF NOT EXISTS idx_sr_org_date_id
-  ON sales_receipts (organization_id, receipt_date DESC, id DESC);
+DROP INDEX IF EXISTS idx_sr_org_date_id;
+CREATE INDEX IF NOT EXISTS idx_sr_org_date_created_id
+  ON sales_receipts (organization_id, receipt_date DESC, created_at DESC, id DESC);
 
-CREATE INDEX IF NOT EXISTS idx_po_org_date_id
-  ON purchase_orders (organization_id, order_date DESC, id DESC);
+CREATE INDEX IF NOT EXISTS idx_so_org_doc_date_created_id
+  ON sales_orders (organization_id, doc_type, doc_date DESC, created_at DESC, id DESC);
 
-CREATE INDEX IF NOT EXISTS idx_vi_org_date_id
-  ON supplier_bills (organization_id, bill_date DESC, id DESC);
+DROP INDEX IF EXISTS idx_po_org_date_id;
+CREATE INDEX IF NOT EXISTS idx_po_org_date_created_id
+  ON purchase_orders (organization_id, order_date DESC, created_at DESC, id DESC);
 
-CREATE INDEX IF NOT EXISTS idx_vp_org_date_id
-  ON supplier_payments (organization_id, payment_date DESC, id DESC);
+DROP INDEX IF EXISTS idx_vi_org_date_id;
+CREATE INDEX IF NOT EXISTS idx_vi_org_date_created_id
+  ON supplier_bills (organization_id, bill_date DESC, created_at DESC, id DESC);
+
+DROP INDEX IF EXISTS idx_vp_org_date_id;
+CREATE INDEX IF NOT EXISTS idx_vp_org_date_created_id
+  ON supplier_payments (organization_id, payment_date DESC, created_at DESC, id DESC);
 
 CREATE INDEX IF NOT EXISTS idx_clc_org_inv_line
   ON cost_layer_consumptions (organization_id, invoice_line_id)

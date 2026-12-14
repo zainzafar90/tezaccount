@@ -134,6 +134,7 @@ export function buildPurchasesOrders(hideCost: boolean, opts?: PurchasesFilterOp
     sortBy: !opts?.tab || opts.tab === 'bills' ? opts?.sortBy : undefined, sortDir: opts?.sortDir,
     fallback: [desc(supplierBills.billDate), desc(supplierBills.createdAt), desc(supplierBills.id)],
     tieBreaker: supplierBills.id,
+    dateTieBreaker: supplierBills.createdAt,
   });
   const payOrder = buildAllowlistedOrder({
     map: {
@@ -143,6 +144,7 @@ export function buildPurchasesOrders(hideCost: boolean, opts?: PurchasesFilterOp
     sortBy: opts?.tab === 'payments' ? opts?.sortBy : undefined, sortDir: opts?.sortDir,
     fallback: [desc(supplierPayments.paymentDate), desc(supplierPayments.createdAt), desc(supplierPayments.id)],
     tieBreaker: supplierPayments.id,
+    dateTieBreaker: supplierPayments.createdAt,
   });
   const poOrder = buildAllowlistedOrder({
     map: {
@@ -152,6 +154,7 @@ export function buildPurchasesOrders(hideCost: boolean, opts?: PurchasesFilterOp
     sortBy: opts?.tab === 'orders' ? opts?.sortBy : undefined, sortDir: opts?.sortDir,
     fallback: [desc(purchaseOrders.orderDate), desc(purchaseOrders.createdAt), desc(purchaseOrders.id)],
     tieBreaker: purchaseOrders.id,
+    dateTieBreaker: purchaseOrders.createdAt,
   });
 
   return { billOrder, payOrder, poOrder };
