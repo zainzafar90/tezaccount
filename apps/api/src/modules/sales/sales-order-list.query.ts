@@ -44,7 +44,7 @@ function orderFilters(organizationId: string, { documentStatus, ...query }: Reco
     map: {
       number: salesOrders.docNumber, date: salesOrders.docDate, dueDate: salesOrders.dueDate,
       reference: salesOrders.reference, customer: customers.businessName, accountNumber: customers.accountNumber,
-      status: salesOrders.status, total: salesOrders.totalMinor, createdAt: salesOrders.createdAt,
+      status: salesOrders.status, total: salesOrders.totalMinor, createdAt: salesOrders.createdAt, updatedAt: salesOrders.updatedAt,
     },
     sortBy: page.sortBy, sortDir: page.sortDir,
     fallback: [desc(salesOrders.docDate), desc(salesOrders.createdAt), desc(salesOrders.id)],
@@ -80,6 +80,7 @@ export async function listSalesOrders(
       version: salesOrders.version, branchId: salesOrders.branchId,
       customerId: salesOrders.customerId, customerName: customers.businessName, accountNumber: customers.accountNumber,
       totalMinor: salesOrders.totalMinor, status: salesOrders.status, notes: salesOrders.notes, reference: salesOrders.reference,
+      updatedAt: salesOrders.updatedAt,
     }).from(salesOrders).innerJoin(customers, join).where(where).orderBy(...sort).offset(offset);
     const rows = await (limit ? query.limit(limit) : query);
     const [summary] = await tx.select({
@@ -162,7 +163,7 @@ export async function listSalesOrders(
           id: order.id, docNumber: order.docNumber, docDate: order.docDate, dueDate: order.dueDate,
           customerId: order.customerId, customerName: order.customerName, accountNumber: order.accountNumber,
           total: minorToNumber(order.totalMinor), totalMinor: order.totalMinor.toString(),
-          status: order.status, notes: order.notes, reference: order.reference,
+          status: order.status, notes: order.notes, reference: order.reference, updatedAt: order.updatedAt.toISOString(),
           ordered: quantity(items, 'qtyOrdered'), dispatched: quantity(items, 'qtyDispatched'), invoiced: quantity(items, 'qtyInvoiced'),
           actions: { canDispatch: canDispatch && actions.canDispatch, canInvoice: canInvoice && actions.canInvoice },
         };

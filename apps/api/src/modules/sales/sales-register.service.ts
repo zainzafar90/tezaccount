@@ -79,7 +79,7 @@ export async function listSalesInvoicesRegister(
           open: sql<string>`COALESCE(SUM(${salesInvoices.balanceDueMinor}) FILTER (WHERE ${openInvoice}), 0)::text`,
         }).from(salesInvoices).where(invWhere),
         limit !== undefined ? baseInvQ.limit(limit).offset(offset) : baseInvQ,
-        tx.select({ id: businessUnits.id, code: businessUnits.code, name: businessUnits.name }).from(businessUnits).where(eq(businessUnits.organizationId, organizationId)).orderBy(asc(businessUnits.priorityRank)),
+        tx.select({ id: businessUnits.id, code: businessUnits.code, name: businessUnits.name, status: businessUnits.status }).from(businessUnits).where(eq(businessUnits.organizationId, organizationId)).orderBy(asc(businessUnits.priorityRank)),
         !canSi ? Promise.resolve([]) : tx.select({ id: employees.id, name: employees.name, commissionRateBps: employees.commissionRateBps }).from(employees)
           .where(and(eq(employees.organizationId, organizationId), eq(employees.commissionEligible, true), eq(employees.status, 'active')))
           .orderBy(asc(employees.name)),
@@ -176,7 +176,7 @@ export async function listSalesInvoicesRegister(
             stockOnHand: prodLots.reduce((a, b) => a + b.qtyRemaining, 0), lots: prodLots,
           };
         }),
-        businessUnits: unitRows.map((u) => ({ id: u.id, code: u.code, name: u.name })),
+        businessUnits: unitRows.map((u) => ({ id: u.id, code: u.code, name: u.name, status: u.status })),
         supportsSplitReceipts: true,
         bankAccounts: acctRows,
         salespeople: empRows.map((e) => ({ id: e.id, name: e.name, commissionRatePct: e.commissionRateBps / 100 })),

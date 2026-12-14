@@ -43,7 +43,7 @@ export interface SalesPipelineOverview {
   invoices: Array<{ id: string; docType: string; invoiceNumber: string; customerName: string; invoiceDate: string; dueDate: string | null; total: number; balanceDue: number; status: string }>;
   customers: Array<{ id: string; name: string; discountPct: number }>;
   products: Array<{ id: string; code: string; name: string; salePrice: number; businessUnitId: string | null }>;
-  businessUnits: Array<{ id: string; code: string; name: string }>;
+  businessUnits: Array<{ id: string; code: string; name: string; status?: string }>;
   employees: Array<{ id: string; code: string; name: string; commissionEligible: boolean }>;
   warehouses: Array<{ id: string; code: string; name: string }>;
 }
@@ -65,6 +65,7 @@ export interface SalesOrderRegister {
     ordered: string;
     dispatched: string;
     invoiced: string;
+    updatedAt?: string;
   }>;
   dispatches: Array<SalesPipelineOverview['dispatches'][number] & {
     canVoid: boolean;

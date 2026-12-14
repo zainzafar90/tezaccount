@@ -6,6 +6,7 @@ import { DomainError, ForbiddenError, NotFoundError } from '../../infra/errors.j
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
+import { assertActiveBusinessUnitsTx } from '../ledger/journal-dimensions.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { queryHistoricalBaseMinorTx } from './fx-posting.js';
@@ -79,6 +80,8 @@ export async function postFxRevaluation(
             'NON_MONETARY_ACCOUNT'
           );
         }
+
+        await assertActiveBusinessUnitsTx(tx, organizationId, [payload.businessUnitId]);
 
         const foreignDigits = CURRENCY_BY_CODE.get(currencyCode)?.minorDigits ?? 2;
         const baseDigits = CURRENCY_BY_CODE.get(baseCurrency)?.minorDigits ?? 2;

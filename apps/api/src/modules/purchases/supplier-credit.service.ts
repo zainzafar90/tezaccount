@@ -1,5 +1,5 @@
 import { requireNativeDocumentTx } from '../ledger/historical-document.js';
-import { and, eq } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 import {
   auditLogs, businessUnits, costLayerConsumptions, products, supplierBills, suppliers, withTenantTx, type TezAccountDb,
 } from '@tezaccount/db';
@@ -12,7 +12,7 @@ import { consumeInventoryTx } from '../inventory/lot-consumption.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
 import { persistSupplierBillCreditTx, planCreditAgainstSupplierBillTx } from './supplier-bill-reconcile.js';
-import { stockCostByUnitTx } from './receipt-lot-units.js';
+import { receivingUnitsTx, stockCostByUnitTx } from './receipt-lot-units.js';
 import { requireSupplierCostTx, returnableLotsTx } from './supplier-credit-stock.js';
 import { buildSupplierCreditJournalLines } from './supplier-payment-journal.js';
 
@@ -37,17 +37,27 @@ export async function createSupplierCredit(db: TezAccountDb, input: CreateSuppli
           .where(and(eq(suppliers.id, payload.supplierId), eq(suppliers.organizationId, organizationId))).for('no key update');
         const [[product], unitRows] = await Promise.all([
           tx.select().from(products).where(and(eq(products.id, payload.productId), eq(products.organizationId, organizationId))).limit(1),
-          tx.select().from(businessUnits).where(eq(businessUnits.organizationId, organizationId)),
+          tx.select().from(businessUnits).where(eq(businessUnits.organizationId, organizationId)).orderBy(asc(businessUnits.id)).for('share'),
         ]);
 
         if (!supplier || !product) {
           throw new NotFoundError('Supplier or product not found');
         }
 
-        const unitId = payload.businessUnitId ?? product.defaultBusinessUnitId ?? unitRows.find((u) => u.isDefault)?.id ?? unitRows[0]?.id;
+        const activeUnits = unitRows.filter((u) => u.status === 'active');
+        const fallbackUnit = activeUnits.find((u) => u.isDefault) ?? activeUnits[0] ?? unitRows.find((u) => u.isDefault) ?? unitRows[0];
+        const unitId = payload.businessUnitId ?? product.defaultBusinessUnitId ?? fallbackUnit?.id;
 
         if (!unitId) {
           throw new DomainError('No business unit configured', 400, 'NO_BUSINESS_UNIT');
+        }
+
+        if (!payload.billId) {
+          const selectedUnit = unitRows.find((u) => u.id === unitId);
+
+          if (!selectedUnit || selectedUnit.status !== 'active') {
+            throw new DomainError(selectedUnit ? 'Cannot post to an archived business division' : 'Business division not found', 400, selectedUnit ? 'ARCHIVED_BUSINESS_UNIT' : 'INVALID_BUSINESS_UNIT');
+          }
         }
 
         if (payload.billId) {
@@ -61,7 +71,14 @@ export async function createSupplierCredit(db: TezAccountDb, input: CreateSuppli
         });
 
         await requireSupplierCostTx(tx, consumed.splits.map(split => split.layerId));
-        const stockByUnit = await stockCostByUnitTx(tx, consumed.splits, unitId);
+        const receivingUnits = await receivingUnitsTx(tx, consumed.splits.map(split => split.layerId));
+
+        if (!payload.billId && consumed.splits.some((split) => unitRows.find((u) => u.id === (receivingUnits.get(split.layerId) ?? unitId))?.status !== 'active')) {
+          throw new DomainError('Cannot post to an archived business division', 400, 'ARCHIVED_BUSINESS_UNIT');
+        }
+
+        const stockByUnit = await stockCostByUnitTx(tx, consumed.splits, unitId, receivingUnits);
+
         const subtotalMinor = consumed.totalCostMinor;
         const taxMinor = payload.taxRatePct > 0 ? mulBps(subtotalMinor, pctToBps(payload.taxRatePct)) : 0n;
         const totalMinor = subtotalMinor + taxMinor;

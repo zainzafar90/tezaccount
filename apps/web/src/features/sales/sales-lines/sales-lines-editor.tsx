@@ -14,7 +14,7 @@ export interface SalesLinesEditorProps {
   lines: SalesDraftLine[];
   selectedProducts: ReadonlyMap<string, SearchProductHit & PricedSalesProduct>;
   fallbackProductOptions?: ReadonlyMap<string, ComboboxOption>;
-  businessUnits?: Array<{ id: string; code: string; name: string }>;
+  businessUnits?: Array<{ id: string; code: string; name: string; status?: string }>;
   currencyPrefix: string;
   defaultCustomerDiscountPct?: number;
   roundOffSales?: boolean;
@@ -97,12 +97,13 @@ export function SalesLinesEditor({
   const estimate = roundOffSales ? Math.round(totals.estimatedTotal) : totals.estimatedTotal;
   const displayTotal = persistedDocument?.total ?? preview?.total ?? (canEstimate ? estimate : undefined);
   const displayQty = persistedDocument?.totalQty ?? totals.totalQty;
-  const showDivisionCol = showAdvancedCols || businessUnits.length > 1;
-  const soleDivision = kind === 'invoice' && businessUnits.length === 1 ? businessUnits[0] : undefined;
+  const activeUnits = businessUnits.filter((u) => u.status !== 'inactive');
+  const showDivisionCol = showAdvancedCols || activeUnits.length > 1;
+  const soleDivision = kind === 'invoice' && activeUnits.length === 1 ? activeUnits[0] : undefined;
   let advancedLabel = t('lines.showAdvanced');
 
   if (showAdvancedCols) {
-    advancedLabel = businessUnits.length > 1 ? t('lines.hideBatchOnly') : t('lines.hideAdvanced');
+    advancedLabel = activeUnits.length > 1 ? t('lines.hideBatchOnly') : t('lines.hideAdvanced');
   }
 
   return (

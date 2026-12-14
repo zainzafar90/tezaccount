@@ -42,12 +42,15 @@ export async function importProductsOpeningStockTx(
   }
 ): Promise<{ importedRows: number; skippedRows: number; errors: ImportRowError[] }> {
   const [unitRows, existingProds, existingLots] = await Promise.all([
-    tx.select().from(businessUnits).orderBy(asc(businessUnits.priorityRank)),
+    tx.select().from(businessUnits)
+      .where(and(eq(businessUnits.organizationId, params.organizationId), eq(businessUnits.status, 'active')))
+      .orderBy(asc(businessUnits.id)).for('share'),
     tx.select({ id: products.id, code: products.code }).from(products).where(eq(products.organizationId, params.organizationId)),
     tx.select({ productId: stockLots.productId, warehouseId: stockLots.warehouseId, lotCode: stockLots.lotCode })
       .from(stockLots).where(eq(stockLots.organizationId, params.organizationId)),
   ]);
-  const unit = unitRows[0];
+  const sortedUnits = [...unitRows].sort((a, b) => a.priorityRank - b.priorityRank);
+  const unit = sortedUnits.find((u) => u.isDefault) ?? sortedUnits[0];
   const prodIdByCode = new Map(existingProds.map((p) => [p.code.toUpperCase(), p.id]));
   const existingLotKeys = new Set(
     existingLots.filter((l) => l.warehouseId === params.warehouseId).map((l) => `${l.productId}::${l.lotCode.toUpperCase()}`)

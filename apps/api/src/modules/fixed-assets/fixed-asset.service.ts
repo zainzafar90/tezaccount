@@ -8,6 +8,7 @@ import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { ensureDefaultCoaAccountsTx } from '../ledger/ensure-extended-coa.js';
+import { assertActiveBusinessUnitsTx } from '../ledger/journal-dimensions.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
 import { assertDateNotLockedTx } from '../ledger/lock-date.helper.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
@@ -46,6 +47,8 @@ export async function registerFixedAsset(
         if (payload.depreciationMethod === 'wdv' && (payload.wdvRatePct ?? 0) <= 0) {
           throw new DomainError('WDV depreciation requires wdvRatePct > 0', 400, 'INVALID_WDV_RATE');
         }
+
+        await assertActiveBusinessUnitsTx(tx, organizationId, [payload.businessUnitId]);
 
         const assetCode = payload.assetAccountCode ?? NOMINAL_CODES.FIXED_ASSETS_EQUIPMENT;
         const depExpCode = payload.depreciationExpenseAccountCode ?? NOMINAL_CODES.DEPRECIATION_EXPENSE;

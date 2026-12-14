@@ -65,16 +65,23 @@ export async function createGoodsReceipt(
         });
         const productRows = await tx.select().from(products).where(inArray(products.id, lines.map(l => l.productId)))
           .orderBy(asc(products.id)).for('no key update');
-        const [unit] = await tx.select().from(businessUnits).where(eq(businessUnits.isDefault, true)).limit(1);
+        const activeUnits = await tx.select({ id: businessUnits.id, isDefault: businessUnits.isDefault }).from(businessUnits)
+          .where(and(eq(businessUnits.organizationId, organizationId), eq(businessUnits.status, 'active')))
+          .orderBy(asc(businessUnits.id)).for('share');
+        const activeUnitIds = new Set(activeUnits.map((u) => u.id));
 
         if (productRows.some(p => p.status !== 'active' || p.productType === 'service')) {
           throw new DomainError('Only active stock Products can be received');
         }
 
-        const fallbackUnitId = unit?.id ?? (await tx.select().from(businessUnits).limit(1))[0]?.id;
+        const fallbackUnitId = (activeUnits.find((u) => u.isDefault) ?? activeUnits[0])?.id;
 
         if (!fallbackUnitId) {
-          throw new DomainError('No Business Unit configured');
+          throw new DomainError('No active Business Unit configured');
+        }
+
+        if (productRows.some((p) => p.defaultBusinessUnitId && !activeUnitIds.has(p.defaultBusinessUnitId))) {
+          throw new DomainError('Cannot receive into an archived business division', 400, 'ARCHIVED_BUSINESS_UNIT');
         }
 
         const changes = lines.map(l => ({ orderLineId: l.orderLineId, received: l.qty, billed: 0 }));

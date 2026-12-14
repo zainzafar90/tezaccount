@@ -1,7 +1,7 @@
 import { toMinor } from '@tezaccount/shared';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import {
-  auditLogs, costLayerConsumptions, fulfillmentNotes, products, salesOrderLines, salesOrders, warehouses,
+  auditLogs, businessUnits, costLayerConsumptions, fulfillmentNotes, products, salesOrderLines, salesOrders, warehouses,
   withTenantTx, type TezAccountDb, type TezAccountTx,
 } from '@tezaccount/db';
 import type { DocumentDraftRef } from '@tezaccount/shared';
@@ -91,9 +91,20 @@ async function dispatchOrderTx(tx: TezAccountTx, params: DispatchRequest) {
     throw new DomainError('Cannot dispatch goods from a quarantine claim warehouse', 400, 'QUARANTINE_STOCK_FORBIDDEN');
   }
 
-  const prodRows = await tx.select().from(products)
-    .where(and(eq(products.organizationId, params.organizationId), inArray(products.id, lines.map(line => line.productId))))
-    .orderBy(asc(products.id)).for('share');
+  const unitIds = [...new Set(lines.map((line) => line.businessUnitId))];
+  const [prodRows, activeUnits] = await Promise.all([
+    tx.select().from(products)
+      .where(and(eq(products.organizationId, params.organizationId), inArray(products.id, lines.map(line => line.productId))))
+      .orderBy(asc(products.id)).for('share'),
+    tx.select({ id: businessUnits.id }).from(businessUnits)
+      .where(and(eq(businessUnits.organizationId, params.organizationId), inArray(businessUnits.id, unitIds), eq(businessUnits.status, 'active')))
+      .orderBy(asc(businessUnits.id)).for('share'),
+  ]);
+
+  if (activeUnits.length !== unitIds.length) {
+    throw new DomainError('Cannot dispatch for an archived business division', 400, 'ARCHIVED_BUSINESS_UNIT');
+  }
+
   const prodById = new Map(prodRows.map((p) => [p.id, p]));
   const gdnNumber = await nextDocumentNumberTx(tx, params.organizationId, order.branchId ?? defaults.branchId, 'GDN', params.docDate);
   const dispatchedLines: Array<{

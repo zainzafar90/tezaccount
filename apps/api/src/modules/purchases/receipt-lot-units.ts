@@ -65,11 +65,11 @@ export async function receivingUnitsTx(tx: TezAccountTx, layerIds: string[]) {
 }
 
 export async function stockCostByUnitTx(
-  tx: TezAccountTx, splits: Array<{ layerId: string; totalCostMinor: bigint }>, fallbackUnitId: string
+  tx: TezAccountTx, splits: Array<{ layerId: string; totalCostMinor: bigint }>, fallbackUnitId: string,
+  preloadedUnits?: Map<string, string>
 ) {
   const costs = new Map<string, bigint>();
-
-  const units = await receivingUnitsTx(tx, splits.map(split => split.layerId));
+  const units = preloadedUnits ?? await receivingUnitsTx(tx, splits.map(split => split.layerId));
 
   for (const split of splits) {
     if (split.totalCostMinor > 0n) {

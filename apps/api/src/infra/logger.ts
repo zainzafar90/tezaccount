@@ -2,7 +2,13 @@ import { randomUUID } from 'node:crypto';
 
 export type LogLevel = 'info' | 'warn' | 'error';
 
-export interface PgErrorDetails { code?: string; message?: string; constraint?: string; table?: string; where?: string; }
+export interface PgErrorDetails {
+  code?: string;
+  constraint?: string;
+  table?: string;
+  isDeleteRestrict?: boolean;
+  isMissingReference?: boolean;
+}
 
 export interface LogRecord { ts: string; level: LogLevel; service: 'tezaccount-api'; env: string; event: string; message: string; [key: string]: unknown; }
 
@@ -73,12 +79,17 @@ export function extractPgErrorDetails(err: unknown): PgErrorDetails | undefined 
     return undefined;
   }
 
+  const detail = code === '23503' ? readStringField(source, 'detail') : undefined;
+  const rawMessage = code === '23503' ? readStringField(source, 'message') : undefined;
+
   return {
     code,
-    message: code === 'P0001' ? truncate(readStringField(source, 'message'), 300) : undefined,
     constraint: readStringField(source, 'constraint'),
     table: readStringField(source, 'table'),
-    where: truncate(readStringField(source, 'where'), 300),
+    isDeleteRestrict: code === '23503'
+      ? Boolean(detail?.includes('still referenced') || rawMessage?.startsWith('update or delete on table'))
+      : undefined,
+    isMissingReference: code === '23503' ? Boolean(detail?.includes('not present in table')) : undefined,
   };
 }
 
@@ -123,16 +134,15 @@ function formatErrorFields(err?: unknown): Record<string, unknown> {
 
   if (err instanceof Error) {
     const pg = extractPgErrorDetails(err);
+    const isPgTriggerError = pg?.code === 'P0001';
 
     return cleanDefined({
       errorName: err.name,
-      errorMessage: truncate(redactLogText(err.message), 600),
-      stack: truncate(redactLogText(err.stack ?? ''), 4000),
+      errorMessage: isPgTriggerError ? 'Database constraint violation' : truncate(redactLogText(err.message), 600),
+      stack: isPgTriggerError ? undefined : truncate(redactLogText(err.stack ?? ''), 4000),
       pgCode: pg?.code,
       pgConstraint: pg?.constraint,
       pgTable: pg?.table,
-      pgMessage: pg?.message,
-      pgWhere: pg?.where,
     });
   }
 

@@ -12,6 +12,7 @@ import { DomainError, StateConflictError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
+import { assertActiveBusinessUnitsTx } from '../ledger/journal-dimensions.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 
@@ -77,6 +78,8 @@ export async function accrueSalesCommission(
         if (calc.commissionMinor <= 0n) {
           throw new DomainError('No commissionable sales found in this period', 400, 'ZERO_COMMISSION');
         }
+
+        await assertActiveBusinessUnitsTx(tx, organizationId, [payload.businessUnitId]);
 
         const voucherNo = await nextDocumentNumberTx(tx, organizationId, defaults.branchId, 'JN', payload.accrualDate);
         const journal = await postJournalInTx(tx, {

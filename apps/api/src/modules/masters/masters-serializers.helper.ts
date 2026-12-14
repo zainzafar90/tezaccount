@@ -20,7 +20,7 @@ export function serializeCustomer(
     defaultDiscountPct: row.defaultDiscountBps / 100, ntn: row.ntn, stn: row.stn, cnic: row.cnic, isTaxFiler: row.isTaxFiler,
     portalEnabled: row.portalEnabled,
     liveKhataToken: !hidePortalToken && row.portalEnabled && row.status === 'active' ? row.liveKhataToken : null,
-    linkedSupplierId: row.linkedSupplierId, priceListId, status: row.status,
+    linkedSupplierId: row.linkedSupplierId, priceListId, status: row.status, updatedAt: row.updatedAt.toISOString(),
   };
 }
 
@@ -30,7 +30,7 @@ export function serializeSupplier(row: typeof suppliers.$inferSelect) {
     contactName: row.contactName, email: row.email, phone: row.phone, mobile: row.mobile, billingAddress: row.billingAddress,
     termDays: row.termDays, defaultWhtRateCode: row.defaultWhtRateCode,
     defaultSupplierWarrantyDays: row.defaultSupplierWarrantyDays, ntn: row.ntn, stn: row.stn, isTaxFiler: row.isTaxFiler,
-    linkedCustomerId: row.linkedCustomerId, status: row.status,
+    linkedCustomerId: row.linkedCustomerId, status: row.status, updatedAt: row.updatedAt.toISOString(),
   };
 }
 
@@ -45,6 +45,7 @@ export function serializeProduct(row: typeof products.$inferSelect, stockOnHand 
     trackShelfExpiry: row.trackShelfExpiry, defaultShelfLifeDays: row.defaultShelfLifeDays,
     defaultSupplierWarrantyDays: row.defaultSupplierWarrantyDays, defaultCustomerWarrantyDays: row.defaultCustomerWarrantyDays,
     warrantyCapPolicy: row.warrantyCapPolicy, supplierWarrantyBufferDays: row.supplierWarrantyBufferDays, status: row.status,
+    updatedAt: row.updatedAt.toISOString(),
   };
 }
 
@@ -52,6 +53,7 @@ export function serializeBusinessUnit(row: typeof businessUnits.$inferSelect) {
   return {
     id: row.id, code: row.code, name: row.name, colorHex: row.colorHex,
     priorityRank: row.priorityRank, defaultCashAccountId: row.defaultCashAccountId, isDefault: row.isDefault, status: row.status,
+    updatedAt: row.updatedAt.toISOString(),
   };
 }
 

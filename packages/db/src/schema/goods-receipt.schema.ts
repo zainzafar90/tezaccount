@@ -1,4 +1,4 @@
-import { bigint, index, numeric, pgTable, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { bigint, index, numeric, pgTable, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { organizations } from './organization.schema';
 
 export const goodsReceiptLines = pgTable(
@@ -14,6 +14,8 @@ export const goodsReceiptLines = pgTable(
     qtyBase: numeric('qty_base', { precision: 18, scale: 4 }).notNull(),
     amountMinor: bigint('amount_minor', { mode: 'bigint' }).notNull(),
     amountTxnMinor: bigint('amount_txn_minor', { mode: 'bigint' }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     uniqueIndex('uq_grl_org_lot').on(t.organizationId, t.lotId),
@@ -33,6 +35,8 @@ export const purchaseBillAllocations = pgTable(
     qtyBase: numeric('qty_base', { precision: 18, scale: 4 }).notNull(),
     amountMinor: bigint('amount_minor', { mode: 'bigint' }),
     amountTxnMinor: bigint('amount_txn_minor', { mode: 'bigint' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     uniqueIndex('uq_pba_receipt_bill').on(t.organizationId, t.receiptLineId, t.billId),

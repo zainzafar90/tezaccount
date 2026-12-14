@@ -21,6 +21,7 @@ export const accountMonthEpochs = pgTable(
       .references(() => organizations.id, { onDelete: 'cascade' }),
     yearMonth: text('year_month').notNull(),
     epoch: bigint('epoch', { mode: 'bigint' }).notNull().default(sql`1`),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [primaryKey({ columns: [t.organizationId, t.yearMonth] })]
@@ -36,6 +37,8 @@ export const accountMonthSnapshotManifests = pgTable(
     builtEpoch: bigint('built_epoch', { mode: 'bigint' }).notNull(),
     rowCount: integer('row_count').notNull().default(0),
     builtAt: timestamp('built_at', { withTimezone: true }).defaultNow().notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [primaryKey({ columns: [t.organizationId, t.yearMonth] })]
 );
@@ -57,6 +60,8 @@ export const accountMonthlySnapshots = pgTable(
     creditBaseMinor: bigint('credit_base_minor', { mode: 'bigint' }).notNull(),
     lineCount: integer('line_count').notNull(),
     builtEpoch: bigint('built_epoch', { mode: 'bigint' }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     unique('uq_ams_org_month_dims')

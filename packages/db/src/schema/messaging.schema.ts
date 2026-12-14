@@ -6,6 +6,8 @@ export const messagingProfiles = pgTable('messaging_profiles', {
   organizationId: uuid('organization_id').primaryKey().references(() => organizations.id),
   version: integer('version').notNull().default(0),
   preferences: jsonb('preferences'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 });
 
 export const messageTariffs = pgTable('message_tariffs', {
@@ -50,6 +52,8 @@ export const messageBalances = pgTable('message_balances', {
   channel: varchar('channel', { length: 16 }).notNull(),
   expiresOn: varchar('expires_on', { length: 10 }).notNull(),
   units: bigint('units', { mode: 'number' }).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 }, t => [uniqueIndex('uq_message_balance').on(t.organizationId, t.channel, t.expiresOn)]);
 
 export const messageOutcomes = pgTable('message_outcomes', {

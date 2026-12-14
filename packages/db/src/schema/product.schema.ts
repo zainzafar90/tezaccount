@@ -31,6 +31,8 @@ export const warehouses = pgTable(
     warehouseType: varchar('warehouse_type', { length: 24 }).notNull().default('standard'),
     isDefault: boolean('is_default').notNull().default(false),
     status: varchar('status', { length: 20 }).notNull().default('active'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [uniqueIndex('uq_warehouses_org_code').on(t.organizationId, t.code)]
 );
@@ -47,6 +49,8 @@ export const categories = pgTable(
     path: varchar('path', { length: 400 }).notNull().default(''),
     depth: smallint('depth').notNull().default(0),
     status: varchar('status', { length: 20 }).notNull().default('active'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     index('idx_categories_org_parent').on(t.organizationId, t.parentId),
@@ -62,6 +66,8 @@ export const uoms = pgTable(
       .references(() => organizations.id, { onDelete: 'cascade' }),
     code: varchar('code', { length: 24 }).notNull(),
     name: varchar('name', { length: 80 }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [uniqueIndex('uq_uoms_org_code').on(t.organizationId, t.code)]
 );
@@ -73,8 +79,10 @@ export const productBrands = pgTable(
     organizationId: uuid('organization_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
     name: varchar('name', { length: 120 }).notNull(),
     commissionRateBps: integer('commission_rate_bps'),
-    active: boolean('active').notNull().default(true),
+    status: varchar('status', { length: 20 }).notNull().default('active'),
     version: integer('version').notNull().default(1),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     uniqueIndex('uq_product_brands_org_name').on(t.organizationId, sql`lower(${t.name})`),
@@ -128,6 +136,7 @@ export const products = pgTable(
     canPurchase: boolean('can_purchase').notNull().default(true),
     status: varchar('status', { length: 20 }).notNull().default('active'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     index('idx_products_org_unit').on(t.organizationId, t.defaultBusinessUnitId),
@@ -152,6 +161,8 @@ export const productUoms = pgTable(
       .references(() => uoms.id),
     conversionFactor: numeric('conversion_factor', { precision: 18, scale: 6 }).notNull(),
     salePriceMinor: bigint('sale_price_minor', { mode: 'bigint' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [uniqueIndex('uq_product_uoms').on(t.productId, t.uomId)]
 );

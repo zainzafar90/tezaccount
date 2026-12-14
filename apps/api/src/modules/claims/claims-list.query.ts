@@ -10,6 +10,7 @@ import {
   type TezAccountDb,
 } from '@tezaccount/db';
 import { minorToDecimalString } from '@tezaccount/shared';
+import { buildAllowlistedOrder, type SortDirection } from '../../infra/list-sort.helper.js';
 import { escapeLikeToken } from '../../infra/pagination.helper.js';
 import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
 import { resolveSupplierRmaStatus } from './supplier-rma-status.js';
@@ -21,6 +22,8 @@ export interface ListClaimsQuery {
   claimNumber?: string;
   status?: 'all' | 'open' | 'settled' | 'rejected';
   customerId?: string;
+  sortBy?: string;
+  sortDir?: SortDirection;
 }
 
 export interface ClaimRegisterRowDto {
@@ -28,6 +31,7 @@ export interface ClaimRegisterRowDto {
   claimNumber: string;
   claimDate: string;
   createdAt: string;
+  updatedAt: string;
   customerId: string | null;
   customerName: string | null;
   customerAccountNo: string | null;
@@ -94,10 +98,18 @@ export async function listWarrantyClaims(
     searchClause
   );
 
+  const order = buildAllowlistedOrder({
+    map: { createdAt: claims.createdAt, updatedAt: claims.updatedAt, date: claims.claimDate },
+    sortBy: query.sortBy,
+    sortDir: query.sortDir,
+    fallback: [desc(claims.createdAt), desc(claims.id)],
+    tieBreaker: claims.id,
+  });
+
   return withTenantTx(db, organizationId, async (tx) => {
     const [{ baseCurrency, baseDigits }, rows, [agg], [counts]] = await Promise.all([
       resolveOrgBaseCurrencyTx(tx, organizationId),
-      tx.select().from(claims).where(where).orderBy(desc(claims.createdAt), desc(claims.id)).limit(limit).offset(offset),
+      tx.select().from(claims).where(where).orderBy(...order).limit(limit).offset(offset),
       tx.select({
         cnt: sql<number>`COUNT(*)::int`,
         approved: sql<string>`COALESCE(SUM(${claims.approvedAmountMinor}), 0)::text`,
@@ -135,6 +147,7 @@ export async function listWarrantyClaims(
       claimNumber: row.claimNumber,
       claimDate: row.claimDate,
       createdAt: row.createdAt.toISOString(),
+      updatedAt: row.updatedAt.toISOString(),
       customerId: row.customerId ?? null,
       customerName: row.customerId ? (custById.get(row.customerId)?.name ?? null) : null,
       customerAccountNo: row.customerId ? (custById.get(row.customerId)?.accountNo ?? null) : null,

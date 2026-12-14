@@ -37,7 +37,7 @@ async function readDirectoryTx(
     map: {
       name: party.businessName, code: party.accountNumber, accountNumber: party.accountNumber, phone: party.phone,
       contactName: party.contactName, mobile: party.mobile, email: party.email, termDays: party.termDays,
-      status: party.status, createdAt: party.createdAt,
+      status: party.status, createdAt: party.createdAt, updatedAt: party.updatedAt,
       ...(customer ? { creditLimit: customers.creditLimitMinor } : {}),
       ...(showBalance ? { balance, openBalance: balance, balanceDue: balance } : {}),
     },
@@ -46,6 +46,7 @@ async function readDirectoryTx(
   const query = tx.select({
     id: party.id, name: party.businessName, accountNumber: party.accountNumber, phone: party.phone,
     contactName: party.contactName, mobile: party.mobile, email: party.email, status: party.status, termDays: party.termDays,
+    updatedAt: party.updatedAt,
     credit: customer ? customers.creditLimitMinor : sql<bigint>`0::bigint`,
     discount: customer ? customers.defaultDiscountBps : sql<number>`0`,
     warranty: customer ? sql<null>`NULL` : suppliers.defaultSupplierWarrantyDays,
@@ -76,6 +77,7 @@ export function listSalesCustomersRegister(db: TezAccountDb, organizationId: str
         contactName: row.contactName, mobile: row.mobile, email: row.email, status: row.status, termDays: row.termDays,
         creditLimit: minorToNumber(row.credit), defaultDiscountPct: row.discount / 100,
         openBalance: minorToNumber(BigInt(row.balanceMinor)), openBalanceMinor: row.balanceMinor,
+        updatedAt: row.updatedAt.toISOString(),
       })),
     };
   }, snapshot);
@@ -98,6 +100,7 @@ export function listPurchaseSuppliers(
         contactName: row.contactName, mobile: row.mobile, email: row.email, status: row.status, termDays: row.termDays,
         defaultSupplierWarrantyDays: row.warranty,
         balanceDue: minorToNumber(BigInt(row.balanceMinor)), balanceDueMinor: row.balanceMinor,
+        updatedAt: row.updatedAt.toISOString(),
       })),
     };
   }, snapshot);

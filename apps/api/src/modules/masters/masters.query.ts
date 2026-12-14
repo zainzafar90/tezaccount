@@ -68,12 +68,12 @@ export async function getMastersOverview(
         opts?.supplierId ? eq(suppliers.id, opts.supplierId) : undefined
       );
       const custOrder = buildAllowlistedOrder({
-        map: { code: customers.accountNumber, name: customers.businessName, creditLimit: customers.creditLimitMinor, status: customers.status, createdAt: customers.createdAt },
+        map: { code: customers.accountNumber, name: customers.businessName, creditLimit: customers.creditLimitMinor, status: customers.status, createdAt: customers.createdAt, updatedAt: customers.updatedAt },
         sortBy: targetEntity === 'customers' ? opts?.sortBy : undefined, sortDir: opts?.sortDir,
         fallback: [asc(customers.businessName), asc(customers.id)], tieBreaker: customers.id,
       });
       const supOrder = buildAllowlistedOrder({
-        map: { code: suppliers.accountNumber, name: suppliers.businessName, status: suppliers.status, createdAt: suppliers.createdAt },
+        map: { code: suppliers.accountNumber, name: suppliers.businessName, status: suppliers.status, createdAt: suppliers.createdAt, updatedAt: suppliers.updatedAt },
         sortBy: targetEntity === 'suppliers' ? opts?.sortBy : undefined, sortDir: opts?.sortDir,
         fallback: [asc(suppliers.businessName), asc(suppliers.id)], tieBreaker: suppliers.id,
       });

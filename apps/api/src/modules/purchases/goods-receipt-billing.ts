@@ -8,10 +8,13 @@ import { reservedOrderQuantitiesTx } from './order-receipt-dates.js';
 import { applyOrderChangesTx, directOrderAllocations, lockOrderTx } from './purchase-order-progress.js';
 
 type Allocation = Omit<typeof purchaseBillAllocations.$inferInsert, 'billId' | 'organizationId'>;
+export type PreparedOrderBillLine = CreateSupplierBillInput['lines'][number] & {
+  receipt?: { amountMinor: bigint; amountTxnMinor: bigint };
+};
 
 export async function prepareOrderBillTx(
   tx: TezAccountTx, input: CreateSupplierBillInput, branchId: string, fx: ResolvedDocumentFx
-) {
+): Promise<{ allocations: Allocation[]; lines: PreparedOrderBillLine[] }> {
   const allocations: Allocation[] = [];
 
   if (input.sourceReceiptId && !input.sourcePoId) {

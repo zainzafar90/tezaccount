@@ -1,10 +1,11 @@
 import { and, eq, inArray } from 'drizzle-orm';
 import { validateAndBuildJournalEntry, type JournalLineInput } from '@tezaccount/accounting-core';
-import { accounts, businessUnits, journalEntries, journalLines, projects, type TezAccountTx } from '@tezaccount/db';
+import { accounts, journalEntries, journalLines, projects, type TezAccountTx } from '@tezaccount/db';
 import { toMinor, type CreateRecurringTemplateInput } from '@tezaccount/shared';
 import { DomainError } from '../../infra/errors.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { ensureDefaultCoaAccountsTx } from '../ledger/ensure-extended-coa.js';
+import { assertActiveBusinessUnitsTx } from '../ledger/journal-dimensions.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 
 export type TemplatePayload = CreateRecurringTemplateInput['payload'];
@@ -72,6 +73,8 @@ export async function assertRecurringAccountsValidTx(
       throw new DomainError(`Account ${bankCode} is not a payment-enabled bank/cash nominal`, 400, 'INVALID_BANK_NOMINAL');
     }
   }
+
+  await assertActiveBusinessUnitsTx(tx, organizationId, lines.map((l) => l.businessUnitId));
 }
 
 export async function createDraftJournalTx(
@@ -85,16 +88,9 @@ export async function createDraftJournalTx(
     lines: JournalLineInput[];
   }
 ) {
-  const unitIds = [...new Set(params.lines.map((l) => l.businessUnitId).filter(Boolean))] as string[];
+  await assertActiveBusinessUnitsTx(tx, params.organizationId, params.lines.map((l) => l.businessUnitId));
+
   const projIds = [...new Set(params.lines.map((l) => l.projectId).filter(Boolean))] as string[];
-
-  if (unitIds.length > 0) {
-    const valid = await tx.select({ id: businessUnits.id }).from(businessUnits).where(and(eq(businessUnits.organizationId, params.organizationId), inArray(businessUnits.id, unitIds)));
-
-    if (valid.length !== unitIds.length) {
-      throw new DomainError('Recurring line references an unknown business unit', 400, 'INVALID_BUSINESS_UNIT');
-    }
-  }
 
   if (projIds.length > 0) {
     const valid = await tx.select({ id: projects.id }).from(projects).where(and(eq(projects.organizationId, params.organizationId), inArray(projects.id, projIds)));

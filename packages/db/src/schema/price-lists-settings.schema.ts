@@ -59,6 +59,7 @@ export const priceLists = pgTable(
     isDefault: boolean('is_default').notNull().default(false),
     status: varchar('status', { length: 24 }).notNull().default('active'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     uniqueIndex('uq_price_lists_org_name').on(t.organizationId, t.name),
@@ -81,6 +82,7 @@ export const priceListItems = pgTable(
       .references(() => products.id, { onDelete: 'cascade' }),
     customPriceMinor: bigint('custom_price_minor', { mode: 'bigint' }).notNull(),
     overrideDiscounts: boolean('override_discounts').notNull().default(false),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
@@ -103,6 +105,8 @@ export const priceListCustomers = pgTable(
       .notNull()
       .references(() => customers.id, { onDelete: 'cascade' }),
     assignedAt: timestamp('assigned_at', { withTimezone: true }).defaultNow().notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     uniqueIndex('uq_plc_org_customer').on(t.organizationId, t.customerId),
@@ -120,6 +124,7 @@ export const orgSmartSettings = pgTable(
     modulesJson: jsonb('modules_json').$type<SmartModulesConfig>().notNull(),
     preferencesJson: jsonb('preferences_json').$type<SmartPreferencesConfig>().notNull(),
     favouriteReportsJson: jsonb('favourite_reports_json').$type<string[]>().notNull().default([]),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [uniqueIndex('uq_org_smart_settings_org').on(t.organizationId)]
@@ -148,6 +153,8 @@ export const supplierBillExpenseLines = pgTable(
     taxTxnMinor: bigint('tax_txn_minor', { mode: 'bigint' }).notNull().default(sql`0`),
     amountMinor: bigint('amount_minor', { mode: 'bigint' }).notNull(),
     taxMinor: bigint('tax_minor', { mode: 'bigint' }).notNull().default(sql`0`),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index('idx_sbel_bill').on(t.organizationId, t.billId)]
 );

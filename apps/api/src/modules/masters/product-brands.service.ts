@@ -30,10 +30,12 @@ export function listProductBrands(db: TezAccountDb, org: string, actor: MastersA
   const canManage = canAssign && canMaintain(actor, 'commissions');
 
   return withTenantTx(db, org, async (tx) => {
-    const brands = await tx.select({
-      id: productBrands.id, name: productBrands.name, active: productBrands.active, version: productBrands.version,
+    const rows = await tx.select({
+      id: productBrands.id, name: productBrands.name, status: productBrands.status, version: productBrands.version,
+      updatedAt: productBrands.updatedAt,
       ...(canManage ? { commissionRateBps: productBrands.commissionRateBps } : {}),
     }).from(productBrands).where(eq(productBrands.organizationId, org)).orderBy(asc(productBrands.name));
+    const brands = rows.map(row => ({ ...row, updatedAt: row.updatedAt.toISOString() }));
 
     return { brands, canManage, canAssign };
   });
@@ -61,7 +63,7 @@ export async function assertActiveBrand(tx: TezAccountTx, org: string, id?: stri
   }
 
   const [row] = await tx.select({ id: productBrands.id }).from(productBrands).where(and(
-    eq(productBrands.organizationId, org), eq(productBrands.id, id), eq(productBrands.active, true)
+    eq(productBrands.organizationId, org), eq(productBrands.id, id), eq(productBrands.status, 'active')
   )).for('share');
 
   if (!row) {
@@ -82,7 +84,7 @@ export function saveProductBrand(db: TezAccountDb, actor: BrandActor & MastersAc
       const values = { name: data.name, commissionRateBps: data.commissionRateBps };
       const [brand] = data.action === 'create'
         ? await tx.insert(productBrands).values({ organizationId, ...values }).returning()
-        : await tx.update(productBrands).set({ ...values, version: data.version + 1, active: data.active })
+        : await tx.update(productBrands).set({ ...values, version: data.version + 1, status: data.status })
           .where(and(eq(productBrands.organizationId, organizationId), eq(productBrands.id, data.id),
             eq(productBrands.version, data.version))).returning();
 
@@ -92,10 +94,10 @@ export function saveProductBrand(db: TezAccountDb, actor: BrandActor & MastersAc
 
       await tx.insert(auditLogs).values({
         organizationId, actorId, eventType: data.action, entityType: 'product_brand', entityId: brand.id,
-        diffJson: { ...values, version: brand.version, active: brand.active },
+        diffJson: { ...values, version: brand.version, status: brand.status },
       });
 
-      return { id: brand.id, version: brand.version };
+      return { id: brand.id, version: brand.version, status: brand.status, updatedAt: brand.updatedAt.toISOString() };
     },
   }));
 }

@@ -32,7 +32,7 @@ const listQuerySchema = z.object({
   numberTo: z.string().trim().min(1).max(80).optional(),
   minAmount: z.string().optional(),
   maxAmount: z.string().optional(),
-  sortBy: z.enum(['date', 'number', 'reference', 'customer', 'qty', 'total', 'status']).optional(),
+  sortBy: z.enum(['date', 'number', 'reference', 'customer', 'qty', 'total', 'status', 'updatedAt']).optional(),
   sortDir: z.enum(['asc', 'desc']).optional(),
 }).refine(validListRanges);
 

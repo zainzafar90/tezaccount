@@ -47,7 +47,7 @@ export function buildInitialMasterState(
     defaultDiscountPct: '0', priceListId: '', termDays: '0', creditOrSale: '0', purchaseCost: '0',
     lowStockThreshold: '0', categoryId: '', brandId: '', productType: 'stock', barcode: '', hsCode: '',
     preferredSupplierId: '', trackShelfExpiry: false, trackSerials: false, supplierWarrantyDays: '90', customerWarrantyDays: '30',
-    unitId: data.businessUnits[0]?.id ?? '', cashAccountId: '', priorityRank: '100',
+    unitId: data.businessUnits.find((u) => u.status === 'active')?.id ?? '', cashAccountId: '', priorityRank: '100',
     colorHex: '#0F766E', capPolicy: 'capped_by_supplier',
   };
 
@@ -80,7 +80,7 @@ export function buildInitialMasterState(
       preferredSupplierId: p.preferredSupplierId ?? '', trackShelfExpiry: Boolean(p.trackShelfExpiry), trackSerials: Boolean(p.trackSerials),
       creditOrSale: String(p.salePrice), purchaseCost: String(p.purchaseCost),
       lowStockThreshold: String(p.lowStockThreshold), categoryId: p.categoryId ?? '', brandId: p.brandId ?? '',
-      unitId: p.defaultBusinessUnitId ?? base.unitId, capPolicy: p.warrantyCapPolicy,
+      unitId: p.defaultBusinessUnitId ?? '', capPolicy: p.warrantyCapPolicy,
       supplierWarrantyDays: String(p.defaultSupplierWarrantyDays ?? 0), customerWarrantyDays: String(p.defaultCustomerWarrantyDays ?? 0),
     };
   }

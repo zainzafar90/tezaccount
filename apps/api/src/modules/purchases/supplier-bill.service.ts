@@ -65,7 +65,7 @@ export async function createSupplierBill(db: TezAccountDb, input: CreateSupplier
           productIds.length > 0
             ? tx.select().from(products).where(and(eq(products.organizationId, organizationId), inArray(products.id, productIds))).orderBy(asc(products.id)).for('no key update')
             : Promise.resolve([]),
-          tx.select().from(businessUnits).where(eq(businessUnits.organizationId, organizationId)),
+          tx.select().from(businessUnits).where(eq(businessUnits.organizationId, organizationId)).orderBy(asc(businessUnits.id)).for('share'),
         ]);
         const archivedProd = prodRows.find((p) => p.status !== 'active');
 
@@ -73,21 +73,33 @@ export async function createSupplierBill(db: TezAccountDb, input: CreateSupplier
           throw new DomainError(`Cannot purchase archived product: ${archivedProd.name}`, 400, 'ARCHIVED_PRODUCT');
         }
 
-        const fallbackUnit = unitRows.find((u) => u.isDefault) ?? unitRows[0];
+        const activeUnits = unitRows.filter((u) => u.status === 'active');
+        const activeUnitIds = new Set(activeUnits.map((u) => u.id));
+        const fallbackUnit = activeUnits.find((u) => u.isDefault) ?? activeUnits[0];
+        const needsActiveFallback = lines.some((l) => !l.receipt) || (payload.expenseLines ?? []).length > 0;
+        const fallbackUnitId = fallbackUnit?.id ?? lines[0]?.businessUnitId;
 
-        if (!fallbackUnit) {
+        if ((needsActiveFallback && !fallbackUnit) || !fallbackUnitId) {
           throw new DomainError('No active business unit configured', 400, 'NO_BUSINESS_UNIT');
+        }
+
+        const prodById = new Map(prodRows.map((p) => [p.id, p]));
+        const hasArchivedUnit = lines.some((l) => !l.receipt && !activeUnitIds.has(l.businessUnitId ?? prodById.get(l.productId)?.defaultBusinessUnitId ?? fallbackUnitId))
+          || (payload.expenseLines ?? []).some((e) => !activeUnitIds.has(e.businessUnitId ?? fallbackUnitId));
+
+        if (hasArchivedUnit) {
+          throw new DomainError('Cannot post to an archived business division', 400, 'ARCHIVED_BUSINESS_UNIT');
         }
 
         const billNumber = await nextDocumentNumberTx(tx, organizationId, defaults.branchId, 'VI', payload.billDate);
         const dueDate = payload.dueDate ?? addDaysIso(payload.billDate, supplier.termDays);
         const productRes = prepareSupplierBillLines({
           billNumber, billDate: payload.billDate, fx, supplier, lines,
-          prodById: new Map(prodRows.map((p) => [p.id, p])), fallbackUnitId: fallbackUnit.id,
+          prodById, fallbackUnitId,
         });
         const expRes = await prepareSupplierBillExpenseLinesTx(tx, {
           organizationId, billNumber, shipmentRef: payload.shipmentRef ?? null, fx,
-          expenseLines: payload.expenseLines ?? [], fallbackUnitId: fallbackUnit.id,
+          expenseLines: payload.expenseLines ?? [], fallbackUnitId,
           unitTotalsTxn: productRes.unitTotalsTxn, unitTotalsBase: productRes.unitTotalsBase, journalLines: productRes.journalLines,
         });
 

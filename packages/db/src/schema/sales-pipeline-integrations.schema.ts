@@ -43,6 +43,8 @@ export const salesOrderLines = pgTable(
     discountBps: integer('discount_bps').notNull().default(0),
     taxBps: integer('tax_bps').notNull().default(0),
     lineTotalMinor: bigint('line_total_minor', { mode: 'bigint' }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     index('idx_sol_order').on(t.organizationId, t.orderId),
@@ -71,6 +73,7 @@ export const fulfillmentNotes = pgTable(
     linesJson: jsonb('lines_json').notNull().default([]),
     notes: text('notes'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     uniqueIndex('uq_fulfillment_org_doc').on(t.organizationId, t.docType, t.docNumber),
@@ -115,6 +118,7 @@ export const outboundMessages = pgTable(
     errorMessage: text('error_message'),
     sentAt: timestamp('sent_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index('idx_outbound_org_created').on(t.organizationId, t.createdAt)]
 );
@@ -135,6 +139,7 @@ export const importBatches = pgTable(
     errorsJson: jsonb('errors_json').notNull().default([]),
     createdBy: varchar('created_by', { length: 120 }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index('idx_import_batches_org').on(t.organizationId, t.createdAt)]
 );
@@ -154,6 +159,7 @@ export const portalPaymentNotifications = pgTable(
     status: varchar('status', { length: 24 }).notNull().default('submitted'),
     notes: text('notes'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index('idx_portal_pay_org_cust').on(t.organizationId, t.customerId)]
 );

@@ -27,6 +27,8 @@ export function createClaimsRoutes(db: TezAccountDb) {
         offset: c.req.query('offset'),
         q: c.req.query('q'),
         customerId: c.req.query('customerId'),
+        sortBy: c.req.query('sortBy'),
+        sortDir: c.req.query('sortDir'),
       });
       const rawStatus = c.req.query('status') ?? 'all';
       const status = CLAIM_STATUS_FILTERS.has(rawStatus) ? (rawStatus as 'all' | 'open' | 'settled' | 'rejected') : 'all';
@@ -39,6 +41,8 @@ export function createClaimsRoutes(db: TezAccountDb) {
         claimNumber,
         status,
         customerId: page.customerId,
+        sortBy: page.sortBy,
+        sortDir: page.sortDir,
       }));
     }
   );

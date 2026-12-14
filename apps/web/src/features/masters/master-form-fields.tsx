@@ -27,7 +27,7 @@ const mapSupplierOption = (s: SearchPartyHit): ComboboxOption => ({
 function ProductBrandSelect({ value, onChange }: { value: string; onChange: (id: string) => void }) {
   const { t } = useTranslation('masters');
   const { data, isError, refetch } = useProductBrands();
-  const available = data?.brands.filter(item => item.active || item.id === value) ?? [];
+  const available = data?.brands.filter(item => item.status === 'active' || item.id === value) ?? [];
 
   if (isError && !data) {
     return <button type="button" onClick={() => void refetch()}>{t('brands.retry')}</button>;
@@ -42,7 +42,7 @@ function ProductBrandSelect({ value, onChange }: { value: string; onChange: (id:
       searchable label={t('brands.brand')} value={value} onChange={onChange}
       options={[
         { value: '', label: t('brands.none') },
-        ...available.map(b => ({ value: b.id, label: b.active ? b.name : t('brands.archived', { name: b.name }) })),
+        ...available.map(b => ({ value: b.id, label: b.status === 'active' ? b.name : t('brands.archived', { name: b.name }) })),
       ]}
     />
   );
@@ -59,7 +59,9 @@ export function MasterFormFields({ entity, data, form, onChange }: MasterFormFie
   const supplierFallback: ComboboxOption | undefined = resolvedSup
     ? { value: resolvedSup.id, label: resolvedSup.businessName, description: resolvedSup.accountNumber }
     : undefined;
-  const unitOptions = data.businessUnits.map((u) => ({ value: u.id, label: `${u.code} · ${u.name}` }));
+  const unitOptions = data.businessUnits
+    .filter((u) => u.status === 'active' || u.id === form.unitId)
+    .map((u) => ({ value: u.id, label: `${u.code} · ${u.name}` }));
   const categoryOptions = [
     { value: '', label: t('masters:form.uncategorized') },
     ...orderedCategoriesOf(data.categories ?? [])
