@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkLayerCharges } from './landed-cost-entry';
+import { checkLayerCharges } from './landed-cost-drawer';
 
 describe('Landed Cost distribution in Organization minor units', () => {
   it('requires all exact amounts, including explicit zeroes', () => {

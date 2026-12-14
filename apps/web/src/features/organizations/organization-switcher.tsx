@@ -10,7 +10,7 @@ import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
 import { useOnboardOrgMutation } from '../auth/auth.queries';
-import { useSwitchOrganizationMutation, useUserOrganizationsQuery } from './organizations.queries';
+import { useSwitchOrganizationMutation, useUserOrganizationsQuery } from './organizations.api';
 
 export interface OrganizationSwitcherProps {
   orgName: string;

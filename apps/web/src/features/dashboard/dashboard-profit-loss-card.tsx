@@ -5,8 +5,7 @@ import { Badge } from '../../components/ui/badge';
 import { cn } from '../../components/ui/cn';
 import { Container, ContainerHeader } from '../../components/ui/container';
 import type { DashboardOverviewResponse, ExpenseBreakdownItem } from './dashboard.api';
-import { DashboardCardLink, DashboardMeter } from './dashboard-card';
-import { DashboardMaskedMoney } from './dashboard-masked-money';
+import { DashboardCardLink, DashboardMaskedMoney, DashboardMeter } from './dashboard-card';
 
 export interface DashboardProfitLossCardProps {
   kpis: DashboardOverviewResponse['kpis'];

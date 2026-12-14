@@ -1,9 +1,10 @@
 import { createSalesPipelineDocSchema } from '@tezaccount/shared';
 import { ApiHttpError } from '../../app/http-client';
-import type { ExpectedSalesLinePricing, SalesDraftLine } from '../sales/sales-lines/sales-line-draft.reducer';
-import type { approveQuotationToInvoice, createPipelineDocument, QuotationDetailResponse } from './quotations.api';
+import type { ExpectedSalesLinePricing } from '../sales/sales-lines/sales-line-draft.reducer';
+import type { approveQuotationToInvoice, createPipelineDocument } from './quotations.api';
 
 export type PipelineCreatePayload = Parameters<typeof createPipelineDocument>[0];
+type PipelineCreateDraft = Omit<PipelineCreatePayload, 'idempotencyKey' | 'expectedTotalMinor' | 'expectedLines'>;
 export type QuoteApprovePayload = Parameters<typeof approveQuotationToInvoice>[1];
 
 export interface FrozenPipelineCreate {
@@ -20,10 +21,8 @@ export interface FrozenQuoteApproval {
 }
 
 export function buildPipelinePriceGuard(
-  docType: 'SQ' | 'SO',
-  requestApproval: boolean,
-  totals: { estimatedTotalMinor: bigint; pricedLines: readonly ExpectedSalesLinePricing[] },
-  enforceQuoteGuard = false
+  docType: 'SQ' | 'SO', requestApproval: boolean,
+  totals: { estimatedTotalMinor: bigint; pricedLines: readonly ExpectedSalesLinePricing[] }, enforceQuoteGuard = false
 ) {
   if (!((docType === 'SO' && !requestApproval) || enforceQuoteGuard)) {
     return {};
@@ -43,17 +42,11 @@ export function buildPipelinePriceGuard(
   };
 }
 
-export function pipelineCreateSignature(payload: Omit<PipelineCreatePayload, 'idempotencyKey' | 'expectedTotalMinor' | 'expectedLines'>): string {
-  return JSON.stringify(payload);
-}
-
 export function freezePipelineCreatePayload(
-  existing: FrozenPipelineCreate | null,
-  draftPayload: Omit<PipelineCreatePayload, 'idempotencyKey' | 'expectedTotalMinor' | 'expectedLines'>,
-  priceGuard: ReturnType<typeof buildPipelinePriceGuard>,
-  newKey: () => string
+  existing: FrozenPipelineCreate | null, draftPayload: PipelineCreateDraft,
+  priceGuard: ReturnType<typeof buildPipelinePriceGuard>, newKey: () => string
 ): FrozenPipelineCreate {
-  const signature = pipelineCreateSignature(draftPayload);
+  const signature = JSON.stringify(draftPayload);
 
   if (existing) {
     if (existing.signature === signature) {
@@ -99,8 +92,7 @@ export function isDefinitivePipelineError(error: unknown, ambiguous = false): bo
 
 export async function runFrozenPipelineCreate<T>(
   refs: { pending: { current: FrozenPipelineCreate | null }; idem: { current: string } },
-  draftPayload: Omit<PipelineCreatePayload, 'idempotencyKey' | 'expectedTotalMinor' | 'expectedLines'>,
-  priceGuard: ReturnType<typeof buildPipelinePriceGuard>,
+  draftPayload: PipelineCreateDraft, priceGuard: ReturnType<typeof buildPipelinePriceGuard>,
   execute: (payload: PipelineCreatePayload) => Promise<T>
 ): Promise<T> {
   const frozen = freezePipelineCreatePayload(refs.pending.current, draftPayload, priceGuard, () => refs.idem.current);
@@ -161,19 +153,8 @@ export async function runFrozenApproveQuote<T>(
   }
 }
 
-export function hydrateQuotationLines(detail: QuotationDetailResponse): SalesDraftLine[] {
-  return detail.lines.map((l) => ({
-    key: l.id, productId: l.productId, lotId: '', businessUnitId: l.businessUnitId,
-    qty: String(l.qty), unitPrice: l.unitPriceMajor ?? String(l.unitPrice),
-    discountPct: String(l.discountPct), taxRatePct: String(l.taxRatePct),
-  }));
-}
-
 export function hasPendingImmediateReceipt(
-  docType: 'SQ' | 'SO',
-  requestApproval: boolean,
-  isEditable: boolean,
-  rcp: { open: boolean; amount: string }
+  docType: 'SQ' | 'SO', requestApproval: boolean, isEditable: boolean, rcp: { open: boolean; amount: string }
 ): boolean {
   return docType === 'SQ' && !requestApproval && isEditable && rcp.open && rcp.amount.trim().length > 0;
 }
@@ -187,7 +168,7 @@ export async function saveOrUpdateQuotationDoc<
   savedQuoteRef: { current: { id: string; version: number; docType: 'SQ' | 'SO' } | null };
   pendingCreateRef: { current: FrozenPipelineCreate | null };
   idemRef: { current: string };
-  createDraft: Omit<PipelineCreatePayload, 'idempotencyKey' | 'expectedTotalMinor' | 'expectedLines'>;
+  createDraft: PipelineCreateDraft;
   priceGuard: ReturnType<typeof buildPipelinePriceGuard>;
   update: (quoteId: string, expectedVersion: number) => Promise<TUpdate>;
   create: (payload: PipelineCreatePayload) => Promise<TCreate>;

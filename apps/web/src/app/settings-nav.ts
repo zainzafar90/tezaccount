@@ -74,7 +74,7 @@ export const SETTINGS_NAV_GROUPS: SettingsNavGroup[] = [
 const DEMO_TABS = new Set<string>(['features', 'columns', 'business', 'bank-accounts']);
 const DEMO_HIDDEN_SECTIONS = new Set<AppSection>(['governance', 'workforce-recurring']);
 
-export const SETTINGS_SECTIONS = new Set<AppSection>(['settings', 'governance']);
+const SETTINGS_SECTIONS = new Set<AppSection>(['settings', 'governance']);
 
 export function isSettingsSection(section: AppSection): boolean {
   return SETTINGS_SECTIONS.has(section);

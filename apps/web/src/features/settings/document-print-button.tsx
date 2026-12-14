@@ -1,4 +1,3 @@
-import { useDocumentPrintLabels } from './document-print-labels';
 import { Printer } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -53,4 +52,15 @@ export function DocumentPrintButton(target: PrintTarget) {
       {open && <DocumentPreview {...target} onClose={() => setOpen(false)} />}
     </>
   );
+}
+
+export function useDocumentPrintLabels() {
+  const { t } = useTranslation('settings');
+
+  return {
+    salesOrderTemplate: t('features.defaults.salesOrderTemplate'),
+    purchaseOrderTemplate: t('features.defaults.purchaseOrderTemplate'),
+    dispatchTemplate: t('features.defaults.dispatchTemplate'),
+    journalTemplate: t('features.defaults.journalTemplate'),
+  };
 }

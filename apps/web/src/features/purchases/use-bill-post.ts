@@ -7,7 +7,7 @@ import { planSettlement, type Settlement } from '../sales/settlement-plan';
 import type { PurchasesSupplierDto } from './purchases.types';
 import type { PostedBill } from './bill-post-save';
 import { useCreateSupplierBillMutation } from './purchases.queries';
-import type { BillExpRow, BillProdRow } from './supplier-bill-lines-section';
+import type { BillExpRow, BillProdRow } from './supplier-bill-types';
 import { hasPartialBillRows } from './supplier-bill-row-validation';
 
 export interface BillPostDraft {

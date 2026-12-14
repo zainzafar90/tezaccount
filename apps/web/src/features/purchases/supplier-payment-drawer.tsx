@@ -73,10 +73,7 @@ export function SupplierPaymentDrawer({ isOpen, data, initialSupplierId, onClose
   const grossMinor = parseAmount(cashMajor) + parseAmount(whtMajor);
   const totalSettled = minorToNumber(grossMinor, digits);
   const supplierOptions = data.suppliers.map((s) => ({
-    value: s.id,
-    label: s.businessName,
-    description: formatDisplayCurrency(s.balanceDue, currencyPrefix),
-    keywords: `${s.accountNumber} ${s.phone ?? ''}`,
+    value: s.id, label: s.businessName, description: formatDisplayCurrency(s.balanceDue, currencyPrefix), keywords: `${s.accountNumber} ${s.phone ?? ''}`,
   }));
   const isCash = paymentMode === 'cash';
   const eligibleBanks = bankOnlyAccounts(data.bankAccounts).filter((b) => {
@@ -130,17 +127,9 @@ export function SupplierPaymentDrawer({ isOpen, data, initialSupplierId, onClose
 
     try {
       const res = await payMutation.mutateAsync({
-        draft: draft.source,
-        supplierId,
-        paymentDate,
-        currencyCode,
+        draft: draft.source, supplierId, paymentDate, currencyCode, amountMajor: cashMajor, whtMajor: whtMajor || '0',
         exchangeRate: isForeign && !isSameForeignBank && exchangeRate.trim() ? exchangeRate.trim() : undefined,
-        amountMajor: cashMajor,
-        whtMajor: whtMajor || '0',
-        paymentMode,
-        bankAccountCode: payAccountCode,
-        allocationMode,
-        notes: notes.trim() || undefined,
+        paymentMode, bankAccountCode: payAccountCode, allocationMode, notes: notes.trim() || undefined,
       });
 
       toast.success(t('payment.posted', { number: res.payment.voucherNo }));
@@ -167,9 +156,7 @@ export function SupplierPaymentDrawer({ isOpen, data, initialSupplierId, onClose
         </div>
         {(fxEnabled || isForeign) && (
           <div className="grid grid-cols-2 gap-3">
-            <Select searchable label="Payment Currency" value={currencyCode} options={PAY_CURRENCIES} onChange={(c) => {
-              update({ currencyCode: c, exchangeRate: '' });
-            }} />
+            <Select searchable label="Payment Currency" value={currencyCode} options={PAY_CURRENCIES} onChange={(c) => update({ currencyCode: c, exchangeRate: '' })} />
             {isForeign && !isSameForeignBank ? (
               <Input label={`Exchange Rate (1 ${currencyCode} = PKR)`} value={exchangeRate} onChange={(e) => update({ exchangeRate: e.target.value })} placeholder="e.g. 280.00" isMono />
             ) : (

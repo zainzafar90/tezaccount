@@ -259,7 +259,7 @@ function concretePath(path) {
 }
 
 const PATH_TOKEN = String.raw`(?:'[^']*'|"[^"]*"|\`[^\`]*\`|\w+)`;
-const PATH_PROPERTY = new RegExp(String.raw`[{,\s]path\s*(?::\s*(${PATH_TOKEN}(?:\s*\+\s*${PATH_TOKEN})*))?\s*[,\n}]`);
+const PATH_PROPERTY = new RegExp(String.raw`[{,\s]path\s*(?::\s*(${PATH_TOKEN}(?:\s*\+\s*${PATH_TOKEN})*(?:\s+as\s+\w+)?))?\s*[,\n}]`);
 
 export function extractWriteRoutes(content) {
   const consts = stringConsts(content);
@@ -270,13 +270,14 @@ export function extractWriteRoutes(content) {
     routes.push({ method: method.toUpperCase(), path, expr, line: lineOf(content, index) });
   };
 
-  for (const m of content.matchAll(/createRoute\(\s*\{/g)) {
+  for (const m of content.matchAll(/\b(?:createRoute|apiRoute)\(\s*\{/g)) {
     const block = balancedBlock(content, m.index + m[0].length - 1);
     const method = block.match(/\bmethod:\s*['"](\w+)['"]/);
-    const path = block.match(PATH_PROPERTY);
 
-    if (method && /^(post|put|patch|delete)$/.test(method[1]) && path) {
-      add(method[1], path[1] ?? 'path', m.index);
+    if (method && /^(post|put|patch|delete)$/.test(method[1])) {
+      const path = block.match(PATH_PROPERTY);
+
+      add(method[1], path ? (path[1]?.trim() || 'path') : '<missing path>', m.index);
     }
   }
 

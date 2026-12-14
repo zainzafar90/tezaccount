@@ -10,7 +10,6 @@ import { useSessionQuery } from '../auth/auth.queries';
 import type { KhataOverviewResponse } from '../khata/khata.types';
 import { usePriceListOptions } from '../inventory/price-lists.queries';
 import { useSmartSettings } from '../settings/smart-settings.queries';
-import type { PosReceiptDto } from './pos.api';
 import { hasInvalidPosLineDrafts } from './pos-cart-lines';
 import { PosCartPanel } from './pos-cart-panel';
 import { buildCustomerDraftPatch, loadPosCart, newSaleDraft, reconcileRestoredPosCart, type PosCheckoutDraft } from './pos-cart-storage';
@@ -20,8 +19,8 @@ import { PosPageHeader, type PosWorkstationMode } from './pos-header-badges';
 import { PosHandheldView } from './pos-handheld-view';
 import { PosQueueAttention } from './pos-queue-attention';
 import { PosRapidEntryPanel } from './pos-rapid-entry-panel';
-import { POS_WORKSTATION_GRID_CLS } from './pos-workstation-grid';
-import { PosReceiptDialog, type PosReceiptMode } from './pos-receipt-dialog';
+import { POS_WORKSTATION_GRID_CLS } from './pos-page-skeleton';
+import { PosReceiptDialog, usePosReceiptState } from './pos-receipt-dialog';
 import { usePosCart } from './use-pos-cart';
 import { usePosCheckout } from './use-pos-checkout';
 import { usePosCustomerDraft } from './use-pos-customer-draft';
@@ -35,20 +34,17 @@ const POS_CUSTOMER_INPUT_ID = 'pos-customer-input';
 export function PosPage({ data }: { data: KhataOverviewResponse }) {
   const { currencyPrefix } = useLocale();
   const { t } = useTranslation('pos');
-  const banksQuery = useActiveBankAccounts();
   const smartQuery = useSmartSettings();
-  const priceListsQuery = usePriceListOptions();
   const { branches, postingBranchId } = useActiveBranch();
   const session = useSessionQuery().data;
   const orgId = workspaceScope(session);
   const userId = session?.user.id ?? '';
-  const [lastReceipt, setLastReceipt] = useState<PosReceiptDto | null>(null);
-  const offline = usePosOfflineSync(orgId, userId, setLastReceipt, !session?.organization?.isolatedDemo);
+  const receipt = usePosReceiptState(focusSearch);
+  const offline = usePosOfflineSync(orgId, userId, receipt.setLastReceipt, !session?.organization?.isolatedDemo);
   const [restored] = useState(() => reconcileRestoredPosCart(loadPosCart(orgId), new Set(offline.items.map((o) => o.clientOfflineId))));
   const [draftState, setDraftState] = useState<PosCheckoutDraft>(restored.draft);
   const [overrideCreditLimit, setOverrideCreditLimit] = useState(false);
   const [workstationMode, setWorkstationMode] = useState<PosWorkstationMode>('rapid');
-  const [receiptMode, setReceiptMode] = useState<PosReceiptMode | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const tenderInputRef = useRef<HTMLInputElement | null>(null);
   const catalogNavRef = useRef<PosCatalogKeyboardHandle | null>(null);
@@ -65,8 +61,8 @@ export function PosPage({ data }: { data: KhataOverviewResponse }) {
   const allowPosCreditSales = smartQuery.data?.preferences.allowPosCreditSales !== false;
   const { draft, isNamedCustomer, openBalance, openBalanceMinor, creditLimit, creditLimitMinor } = usePosCustomerDraft(draftState, data.today, allowPosCreditSales);
   const blockZeroCreditLimit = smartQuery.data?.preferences.zeroCreditLimitPolicy === 'block_credit';
-  const bankAccounts = banksQuery.data?.accounts ?? [];
-  const priceLists = priceListsQuery.data?.priceLists ?? [];
+  const bankAccounts = useActiveBankAccounts().data?.accounts ?? [];
+  const priceLists = usePriceListOptions().data?.priceLists ?? [];
   const defaultPriceListId = priceLists.find((pl) => pl.isDefault)?.id;
   const activeBankCode = draft.bankAccountCode || bankAccounts[0]?.code || '';
   const { pricedCart, priceListName, priceListId, pricingState } = usePosCustomerPrices(orgId, draft.customerId, draft.priceListId, cart, isOffline, defaultPriceListId);
@@ -88,21 +84,10 @@ export function PosPage({ data }: { data: KhataOverviewResponse }) {
     globalThis.requestAnimationFrame(focusSearch);
   }
 
-  function showSaleReceipt(receipt: PosReceiptDto) {
-    setLastReceipt(receipt);
-    setReceiptMode('sale');
-  }
-
-  function closeReceipt() {
-    setReceiptMode(null);
-    /* Runs after Dialog's own focus restore */
-    globalThis.requestAnimationFrame(focusSearch);
-  }
-
   const posCheckout = usePosCheckout({
     orgId, userId, today: data.today, quote, pricingState, hasPendingLineEdit: hasPendingLineEdit || hasPendingSearch, canOverridePrice, discountExceedsSubtotal, initialClientOfflineId: restored.clientOfflineId,
     initialSubmitted: restored.submitted, cart, lineDrafts: posCart.lineDrafts, cartTotal, draft, activeBankCode, postingBranchId, overrideCreditLimit,
-    isNamedCustomer, isOffline, onEnqueueOffline: offline.enqueue, onReceipt: showSaleReceipt, onResetCart: () => resetFields(newSaleDraft),
+    isNamedCustomer, isOffline, onEnqueueOffline: offline.enqueue, onReceipt: receipt.showSaleReceipt, onResetCart: () => resetFields(newSaleDraft),
   });
 
   function patchDraft(patch: Partial<PosCheckoutDraft>) {
@@ -171,13 +156,17 @@ export function PosPage({ data }: { data: KhataOverviewResponse }) {
     />
   );
 
+  const searchProps = {
+    cartQtyById, currencyPrefix, isOffline, searchInputRef, catalogNavRef, pendingSearch,
+    saleEpoch: posCart.saleEpoch, onReserveSeq: posCart.reserveSeq, onAdd: posCart.add,
+  };
+
   return (
     <div className={isWorkstation ? 'flex min-h-0 flex-1 flex-col gap-3' : 'flex flex-col gap-3'}>
       <PosPageHeader
         showShortcuts={isWorkstation} workstationMode={workstationMode} onWorkstationModeChange={handleWorkstationModeChange}
         taxRatePct={draft.taxRatePct} isOffline={isOffline} cartCount={cart.length} offlineCount={offline.items.length}
-        isBusy={posCheckout.isBusy} isSyncing={offline.isSyncing} canReprint={Boolean(lastReceipt) && receiptMode === null}
-        onReprint={() => setReceiptMode('reprint')}
+        isBusy={posCheckout.isBusy} isSyncing={offline.isSyncing} canReprint={receipt.canReprint} onReprint={receipt.reprint}
         onTaxRateChange={(v) => patchDraft({ taxRatePct: v })} onClearCart={handleClearCart} onSync={() => void offline.sync()}
       />
 
@@ -191,30 +180,20 @@ export function PosPage({ data }: { data: KhataOverviewResponse }) {
         <div className={POS_WORKSTATION_GRID_CLS}>
           {workstationMode === 'rapid' ? (
             <PosRapidEntryPanel
-              cart={pricedCart} quoteLines={quote.lines} cartQtyById={cartQtyById} currencyPrefix={currencyPrefix}
-              canOverridePrice={canOverridePrice} locked={posCheckout.hasPendingRetry} isOffline={isOffline} searchInputRef={searchInputRef}
-              catalogNavRef={catalogNavRef} saleEpoch={posCart.saleEpoch} pendingSearch={pendingSearch} onReserveSeq={posCart.reserveSeq}
-              onAdd={posCart.add} onSetQty={posCart.setQty} onSetCustomPrice={posCart.setCustomPrice} onRemoveItem={posCart.remove}
+              {...searchProps} cart={pricedCart} quoteLines={quote.lines} canOverridePrice={canOverridePrice} locked={posCheckout.hasPendingRetry}
+              onSetQty={posCart.setQty} onSetCustomPrice={posCart.setCustomPrice} onRemoveItem={posCart.remove}
               onAdjustLastQty={posCart.adjustLastQty} lineDrafts={posCart.lineDrafts} onLineDraftChange={posCart.setLineDraft}
             />
           ) : (
-            <PosCatalogPanel
-              cartQtyById={cartQtyById} currencyPrefix={currencyPrefix} isOffline={isOffline} searchInputRef={searchInputRef}
-              catalogNavRef={catalogNavRef} saleEpoch={posCart.saleEpoch} pendingSearch={pendingSearch} onReserveSeq={posCart.reserveSeq}
-              onAdd={posCart.add} onAdjustLastQty={posCart.adjustLastQty}
-            />
+            <PosCatalogPanel {...searchProps} onAdjustLastQty={posCart.adjustLastQty} />
           )}
           {cartPanel}
         </div>
       ) : (
-        <PosHandheldView
-          cartQtyById={cartQtyById} currencyPrefix={currencyPrefix} searchInputRef={searchInputRef}
-          catalogNavRef={catalogNavRef} saleEpoch={posCart.saleEpoch} isOffline={isOffline} pendingSearch={pendingSearch}
-          cart={cartPanel} onReserveSeq={posCart.reserveSeq} onAdd={posCart.add}
-        />
+        <PosHandheldView {...searchProps} cart={cartPanel} />
       )}
 
-      <PosReceiptDialog orgName={data.org.name} branches={branches} receipt={receiptMode ? lastReceipt : null} mode={receiptMode ?? 'sale'} onClose={closeReceipt} />
+      <PosReceiptDialog orgName={data.org.name} branches={branches} receipt={receipt.receiptMode ? receipt.lastReceipt : null} mode={receipt.receiptMode ?? 'sale'} onClose={receipt.closeReceipt} />
     </div>
   );
 }

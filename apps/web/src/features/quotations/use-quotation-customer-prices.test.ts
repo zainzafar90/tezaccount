@@ -10,9 +10,10 @@ import type { SearchProductHit } from '../masters/masters-search.api';
 import { computeSalesDraftTotals, createEmptySalesLine, MAX_SALES_LINE_QTY } from '../sales/sales-lines/sales-line-draft.reducer';
 import { SalesLinesEditor } from '../sales/sales-lines/sales-lines-editor';
 import {
-  buildPipelinePriceGuard, didSavedQuotationTotalChange, hasPendingImmediateReceipt, repricedDocDestination,
-  resolveQuotationPricingState, runFrozenApproveQuote, runFrozenPipelineCreate, useQuotationCustomerPrices,
-  validateQuotationDraft, type FrozenQuoteApproval,
+  buildPipelinePriceGuard, hasPendingImmediateReceipt, runFrozenApproveQuote, runFrozenPipelineCreate, type FrozenQuoteApproval,
+} from './quotation-create-guard';
+import {
+  didSavedQuotationTotalChange, repricedDocDestination, resolveQuotationPricingState, useQuotationCustomerPrices, validateQuotationDraft,
 } from './use-quotation-customer-prices';
 
 describe('quotation customer pricing and save guards', () => {

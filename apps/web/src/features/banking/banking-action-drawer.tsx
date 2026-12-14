@@ -12,7 +12,6 @@ import { useBankingMutations } from './banking.queries';
 import type { BankingOverviewDto } from './banking.types';
 import { apiErrorMessage } from '../../app/api-error-message';
 
-export type { BankingDrawerMode } from './banking-entry-form';
 
 const draftKind = {
   expense: 'bank_payment', receipt: 'bank_receipt', transfer: 'transfer', contra: null, pdc: null,

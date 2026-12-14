@@ -105,28 +105,15 @@ interface ErrorPayload {
   requestId?: string;
 }
 
+function nonEmpty(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim().length > 0 ? value : undefined;
+}
+
 function extractApiError(parsed: ErrorPayload): string | null {
-  if (typeof parsed.error === 'string' && parsed.error.trim().length > 0) {
-    return parsed.error;
-  }
+  const nested = typeof parsed.error === 'object' ? parsed.error : undefined;
 
-  if (parsed.error && typeof parsed.error === 'object') {
-    const firstIssue = parsed.error.issues?.[0]?.message;
-
-    if (typeof firstIssue === 'string' && firstIssue.trim().length > 0) {
-      return firstIssue;
-    }
-
-    if (typeof parsed.error.message === 'string' && parsed.error.message.trim().length > 0) {
-      return parsed.error.message;
-    }
-  }
-
-  if (typeof parsed.message === 'string' && parsed.message.trim().length > 0) {
-    return parsed.message;
-  }
-
-  return null;
+  return nonEmpty(parsed.error) ?? nonEmpty(nested?.issues?.[0]?.message) ?? nonEmpty(nested?.message)
+    ?? nonEmpty(parsed.message) ?? null;
 }
 
 export function serverErrorMessage(text: string): string | null {
@@ -182,11 +169,9 @@ export async function requestJson<T>(path: string, init?: BranchRequestInit): Pr
   }
 
   if (!response.ok) {
-    const requestId = typeof parsed.requestId === 'string' && parsed.requestId.trim().length > 0
-      ? parsed.requestId
-      : headerRequestId;
+    const requestId = nonEmpty(parsed.requestId) ?? headerRequestId;
     const serverMessage = extractApiError(parsed);
-    const apiCode = typeof parsed.code === 'string' && parsed.code.trim().length > 0 ? parsed.code.trim() : undefined;
+    const apiCode = nonEmpty(parsed.code)?.trim();
 
     if (serverMessage) {
       throw new ApiHttpError(serverMessage, response.status, undefined, requestId, apiCode);

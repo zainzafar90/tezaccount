@@ -40,11 +40,7 @@ export function isDefinitivePosClientError(error: unknown, ambiguous = false): b
 
   const provenPostIdempotency = error.status === 412 || (Boolean(error.apiCode) && POST_IDEMPOTENCY_POS_CODES.has(error.apiCode ?? ''));
 
-  if (ambiguous) {
-    return provenPostIdempotency;
-  }
-
-  if (error.status === 409) {
+  if (ambiguous || error.status === 409) {
     return provenPostIdempotency;
   }
 
@@ -96,7 +92,7 @@ export function buildPosCheckoutPayload(
       productId: c.productId,
       qty: c.qty,
       taxRatePct: draft.taxRatePct,
-      ...(c.customUnitPrice && /^\d+(\.\d{1,4})?$/.test(c.customUnitPrice) ? { unitPriceMajor: c.customUnitPrice } : {}),
+      ...(c.customUnitPrice && VALID_TENDER_RE.test(c.customUnitPrice) ? { unitPriceMajor: c.customUnitPrice } : {}),
     })),
   };
 }
@@ -114,12 +110,10 @@ export function isPosQuoteOutOfRange(
   tenderedMajor?: string,
   lines?: ReadonlyArray<{ qty: number }>
 ): boolean {
-  if (tenderedMajor) {
-    const trimmed = tenderedMajor.trim();
+  const trimmedTender = tenderedMajor?.trim();
 
-    if (trimmed && (!VALID_TENDER_RE.test(trimmed) || !isWithinPgBigIntMinor(toMinor(trimmed)))) {
-      return true;
-    }
+  if (trimmedTender && (!VALID_TENDER_RE.test(trimmedTender) || !isWithinPgBigIntMinor(toMinor(trimmedTender)))) {
+    return true;
   }
 
   if (!quote) {
@@ -132,13 +126,7 @@ export function isPosQuoteOutOfRange(
 
   let aggregateGrossMinor = 0n;
 
-  for (let idx = 0; idx < quote.lines.length; idx += 1) {
-    const line = quote.lines[idx];
-
-    if (!line) {
-      continue;
-    }
-
+  for (const [idx, line] of quote.lines.entries()) {
     const unitMinor = minorStringToBigInt(line.unitPriceMinor);
     const discountMinor = minorStringToBigInt(line.discountMinor);
     const lineTotalMinor = minorStringToBigInt(line.lineTotalMinor);
@@ -176,10 +164,8 @@ export function offlineEnqueueErrorKey(
   }
 
   for (const line of payload.lines) {
-    if (line.unitPriceMajor !== undefined) {
-      if (!VALID_TENDER_RE.test(line.unitPriceMajor) || !isWithinPgBigIntMinor(toMinor(line.unitPriceMajor))) {
-        return 'cart.invalidAmountHint';
-      }
+    if (line.unitPriceMajor !== undefined && (!VALID_TENDER_RE.test(line.unitPriceMajor) || !isWithinPgBigIntMinor(toMinor(line.unitPriceMajor)))) {
+      return 'cart.invalidAmountHint';
     }
   }
 
@@ -195,10 +181,8 @@ export function offlineEnqueueErrorKey(
 
   const rawTender = payload.tenderedMajor?.trim() ?? '';
 
-  if (rawTender) {
-    if (!VALID_TENDER_RE.test(rawTender) || toMinor(rawTender) < totalMinor) {
-      return 'cart.invalidAmountHint';
-    }
+  if (rawTender && (!VALID_TENDER_RE.test(rawTender) || toMinor(rawTender) < totalMinor)) {
+    return 'cart.invalidAmountHint';
   }
 
   if (!posCheckoutSchema.safeParse(payload).success) {

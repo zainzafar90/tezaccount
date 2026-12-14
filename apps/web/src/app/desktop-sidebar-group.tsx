@@ -6,7 +6,10 @@ import { cn } from '../components/ui/cn';
 import { SIDEBAR_ITEM_BASE, SIDEBAR_ITEM_CURRENT, SIDEBAR_ITEM_IDLE } from '../components/ui/sidebar';
 import type { AppSection, ErpSubItem, NavKey } from './nav-items';
 import { prefetchSection } from './section-loaders';
-import { railFade } from './sidebar-rail-fade';
+
+export function railFade(isRail: boolean): string {
+  return cn('truncate transition-opacity duration-150 motion-reduce:transition-none', isRail && 'opacity-0');
+}
 
 export interface DesktopSidebarGroupProps {
   groupKey: string;

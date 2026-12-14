@@ -14,7 +14,7 @@ import {
 } from '@tezaccount/db';
 import { tryFastCurrentStockLayersTx, type HistoricalLayer, type StockScope } from './historical-fastpath.helper.js';
 
-export type { HistoricalLayer, StockScope } from './historical-fastpath.helper.js';
+export type { HistoricalLayer } from './historical-fastpath.helper.js';
 
 interface LndAllocEntry {
   layerId: string;

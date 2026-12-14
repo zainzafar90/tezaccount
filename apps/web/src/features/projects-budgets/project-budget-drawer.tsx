@@ -8,7 +8,7 @@ import { Select } from '../../components/ui/select';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
 import { usePostingForm } from '../../components/ui/use-posting-form';
 import { useSessionQuery } from '../auth/auth.queries';
-import type { ProjectsBudgetsOverviewDto } from './projects-budgets.api';
+import type { ProjectsBudgetsOverviewDto } from './projects-budgets.queries';
 import { useProjectsBudgetsMutations } from './projects-budgets.queries';
 import { apiErrorMessage } from '../../app/api-error-message';
 

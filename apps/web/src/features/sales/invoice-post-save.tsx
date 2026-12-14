@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatCurrency } from '../../app/format-currency';
-import { buildDocShareUrl } from './doc-share-message';
+import { buildDocShareUrl } from '../../app/whatsapp-share';
 import { InvoicePrintModal, type PrintTemplateKind } from './invoice-print-modal';
 import { PostSaveSheet } from './post-save-sheet';
 

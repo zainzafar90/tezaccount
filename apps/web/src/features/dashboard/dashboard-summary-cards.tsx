@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { AppSection } from '../../app/nav-items';
 import { cn } from '../../components/ui/cn';
 import type { DashboardOverviewResponse } from './dashboard.api';
-import { DashboardMaskedMoney } from './dashboard-masked-money';
+import { DashboardMaskedMoney } from './dashboard-card';
 
 export interface DashboardSummaryCardsProps {
   kpis: DashboardOverviewResponse['kpis'];

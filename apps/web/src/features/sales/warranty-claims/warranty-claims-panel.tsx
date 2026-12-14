@@ -1,7 +1,9 @@
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import type { ParseKeys } from 'i18next';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '../../../app/locale-context';
+import { queryKeys } from '../../../app/query-keys';
 import type { NavigateFn } from '../../../app/nav-params';
 import { ContainerSection } from '../../../components/ui/container';
 import { ListSearchInput } from '../../../components/ui/list-search-input';
@@ -10,11 +12,19 @@ import { QueryErrorState } from '../../../components/ui/query-error-state';
 import { TableContainer } from '../../../components/ui/table-container';
 import { ViewTabs } from '../view-tabs';
 import { useClaimListParams } from './claim-list-params';
-import { CLAIM_LIST_FILTERS, type ClaimListFilter } from './claims-list.api';
-import { useClaimList } from './claims-list.queries';
+import { CLAIM_LIST_FILTERS, fetchClaimList, type ClaimListFilter, type ClaimListParams } from './claims-list.api';
 import { WarrantyClaimsTable } from './warranty-claims-table';
 
 const HIGHLIGHT_MS = 6000;
+
+function useClaimList(params: ClaimListParams, enabled = true) {
+  return useQuery({
+    queryKey: [...queryKeys.salesClaims, params] as const,
+    queryFn: ({ signal }) => fetchClaimList(params, signal),
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+}
 
 const FILTER_LABELS: Record<ClaimListFilter, ParseKeys<'sales'>> = {
   open: 'warrantyClaims.filters.open',

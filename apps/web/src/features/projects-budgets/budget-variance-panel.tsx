@@ -6,7 +6,7 @@ import { Container, ContainerHeader, ContainerSection } from '../../components/u
 import { DateText } from '../../components/ui/date-text';
 import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from '../../components/ui/table';
 import { TableContainer } from '../../components/ui/table-container';
-import type { ProjectsBudgetsOverviewDto } from './projects-budgets.api';
+import type { ProjectsBudgetsOverviewDto } from './projects-budgets.queries';
 
 const MONEY = 'w-40 min-w-40';
 

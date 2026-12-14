@@ -1,14 +1,14 @@
+import type { QueryClient } from '@tanstack/react-query';
 import { apiErrorMessage } from '../../app/api-error-message';
-import { ApiHttpError } from '../../app/http-client';
+import { ApiHttpError, isActiveWorkspace } from '../../app/http-client';
 import { beginWorkflow } from '../../app/workflow-events';
+import { workspaceScope } from '../auth/auth.api';
+import { sessionOptions } from '../auth/auth.queries';
 import { postPosCheckout, type PosReceiptDto } from './pos.api';
 import {
   orderRevisionFingerprint, posOrderLockName, withCrossTabReviewLock,
   type PosOfflineQueue, type QueuedPosOrder,
 } from './pos-offline-queue';
-
-export { confirmAndRepriceQueuedOrder } from './pos-queue-confirm';
-export { repriceQueuedOrder, type QueuedTenderRefund, type QueuedTenderShortfall } from './pos-queue-reprice';
 
 export function classifyPosSyncError(error: unknown, item: QueuedPosOrder) {
   const isStalePrice = error instanceof ApiHttpError && error.status === 412;
@@ -65,4 +65,45 @@ export async function syncLockedQueuedOrder(params: {
   }, undefined, undefined, { kind: 'sync' });
 
   return outcome;
+}
+
+export interface PosSyncResult {
+  synced: number;
+  failed: number;
+  lastReceipt: PosReceiptDto | null;
+}
+
+export async function hasCurrentPosSession(qc: QueryClient, orgId: string, userId: string) {
+  /* Never reuse an earlier session check. */
+  await qc.cancelQueries({ queryKey: sessionOptions.queryKey, exact: true });
+
+  const session = await qc.fetchQuery({ ...sessionOptions, staleTime: 0, networkMode: 'always' }).catch(() => null);
+
+  return Boolean(session?.organization && !session.organization.reviewAsOf && workspaceScope(session) === orgId && session.user.id === userId);
+}
+
+/* Mutates result so partial progress survives throws */
+export async function syncPendingQueuedOrders(
+  pending: QueuedPosOrder[],
+  result: PosSyncResult,
+  params: { orgId: string; userId: string; reviewedId?: string; queue: PosOfflineQueue }
+) {
+  for (const item of pending) {
+    if (!isActiveWorkspace(params.orgId)) {
+      break;
+    }
+
+    if (item.reviewPrices || item.pendingAdjustment) {
+      continue;
+    }
+
+    const step = await syncLockedQueuedOrder({ ...params, clientOfflineId: item.clientOfflineId });
+
+    result.synced += step.synced;
+    result.failed += step.failed;
+
+    if (step.receipt) {
+      result.lastReceipt = step.receipt;
+    }
+  }
 }

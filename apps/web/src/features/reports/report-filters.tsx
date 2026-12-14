@@ -1,13 +1,11 @@
 import { MemberReportFilters } from './member-report-filters';
-import { ReportMultiSelect } from './report-multi-select';
 import { createCatalogLookup, reportFilters } from '@tezaccount/shared';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '../../app/locale-context';
 import { Input } from '../../components/ui/input';
 import { MultiSelect } from '../../components/ui/multi-select';
 import { Select } from '../../components/ui/select';
-import { useFixedAssetsOverview } from '../fixed-assets/fixed-assets.queries';
-import { NominalFilters, ProjectFilter } from './analytical-filters';
+import { AssetFilters, NominalFilters, ProjectFilter } from './analytical-filters';
 import { useWarehousesOverview } from '../inventory/warehouses.queries';
 import { useMastersOverview } from '../masters/masters.queries';
 import { useWorkforceOverview } from '../workforce-recurring/workforce-recurring.queries';
@@ -15,7 +13,7 @@ import { AuditFilters } from '../governance/audit-filters';
 import { BankFilters } from './bank-filters';
 import { ReportDocumentTypeFilter } from './report-document-type-filter';
 import { ReportDateRange } from './report-date-range';
-import { ReportMasterFields } from './report-master-fields';
+import { ReportMasterFields, ReportMultiSelect } from './report-master-fields';
 import type { RunReportPayload } from './reports.api';
 
 type Values = Partial<RunReportPayload>;
@@ -51,28 +49,6 @@ function WarehouseFilter({ value, onChange }: { value?: string; onChange: (value
       options={[{ value: '', label: t('runner.allWarehouses') },
         ...(query.data?.warehouses ?? []).map(w => ({ value: w.id, label: w.code + ' · ' + w.name }))]}
     />
-  );
-}
-
-function AssetFilters({ values, onChange }: Pick<FilterProps, 'values' | 'onChange'>) {
-  const { t } = useTranslation(['reports', 'sales']);
-  const { data } = useFixedAssetsOverview();
-  const groups = new Set([...(data?.assets ?? []), ...(data?.depreciationRuns ?? [])].map(a => a.category));
-  const options = [...groups].flatMap(name => name ? [{ value: name, label: name }] : []);
-  const all = t('sales:invoices.filters.all');
-
-  return (
-    <>
-      <ReportMultiSelect
-        label={t('runner.assetCategory')} value={values.assetCategories} allLabel={all}
-        onChange={assetCategories => onChange({ assetCategories })} options={options}
-      />
-      <ReportMultiSelect
-        label={t('columns.method')} value={values.depreciationMethods} allLabel={all}
-        onChange={v => onChange({ depreciationMethods: v as Values['depreciationMethods'] })}
-        options={[{ value: 'slm', label: t('values.method.slm') }, { value: 'wdv', label: t('values.method.wdv') }]}
-      />
-    </>
   );
 }
 

@@ -92,5 +92,4 @@ export type CreateSalesTargetInput = z.infer<typeof createSalesTargetSchema>;
 export type AccrueCommissionInput = z.infer<typeof accrueCommissionSchema>;
 export type PayCommissionInput = z.infer<typeof payCommissionSchema>;
 export type CreateRecurringTemplateInput = z.infer<typeof createRecurringTemplateSchema>;
-export type ExecuteRecurringInput = z.infer<typeof executeRecurringSchema>;
 export type UpdateRecurringStatusInput = z.infer<typeof updateRecurringStatusSchema>;

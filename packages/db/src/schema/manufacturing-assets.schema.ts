@@ -1,17 +1,5 @@
 import { sql } from 'drizzle-orm';
-import {
-  bigint,
-  index,
-  integer,
-  jsonb,
-  numeric,
-  pgTable,
-  text,
-  timestamp,
-  uniqueIndex,
-  uuid,
-  varchar,
-} from 'drizzle-orm/pg-core';
+import { bigint, index, integer, jsonb, numeric, pgTable, text, timestamp, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
 import { businessUnits } from './business-unit.schema';
 import { accounts, journalEntries } from './ledger.schema';
 import { branches, organizations } from './organization.schema';
@@ -47,9 +35,7 @@ export const projects = pgTable(
   'projects',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    organizationId: uuid('organization_id')
-      .notNull()
-      .references(() => organizations.id, { onDelete: 'cascade' }),
+    organizationId: uuid('organization_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
     code: varchar('code', { length: 32 }).notNull(),
     name: varchar('name', { length: 180 }).notNull(),
     budgetMinor: bigint('budget_minor', { mode: 'bigint' }).notNull().default(sql`0`),
@@ -67,9 +53,7 @@ export const budgets = pgTable(
   'budgets',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    organizationId: uuid('organization_id')
-      .notNull()
-      .references(() => organizations.id, { onDelete: 'cascade' }),
+    organizationId: uuid('organization_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
     name: varchar('name', { length: 160 }).notNull(),
     fiscalYear: varchar('fiscal_year', { length: 16 }).notNull(),
     startDate: varchar('start_date', { length: 10 }).notNull().default(''),
@@ -90,9 +74,7 @@ export const fixedAssets = pgTable(
   'fixed_assets',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    organizationId: uuid('organization_id')
-      .notNull()
-      .references(() => organizations.id, { onDelete: 'cascade' }),
+    organizationId: uuid('organization_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
     assetCode: varchar('asset_code', { length: 40 }).notNull(),
     name: varchar('name', { length: 200 }).notNull(),
     category: varchar('category', { length: 64 }).notNull().default('Equipment'),
@@ -128,14 +110,10 @@ export const boms = pgTable(
   'boms',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    organizationId: uuid('organization_id')
-      .notNull()
-      .references(() => organizations.id, { onDelete: 'cascade' }),
+    organizationId: uuid('organization_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
     code: varchar('code', { length: 40 }).notNull(),
     name: varchar('name', { length: 180 }).notNull().default(''),
-    finishedProductId: uuid('finished_product_id')
-      .notNull()
-      .references(() => products.id),
+    finishedProductId: uuid('finished_product_id').notNull().references(() => products.id),
     yieldQtyBase: numeric('yield_qty_base', { precision: 18, scale: 4 }).notNull().default('1'),
     componentsJson: jsonb('components_json').$type<BomComponentJson[]>().notNull(),
     laborCostMinor: bigint('labor_cost_minor', { mode: 'bigint' }).notNull().default(sql`0`),
@@ -151,13 +129,9 @@ export const lettersOfCredit = pgTable(
   'letters_of_credit',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    organizationId: uuid('organization_id')
-      .notNull()
-      .references(() => organizations.id, { onDelete: 'cascade' }),
+    organizationId: uuid('organization_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
     lcNumber: varchar('lc_number', { length: 64 }).notNull(),
-    supplierId: uuid('supplier_id')
-      .notNull()
-      .references(() => suppliers.id),
+    supplierId: uuid('supplier_id').notNull().references(() => suppliers.id),
     currencyCode: varchar('currency_code', { length: 3 }).notNull().default('USD'),
     amountMinor: bigint('amount_minor', { mode: 'bigint' }).notNull(),
     exchangeRate: numeric('exchange_rate', { precision: 18, scale: 8 }).notNull().default('1.00000000'),
@@ -186,9 +160,7 @@ export const landedCosts = pgTable(
   'landed_costs',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    organizationId: uuid('organization_id')
-      .notNull()
-      .references(() => organizations.id, { onDelete: 'cascade' }),
+    organizationId: uuid('organization_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
     voucherNo: varchar('voucher_no', { length: 64 }).notNull().default('LND-INIT'),
     reference: varchar('reference', { length: 64 }).notNull(),
     shipmentRef: varchar('shipment_ref', { length: 64 }),

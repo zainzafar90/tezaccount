@@ -15,21 +15,11 @@ import { ProductCostInsightPopover } from './product-cost-insight-popover';
 import { isSalesLineQtyOutOfRange, MAX_SALES_LINE_QTY, type SalesDraftLine } from './sales-line-draft.reducer';
 
 export interface SalesLineRowProps {
-  index: number;
-  isLastRow: boolean;
-  kind: 'quotation' | 'invoice';
-  line: SalesDraftLine;
-  product?: SearchProductHit;
-  fallbackOption?: ComboboxOption;
-  businessUnits: Array<{ id: string; code: string; name: string }>;
-  currencyPrefix: string;
-  previewLine?: InvoicePreviewResponse['lines'][number];
-  fallbackTotal?: number;
-  showAdvancedCols: boolean;
-  warnOnOversale: boolean;
-  canViewCost: boolean; canRemove: boolean; readOnly?: boolean; customerId?: string;
-  showDiscount?: boolean;
-  showTax?: boolean;
+  index: number; isLastRow: boolean; kind: 'quotation' | 'invoice'; line: SalesDraftLine;
+  product?: SearchProductHit; fallbackOption?: ComboboxOption; businessUnits: Array<{ id: string; code: string; name: string }>;
+  currencyPrefix: string; previewLine?: InvoicePreviewResponse['lines'][number]; fallbackTotal?: number;
+  showAdvancedCols: boolean; warnOnOversale: boolean;
+  canViewCost: boolean; canRemove: boolean; readOnly?: boolean; customerId?: string; showDiscount?: boolean; showTax?: boolean;
   registerProductInput?: (el: HTMLInputElement | null) => void;
   onAdvanceNextRow?: () => void;
   onCreateProduct?: (idx: number, query: string) => void;

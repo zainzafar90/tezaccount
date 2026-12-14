@@ -10,7 +10,6 @@ import type { FxOverviewDto } from './fx.api';
 import { useFxMutations } from './fx.queries';
 import { apiErrorMessage } from '../../app/api-error-message';
 import { isolateLtr } from '../../app/format-currency';
-import { isSignedNonZeroForeignAmount } from './fx-signed-amount';
 
 export type FxActionKind = 'rate' | 'revalue';
 
@@ -135,4 +134,8 @@ export function FxActionDrawer({ kind, data, onClose }: FxActionDrawerProps) {
       </form>
     </SheetDialog>
   );
+}
+
+export function isSignedNonZeroForeignAmount(raw: string): boolean {
+  return /^-?\d+(\.\d{1,4})?$/.test(raw.trim()) && Number(raw) !== 0;
 }

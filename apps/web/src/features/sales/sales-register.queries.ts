@@ -5,8 +5,6 @@ import { refreshInvoicePreviewOnConflict } from './sales-preview.api';
 import {
   postAllocateReceiptAdvance,
   postOffsetSalesCredit,
-  postTranchePayment,
-  type RecordTranchePayload,
 } from '../khata/khata.api';
 import {
   fetchCustomerStatement,
@@ -45,19 +43,6 @@ export function useCustomerStatement(customerId: string | null, fromDate?: strin
     queryFn: ({ signal }) => fetchCustomerStatement(customerId ?? '', fromDate, toDate, detailed, signal),
     enabled: Boolean(customerId),
     placeholderData: keepPreviousData,
-  });
-}
-
-export function useRecordReceiptMutation() {
-  const qc = useQueryClient();
-
-  return useMutation({
-    mutationFn: (payload: RecordTranchePayload) => postTranchePayment(payload),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['sales-receipts'] });
-      void qc.invalidateQueries({ queryKey: ['customer-statement'] });
-      invalidateLedgerQueries(qc);
-    },
   });
 }
 

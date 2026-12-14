@@ -44,16 +44,12 @@ export function PosHandheldView(props: PosHandheldViewProps) {
   const isSearching = parsed.term.length > 0;
 
   useMastersSearch<SearchProductHit>('products', '', !isOffline, 40, POS_SELLABLE, 0);
-  const resultsQuery = useMastersSearch<SearchProductHit>('products', debouncedTerm, isSearching && !isOffline, HANDHELD_RESULT_LIMIT, POS_SELLABLE, 0
-  );
+  const resultsQuery = useMastersSearch<SearchProductHit>('products', debouncedTerm, isSearching && !isOffline, HANDHELD_RESULT_LIMIT, POS_SELLABLE, 0);
   const isCurrent = isSearching && debouncedTerm === parsed.term && !resultsQuery.isPlaceholderData
     && (resultsQuery.data?.query.trim().toLowerCase() ?? '') === parsed.term.trim().toLowerCase();
   const offlineItems = isSearching ? cachedMatches(parsed.term) : [];
-  const items = isOffline ? offlineItems : liveMatches();
-
-  function liveMatches(): SearchProductHit[] {
-    return isCurrent ? (resultsQuery.data?.items ?? []) : [];
-  }
+  const liveItems = isCurrent ? (resultsQuery.data?.items ?? []) : [];
+  const items = isOffline ? offlineItems : liveItems;
 
   /* Offline: search loaded pages for active branch */
   function cachedMatches(term: string): SearchProductHit[] {
@@ -82,19 +78,19 @@ export function PosHandheldView(props: PosHandheldViewProps) {
     }
   }
 
-  async function submitSearch() {
-    const term = parsed.term;
+  function pickResult(prod: SearchProductHit) {
+    cancelActiveSubmission();
+    pick(prod);
+  }
 
-    if (!term) {
+  async function submitSearch() {
+    if (!parsed.term) {
       return;
     }
 
-    const epoch = saleEpoch;
-    const qty = parsed.qty;
     const scanSeq = onReserveSeq?.();
     const submittedRaw = searchRef.current;
-    const ready = isOffline || isCurrent;
-    const needsAsync = !ready;
+    const needsAsync = !isOffline && !isCurrent;
 
     if (needsAsync) {
       setSearch('');
@@ -108,28 +104,19 @@ export function PosHandheldView(props: PosHandheldViewProps) {
     activeSubmittedTokenRef.current = pending?.token ?? null;
 
     try {
-      const fresh = needsAsync
-        ? await fetchMastersSearch<SearchProductHit>('products', term, 16, 0, POS_SELLABLE).catch(() => null)
-        : null;
+      const fresh = needsAsync ? await fetchMastersSearch<SearchProductHit>('products', parsed.term, 16, 0, POS_SELLABLE).catch(() => null) : null;
 
       if (pending && !pendingSearch?.isCurrent(pending.cancelEpoch, pending.token)) {
         return;
       }
 
       const usedOfflineFallback = isOffline || (needsAsync && !fresh);
-      let sourceItems = items;
-
-      if (fresh) {
-        sourceItems = fresh.items;
-      } else if (usedOfflineFallback) {
-        sourceItems = isOffline ? items : cachedMatches(term);
-      }
-
-      const hit = pickHandheldHit(sourceItems, term, usedOfflineFallback);
+      const sourceItems = fresh?.items ?? (usedOfflineFallback && !isOffline ? cachedMatches(parsed.term) : items);
+      const hit = pickHandheldHit(sourceItems, parsed.term, usedOfflineFallback);
       const isUnchanged = inputGenRef.current === submitGen && (needsAsync ? searchRef.current === '' : searchRef.current === submittedRaw);
 
       if (hit) {
-        pick(hit, qty, epoch, !needsAsync && isUnchanged, scanSeq);
+        pick(hit, parsed.qty, saleEpoch, !needsAsync && isUnchanged, scanSeq);
       } else if (isUnchanged) {
         if (needsAsync) {
           setSearch(submittedRaw);
@@ -196,9 +183,7 @@ export function PosHandheldView(props: PosHandheldViewProps) {
                 searchInputRef.current?.focus();
               }}
               className="absolute end-1 top-1/2 flex size-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-zinc-500"
-            >
-              <X className="size-4" />
-            </button>
+            ><X className="size-4" /></button>
           )}
         </div>
       </div>
@@ -206,11 +191,7 @@ export function PosHandheldView(props: PosHandheldViewProps) {
       {isSearching ? (
         <PosHandheldResults
           items={items} query={parsed.term} isSearching={!isOffline && (!isCurrent || resultsQuery.isFetching)}
-          cartQtyById={cartQtyById} currencyPrefix={currencyPrefix}
-          onPick={(prod) => {
-            cancelActiveSubmission();
-            pick(prod);
-          }}
+          cartQtyById={cartQtyById} currencyPrefix={currencyPrefix} onPick={pickResult}
         />
       ) : cart}
     </div>

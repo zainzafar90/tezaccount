@@ -1,4 +1,4 @@
-import { useDocumentPrintLabels } from './document-print-labels';
+import { useDocumentPrintLabels } from './document-print-button';
 import { NamedPrintTemplates } from './named-print-templates';
 import { ReportPrintDefaults, type ReportPrintDefaultsProps } from '../reports/report-print-controls';
 import { useTranslation } from 'react-i18next';

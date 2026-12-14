@@ -21,6 +21,12 @@ export class SnapshotError extends Error {
   }
 }
 
+function ensure(ok: boolean, key?: ErrorKey): asserts ok {
+  if (!ok) {
+    throw new SnapshotError(key);
+  }
+}
+
 export const maxSnapshotBytes = 15_000_000;
 const selectedLimit = 50_000;
 const metadata = new Set([
@@ -37,9 +43,7 @@ function* csvRecords(source: string) {
   for (let i = 0; i <= source.length; i++) {
     const ch = source[i] ?? '\n';
 
-    if (i - start > 16_384) {
-      throw new SnapshotError();
-    }
+    ensure(i - start <= 16_384);
 
     if (quoted) {
       if (ch === '"') {
@@ -55,9 +59,7 @@ function* csvRecords(source: string) {
     }
 
     if (ch !== ',' && ch !== '\r' && ch !== '\n') {
-      if (closed || (ch === '"' && i !== start)) {
-        throw new SnapshotError();
-      }
+      ensure(!closed && (ch !== '"' || i === start));
 
       quoted = ch === '"';
       continue;
@@ -66,9 +68,7 @@ function* csvRecords(source: string) {
     row.push(closed ? source.slice(start + 1, i - 1).replaceAll('""', '"') : source.slice(start, i));
     closed = false;
 
-    if (row.length > 1024) {
-      throw new SnapshotError('shopify.tooMany');
-    }
+    ensure(row.length <= 1024, 'shopify.tooMany');
 
     if (ch === '\r' && source[i + 1] === '\n') {
       i++;
@@ -85,9 +85,7 @@ function* csvRecords(source: string) {
     }
   }
 
-  if (quoted) {
-    throw new SnapshotError();
-  }
+  ensure(!quoted);
 }
 
 function readColumns(row: string[]) {
@@ -100,53 +98,39 @@ function readColumns(row: string[]) {
   const quantity = current >= 0 ? current : Math.max(available, readOnly);
   const wide = new Map<string, number>();
 
-  if (sku < 0) {
-    throw new SnapshotError('shopify.needSku');
-  }
+  ensure(sku >= 0, 'shopify.needSku');
 
-  if (new Set(headers).size !== headers.length || headers.includes('') || (available >= 0 && readOnly >= 0)) {
-    throw new SnapshotError('shopify.headers');
-  }
+  ensure(new Set(headers).size === headers.length && !headers.includes('') && (available < 0 || readOnly < 0), 'shopify.headers');
 
   if (location < 0) {
     headers.forEach((key, index) => {
-      if (quantity >= 0 || /^(on hand|incoming|committed|unavailable|available)( |$)/.test(key)) {
-        throw new SnapshotError('shopify.headers');
-      }
+      ensure(quantity < 0 && !/^(on hand|incoming|committed|unavailable|available)( |$)/.test(key), 'shopify.headers');
 
       if (!metadata.has(key) && !/^option ?[123] (name|value)$/.test(key)) {
         wide.set(row[index] ?? '', index);
       }
     });
 
-    if (!wide.size) {
-      throw new SnapshotError('shopify.headers');
-    }
-  } else if (quantity < 0) {
-    throw new SnapshotError('shopify.headers');
+    ensure(wide.size > 0, 'shopify.headers');
   }
+
+  ensure(location < 0 || quantity >= 0, 'shopify.headers');
 
   return { sku, location, quantity, current, wide, length: row.length };
 }
 
 function checkValue(value: string) {
-  if (value.length > 256 || /[\r\n]/.test(value)) {
-    throw new SnapshotError();
-  }
+  ensure(value.length <= 256 && !/[\r\n]/.test(value));
 }
 
 export function parseShopifySnapshot(bytes: Uint8Array): ShopifySnapshot {
-  if (bytes.byteLength > maxSnapshotBytes) {
-    throw new SnapshotError('shopify.tooLarge');
-  }
+  ensure(bytes.byteLength <= maxSnapshotBytes, 'shopify.tooLarge');
 
   const source = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
   const records = csvRecords(source);
   const header = records.next().value;
 
-  if (!header || source.includes('\0')) {
-    throw new SnapshotError();
-  }
+  ensure(header !== undefined && !source.includes('\0'));
 
   const columns = readColumns(header);
   const { wide, sku, location, quantity } = columns;
@@ -154,21 +138,15 @@ export function parseShopifySnapshot(bytes: Uint8Array): ShopifySnapshot {
   const counts = new Map<string, number>();
   let total = 0;
 
-  for (const name of wide.keys()) {
-    checkValue(name);
-  }
+  [...wide.keys()].forEach(checkValue);
 
   for (const row of records) {
-    if (row.length !== columns.length) {
-      throw new SnapshotError();
-    }
+    ensure(row.length === columns.length);
 
     checkValue(row[sku] ?? '');
 
     if (wide.size) {
-      for (const index of wide.values()) {
-        checkValue(row[index] ?? '');
-      }
+      wide.forEach(index => checkValue(row[index] ?? ''));
     } else {
       const name = row[location] ?? '';
 
@@ -179,14 +157,10 @@ export function parseShopifySnapshot(bytes: Uint8Array): ShopifySnapshot {
       counts.set(key, (counts.get(key) ?? 0) + 1);
     }
 
-    if (++total > 250_000 || counts.size > 1000 || wide.size > 1000) {
-      throw new SnapshotError('shopify.tooMany');
-    }
+    ensure(++total <= 250_000 && counts.size <= 1000 && wide.size <= 1000, 'shopify.tooMany');
   }
 
-  if (!total) {
-    throw new SnapshotError();
-  }
+  ensure(total > 0);
 
   function select(name: string): SnapshotRow[] | null {
     const count = wide.size ? total : (counts.get(name) ?? 0) + (counts.get('') ?? 0);

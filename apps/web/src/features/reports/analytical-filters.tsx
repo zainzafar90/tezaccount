@@ -1,8 +1,9 @@
-import { ReportMultiSelect } from './report-multi-select';
+import { ReportMultiSelect } from './report-master-fields';
 import type { AnalyticalMeasure, AnalyticalPreset } from '@tezaccount/shared';
 import { useTranslation } from 'react-i18next';
 import { Select } from '../../components/ui/select';
 import { useChartOfAccounts } from '../accounting/accounts.queries';
+import { useFixedAssetsOverview } from '../fixed-assets/fixed-assets.queries';
 import { useProjectsBudgetsOverview } from '../projects-budgets/projects-budgets.queries';
 import type { RunReportPayload } from './reports.api';
 
@@ -90,6 +91,28 @@ export function AnalyticalFilters(props: Props & { pivot: AnalyticalPreset }) {
         label={t('runner.measureTwo')} value={values.measureTwo ?? (paired ? pivot.measures[1] : '')}
         options={paired ? other : [{ value: '', label: t('runner.annualOnly') }, ...other]}
         onChange={value => onChange({ measureTwo: value as AnalyticalMeasure })}
+      />
+    </>
+  );
+}
+
+export function AssetFilters({ values, onChange }: Props) {
+  const { t } = useTranslation(['reports', 'sales']);
+  const { data } = useFixedAssetsOverview();
+  const groups = new Set([...(data?.assets ?? []), ...(data?.depreciationRuns ?? [])].map(a => a.category));
+  const options = [...groups].flatMap(name => name ? [{ value: name, label: name }] : []);
+  const all = t('sales:invoices.filters.all');
+
+  return (
+    <>
+      <ReportMultiSelect
+        label={t('runner.assetCategory')} value={values.assetCategories} allLabel={all}
+        onChange={assetCategories => onChange({ assetCategories })} options={options}
+      />
+      <ReportMultiSelect
+        label={t('columns.method')} value={values.depreciationMethods} allLabel={all}
+        onChange={v => onChange({ depreciationMethods: v as Values['depreciationMethods'] })}
+        options={[{ value: 'slm', label: t('values.method.slm') }, { value: 'wdv', label: t('values.method.wdv') }]}
       />
     </>
   );

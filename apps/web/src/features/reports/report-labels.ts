@@ -1,6 +1,6 @@
 import type { ParseKeys } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import { REPORT_ENGINES } from '@tezaccount/shared';
+import { REPORT_ENGINES, resolveReportVariant } from '@tezaccount/shared';
 import type { ReportEngineItem } from './reports.types';
 
 type ReportsKey = ParseKeys<'reports'>;
@@ -31,4 +31,20 @@ export function useReportLabels(): ReportLabels {
     categoryLabel: (category) => t(`categories.${category}` as ReportsKey, { defaultValue: category.replace(/_/g, ' ') }),
     planLabel: (plan) => t(`plans.${plan}` as ReportsKey, { defaultValue: plan.replace(/_/g, ' ') }),
   };
+}
+
+const BRANCH_ENGINES = new Set(['financial_statements', 'ledger_activity', 'projects_accounting', 'manufacturing_costing', 'fixed_assets']);
+
+export function reportSupportsBranch(engineId: string, presetName: string): boolean {
+  const variant = resolveReportVariant(engineId, presetName);
+
+  if (engineId === 'tax_compliance' || engineId === 'wht_compliance') {
+    return !variant.endsWith('_rates') && !['iris_h1', 'iris_j'].includes(variant);
+  }
+
+  if (variant.startsWith('customers_variance')) {
+    return true;
+  }
+
+  return BRANCH_ENGINES.has(engineId) && !['balance_sheet', 'periodic_balance_sheet', 'nominal_directory', 'project_listing'].includes(variant);
 }

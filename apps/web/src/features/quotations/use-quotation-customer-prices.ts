@@ -117,19 +117,6 @@ export function buildQuotationCreateLines(lines: readonly SalesDraftLine[]) {
   }));
 }
 
-export {
-  buildPipelinePriceGuard,
-  freezePipelineCreatePayload,
-  hasPendingImmediateReceipt,
-  hydrateQuotationLines,
-  isDefinitivePipelineError,
-  pipelineCreateSignature,
-  runFrozenApproveQuote,
-  runFrozenPipelineCreate,
-  type FrozenPipelineCreate,
-  type FrozenQuoteApproval,
-} from './quotation-create-guard';
-
 export function buildQuotationUpdateLines(lines: readonly SalesDraftLine[]) {
   return lines.map((l) => ({
     productId: l.productId,
@@ -152,10 +139,7 @@ export function useQuotationCustomerPrices(
   selectedProducts: ReadonlyMap<string, SearchProductHit>,
   enabled: boolean
 ): { effectiveProducts: ReadonlyMap<string, EffectiveQuotationProduct>; pricingState: QuotationPricingState } {
-  const productIds = useMemo(
-    () => [...new Set(lines.map((line) => line.productId).filter(Boolean))].sort(),
-    [lines]
-  );
+  const productIds = useMemo(() => [...new Set(lines.map((line) => line.productId).filter(Boolean))].sort(), [lines]);
   const needsLookup = enabled && Boolean(customerId) && productIds.length > 0;
   const priceListQuery = useQuery({
     queryKey: ['quotation-customer-prices', customerId, productIds],
@@ -163,12 +147,8 @@ export function useQuotationCustomerPrices(
     enabled: needsLookup,
     staleTime: 0,
   });
-  const pricingState = resolveQuotationPricingState(
-    needsLookup,
-    priceListQuery.isPending,
-    priceListQuery.isFetching,
-    priceListQuery.isError
-  );
+  const { isPending, isFetching, isError } = priceListQuery;
+  const pricingState = resolveQuotationPricingState(needsLookup, isPending, isFetching, isError);
 
   const effectiveProducts = useMemo(() => {
     const prices = priceListQuery.data?.prices;

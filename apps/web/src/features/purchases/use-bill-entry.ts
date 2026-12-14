@@ -5,7 +5,7 @@ import { todayPktIsoDate } from '../../app/format-date';
 import { useDocumentDraft } from '../drafts/use-document-draft';
 import type { Settlement } from '../sales/settlement-plan';
 import type { PurchasesOverviewDto } from './purchases.types';
-import type { BillExpRow, BillProdRow } from './supplier-bill-lines-section';
+import type { BillExpRow, BillProdRow } from './supplier-bill-types';
 import { buildRowsFromPo, canBillOrderDirectly, emptyBillProdRow } from './supplier-bill-rows';
 
 export function useBillEntry(data: PurchasesOverviewDto | undefined, initialPoId?: string) {

@@ -5,8 +5,7 @@ import type { NavigateFn, StockFilterValue } from '../../app/nav-items';
 import { cn } from '../../components/ui/cn';
 import { Container, ContainerHeader } from '../../components/ui/container';
 import type { StockHealthSummary } from './dashboard.api';
-import { DashboardCardLink, DashboardMeter } from './dashboard-card';
-import { DashboardMaskedMoney } from './dashboard-masked-money';
+import { DashboardCardLink, DashboardMaskedMoney, DashboardMeter } from './dashboard-card';
 
 export interface DashboardBankStockColProps {
   bankBalances: Array<{ code: string; name: string; balance: number }>;

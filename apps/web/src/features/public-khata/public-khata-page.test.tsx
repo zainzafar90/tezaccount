@@ -4,8 +4,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { ApiHttpError } from '../../app/http-client';
 import { queryKeys } from '../../app/query-keys';
 import { changeAppLocale } from '../../i18n';
-import { PublicKhataPage } from './public-khata-page';
-import { fetchPublicKhata } from './public-khata.api';
+import { fetchPublicKhata, PublicKhataPage } from './public-khata-page';
 
 async function renderWithError(error: Error): Promise<string> {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, retryOnMount: false } } });

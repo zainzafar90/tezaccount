@@ -17,30 +17,23 @@ import { PosHandheldPayment } from './pos-handheld-payment';
 import { PosPaymentSection } from './pos-payment-section';
 import type { PosCartLine } from './pos-cart-types';
 
-export type { PosCartLine } from './pos-cart-types';
-
 export interface PosCartPanelProps {
   layout: 'workstation' | 'handheld';
   hideItems?: boolean;
   cart: PosCartLine[];
-  cartSubtotal: number;
-  cartDiscount: number;
-  cartTotal: number;
+  cartSubtotal: number; cartDiscount: number; cartTotal: number;
   quoteTotalMinor?: string;
   draft: PosCheckoutDraft;
   activeBankCode: string;
   bankAccounts: Array<{ code: string; name: string }>;
-  priceLists?: PriceListOptionDto[];
-  activePriceListName?: string | null;
+  priceLists?: PriceListOptionDto[]; activePriceListName?: string | null;
   allowPosCreditSales?: boolean;
   isNamedCustomer: boolean; isOffline: boolean;
   openBalance?: number; openBalanceMinor?: string;
   creditLimit: number; creditLimitMinor?: string;
   blockZeroCreditLimit?: boolean; overrideCreditLimit: boolean;
-  hasPendingRetry: boolean;
-  pendingRetryIsCredit: boolean;
-  hasPendingLineEdit?: boolean;
-  isBusy: boolean;
+  hasPendingRetry: boolean; pendingRetryIsCredit: boolean;
+  hasPendingLineEdit?: boolean; isBusy: boolean;
   pricingState?: 'loading' | 'unavailable' | 'ready';
   tenderInputRef?: RefObject<HTMLInputElement | null>;
   onCustomerChange: (val: string, hit?: SearchPartyHit) => void;
@@ -71,20 +64,15 @@ export function PosCartPanel(props: PosCartPanelProps) {
   const trimmedTender = draft.tendered.trim();
   const totalMinor = resolveExactMinor(props.quoteTotalMinor, cartTotal);
   const tenderedMinor = !invalidTender && trimmedTender ? toMinor(trimmedTender) : 0n;
-  const changeDue = !isCredit && !invalidTender && totalMinor > 0n && tenderedMinor > totalMinor
-    ? minorToNumber(tenderedMinor - totalMinor)
-    : 0;
+  const changeDue = !isCredit && !invalidTender && totalMinor > 0n && tenderedMinor > totalMinor ? minorToNumber(tenderedMinor - totalMinor) : 0;
   const fullPaidOnCredit = isCredit && !invalidTender && totalMinor > 0n && tenderedMinor >= totalMinor;
   const creditBlockedOffline = hasPendingRetry ? (pendingRetryIsCredit && isOffline) : (isCredit && isOffline);
   const creditNeedsCustomer = isCredit && !isNamedCustomer;
   const waitingForPrices = !hasPendingRetry && props.pricingState && props.pricingState !== 'ready';
   const disableCheckout = isBusy || Boolean(waitingForPrices) || (cart.length === 0 && !hasPendingRetry) || creditBlockedOffline
     || (!hasPendingRetry && (invalidTender || fullPaidOnCredit || creditNeedsCustomer || (!isCredit && cart.length > 0 && totalMinor <= 0n) || Boolean(props.hasPendingLineEdit)));
-  let submitLabel = isCredit ? t('cart.completeCreditSale') : t('cart.completeSale');
-
-  if (hasPendingRetry) {
-    submitLabel = t('cart.retryPreviousSale');
-  }
+  const saleLabel = isCredit ? t('cart.completeCreditSale') : t('cart.completeSale');
+  const submitLabel = hasPendingRetry ? t('cart.retryPreviousSale') : saleLabel;
 
   function handleShortcutSubmit() {
     if (!disableCheckout) {
@@ -106,10 +94,7 @@ export function PosCartPanel(props: PosCartPanelProps) {
   }
 
   return (
-    <section
-      data-pos-cart-layout={layout}
-      className={`ui-card flex min-w-0 flex-col @container ${isHandheld ? '' : 'min-h-0'}`}
-    >
+    <section data-pos-cart-layout={layout} className={`ui-card flex min-w-0 flex-col @container ${isHandheld ? '' : 'min-h-0'}`}>
       <header className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--ui-border-base)] px-4 py-2.5">
         <h2 className="flex items-center gap-2 text-[13px] font-medium text-[var(--ui-fg-base)]">
           <ShoppingCart className="size-4 text-[var(--ui-fg-muted)]" />

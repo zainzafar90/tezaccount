@@ -76,10 +76,6 @@ export function fetchSalesOrders(params: SalesListParams, signal?: AbortSignal) 
   return requestJson<SalesOrderRegister>('/api/sales/orders' + salesListQuery(params), { signal });
 }
 
-export function fetchSalesPipelineOverview(): Promise<SalesPipelineOverview> {
-  return requestJson<SalesPipelineOverview>('/api/sales/pipeline');
-}
-
 export function createSalesPipelineDocApi(payload: Record<string, unknown>) {
   return requestJson('/api/sales/pipeline', { method: 'POST', body: JSON.stringify(payload) });
 }

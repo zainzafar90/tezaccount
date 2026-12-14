@@ -18,7 +18,7 @@ export interface MonthSelectProps {
 
 const RECENT_MONTHS = 24;
 
-export function buildRecentMonthOptions(intlTag: string, current: string): SelectOption[] {
+function buildRecentMonthOptions(intlTag: string, current: string): SelectOption[] {
   const formatter = new Intl.DateTimeFormat(intlTag, { month: 'long', year: 'numeric', timeZone: 'UTC' });
   const values = Array.from({ length: RECENT_MONTHS }, (_, i) => isoYearMonth(-i));
 

@@ -11,8 +11,6 @@ import { collectFxExposuresTx } from './fx-exposures.query.js';
 import { fxModesTx } from './fx-party-policy.js';
 import { lockFxAccountsTx, type FxEntry, type FxPlan } from './fx-posting.js';
 
-export type { FxPlan } from './fx-posting.js';
-
 function amount(minor: bigint, digits: number) {
   return digits === 0 ? minor.toString() : minorToDecimalString(minor, digits);
 }

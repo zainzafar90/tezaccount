@@ -1,10 +1,11 @@
 import { useEffect, useId, useMemo, useRef, useState, type Ref } from 'react';
-import { Combobox as HeadlessCombobox, ComboboxButton, ComboboxInput, ComboboxOption as HeadlessComboboxOption, ComboboxOptions } from '@headlessui/react';
+import { Combobox as HeadlessCombobox, ComboboxButton, ComboboxInput } from '@headlessui/react';
 import { useTranslation } from 'react-i18next';
-import { Check, ChevronDown, Plus, Search, X } from 'lucide-react';
+import { ChevronDown, Search, X } from 'lucide-react';
 import { cn } from './cn';
 import { FIELD_CLASSES } from './field-styles';
 import { filterComboboxOptions, type ComboboxOption } from './combobox-filter';
+import { ComboboxMenu, MAX_VISIBLE_OPTIONS } from './combobox-menu';
 
 export type { ComboboxOption } from './combobox-filter';
 
@@ -18,8 +19,6 @@ export interface ComboboxProps {
   onCommitSelect?: (value: string) => void;
   onChange: (value: string) => void;
 }
-
-const MAX_VISIBLE_OPTIONS = 80;
 
 function assignRef(ref: Ref<HTMLInputElement> | undefined, node: HTMLInputElement | null) {
   if (typeof ref === 'function') {
@@ -129,10 +128,7 @@ export function Combobox({
               onSearchChange?.(next);
             }}
             placeholder={resolvedPlaceholder}
-            className={cn(
-              'w-full placeholder:text-ui-fg-muted', FIELD_CLASSES,
-              inputPad
-            )}
+            className={cn('w-full placeholder:text-ui-fg-muted', FIELD_CLASSES, inputPad)}
           />
           {showClear && (
             <button
@@ -159,44 +155,14 @@ export function Combobox({
           >
             <ChevronDown className={cn('transition-transform duration-150', open && 'rotate-180', compact ? 'size-3.5' : 'size-4')} />
           </ComboboxButton>
-
-          <ComboboxOptions
-            modal={false}
-            anchor={{ to: 'bottom start', gap: 6, padding: 12 }}
-            className="z-[80] max-h-64 min-w-[var(--input-width)] max-w-[calc(100vw-2rem)] origin-top overflow-y-auto rounded-lg bg-ui-bg-base p-1 shadow-elevation-flyout empty:invisible focus:outline-none"
-          >
-            {loading && <div className="px-3 py-2 text-xs text-ui-fg-muted">{t('common:states.searching')}</div>}
-            {!loading && visible.length === 0 && (
-              <div className="px-3 py-2 text-xs text-ui-fg-muted">{t('combobox.noMatches', { query: query.trim() })}</div>
-            )}
-            {!loading && visible.length > 0 && visible.map((opt) => (
-              <HeadlessComboboxOption
-                key={opt.value}
-                value={opt.value}
-                className="group/opt flex cursor-pointer select-none items-center gap-2 rounded-md px-2 py-1.5 text-sm text-ui-fg-base transition-colors data-focus:bg-ui-bg-base-hover"
-              >
-                <Check className="size-3.5 shrink-0 text-ui-fg-interactive opacity-0 group-data-selected/opt:opacity-100" />
-                <span className="min-w-0 flex-1 truncate font-medium">{opt.label}</span>
-                {opt.description && <span className="shrink-0 font-mono-num text-[11px] text-ui-fg-muted">{opt.description}</span>}
-              </HeadlessComboboxOption>
-            ))}
-            {onCreate && (
-              <button
-                type="button"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => onCreate(query.trim())}
-                className="mt-1 flex w-full cursor-pointer items-center gap-2 rounded-md border-t border-ui-border-base px-2 py-1.5 text-start text-sm font-medium text-ui-fg-interactive hover:bg-ui-bg-base-hover"
-              >
-                <Plus className="size-3.5 shrink-0" />
-                {createLabel}
-              </button>
-            )}
-            {totalMatches > MAX_VISIBLE_OPTIONS && (
-              <div className="border-t border-ui-border-base px-2.5 py-1.5 text-[11px] text-ui-fg-muted">
-                {t('combobox.showingLimit', { shown: MAX_VISIBLE_OPTIONS, total: totalMatches.toLocaleString() })}
-              </div>
-            )}
-          </ComboboxOptions>
+          <ComboboxMenu
+            options={visible}
+            totalMatches={totalMatches}
+            query={query}
+            loading={loading}
+            createLabel={createLabel}
+            onCreate={onCreate}
+          />
         </div>
       )}
     </HeadlessCombobox>

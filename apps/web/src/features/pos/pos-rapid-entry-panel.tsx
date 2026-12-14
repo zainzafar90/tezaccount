@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { PosQuote } from '@tezaccount/shared';
 import type { SearchProductHit } from '../masters/masters-search.api';
 import type { PosLineDraft } from './pos-cart-lines';
-import type { PosCartLine } from './pos-cart-panel';
+import type { PosCartLine } from './pos-cart-types';
 import type { PosCatalogKeyboardHandle } from './pos-keyboard-utils';
 import { PosRapidEntryRow } from './pos-rapid-entry-row';
 import { PosRapidSearchDropdown } from './pos-rapid-search-dropdown';

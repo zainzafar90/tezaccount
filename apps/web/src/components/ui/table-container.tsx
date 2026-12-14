@@ -8,7 +8,7 @@ export interface TableContainerProps {
   flush?: boolean;
 }
 
-export const TABLE_NORMALIZE = cn(
+const TABLE_NORMALIZE = cn(
   '[&_thead_tr]:border-b [&_thead_tr]:border-ui-border-base [&_thead_tr]:bg-ui-bg-subtle',
   '[&_thead_th]:whitespace-nowrap [&_thead_th]:text-sm [&_thead_th]:font-medium [&_thead_th]:normal-case [&_thead_th]:tracking-normal [&_thead_th]:text-ui-fg-subtle',
   '[&_tfoot_tr]:bg-ui-bg-subtle',

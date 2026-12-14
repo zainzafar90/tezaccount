@@ -1,16 +1,17 @@
 import { useState, type FormEvent } from 'react';
-import type { FiscalMode } from '@tezaccount/shared';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { FiscalMode, UpdateOrganizationProfileInput } from '@tezaccount/shared';
 import { useTranslation } from 'react-i18next';
 import type { ParseKeys } from 'i18next';
 import { toast } from 'sonner';
+import { queryKeys } from '../../app/query-keys';
 import { useCanDeliver } from '../../app/review-mode';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Container, ContainerHeader, ContainerSection } from '../../components/ui/container';
 import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
-import type { OrganizationProfileDto } from './organization-profile.api';
-import { useOrganizationProfile, useUpdateOrganizationProfileMutation } from './organization-profile.queries';
+import { fetchOrganizationProfile, patchOrganizationProfile, type OrganizationProfileDto } from './organization-profile.api';
 import { apiErrorMessage } from '../../app/api-error-message';
 
 type SettingsKey = ParseKeys<'settings'>;
@@ -124,4 +125,27 @@ export function CompanyProfileCard() {
   }
 
   return <CompanyProfileForm key={profileQuery.data.id} profile={profileQuery.data} />;
+}
+
+export function useOrganizationProfile(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.orgProfile,
+    queryFn: fetchOrganizationProfile,
+    enabled,
+  });
+}
+
+export function useUpdateOrganizationProfileMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (payload: UpdateOrganizationProfileInput) => patchOrganizationProfile(payload),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.orgProfile });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.session });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.khata });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.dashboardRoot });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.taxOverview });
+    },
+  });
 }

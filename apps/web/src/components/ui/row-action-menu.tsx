@@ -17,7 +17,7 @@ export interface RowActionMenuProps {
   variant?: IconButtonVariant;
 }
 
-export function visibleRowActionGroups(groups: RowActionGroup[]): RowAction[][] {
+function visibleRowActionGroups(groups: RowActionGroup[]): RowAction[][] {
   return groups
     .map((group) => group.filter((action): action is RowAction => Boolean(action)))
     .filter((group) => group.length > 0);

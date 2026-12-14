@@ -60,9 +60,6 @@
     "copied": "Live statement link copy ho gaya",
     "openStatement": "Live Statement kholein"
   },
-  "whatsapp": {
-    "message": "Assalam-o-Alaikum {{name}},\n{{org}} ke saath aap ka maujooda Khata balance {{amount}} hai.\n{{breakdown}}\nLive Khata Statement: {{url}}"
-  },
   "sale": {
     "fiscal": {
       "live": "FBR Fiscal Mode: LIVE",

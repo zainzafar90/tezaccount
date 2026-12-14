@@ -1,8 +1,10 @@
 import { useState } from 'react';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import type { NavigateFn } from '../../app/nav-items';
+import { queryKeys } from '../../app/query-keys';
 import { useUrlParam } from '../../app/url-state';
 import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { QueryErrorState } from '../../components/ui/query-error-state';
@@ -17,7 +19,7 @@ import { DashboardSalesReturnsChart } from './dashboard-sales-returns-chart';
 import { DashboardTopSection } from './dashboard-top-section';
 import { DashboardHeader, dashboardPeriod } from './dashboard-header';
 import { DashboardViews, useDashboardViews } from './dashboard-views';
-import { useDashboardOverview } from './dashboard.queries';
+import { fetchDashboardOverview, type DashboardPeriod } from './dashboard.api';
 
 export interface DashboardPageProps {
   onNavigate: NavigateFn;
@@ -174,4 +176,12 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
       </div>
     </div>
   );
+}
+
+export function useDashboardOverview(role: string, period: DashboardPeriod = 'month', months = 6, branchId = '') {
+  return useQuery({
+    queryKey: queryKeys.dashboard(role, period, months, branchId),
+    queryFn: ({ signal }) => fetchDashboardOverview(role, period, months, branchId, signal),
+    placeholderData: keepPreviousData,
+  });
 }

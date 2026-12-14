@@ -113,19 +113,7 @@ function serializeRecord(record: LogRecord): string {
 }
 
 function cleanDefined(fields?: Record<string, unknown>): Record<string, unknown> {
-  if (!fields) {
-    return {};
-  }
-
-  const cleaned: Record<string, unknown> = {};
-
-  for (const [key, value] of Object.entries(fields)) {
-    if (value !== undefined) {
-      cleaned[key] = value;
-    }
-  }
-
-  return cleaned;
+  return Object.fromEntries(Object.entries(fields ?? {}).filter(([, value]) => value !== undefined));
 }
 
 function formatErrorFields(err?: unknown): Record<string, unknown> {
@@ -154,13 +142,7 @@ function formatErrorFields(err?: unknown): Record<string, unknown> {
   };
 }
 
-function emitLog(
-  level: LogLevel,
-  event: string,
-  message: string,
-  fields?: Record<string, unknown>,
-  err?: unknown
-): void {
+function emitLog(level: LogLevel, event: string, message: string, fields?: Record<string, unknown>, err?: unknown): void {
   const record: LogRecord = {
     ts: new Date().toISOString(),
     level,
@@ -183,15 +165,9 @@ function emitLog(
     return;
   }
 
-  const line = `${serializeRecord(record)}\n`;
+  const stream = level === 'error' ? process.stderr : process.stdout;
 
-  if (level === 'error') {
-    process.stderr.write(line);
-
-    return;
-  }
-
-  process.stdout.write(line);
+  stream.write(`${serializeRecord(record)}\n`);
 }
 
 export function logInfo(event: string, message: string, fields?: Record<string, unknown>): void {

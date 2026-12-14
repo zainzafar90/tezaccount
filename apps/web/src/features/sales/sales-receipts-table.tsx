@@ -13,7 +13,7 @@ import {
 import { TableContainer } from '../../components/ui/table-container';
 import type { useRegisterColumns } from '../views/register-columns';
 import type { SalesReceiptsRegisterResponse } from './sales-activity.api';
-import { paymentModeKey } from './sales-payment-modes';
+import { paymentModeKey } from './sales-activity.api';
 
 export type SalesReceiptRow = SalesReceiptsRegisterResponse['receipts'][number];
 

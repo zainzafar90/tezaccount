@@ -1,12 +1,8 @@
 import type { ReactNode } from 'react';
 import { cn } from './cn';
 
-export function Heading({ children, className }: { children: ReactNode; className?: string }) {
+function Heading({ children, className }: { children: ReactNode; className?: string }) {
   return <h1 className={cn('text-lg/7 font-medium text-ui-fg-base', className)}>{children}</h1>;
-}
-
-export function Subheading({ children, className }: { children: ReactNode; className?: string }) {
-  return <h2 className={cn('text-base/6 font-medium text-ui-fg-base', className)}>{children}</h2>;
 }
 
 export interface SectionHeaderProps {

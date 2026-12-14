@@ -100,19 +100,15 @@ export function usePosRapidSearch(params: UsePosRapidSearchParams) {
   }
 
   async function submitSearchAdd() {
-    const submittedTerm = parsed.term;
-
-    if (!submittedTerm && !dropdownOpen) {
+    if (!parsed.term && !dropdownOpen) {
       return;
     }
 
-    const epoch = saleEpoch;
-    const submittedQty = parsed.qty;
     const scanSeq = onReserveSeq?.();
     const submitGen = ++inputGenRef.current;
     const submittedRaw = searchRef.current;
     const isStale = !isOffline && !queryMatches;
-    const needsAsync = Boolean(submittedTerm && !isOffline && (submittedTerm !== debouncedTerm || isStale));
+    const needsAsync = Boolean(parsed.term && !isOffline && (parsed.term !== debouncedTerm || isStale));
 
     if (needsAsync) {
       setSearchValue('');
@@ -120,21 +116,19 @@ export function usePosRapidSearch(params: UsePosRapidSearchParams) {
     }
 
     const hit = await runPendingPosScan({
-      items: catalog, term: submittedTerm, debouncedTerm, categoryIds: [], pickIndex: highlightedIndex, isStale,
+      items: catalog, term: parsed.term, debouncedTerm, categoryIds: [], pickIndex: highlightedIndex, isStale,
       options: { preferPickIndex: userMovedSelectionRef.current, isOffline, cachedLists }, pendingSearch,
       onUnavailable: () => {
         if (inputGenRef.current === submitGen && !searchRef.current) {
           setSearchValue(submittedRaw);
         }
 
-        toast.error(t('rapid.scanUnavailable', { term: submittedTerm }));
+        toast.error(t('rapid.scanUnavailable', { term: parsed.term }));
       },
     });
 
     if (hit) {
-      const focusQty = !needsAsync && !hit.matchedTerm;
-
-      commitProduct(hit.product, submittedQty, epoch, !needsAsync, focusQty, submitGen, scanSeq);
+      commitProduct(hit.product, parsed.qty, saleEpoch, !needsAsync, !needsAsync && !hit.matchedTerm, submitGen, scanSeq);
     }
   }
 
@@ -144,13 +138,12 @@ export function usePosRapidSearch(params: UsePosRapidSearchParams) {
         stepHighlight(dir === 'up' || dir === 'left' ? -1 : 1);
         searchInputRef.current?.focus({ preventScroll: true });
       },
-      addHighlighted: () => void submitSearchAdd(),
       typeChar: (ch) => {
         searchInputRef.current?.focus({ preventScroll: true });
         setDropdownOpen(true);
         setSearchValue(searchRef.current + ch, true);
       },
-      hasSearchText: () => searchRef.current.length > 0,
+      addHighlighted: () => void submitSearchAdd(), hasSearchText: () => searchRef.current.length > 0,
     };
   }
 

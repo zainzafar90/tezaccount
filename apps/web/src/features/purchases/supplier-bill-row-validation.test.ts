@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PurchasesOverviewDto } from './purchases.types';
-import type { BillExpRow, BillProdRow } from './supplier-bill-lines-section';
+import type { BillExpRow, BillProdRow } from './supplier-bill-types';
 import { hasPartialBillRows, isBillExpRowComplete, isBillProdRowComplete } from './supplier-bill-row-validation';
 import { previewForeignBaseAmount, previewForeignMajorBase, resolveSupplierPaymentDefaults } from './supplier-bill-rows';
 

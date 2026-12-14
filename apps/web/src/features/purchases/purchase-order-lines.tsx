@@ -6,7 +6,6 @@ import { IconButton } from '../../components/ui/icon-button';
 import { Input } from '../../components/ui/input';
 import { useLineEntryKeys } from '../../components/ui/line-entry-keys';
 import { TableContainer } from '../../components/ui/table-container';
-import { isPoLineComplete, type PoLineDraft } from './purchase-order-line-draft';
 import type { PurchasesOverviewDto } from './purchases.types';
 
 export interface PurchaseOrderLinesProps {
@@ -19,6 +18,25 @@ export interface PurchaseOrderLinesProps {
 
 const HEAD_NUM = 'h-10 px-2 text-end';
 const CELL = 'px-2 py-2';
+
+export interface PoLineDraft {
+  key: string;
+  productId: string;
+  qty: string;
+  unitCostMajor: string;
+}
+
+export function emptyPoLine(key: string): PoLineDraft {
+  return { key, productId: '', qty: '1', unitCostMajor: '' };
+}
+
+export function isPoLineTouched(line: PoLineDraft): boolean {
+  return Boolean(line.productId || line.unitCostMajor.trim());
+}
+
+export function isPoLineComplete(line: PoLineDraft): boolean {
+  return Boolean(line.productId) && Number(line.qty) > 0 && Number(line.unitCostMajor) > 0;
+}
 
 export function PurchaseOrderLines({ lines, products, onAdd, onUpdate, onRemove }: PurchaseOrderLinesProps) {
   const { t } = useTranslation(['purchases', 'common']);

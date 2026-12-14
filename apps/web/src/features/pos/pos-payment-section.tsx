@@ -50,12 +50,9 @@ export interface PosPaymentSectionProps {
   cartTotal: number;
   quoteTotalMinor?: string;
   allowPosCreditSales?: boolean;
-  isNamedCustomer: boolean;
-  isOffline: boolean;
-  openBalance?: number;
-  openBalanceMinor?: string;
-  creditLimit: number;
-  creditLimitMinor?: string;
+  isNamedCustomer: boolean; isOffline: boolean;
+  openBalance?: number; openBalanceMinor?: string;
+  creditLimit: number; creditLimitMinor?: string;
   blockZeroCreditLimit?: boolean;
   overrideCreditLimit: boolean;
   currencyPrefix: string;
@@ -85,8 +82,7 @@ export function PosPaymentSection({
   const projectedExposure = minorToNumber(projectedExposureMinor);
   const creditOverPositiveLimit = creditLimitMinor > 0n && projectedExposureMinor > creditLimitMinor;
   const creditBlockedAtZero = creditLimitMinor <= 0n && blockZeroCreditLimit && projectedExposureMinor > 0n;
-  const creditLimitExceeded =
-    isCredit && isNamedCustomer && !invalidTender && !fullPaidOnCredit && onCreditMinor > 0n && (creditOverPositiveLimit || creditBlockedAtZero);
+  const creditLimitExceeded = isCredit && isNamedCustomer && !invalidTender && !fullPaidOnCredit && onCreditMinor > 0n && (creditOverPositiveLimit || creditBlockedAtZero);
 
   const baseModes = [
     { value: 'cash', label: t('cart.payment.cash') },
@@ -195,11 +191,8 @@ export function PosPaymentSection({
 
       {creditLimitExceeded && (
         <CreditLimitBanner
-          projectedExposure={projectedExposure}
-          creditLimit={creditLimit}
-          currencyPrefix={currencyPrefix}
-          override={overrideCreditLimit}
-          onChangeOverride={onOverrideCreditLimitChange}
+          projectedExposure={projectedExposure} creditLimit={creditLimit} currencyPrefix={currencyPrefix}
+          override={overrideCreditLimit} onChangeOverride={onOverrideCreditLimitChange}
         />
       )}
     </div>

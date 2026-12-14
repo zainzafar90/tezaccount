@@ -2,7 +2,7 @@ import type { TFunction } from 'i18next';
 import { i18n } from '../i18n';
 import { ApiHttpError, type ApiClientErrorCode } from './http-client';
 
-export const API_ERROR_KEYS = {
+const API_ERROR_KEYS = {
   emptyResponse: 'apiError.emptyResponse',
   invalidJson: 'apiError.invalidJson',
   httpStatus: 'apiError.httpStatus',

@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { Select } from '../../components/ui/select';
-import { ReportMultiSelect } from './report-multi-select';
+import { ReportMultiSelect } from './report-master-fields';
 import type { RunReportPayload } from './reports.api';
 
 type Values = Pick<RunReportPayload, 'docType' | 'docTypes'>;

@@ -18,7 +18,7 @@ const COLOR_CLASSES: Record<BadgeColor, string> = {
   zinc: 'border-ui-tag-neutral-border bg-ui-tag-neutral-bg text-ui-tag-neutral-text [&_svg]:text-ui-tag-neutral-icon',
 };
 
-export const STATUS_DOT_CLASSES: Record<BadgeColor, string> = {
+const STATUS_DOT_CLASSES: Record<BadgeColor, string> = {
   emerald: 'bg-ui-tag-green-icon',
   lime: 'bg-ui-tag-green-icon',
   amber: 'bg-ui-tag-orange-icon',

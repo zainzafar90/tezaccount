@@ -3,11 +3,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '../../app/api-error-message';
-import { isActiveWorkspace } from '../../app/http-client';
 import { invalidateLedgerQueries } from '../../app/query-keys';
 import { reportQueue } from '../../app/workflow-events';
-import { workspaceScope } from '../auth/auth.api';
-import { sessionOptions } from '../auth/auth.queries';
 import type { PosReceiptDto } from './pos.api';
 import { adoptLegacyPosOrder, discardLegacyPosOrder, listLegacyPosOrders } from './pos-offline-legacy';
 import {
@@ -15,13 +12,7 @@ import {
   type QueuedPosOrder,
 } from './pos-offline-queue';
 import { runLockedOrderReview } from './pos-queue-confirm';
-import { syncLockedQueuedOrder } from './pos-queue-review';
-
-interface PosSyncResult {
-  synced: number;
-  failed: number;
-  lastReceipt: PosReceiptDto | null;
-}
+import { hasCurrentPosSession, syncPendingQueuedOrders, type PosSyncResult } from './pos-queue-review';
 
 export function usePosOfflineSync(orgId: string, userId: string, onReceipt: (receipt: PosReceiptDto) => void, allowLegacy: boolean) {
   const { t } = useTranslation('pos');
@@ -93,38 +84,13 @@ export function usePosOfflineSync(orgId: string, userId: string, onReceipt: (rec
     try {
       const pending = queue.list();
 
-      if (pending.length) {
-        /* Never reuse an earlier session check. */
-        await qc.cancelQueries({ queryKey: sessionOptions.queryKey, exact: true });
-
-        const session = await qc.fetchQuery({ ...sessionOptions, staleTime: 0, networkMode: 'always' }).catch(() => null);
-
-        if (!session?.organization || session.organization.reviewAsOf || workspaceScope(session) !== orgId || session.user.id !== userId) {
-          return;
-        }
+      if (pending.length && !(await hasCurrentPosSession(qc, orgId, userId))) {
+        return;
       }
 
       reportQueue(pending.length, pending[0]?.queuedAt);
       shouldNotify = true;
-
-      for (const item of pending) {
-        if (!isActiveWorkspace(orgId)) {
-          break;
-        }
-
-        if (item.reviewPrices || item.pendingAdjustment) {
-          continue;
-        }
-
-        const step = await syncLockedQueuedOrder({ orgId, userId, clientOfflineId: item.clientOfflineId, reviewedId, queue });
-
-        result.synced += step.synced;
-        result.failed += step.failed;
-
-        if (step.receipt) {
-          result.lastReceipt = step.receipt;
-        }
-      }
+      await syncPendingQueuedOrders(pending, result, { orgId, userId, reviewedId, queue });
     } catch (error) {
       toast.error(apiErrorMessage(error));
     } finally {

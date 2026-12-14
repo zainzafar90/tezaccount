@@ -1,6 +1,6 @@
 import { calculateDocumentLine } from '@tezaccount/accounting-core';
 import { mulBps, pctToBps, toMinor } from '@tezaccount/shared';
-import type { BillExpRow, BillProdRow } from './supplier-bill-lines-section';
+import type { BillExpRow, BillProdRow } from './supplier-bill-types';
 
 const MONEY_PATTERN = /^\d+(\.\d+)?$/;
 

@@ -21,14 +21,7 @@ export const COST_SENSITIVE_NOMINAL_CODES = new Set<string>([
   NOMINAL_CODES.WHT_DEDUCTIONS,
 ]);
 
-export const INVENTORY_OR_COGS_CODES = new Set<string>([
-  NOMINAL_CODES.STOCK,
-  NOMINAL_CODES.QUARANTINE_STOCK,
-  NOMINAL_CODES.WIP_INVENTORY,
-  NOMINAL_CODES.COGS,
-]);
-
-export const COST_ONLY_VOUCHER_TYPES = new Set<string>([
+const COST_ONLY_VOUCHER_TYPES = new Set<string>([
   'OS',
   'VI',
   'VC',

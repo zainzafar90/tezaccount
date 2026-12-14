@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { claimSearchMatch } from './claim-search-match';
+import { claimSearchMatch } from './supplier-rma-queue';
 import type { ShelfWarrantyClaimItem } from './shelf-warranty.types';
 
 const claim = (id: string, claimNumber: string) => ({ id, claimNumber }) as ShelfWarrantyClaimItem;

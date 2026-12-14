@@ -1,3 +1,4 @@
+import type { FxPartyPreview, FxPartySelection } from '@tezaccount/shared';
 import { sql } from 'drizzle-orm';
 import {
   bigint,
@@ -121,5 +122,26 @@ export const fiscalOutboxEvents = pgTable(
   (t) => [
     index('idx_fiscal_outbox_org_status').on(t.organizationId, t.status),
     uniqueIndex('uq_fiscal_outbox_org_inv').on(t.organizationId, t.invoiceId),
+  ]
+);
+
+export const fxReviewRequests = pgTable(
+  'fx_review_requests',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: uuid('organization_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+    status: varchar('status', { length: 12 }).$type<'pending' | 'posted' | 'rejected'>().notNull().default('pending'),
+    requestedBy: uuid('requested_by').notNull().references(() => users.id),
+    requestedAt: timestamp('requested_at', { withTimezone: true }).defaultNow().notNull(),
+    fingerprint: varchar('fingerprint', { length: 64 }).notNull(),
+    selection: jsonb('selection').$type<FxPartySelection>().notNull(),
+    preview: jsonb('preview').$type<FxPartyPreview>().notNull(),
+    decidedBy: uuid('decided_by').references(() => users.id),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    reason: text('reason'),
+    vouchers: jsonb('vouchers'),
+  },
+  t => [
+    uniqueIndex('uq_fx_review_pending').on(t.organizationId, t.fingerprint).where(sql`status = 'pending'`),
   ]
 );

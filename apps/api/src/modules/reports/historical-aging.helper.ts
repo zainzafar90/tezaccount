@@ -6,8 +6,6 @@ import {
 } from '@tezaccount/db';
 import { tryFastCurrentOpenDocsTx, type HistoricalOpenDoc } from './historical-fastpath.helper.js';
 
-export type { HistoricalOpenDoc } from './historical-fastpath.helper.js';
-
 export async function loadHistoricalOpenDocsTx(
   tx: TezAccountTx,
   orgId: string,

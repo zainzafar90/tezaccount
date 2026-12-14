@@ -9,7 +9,7 @@ import { usePostingForm } from '../../components/ui/use-posting-form';
 import type { ExpenseFormDto } from './banking.types';
 import { buildExpenseVoucher, canPostExpense, type QuickExpenseDraft } from './quick-expense-form';
 import { resolveExpenseHeadOptions } from './quick-expense-heads';
-import { useQuickExpenseMutation } from './quick-expense.queries';
+import { useQuickExpenseMutation } from './banking.queries';
 
 export interface QuickExpenseFormProps {
   data: ExpenseFormDto;

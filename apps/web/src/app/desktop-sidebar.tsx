@@ -4,9 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { OrganizationSwitcher } from '../features/organizations/organization-switcher';
 import { Sidebar, SidebarBody, SidebarHeader, SidebarItem, SidebarSection } from '../components/ui/sidebar';
 import type { SmartModulesDto } from '../features/settings/smart-settings.api';
-import { DesktopSidebarGroup } from './desktop-sidebar-group';
+import { DesktopSidebarGroup, railFade } from './desktop-sidebar-group';
 import { DesktopSidebarFooter } from './desktop-sidebar-footer';
-import { railFade } from './sidebar-rail-fade';
 import { ERP_NAV_MENUS, findMenuKeyForSection, resolveNavHighlightSection, type AppSection, type NavKey } from './nav-items';
 import { prefetchSection } from './section-loaders';
 
