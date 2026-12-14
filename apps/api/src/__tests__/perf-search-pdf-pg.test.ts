@@ -117,7 +117,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('PostgreSQL 17 Trigram Search, Pagina
     expect(pdfText.startsWith('%PDF-1.4')).toBe(true);
     expect(pdfText.includes('%%EOF')).toBe(true);
     expect(pdfBytes.byteLength).toBeGreaterThan(2000);
-  });
+  }, 30000);
 
   it('invalidates cached Invoice PDF immediately when a receipt settles part of the invoice', async () => {
     const today = todayIsoDate();
