@@ -8,7 +8,7 @@ import { useLineEntryKeys } from '../../components/ui/line-entry-keys';
 import { Select } from '../../components/ui/select';
 import { TableContainer } from '../../components/ui/table-container';
 import { SupplierBillAssetFields } from './supplier-bill-asset-fields';
-import type { BillExpRow } from './supplier-bill-lines-section';
+import type { BillExpRow } from './supplier-bill-types';
 import { isBillExpRowComplete } from './supplier-bill-row-validation';
 
 export interface SupplierBillExpenseRowsProps {

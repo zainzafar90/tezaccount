@@ -1,5 +1,6 @@
 import type { PostLandedCostInput, RunAssemblyJobInput } from '@tezaccount/shared';
 import { requestJson } from '../../app/http-client';
+import { idempotencyHeaders } from '../../app/idempotent-mutation';
 
 export interface ManufacturingOverviewDto {
   today: string;
@@ -89,10 +90,10 @@ export interface ManufacturingOverviewDto {
 
 export const manufacturingApi = {
   getOverview: (signal?: AbortSignal) => requestJson<ManufacturingOverviewDto>('/api/manufacturing/overview', { signal }),
-  createBom: (body: Record<string, unknown>) =>
+  createBom: (body: Record<string, unknown>, idempotencyKey?: string) =>
     requestJson<{ ok: boolean; bom: { id: string; code: string } }>('/api/manufacturing/boms', {
       method: 'POST',
-      headers: { 'Idempotency-Key': crypto.randomUUID() },
+      headers: idempotencyHeaders(idempotencyKey),
       body: JSON.stringify(body),
     }),
   runAssembly: ({ body, key }: { body: RunAssemblyJobInput; key: string }) =>
@@ -107,16 +108,16 @@ export const manufacturingApi = {
       headers: { 'Idempotency-Key': key },
       body: JSON.stringify(body),
     }),
-  openLc: (body: Record<string, unknown>) =>
+  openLc: (body: Record<string, unknown>, idempotencyKey?: string) =>
     requestJson<{ ok: boolean; lc: { lcNumber: string } }>('/api/manufacturing/lcs', {
       method: 'POST',
-      headers: { 'Idempotency-Key': crypto.randomUUID() },
+      headers: idempotencyHeaders(idempotencyKey),
       body: JSON.stringify(body),
     }),
-  settleLc: (id: string, body: Record<string, unknown>) =>
+  settleLc: (id: string, body: Record<string, unknown>, idempotencyKey?: string) =>
     requestJson<{ ok: boolean; lc: { lcNumber: string; status: string } }>(`/api/manufacturing/lcs/${id}/settle`, {
       method: 'POST',
-      headers: { 'Idempotency-Key': crypto.randomUUID() },
+      headers: idempotencyHeaders(idempotencyKey),
       body: JSON.stringify(body),
     }),
 };

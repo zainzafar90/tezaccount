@@ -55,7 +55,7 @@ export function PosHandheldView(props: PosHandheldViewProps) {
     return isCurrent ? (resultsQuery.data?.items ?? []) : [];
   }
 
-  /* Offline: search pages already loaded this session for active branch */
+  /* Offline: search loaded pages for active branch */
   function cachedMatches(term: string): SearchProductHit[] {
     return searchCachedProducts(cachedPosProductLists(qc), term, HANDHELD_RESULT_LIMIT);
   }

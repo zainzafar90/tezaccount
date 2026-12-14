@@ -22,7 +22,6 @@ function r(method: string, regex: string, ...anyOf: ReadonlyArray<readonly [stri
   return { method, pattern: new RegExp(regex), anyOf };
 }
 
-/* Maps every state-changing tenant endpoint to catalog RBAC scopes */
 const WRITE_ROUTE_RULES: readonly RoutePermRule[] = [
   /* Sales & Tranches */
   r('POST', '^/api/sales/invoices$', ['sales_invoices', 'add']),
@@ -115,7 +114,7 @@ const WRITE_ROUTE_RULES: readonly RoutePermRule[] = [
   r('PATCH', '^/api/settings/organization$', ['org_profile', 'modify']),
   r('POST', '^/api/organization/branches$', ['branches', 'add']),
   r('PATCH', '^/api/organization/branches/[^/]+$', ['branches', 'modify']),
-  /* Tax, FX, Fixed Assets, Projects, Workforce, Recurring, Manufacturing, Platform */
+  /* Tax, FX, Assets, Projects, Workforce, Recurring, Manufacturing, Platform */
   r('POST', '^/api/tax/rates$', ['tax_rates', 'add']),
   r('PATCH', '^/api/tax/rates/[^/]+$', ['tax_rates', 'modify']),
   r('POST', '^/api/tax/wht-payments$', ['wht_remittances', 'add']),

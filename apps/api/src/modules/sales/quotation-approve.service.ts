@@ -46,7 +46,7 @@ export async function approveQuotationToInvoice(
           throw new NotFoundError(`Sales quotation not found: ${params.quoteId}`);
         }
 
-        /* Lock customer -> quotation to match voidSalesInvoice locking order and prevent deadlocks */
+        /* Lock customer before quotation, matching voidSalesInvoice order */
         const [lockedCust] = await tx
           .select({ id: customers.id })
           .from(customers)

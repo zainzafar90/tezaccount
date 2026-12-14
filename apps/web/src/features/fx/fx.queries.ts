@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useIdempotentMutation } from '../../app/idempotent-mutation';
 import { queryKeys } from '../../app/query-keys';
 import {
   fetchFxExposures,
@@ -32,7 +33,7 @@ export function useFxMutations() {
 
   return {
     saveRate: useMutation({ mutationFn: postExchangeRate, onSuccess: invalidate }),
-    runRevaluation: useMutation({ mutationFn: postFxRevaluation, onSuccess: invalidate }),
+    runRevaluation: useIdempotentMutation({ idempotencyScope: 'fx:revaluation', mutationFn: postFxRevaluation, onSuccess: invalidate }),
     runMonthEndRevaluation: useMutation({ mutationFn: postMonthEndRevaluation, onSuccess: invalidate }),
   };
 }

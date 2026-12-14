@@ -1,5 +1,6 @@
 import type { CreateAccountInput, UpdateAccountInput } from '@tezaccount/shared';
 import { requestJson } from '../../app/http-client';
+import { idempotencyHeaders } from '../../app/idempotent-mutation';
 
 export interface AccountSectionDto {
   id: string;
@@ -72,12 +73,12 @@ export function fetchActiveBankAccounts(): Promise<ActiveBankAccountsResponse> {
   return requestJson<ActiveBankAccountsResponse>('/api/banking/accounts');
 }
 
-export function postCreateAccount(payload: CreateAccountInput & { idempotencyKey?: string }) {
+export function postCreateAccount(payload: CreateAccountInput & { idempotencyKey?: string }, fallbackKey?: string) {
   const { idempotencyKey, ...body } = payload;
 
   return requestJson<{ ok: boolean; account: { id: string; code: string; name: string } }>('/api/accounting/accounts', {
     method: 'POST',
-    headers: { 'Idempotency-Key': idempotencyKey ?? crypto.randomUUID() },
+    headers: idempotencyHeaders(idempotencyKey ?? fallbackKey),
     body: JSON.stringify(body),
   });
 }

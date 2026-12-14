@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm';
 import type { MiddlewareHandler } from 'hono';
 import { organizations, withTenantTx, type TezAccountDb, type TezAccountTx } from '@tezaccount/db';
 import { StateConflictError } from './errors.js';
-import type { ApiEnv } from './tenant-context.js';
+import type { ApiEnv } from './tenant-types.js';
 
 export class MigrationHoldError extends StateConflictError {
   constructor() {

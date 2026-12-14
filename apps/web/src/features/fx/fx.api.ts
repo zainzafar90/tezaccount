@@ -1,4 +1,5 @@
 import { requestJson } from '../../app/http-client';
+import { idempotencyHeaders } from '../../app/idempotent-mutation';
 
 export interface FxOverviewDto {
   today: string;
@@ -67,10 +68,10 @@ export function postExchangeRate(payload: Record<string, unknown>) {
   });
 }
 
-export function postFxRevaluation(payload: Record<string, unknown>) {
+export function postFxRevaluation(payload: Record<string, unknown>, idempotencyKey?: string) {
   return requestJson<{ ok: boolean; revaluation: { voucherNo: string } }>('/api/fx/revalue', {
     method: 'POST',
-    headers: { 'Idempotency-Key': crypto.randomUUID() },
+    headers: idempotencyHeaders(idempotencyKey),
     body: JSON.stringify(payload),
   });
 }

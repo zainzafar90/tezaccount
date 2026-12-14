@@ -1,7 +1,7 @@
 import type { MiddlewareHandler } from 'hono';
 import { secureHeaders } from 'hono/secure-headers';
 
-/* Full CSP omitted: inline styles and Google Fonts need review */
+/* Full CSP omitted pending inline style, font review */
 export function securityHeaders(): MiddlewareHandler {
   return secureHeaders({
     strictTransportSecurity: 'max-age=31536000; includeSubDomains',

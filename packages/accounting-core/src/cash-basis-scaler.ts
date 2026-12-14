@@ -165,7 +165,7 @@ function scaleSettlement<T extends JournalLineInput>(
       continue;
     }
 
-    /* Scale revenue/AR and COGS/stock blocks independently to prevent cross-block penny drift */
+    /* Scale blocks independently to prevent cross-block penny drift */
     const revenueLines = unitLines.filter((line) => !INVENTORY_COGS_CODES.has(line.accountCode));
     const cogsLines = unitLines.filter((line) => INVENTORY_COGS_CODES.has(line.accountCode));
     const revDr = revenueLines.reduce((acc, line) => acc + line.debitBaseMinor, 0n);

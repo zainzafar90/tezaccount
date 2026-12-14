@@ -121,7 +121,7 @@ export async function ingestShopifyWebhookOrder(
       execute: async () => {
         const [custRows, prodRows] = await Promise.all([tx.select().from(customers), tx.select().from(products)]);
         const prodByCode = new Map(prodRows.map((p) => [p.code.toUpperCase(), p]));
-        /* Match strictly by external Shopify ID or exact email — never ambiguous business name */
+        /* Match Shopify ID or exact email, never name */
         const normalizedEmail = payload.customerEmail?.trim().toLowerCase() ?? null;
         const externalKey = payload.customerExternalId?.trim() ?? null;
         let hashSeed = `ord:${payload.orderNumber}`;

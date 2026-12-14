@@ -1,7 +1,7 @@
 import type { SearchPartyHit } from '../masters/masters-search.api';
 import { isWalkInCustomerName } from '../sales/default-settlement';
 import type { PosCheckoutPayload } from './pos.api';
-import type { PosCartLine } from './pos-cart-panel';
+import type { PosCartLine } from './pos-cart-types';
 import type { PosLineDraft } from './pos-rapid-drafts';
 
 export interface PosCheckoutDraft {

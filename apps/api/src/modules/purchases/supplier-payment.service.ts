@@ -35,7 +35,7 @@ export async function recordSupplierPaymentInTx(
   ]);
   const bankCode = payload.bankAccountCode ?? NOMINAL_CODES.CURRENT_BANK;
 
-  /* Lock supplier -> accounts (asc ID) -> bills -> slices */
+  /* Lock order: supplier, accounts asc, bills, slices */
   const [sup] = await tx.select({ id: suppliers.id }).from(suppliers)
     .where(and(eq(suppliers.id, payload.supplierId), eq(suppliers.organizationId, organizationId))).for('no key update');
 

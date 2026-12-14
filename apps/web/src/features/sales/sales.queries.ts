@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { useIdempotentMutation } from '../../app/idempotent-mutation';
 import { invalidateLedgerQueries, queryKeys } from '../../app/query-keys';
 import {
   convertOrderToInvoiceApi,
@@ -51,7 +52,8 @@ export function useSalesPipelineMutations(onDone: (msg: string) => void, onErr: 
       },
       onError: (e: Error) => onErr(apiErrorMessage(e)),
     }),
-    invoiceOrder: useMutation({
+    invoiceOrder: useIdempotentMutation({
+      idempotencyScope: 'sales:invoice-order',
       mutationFn: convertOrderToInvoiceApi,
       onSuccess: () => {
         refresh();

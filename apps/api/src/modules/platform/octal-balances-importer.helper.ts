@@ -6,7 +6,11 @@ import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { sanitizeMoneyCsv } from './csv-parser.helper.js';
-import type { ImportRowError } from './octal-opening-importer.helper.js';
+
+export interface ImportRowError {
+  row: number;
+  reason: string;
+}
 
 const BLOCKED_RAW_TB_CONTROLS = new Set<string>([
   NOMINAL_CODES.DEBTORS,

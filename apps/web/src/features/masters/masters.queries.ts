@@ -6,6 +6,7 @@ import type {
   UpdateProductInput,
   UpdateSupplierInput,
 } from '@tezaccount/shared';
+import { useIdempotentMutation } from '../../app/idempotent-mutation';
 import { invalidateLedgerQueries, queryKeys } from '../../app/query-keys';
 import {
   createBusinessUnitMaster,
@@ -54,7 +55,7 @@ export function useMastersOverview(params?: MastersOverviewParams, enabled = tru
 }
 
 export function useCreateCustomerMutation() {
-  return useMutation({ mutationFn: createCustomerMaster, onSuccess: useMasterInvalidator() });
+  return useIdempotentMutation({ idempotencyScope: 'masters:create-customer', mutationFn: createCustomerMaster, onSuccess: useMasterInvalidator() });
 }
 
 export function useUpdateCustomerMutation() {
@@ -65,7 +66,7 @@ export function useUpdateCustomerMutation() {
 }
 
 export function useCreateSupplierMutation() {
-  return useMutation({ mutationFn: createSupplierMaster, onSuccess: useMasterInvalidator() });
+  return useIdempotentMutation({ idempotencyScope: 'masters:create-supplier', mutationFn: createSupplierMaster, onSuccess: useMasterInvalidator() });
 }
 
 export function useUpdateSupplierMutation() {
@@ -76,7 +77,7 @@ export function useUpdateSupplierMutation() {
 }
 
 export function useCreateProductMutation() {
-  return useMutation({ mutationFn: createProductMaster, onSuccess: useMasterInvalidator() });
+  return useIdempotentMutation({ idempotencyScope: 'masters:create-product', mutationFn: createProductMaster, onSuccess: useMasterInvalidator() });
 }
 
 export function useUpdateProductMutation() {
@@ -87,7 +88,7 @@ export function useUpdateProductMutation() {
 }
 
 export function useCreateBusinessUnitMutation() {
-  return useMutation({ mutationFn: createBusinessUnitMaster, onSuccess: useMasterInvalidator() });
+  return useIdempotentMutation({ idempotencyScope: 'masters:create-business-unit', mutationFn: createBusinessUnitMaster, onSuccess: useMasterInvalidator() });
 }
 
 export function useUpdateBusinessUnitMutation() {

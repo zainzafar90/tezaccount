@@ -1,5 +1,5 @@
-import type { AppSection } from './nav-items';
-import { normalizeAppSection } from './nav-items';
+import type { AppSection } from './app-section';
+import { normalizeAppSection } from './section-labels';
 import { sectionFromPath, SECTION_PATHS } from './section-paths';
 
 export type StockFilterValue = 'all' | 'in_stock' | 'low_stock' | 'out_of_stock' | 'oversold';

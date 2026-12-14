@@ -1,5 +1,6 @@
 import type { DocumentDraftRef, CreateSupplierBillInput, ListRanges, RecordSupplierPaymentInput } from '@tezaccount/shared';
 import { requestJson } from '../../app/http-client';
+import { idempotencyHeaders } from '../../app/idempotent-mutation';
 import type { PurchasesOverviewDto } from './purchases.types';
 
 export interface PurchasesOverviewParams extends ListRanges {
@@ -89,20 +90,23 @@ export function fetchPurchasesOverview(params?: PurchasesOverviewParams, signal?
   return requestJson<PurchasesOverviewDto>(`/api/purchases/overview${suffix}`, { signal });
 }
 
-export function postSupplierBill(payload: CreateSupplierBillInput & { idempotencyKey?: string; draft?: DocumentDraftRef }) {
+export function postSupplierBill(
+  payload: CreateSupplierBillInput & { idempotencyKey?: string; draft?: DocumentDraftRef },
+  fallbackKey?: string
+) {
   const { idempotencyKey, ...body } = payload;
 
   return requestJson<{ ok: boolean; bill: { id: string; billNumber: string; totalMinor: string } }>('/api/purchases/bills', {
     method: 'POST',
-    headers: { 'Idempotency-Key': idempotencyKey ?? crypto.randomUUID() },
+    headers: idempotencyHeaders(idempotencyKey ?? fallbackKey),
     body: JSON.stringify(body),
   });
 }
 
-export function postSupplierPayment(payload: RecordSupplierPaymentInput & { draft?: DocumentDraftRef }) {
+export function postSupplierPayment(payload: RecordSupplierPaymentInput & { draft?: DocumentDraftRef }, idempotencyKey?: string) {
   return requestJson<{ ok: boolean; payment: { voucherNo: string } }>('/api/purchases/payments', {
     method: 'POST',
-    headers: { 'Idempotency-Key': crypto.randomUUID() },
+    headers: idempotencyHeaders(idempotencyKey),
     body: JSON.stringify(payload),
   });
 }

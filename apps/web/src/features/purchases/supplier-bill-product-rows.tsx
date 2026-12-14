@@ -7,7 +7,7 @@ import { Input } from '../../components/ui/input';
 import { useLineEntryKeys } from '../../components/ui/line-entry-keys';
 import { TableContainer } from '../../components/ui/table-container';
 import type { PurchasesOverviewDto } from './purchases.types';
-import type { BillProdRow } from './supplier-bill-lines-section';
+import type { BillProdRow } from './supplier-bill-types';
 import { isBillProdRowComplete } from './supplier-bill-row-validation';
 
 export interface SupplierBillProductRowsProps {

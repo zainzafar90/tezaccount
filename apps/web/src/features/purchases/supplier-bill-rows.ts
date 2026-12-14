@@ -2,7 +2,7 @@ import { convertTxnToBaseMinor } from '@tezaccount/accounting-core';
 import { CURRENCY_BY_CODE, minorToDecimalString, minorToNumber, normalizeExchangeRateString, toMinor } from '@tezaccount/shared';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import type { PurchaseOrderDto, PurchasesOverviewDto } from './purchases.types';
-import type { BillProdRow } from './supplier-bill-lines-section';
+import type { BillProdRow } from './supplier-bill-types';
 
 export function hasPurchaseTaxId(org?: { ntn?: string | null; stn?: string | null } | null) {
   return Boolean(org?.ntn?.trim() || org?.stn?.trim());

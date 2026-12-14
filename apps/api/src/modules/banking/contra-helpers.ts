@@ -3,13 +3,9 @@ import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import type { PlannedBillAllocation } from '../purchases/supplier-payment-plan.js';
 import type { PlannedInvoiceAllocation } from '../tranches/tranche-plan.js';
 
-export { applyContraDocumentUpdatesTx } from './contra-persistence.js';
+import type { ContraClearingPair } from './contra-persistence.js';
 
-export interface ContraClearingPair {
-  fromUnitId: string;
-  toUnitId: string;
-  amountMinor: bigint;
-}
+export { applyContraDocumentUpdatesTx, type ContraClearingPair } from './contra-persistence.js';
 
 export function computeContraClearingPairs(
   arPlans: PlannedInvoiceAllocation[],

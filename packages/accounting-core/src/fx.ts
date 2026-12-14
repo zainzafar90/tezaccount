@@ -71,7 +71,7 @@ export interface SettlementFxPlugResult {
   fxLossMinor: MinorUnits;
 }
 
-/* Plug realized FX so zero txn guarantees zero base */
+/* Plug realized FX: zero txn means zero base */
 export function computeSettlementFxPlug(input: SettlementFxPlugInput): SettlementFxPlugResult {
   const { settledTxnMinor, remainingTxnMinor, remainingBaseMinor, settlementBaseMinor } = input;
 

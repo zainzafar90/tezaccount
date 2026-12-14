@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { formatMinor, minorStringToBigInt } from '@tezaccount/shared';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { Button } from '../../components/ui/button';
-import type { PosCartLine } from './pos-cart-panel';
+import type { PosCartLine } from './pos-cart-types';
 
 export interface PosCartLinesProps {
   cart: PosCartLine[];

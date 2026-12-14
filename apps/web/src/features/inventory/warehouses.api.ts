@@ -1,4 +1,5 @@
 import { requestJson } from '../../app/http-client';
+import { idempotencyHeaders } from '../../app/idempotent-mutation';
 
 export interface WarehousesOverviewDto {
   today: string;
@@ -152,10 +153,10 @@ export function patchWarehouse(id: string, payload: Record<string, unknown>) {
   });
 }
 
-export function postStockAdjustment(payload: Record<string, unknown>) {
+export function postStockAdjustment(payload: Record<string, unknown>, idempotencyKey?: string) {
   return requestJson<{ ok: boolean; voucherNo: string }>('/api/inventory/adjustments', {
     method: 'POST',
-    headers: { 'Idempotency-Key': crypto.randomUUID() },
+    headers: idempotencyHeaders(idempotencyKey),
     body: JSON.stringify(payload),
   });
 }

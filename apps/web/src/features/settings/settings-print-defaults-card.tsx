@@ -1,16 +1,14 @@
 import { useDocumentPrintLabels } from './document-print-labels';
 import { NamedPrintTemplates } from './named-print-templates';
-import { ReportPrintDefaults } from '../reports/report-print-controls';
+import { ReportPrintDefaults, type ReportPrintDefaultsProps } from '../reports/report-print-controls';
 import { useTranslation } from 'react-i18next';
 import { Container, ContainerHeader, ContainerSection } from '../../components/ui/container';
 import { Select } from '../../components/ui/select';
 import { SettingsSwitchRow } from './settings-switch-row';
 import type { SmartPreferencesDto } from './smart-settings.api';
 
-export interface SettingsPrintDefaultsCardProps {
-  prefs: SmartPreferencesDto;
+export interface SettingsPrintDefaultsCardProps extends ReportPrintDefaultsProps {
   canEditAdminPolicy: boolean;
-  onSave: <K extends keyof SmartPreferencesDto>(key: K, value: SmartPreferencesDto[K]) => void;
 }
 
 export function SettingsPrintDefaultsCard({ prefs, canEditAdminPolicy, onSave }: SettingsPrintDefaultsCardProps) {

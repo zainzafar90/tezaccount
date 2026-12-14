@@ -1,5 +1,6 @@
-import type { BankingDrawerMode } from './banking-action-drawer';
 import type { BankingOverviewDto } from './banking.types';
+
+export type BankingDrawerMode = 'pdc' | 'transfer' | 'expense' | 'receipt' | 'contra';
 
 export interface BankingEntryForm {
   direction: 'PDCR' | 'PDCP';

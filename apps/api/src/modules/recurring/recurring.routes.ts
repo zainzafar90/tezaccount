@@ -83,6 +83,7 @@ export function createRecurringRoutes(db: TezAccountDb) {
         templateId: c.req.valid('param').id,
         scheduledDate: c.req.valid('json').scheduledDate,
         actorId: c.get('actorId'),
+        idempotencyKey: c.req.header('Idempotency-Key'),
       });
 
       return c.json({ ok: true, ...res }, 201);

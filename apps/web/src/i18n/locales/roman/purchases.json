@@ -38,7 +38,6 @@
     "newSupplier": "Naya Supplier",
     "newBillVi": "Naya Bill (VI)",
     "addLine": "Line Add Karein",
-    "postBillStockLot": "Bill aur Stock Lot Post Karein",
     "postPurchaseReturn": "Purchase Return Post Karein",
     "postPayment": "Adaigi Post Karein",
     "createPurchaseOrder": "Purchase Order Banayein",
@@ -189,20 +188,6 @@
     "lineType": "Line ki qisam",
     "removeProduct": "Product line {{n}} hatayein",
     "removeExpense": "Expense line {{n}} hatayein"
-  },
-  "billDrawer": {
-    "title": "Supplier Bill Darj Karein (VI)",
-    "subtitle": "Stock + Trade Creditors post karta hai aur Dual-Clock Stock Lot + FIFO layer banata hai",
-    "searchProduct": "SKU ya product talaash karein...",
-    "searchSupplier": "Supplier talaash karein...",
-    "qty": "Qty",
-    "unitCost": "Unit Cost",
-    "taxPct": "Tax %",
-    "lotCode": "Lot / Batch Code",
-    "auto": "Auto",
-    "warranty": "Supplier Warr. (din)",
-    "shelfExpiry": "Shelf Expiry",
-    "posted": "Supplier Bill {{number}} Dual-Clock Stock Lot ke saath post ho gaya"
   },
   "credit": {
     "reason": "Wajah",

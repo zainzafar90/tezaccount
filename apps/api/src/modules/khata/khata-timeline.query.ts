@@ -26,7 +26,7 @@ export interface KhataTimelineOpts {
   limit?: number;
 }
 
-/* Rows newest first; each balance is the balance after that row. */
+/* Newest first; balance is after that row */
 export async function getKhataPartyTimeline(
   db: TezAccountDb,
   organizationId: string,

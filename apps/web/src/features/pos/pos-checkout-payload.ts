@@ -2,7 +2,7 @@ import { isWithinPgBigIntMinor, minorStringToBigInt, minorToNumber, posCheckoutS
 import { ApiHttpError } from '../../app/http-client';
 import { toPriceListOverride } from '../sales/sales-preview.api';
 import type { PosCheckoutPayload } from './pos.api';
-import type { PosCartLine } from './pos-cart-panel';
+import type { PosCartLine } from './pos-cart-types';
 import type { PosCheckoutDraft, SubmittedPosSale } from './pos-cart-storage';
 import { parsePosDiscountInput } from './pos-cart-totals';
 
@@ -69,7 +69,7 @@ export function buildPosCheckoutPayload(
   let bankAccountCode: string | undefined = draft.bankAccountCode || undefined;
 
   if (isCredit) {
-    /* Pass malformed non-empty strings through so server rejects instead of silently dropping to 0 */
+    /* Pass malformed strings through; server rejects, not zero */
     tenderedMajor = isExplicitZero ? undefined : trimmedTender;
     bankAccountCode = isExplicitZero ? undefined : (draft.bankAccountCode || undefined);
   }

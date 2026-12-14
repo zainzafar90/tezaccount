@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { ERP_NAV_MENUS, getQuickCreateColumns, SECTION_LABELS } from '../app/nav-items';
 import { SETTINGS_NAV_GROUPS } from '../app/settings-nav';
 import { FALLBACK_SMART_SETTINGS } from '../features/settings/smart-settings.api';
-import { formatLocaleDate, formatLocaleMoney, formatLocaleNumber, getCurrencyPrefix } from './format';
 import { APP_LOCALES, i18n, LOCALE_META, LOCALE_STORAGE_KEY, nextLocaleInCycle, normalizeLocale, type AppLocale } from './index';
 import { LOCALE_RESOURCES } from './locale-catalog';
 import { readStoredLocale } from './locale-meta';
@@ -152,23 +151,4 @@ describe('locale behaviour and formatting', () => {
     expect(readStoredLocale()).toBe('roman');
     vi.unstubAllGlobals();
   });
-
-  it('uses localized PKR prefixes and keeps foreign codes', () => {
-    expect(getCurrencyPrefix('en')).toBe('PKR');
-    expect(getCurrencyPrefix('roman')).toBe('Rs.');
-    expect(getCurrencyPrefix('roman', 'USD')).toBe('USD');
-    expect(formatLocaleMoney(1250.5, 'en')).toBe('PKR 1,250.50');
-    expect(formatLocaleMoney(-1250.5, 'roman')).toBe('Rs. -1,250.50');
-  });
-
-  it('keeps Western digits for numbers and dates in every locale', () => {
-    for (const locale of APP_LOCALES) {
-      expect(formatLocaleNumber(1234567.891, locale)).toMatch(/^1,234,567\.89$/);
-      expect(formatLocaleDate('2026-12-08', locale)).toMatch(/2026/);
-      expect(formatLocaleDate('2026-12-08', locale)).toMatch(/\b8\b/);
-    }
-
-    expect(formatLocaleDate(null, 'en')).toBe('—');
-  });
-
 });

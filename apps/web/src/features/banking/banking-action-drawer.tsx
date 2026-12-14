@@ -7,12 +7,12 @@ import { usePostingForm } from '../../components/ui/use-posting-form';
 import { useDocumentDraft } from '../drafts/use-document-draft';
 import { DocumentDraftPanel } from '../drafts/document-draft-panel';
 import { BankingEntryFields } from './banking-entry-fields';
-import { buildInitialEntryForm, isEntryFormComplete, type BankingEntryForm } from './banking-entry-form';
+import { buildInitialEntryForm, isEntryFormComplete, type BankingDrawerMode, type BankingEntryForm } from './banking-entry-form';
 import { useBankingMutations } from './banking.queries';
 import type { BankingOverviewDto } from './banking.types';
 import { apiErrorMessage } from '../../app/api-error-message';
 
-export type BankingDrawerMode = 'pdc' | 'transfer' | 'expense' | 'receipt' | 'contra';
+export type { BankingDrawerMode } from './banking-entry-form';
 
 const draftKind = {
   expense: 'bank_payment', receipt: 'bank_receipt', transfer: 'transfer', contra: null, pdc: null,

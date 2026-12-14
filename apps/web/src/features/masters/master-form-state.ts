@@ -1,5 +1,4 @@
 import type { WarrantyCapPolicy } from '@tezaccount/shared';
-import type { MasterEntityTab } from './master-create-drawer';
 import type {
   BusinessUnitMasterDto,
   CustomerMasterDto,
@@ -8,6 +7,8 @@ import type {
   ProductMasterDto,
   SupplierMasterDto,
 } from './masters.types';
+
+export type MasterEntityTab = 'customers' | 'suppliers' | 'products' | 'units';
 
 export interface MasterFormState {
   name: string;

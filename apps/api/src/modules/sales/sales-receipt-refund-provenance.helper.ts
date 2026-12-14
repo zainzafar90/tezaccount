@@ -51,7 +51,7 @@ export async function consumeRefundProvenanceTx(
   const unitDebitMap = new Map<string, bigint>();
   const creditAllocations: RefundCreditAllocation[] = [];
 
-  /* Atomically consume other unallocated customer advance receipts before credits */
+  /* Atomically consume other customer advances before credits */
   if (remainingRefund > 0n) {
     const otherAdvances = await tx
       .select()
@@ -93,7 +93,7 @@ export async function consumeRefundProvenanceTx(
     }
   }
 
-  /* Consume remaining refund from open customer Sales Credit Notes */
+  /* Consume remaining refund from open Sales Credit Notes */
   if (remainingRefund > 0n) {
     const openCredits = await tx
       .select()

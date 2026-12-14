@@ -1,4 +1,5 @@
 import { requestJson } from '../../app/http-client';
+import { idempotencyHeaders } from '../../app/idempotent-mutation';
 
 export interface FixedAssetsOverviewDto {
   today: string;
@@ -53,22 +54,22 @@ export interface FixedAssetsOverviewDto {
 
 export const fixedAssetsApi = {
   getOverview: (signal?: AbortSignal) => requestJson<FixedAssetsOverviewDto>('/api/fixed-assets/overview', { signal }),
-  register: (body: Record<string, unknown>) =>
+  register: (body: Record<string, unknown>, idempotencyKey?: string) =>
     requestJson<{ ok: boolean; asset: { assetCode: string } }>('/api/fixed-assets', {
       method: 'POST',
-      headers: { 'Idempotency-Key': crypto.randomUUID() },
+      headers: idempotencyHeaders(idempotencyKey),
       body: JSON.stringify(body),
     }),
-  runDepreciation: (body: Record<string, unknown>) =>
+  runDepreciation: (body: Record<string, unknown>, idempotencyKey?: string) =>
     requestJson<{ ok: boolean; processedCount: number }>('/api/fixed-assets/depreciation/run', {
       method: 'POST',
-      headers: { 'Idempotency-Key': crypto.randomUUID() },
+      headers: idempotencyHeaders(idempotencyKey),
       body: JSON.stringify(body),
     }),
-  dispose: (id: string, body: Record<string, unknown>) =>
+  dispose: (id: string, body: Record<string, unknown>, idempotencyKey?: string) =>
     requestJson<{ ok: boolean; asset: { assetCode: string; gainLoss: number } }>(`/api/fixed-assets/${id}/dispose`, {
       method: 'POST',
-      headers: { 'Idempotency-Key': crypto.randomUUID() },
+      headers: idempotencyHeaders(idempotencyKey),
       body: JSON.stringify(body),
     }),
 };

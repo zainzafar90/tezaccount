@@ -1,9 +1,9 @@
 import { and, eq, gt, inArray, lte, or, sql } from 'drizzle-orm';
-import { AccountingValidationError, convertTxnToBaseMinor } from '@tezaccount/accounting-core';
+import { AccountingValidationError, computeStrictCarryingRelief, convertTxnToBaseMinor } from '@tezaccount/accounting-core';
 import { accounts, journalEntries, journalLines, type TezAccountTx } from '@tezaccount/db';
 import type { ExchangeRateInput } from '@tezaccount/shared';
 import { DomainError } from '../../infra/errors.js';
-import { computeStrictCarryingRelief, deriveUnitRateString, resolveEffectiveExchangeRateTx } from './fx-context.helper.js';
+import { deriveUnitRateString, resolveEffectiveExchangeRateTx } from './fx-rate.helper.js';
 
 /* Exclude temporary auto-reversing month-end FXR pairs */
 export function notPairedFxrSql() {
@@ -92,21 +92,12 @@ export async function resolveForeignBankOutflowTx(
 ): Promise<{ relievedBaseMinor: bigint; rateStr: string }> {
   const { organizationId, bankAccount, paidTxnMinor, asOfDate, currencyCode, foreignDigits, baseDigits } = params;
 
-  await assertNoLaterForeignBankTxnTx(tx, {
-    organizationId,
-    bankAccountId: bankAccount.id,
-    bankCode: bankAccount.code,
-    currencyCode,
-    asOfDate,
-  });
+  await assertNoLaterForeignBankTxnTx(tx, { organizationId, bankAccountId: bankAccount.id, bankCode: bankAccount.code, currencyCode, asOfDate });
+
   const pool = await queryForeignBankPoolTx(tx, organizationId, bankAccount.id, asOfDate);
 
   if (!bankAccount.allowOverdraft && pool.balanceTxnMinor < paidTxnMinor) {
-    throw new DomainError(
-      `Insufficient ${currencyCode} balance in ${bankAccount.code} · ${bankAccount.name}`,
-      400,
-      'INSUFFICIENT_CASH_BALANCE'
-    );
+    throw new DomainError(`Insufficient ${currencyCode} balance in ${bankAccount.code} · ${bankAccount.name}`, 400, 'INSUFFICIENT_CASH_BALANCE');
   }
 
   if (pool.balanceTxnMinor >= paidTxnMinor) {
@@ -126,12 +117,7 @@ export async function resolveForeignBankOutflowTx(
   const availTxn = pool.balanceTxnMinor > 0n && pool.balanceBaseMinor > 0n ? pool.balanceTxnMinor : 0n;
   const availBase = availTxn > 0n ? pool.balanceBaseMinor : 0n;
   const shortfallTxn = paidTxnMinor - availTxn;
-  const fx = await resolveEffectiveExchangeRateTx(tx, {
-    organizationId,
-    currencyCode,
-    asOfDate,
-    explicitRate: params.explicitRate,
-  });
+  const fx = await resolveEffectiveExchangeRateTx(tx, { organizationId, currencyCode, asOfDate, explicitRate: params.explicitRate });
   const shortfallBase = convertTxnToBaseMinor(shortfallTxn, fx.rateStr, foreignDigits, baseDigits);
 
   if (shortfallBase <= 0n) {
@@ -164,13 +150,8 @@ export async function planForeignBankInflowTx(
 ): Promise<{ bankDebitBaseMinor: bigint; realizedFxDiffMinor: bigint; rateStr: string }> {
   const { organizationId, bankAccount, inflowTxnMinor, inflowBaseMinor, asOfDate, currencyCode, foreignDigits, baseDigits } = params;
 
-  await assertNoLaterForeignBankTxnTx(tx, {
-    organizationId,
-    bankAccountId: bankAccount.id,
-    bankCode: bankAccount.code,
-    currencyCode,
-    asOfDate,
-  });
+  await assertNoLaterForeignBankTxnTx(tx, { organizationId, bankAccountId: bankAccount.id, bankCode: bankAccount.code, currencyCode, asOfDate });
+
   const pool = await queryForeignBankPoolTx(tx, organizationId, bankAccount.id, asOfDate);
 
   if (pool.balanceTxnMinor >= 0n) {
@@ -205,7 +186,7 @@ export async function planForeignBankInflowTx(
   }
 
   const bankDebitBaseMinor = repayCarryingBase + excessBase;
-  /* Positive = gain (settled liability for less base than carried) */
+  /* Positive means gain: settled below carried base */
   const realizedFxDiffMinor = repayCarryingBase - repayPaidBase;
 
   return {

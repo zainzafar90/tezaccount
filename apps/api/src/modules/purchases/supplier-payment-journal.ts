@@ -1,8 +1,13 @@
-import type { JournalLineInput } from '@tezaccount/accounting-core';
+import type { allocateTranche, JournalLineInput } from '@tezaccount/accounting-core';
+import type { supplierBills } from '@tezaccount/db';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { allocateSettlementWht } from '../tranches/tranche-journal.js';
 import type { PlannedBillCredit } from './supplier-bill-reconcile.js';
-import type { PlannedBillAllocation } from './supplier-payment-plan.js';
+
+export interface PlannedBillAllocation {
+  bill: typeof supplierBills.$inferSelect;
+  allocation: ReturnType<typeof allocateTranche>;
+}
 
 export function buildSupplierCreditJournalLines(params: {
   voucherNo: string;
@@ -109,17 +114,11 @@ export function buildSupplierPaymentJournalLines(params: {
   );
   const distributedWht = whtShares.reduce((sum, share) => sum + share, 0n);
   const unallocatedWht = params.whtMinor - distributedWht;
+  const party = { partyType: 'supplier' as const, partyId: params.supplierId, cashSettledAt: settledIso };
   const lines: JournalLineInput[] = [];
   let sharedNetCashMinor = 0n;
 
-  for (let index = 0; index < flatAllocs.length; index += 1) {
-    const item = flatAllocs[index];
-
-    if (!item) {
-      continue;
-    }
-
-    const { alloc, billNumber } = item;
+  for (const [index, { alloc, billNumber }] of flatAllocs.entries()) {
     const unitWht = whtShares[index] ?? 0n;
     const unitNetCash = alloc.allocatedMinor - unitWht;
 
@@ -129,9 +128,7 @@ export function buildSupplierPaymentJournalLines(params: {
       debitBaseMinor: alloc.allocatedMinor,
       creditBaseMinor: 0n,
       businessUnitId: alloc.businessUnitId,
-      partyType: 'supplier',
-      partyId: params.supplierId,
-      cashSettledAt: settledIso,
+      ...party,
     });
 
     if (unitWht > 0n) {
@@ -141,9 +138,7 @@ export function buildSupplierPaymentJournalLines(params: {
         debitBaseMinor: 0n,
         creditBaseMinor: unitWht,
         businessUnitId: alloc.businessUnitId,
-        partyType: 'supplier',
-        partyId: params.supplierId,
-        cashSettledAt: settledIso,
+        ...party,
       });
     }
 
@@ -155,9 +150,7 @@ export function buildSupplierPaymentJournalLines(params: {
         debitBaseMinor: 0n,
         creditBaseMinor: unitNetCash,
         businessUnitId: alloc.businessUnitId,
-        partyType: 'supplier',
-        partyId: params.supplierId,
-        cashSettledAt: settledIso,
+        ...party,
       });
     }
   }
@@ -168,9 +161,7 @@ export function buildSupplierPaymentJournalLines(params: {
       description: `${params.voucherNo} shared bank clearing`,
       debitBaseMinor: sharedNetCashMinor,
       creditBaseMinor: 0n,
-      partyType: 'supplier',
-      partyId: params.supplierId,
-      cashSettledAt: settledIso,
+      ...party,
     });
   }
 
@@ -180,9 +171,7 @@ export function buildSupplierPaymentJournalLines(params: {
       description: `${params.voucherNo} supplier advance`,
       debitBaseMinor: params.unallocatedMinor,
       creditBaseMinor: 0n,
-      partyType: 'supplier',
-      partyId: params.supplierId,
-      cashSettledAt: settledIso,
+      ...party,
     });
   }
 
@@ -200,9 +189,7 @@ export function buildSupplierPaymentJournalLines(params: {
       description: `${params.voucherNo} unallocated WHT`,
       debitBaseMinor: 0n,
       creditBaseMinor: unallocatedWht,
-      partyType: 'supplier',
-      partyId: params.supplierId,
-      cashSettledAt: settledIso,
+      ...party,
     });
   }
 

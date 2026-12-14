@@ -6,7 +6,7 @@ import {
   orderRevisionFingerprint, posOrderLockName, withCrossTabReviewLock,
   type PendingPosCashAdjustment, type PosOfflineQueue, type QueuedPosOrder,
 } from './pos-offline-queue';
-import { repriceQueuedOrder } from './pos-queue-review';
+import { repriceQueuedOrder } from './pos-queue-reprice';
 
 export async function runLockedOrderReview(params: {
   orgId: string;
@@ -165,7 +165,7 @@ export async function confirmAndRepriceQueuedOrder(
       };
     const walOrder: QueuedPosOrder = { ...workingItem, revision: nextRev, pendingAdjustment: pendingAdj };
 
-    /* Persist CAS write-ahead intent before requesting physical cash change */
+    /* Persist CAS intent before requesting cash change */
     if (!persist(walOrder, expectedFp)) {
       return null;
     }

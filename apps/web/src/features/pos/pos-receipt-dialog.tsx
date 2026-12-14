@@ -21,7 +21,7 @@ export interface PosReceiptDialogProps {
 /* Backdrop clicks must not discard the receipt */
 function ignoreOutsideClick() {}
 
-/* Touch devices and blank clicks focus the dialog root */
+/* Touch and blank clicks focus dialog root */
 function passFocusToPrimary(event: FocusEvent<HTMLDivElement>) {
   if (event.target === event.currentTarget) {
     event.currentTarget.querySelector<HTMLButtonElement>('[data-pos-new-sale="true"]')?.focus();

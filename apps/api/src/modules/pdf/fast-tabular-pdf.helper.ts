@@ -4,7 +4,7 @@ import { deflateSync } from 'node:zlib';
 import type { ReportExecutionResult } from '../reports/report-types.js';
 import { safeText } from './pdf-core.helper.js';
 
-/* Exact Adobe Helvetica AFM glyph widths (32..126), conservative 1.0em for Latin-1 */
+/* Helvetica AFM widths 32..126; Latin-1 uses 1.0em */
 const HELV_ASCII_WIDTHS = [
   278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278,
   556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556,

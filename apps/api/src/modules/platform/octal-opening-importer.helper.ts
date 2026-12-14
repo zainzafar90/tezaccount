@@ -13,12 +13,9 @@ import { postJournalInTx } from '../ledger/journal-writer.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { sanitizeMoneyCsv } from './csv-parser.helper.js';
 
-export { importOpeningBalancesTx } from './octal-balances-importer.helper.js';
+import type { ImportRowError } from './octal-balances-importer.helper.js';
 
-export interface ImportRowError {
-  row: number;
-  reason: string;
-}
+export { importOpeningBalancesTx, type ImportRowError } from './octal-balances-importer.helper.js';
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -62,7 +59,7 @@ export async function importProductsOpeningStockTx(
   const validRows: ValidOpeningStockRow[] = [];
   const errors: ImportRowError[] = [];
 
-  /* Phase 1: Validate entire batch atomically before writing any stock or GL */
+  /* Validate whole batch before any stock/GL write */
   for (let i = 0; i < params.parsed.length; i++) {
     const r = params.parsed[i] ?? {};
 

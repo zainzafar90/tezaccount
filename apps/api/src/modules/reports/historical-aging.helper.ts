@@ -4,16 +4,9 @@ import {
   salesInvoiceLines, salesInvoices, salesReceipts, supplierBills, supplierPayments,
   type TezAccountTx,
 } from '@tezaccount/db';
-import { tryFastCurrentOpenDocsTx } from './historical-fastpath.helper.js';
+import { tryFastCurrentOpenDocsTx, type HistoricalOpenDoc } from './historical-fastpath.helper.js';
 
-export interface HistoricalOpenDoc {
-  invoiceId?: string;
-  partyId: string;
-  date: string;
-  number: string;
-  dueDate: string | null;
-  balanceMinor: bigint;
-}
+export type { HistoricalOpenDoc } from './historical-fastpath.helper.js';
 
 export async function loadHistoricalOpenDocsTx(
   tx: TezAccountTx,

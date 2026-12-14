@@ -108,7 +108,7 @@ export function parseCsvTable(csvText: string): Array<Record<string, string>> {
         field += ch;
       }
     } else if (ch === '"' && field.trim().length === 0) {
-      /* Only open quoted field at field start; preserve inch marks like 6.1" */
+      /* Only field-start quotes open; preserves inch marks */
       field = '';
       inQuotes = true;
     } else if (ch === ',') {

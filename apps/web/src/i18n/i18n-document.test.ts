@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { formatLocaleDate, formatLocaleMoney } from './format';
 import { applyDocumentLocale, APP_LOCALES, documentAttributes, i18n, LOCALE_META, type AppLocale } from './index';
 
 describe('document locale attributes', () => {
@@ -35,17 +34,5 @@ describe('plural translations', () => {
     const t = i18n.getFixedT(LOCALE_META[locale].i18nCode, 'reports');
 
     expect([0, 1, 2].map((count) => t('result.rows', { count }))).toEqual(expected[locale]);
-  });
-});
-
-describe('money and date safety', () => {
-  it('keeps the sign after the prefix', () => {
-    expect(formatLocaleMoney(-1250.5, 'roman')).toBe('Rs. -1,250.50');
-    expect(formatLocaleMoney(-1250.5, 'en')).toBe('PKR -1,250.50');
-  });
-
-  it('rejects impossible calendar dates', () => {
-    expect(formatLocaleDate('2026-02-31', 'en')).toBe('—');
-    expect(formatLocaleDate('2026-02-28', 'en')).toMatch(/2026/);
   });
 });

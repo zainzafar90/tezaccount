@@ -1,5 +1,6 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { TransitionPdcInput } from '@tezaccount/shared';
+import { useIdempotentMutation } from '../../app/idempotent-mutation';
 import { invalidateLedgerQueries, queryKeys } from '../../app/query-keys';
 import {
   fetchBankAccountLedger,
@@ -60,15 +61,16 @@ export function useBankingMutations() {
   }
 
   return {
-    createPdc: useMutation({ mutationFn: postCreatePdc, onSuccess: refreshAll }),
-    transitionPdc: useMutation({
-      mutationFn: (args: { pdcId: string; payload: TransitionPdcInput }) =>
-        postTransitionPdc(args.pdcId, args.payload),
+    createPdc: useIdempotentMutation({ idempotencyScope: 'banking:create-pdc', mutationFn: postCreatePdc, onSuccess: refreshAll }),
+    transitionPdc: useIdempotentMutation({
+      idempotencyScope: 'banking:transition-pdc',
+      mutationFn: (args: { pdcId: string; payload: TransitionPdcInput }, key: string) =>
+        postTransitionPdc(args.pdcId, args.payload, key),
       onSuccess: refreshAll,
     }),
-    transfer: useMutation({ mutationFn: postBankTransfer, onSuccess: refreshAll }),
-    voucher: useMutation({ mutationFn: (payload: Parameters<typeof postCashVoucher>[0]) => postCashVoucher(payload), onSuccess: refreshAll }),
-    contra: useMutation({ mutationFn: postContraPayment, onSuccess: refreshAll }),
-    saveReconciliation: useMutation({ mutationFn: postBankReconciliation, onSuccess: refreshAll }),
+    transfer: useIdempotentMutation({ idempotencyScope: 'banking:transfer', mutationFn: postBankTransfer, onSuccess: refreshAll }),
+    voucher: useIdempotentMutation({ idempotencyScope: 'banking:voucher', mutationFn: postCashVoucher, onSuccess: refreshAll }),
+    contra: useIdempotentMutation({ idempotencyScope: 'banking:contra', mutationFn: postContraPayment, onSuccess: refreshAll }),
+    saveReconciliation: useIdempotentMutation({ idempotencyScope: 'banking:reconciliation', mutationFn: postBankReconciliation, onSuccess: refreshAll }),
   };
 }

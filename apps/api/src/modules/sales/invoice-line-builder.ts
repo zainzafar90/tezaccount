@@ -6,15 +6,10 @@ import { DomainError, NotFoundError, StateConflictError } from '../../infra/erro
 import { resolvePriceOverridesTx } from '../inventory/price-lists-helpers.js';
 import { stockCostByUnitTx } from '../purchases/receipt-lot-units.js';
 import { buildInvoiceLineJournalLines } from './invoice-journal.js';
-import { consumeInvoiceLineStockTx } from './invoice-line-stock.helper.js';
+import { consumeInvoiceLineStockTx, type PreConsumedStockLine } from './invoice-line-stock.helper.js';
 import { computeSplitWarrantiesTx, type SplitWarrantySnapshot } from './split-warranty.helper.js';
 
-export interface PreConsumedStockLine {
-  lotId: string | null;
-  totalCostMinor: MinorUnits;
-  consumptionIds?: string[];
-  splits: LayerConsumptionSplit[];
-}
+export type { PreConsumedStockLine } from './invoice-line-stock.helper.js';
 
 export type InvoiceLineRequest = CreateCombinedInvoiceInput['lines'][number] & {
   uomId?: string;
@@ -88,15 +83,13 @@ export async function prepareInvoiceLinesTx(
   tx: TezAccountTx,
   params: {
     organizationId: string; invoiceNumber: string; invoiceDate: string; customerId: string; priceListId?: string | null;
-    customerDiscountBps: number; warehouseId: string; allowArchivedProducts?: boolean; lines: InvoiceLineRequest[];
-    expectedTotalMinor?: string;
+    customerDiscountBps: number; warehouseId: string; allowArchivedProducts?: boolean; lines: InvoiceLineRequest[]; expectedTotalMinor?: string;
   }
 ): Promise<PreparedInvoiceTotals> {
   const [validUnits, resolvedPricing] = await Promise.all([
     tx.select({ id: businessUnits.id }).from(businessUnits).where(eq(businessUnits.organizationId, params.organizationId)),
     resolvePriceOverridesTx(tx, {
-      organizationId: params.organizationId, customerId: params.customerId,
-      priceListId: params.priceListId, productIds: params.lines.map((l) => l.productId),
+      organizationId: params.organizationId, customerId: params.customerId, priceListId: params.priceListId, productIds: params.lines.map((l) => l.productId),
     }),
   ]);
   const priceOverrides = resolvedPricing.rates;
@@ -110,15 +103,8 @@ export async function prepareInvoiceLinesTx(
   const journalLines: JournalLineInput[] = [];
   const preparedLines: PreparedInvoiceLine[] = [];
 
-  for (let index = 0; index < params.lines.length; index++) {
-    const reqLine = params.lines[index];
-
-    if (!reqLine) {
-      continue;
-    }
-
-    const [product] = await tx.select().from(products)
-      .where(and(eq(products.id, reqLine.productId), eq(products.organizationId, params.organizationId)));
+  for (const [index, reqLine] of params.lines.entries()) {
+    const [product] = await tx.select().from(products).where(and(eq(products.id, reqLine.productId), eq(products.organizationId, params.organizationId)));
 
     if (!product) {
       throw new NotFoundError(`Product not found: ${reqLine.productId}`);

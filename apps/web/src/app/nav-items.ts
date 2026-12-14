@@ -10,58 +10,13 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import type { SmartModulesDto } from '../features/settings/smart-settings.api';
-import { SECTION_LABELS, type NavKey } from './section-labels';
+import type { AppSection } from './app-section';
+import type { NavKey } from './section-labels';
 
 export type { NavActionValue, NavigateFn, NavParams, StockFilterValue } from './nav-params';
-export { SECTION_LABELS, type NavKey, type SectionLabel } from './section-labels';
+export type { AppSection } from './app-section';
+export { normalizeAppSection, SECTION_LABELS, type NavKey, type SectionLabel } from './section-labels';
 export { getQuickCreateColumns, type QuickCreateColumn, type QuickCreateItem } from './quick-create-items';
-
-export type AppSection =
-  | 'dashboard'
-  | 'khata'
-  | 'sales-quotations'
-  | 'sales-quotation-workbench'
-  | 'sales-orders'
-  | 'sales-invoices'
-  | 'sales-all'
-  | 'sales-returns'
-  | 'sales-receipts'
-  | 'sales-customers'
-  | 'new-invoice'
-  | 'record-receipt'
-  | 'pos'
-  | 'purchase-orders'
-  | 'purchases'
-  | 'purchases-all'
-  | 'purchase-payments'
-  | 'purchase-suppliers'
-  | 'new-supplier-bill'
-  | 'banking'
-  | 'banking-payments'
-  | 'banking-receipts'
-  | 'banking-transfers'
-  | 'banking-contra'
-  | 'banking-reconcile'
-  | 'banking-cheques'
-  | 'inventory-products'
-  | 'inventory-adjustments'
-  | 'inventory-barcodes'
-  | 'price-lists'
-  | 'warranty'
-  | 'warehouses'
-  | 'manufacturing'
-  | 'fixed-assets'
-  | 'projects-budgets'
-  | 'workforce-employees'
-  | 'workforce-targets'
-  | 'workforce-recurring'
-  | 'accounting'
-  | 'accounting-coa'
-  | 'tax'
-  | 'fx'
-  | 'governance'
-  | 'reports'
-  | 'settings';
 
 export interface ErpSubItem {
   id: AppSection;
@@ -146,12 +101,6 @@ export const ERP_NAV_MENUS: ErpMenuGroup[] = [
   },
   { key: 'reports', labelKey: 'menus.reports', icon: FileBarChart2, directSection: 'reports' },
 ];
-
-const VALID_SECTIONS = new Set<string>(Object.keys(SECTION_LABELS));
-
-export function normalizeAppSection(raw: string): AppSection {
-  return VALID_SECTIONS.has(raw) ? (raw as AppSection) : 'dashboard';
-}
 
 const SUBSECTION_HIGHLIGHT_MAP: Partial<Record<AppSection, AppSection>> = {
   'sales-quotation-workbench': 'sales-quotations',

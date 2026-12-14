@@ -57,7 +57,7 @@ export function currentFiscalYear(dateIso = todayIsoDate()): string {
   const year = Number(dateIso.slice(0, 4));
   const month = Number(dateIso.slice(5, 7));
 
-  /* Pakistan fiscal year runs July 1 to June 30 */
+  /* Pakistan fiscal year: July 1 to June 30 */
   const startYear = month >= 7 ? year : year - 1;
   const endShort = String((startYear + 1) % 100).padStart(2, '0');
 

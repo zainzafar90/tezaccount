@@ -50,7 +50,7 @@ export async function recordTranchePaymentInTx(tx: TezAccountTx, input: RecordTr
     throw new DomainError(`Account ${bankCode} is not an active payment-enabled bank or cash nominal`, 400, 'INVALID_BANK_NOMINAL');
   }
 
-  /* Lock customer BEFORE locking invoices to match refund/void/allocate lock order */
+  /* Lock customer before invoices, matching canonical lock order */
   const [cust] = await tx.select({ id: customers.id }).from(customers)
     .where(and(eq(customers.id, input.customerId), eq(customers.organizationId, input.organizationId))).for('no key update');
 

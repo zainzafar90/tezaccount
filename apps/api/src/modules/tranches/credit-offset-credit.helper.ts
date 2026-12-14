@@ -21,7 +21,7 @@ export async function resolveEffectiveCreditConsumedTx(
     return creditDoc.creditedMinor;
   }
 
-  /* Backfill pre-branch SC consumption recorded in post audit log */
+  /* Backfill pre-branch SC consumption from post audit log */
   const [postAudit] = await tx
     .select({ diffJson: auditLogs.diffJson })
     .from(auditLogs)

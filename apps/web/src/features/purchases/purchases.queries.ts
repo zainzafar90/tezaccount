@@ -1,4 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { clearIdempotencyScope, useIdempotentMutation } from '../../app/idempotent-mutation';
 import { invalidateLedgerQueries, queryKeys } from '../../app/query-keys';
 import {
   fetchPurchasesOverview,
@@ -19,9 +20,11 @@ export function usePurchasesOverview(params?: PurchasesOverviewParams, enabled =
 export function useCreateSupplierBillMutation() {
   const queryClient = useQueryClient();
 
-  return useMutation({
+  return useIdempotentMutation({
+    idempotencyScope: 'purchases:supplier-bill',
     mutationFn: postSupplierBill,
     onSuccess: () => {
+      clearIdempotencyScope('fixed-assets:depreciation');
       void queryClient.invalidateQueries({ queryKey: queryKeys.purchases });
       invalidateLedgerQueries(queryClient);
     },
@@ -31,9 +34,11 @@ export function useCreateSupplierBillMutation() {
 export function useRecordSupplierPaymentMutation() {
   const queryClient = useQueryClient();
 
-  return useMutation({
+  return useIdempotentMutation({
+    idempotencyScope: 'purchases:supplier-payment',
     mutationFn: postSupplierPayment,
     onSuccess: () => {
+      clearIdempotencyScope('fixed-assets:depreciation');
       void queryClient.invalidateQueries({ queryKey: queryKeys.purchases });
       invalidateLedgerQueries(queryClient);
     },

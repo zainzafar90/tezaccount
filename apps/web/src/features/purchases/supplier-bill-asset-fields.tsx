@@ -1,6 +1,6 @@
 import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
-import type { BillExpRow } from './supplier-bill-lines-section';
+import type { BillExpRow } from './supplier-bill-types';
 
 const ASSET_CATEGORIES = ['Equipment', 'Vehicles', 'Furniture & Fixtures', 'Computers & IT', 'Machinery', 'Buildings'].map(
   (c) => ({ value: c, label: c })
