@@ -56,7 +56,7 @@ export function WarehousesPage({ initialTab = 'warehouses', initialAction, actio
   const templates = settings.data?.preferences.barcodeTemplates ?? [];
   const canPrint = hasSessionPermission(session, 'barcode_labels', 'print') && (!barcodeTemplate || templates.some(row => row.id === barcodeTemplate));
   const { currencyPrefix } = useLocale();
-  const { t } = useTranslation('inventory');
+  const { t } = useTranslation(['inventory', 'common']);
   const query = useWarehousesOverview();
   const adjCount = useStockAdjustments(COUNT_ONLY);
   const labelCount = useLabelsPage(COUNT_ONLY);
@@ -93,13 +93,26 @@ export function WarehousesPage({ initialTab = 'warehouses', initialAction, actio
     }
   }
 
+  let adjustmentSummary = t('warehouses.adjustmentCountLoading');
+
+  if (adjCount.isError) {
+    adjustmentSummary = t('warehouses.adjustmentCountUnavailable');
+  } else if (adjCount.data !== undefined) {
+    adjustmentSummary = t('warehouses.adjustmentCount', { count: adjCount.data.totalAdjustments });
+  }
+
   const header = (
     <ContainerHeader
       level="h1"
       title={t(VIEW_TITLES[tab])}
+      badge={adjCount.isError ? (
+        <Button size="xs" variant="outline" onClick={() => void adjCount.refetch()}>
+          {t('common:actions.retry')}
+        </Button>
+      ) : undefined}
       subtitle={t('warehouses.summary', {
         locations: t('warehouses.locationCount', { count: data.warehouses.length }),
-        adjustments: t('warehouses.adjustmentCount', { count: adjCount.data?.totalAdjustments ?? 0 }),
+        adjustments: adjustmentSummary,
         labels: t('warehouses.labelCount', { count: labelTotal }),
       })}
       actions={(

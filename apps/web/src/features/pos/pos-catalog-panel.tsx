@@ -43,7 +43,7 @@ export function PosCatalogPanel({
   const activeCategories = orderedCategoriesOf(allCategories).filter((c) => c.status === 'active');
   const expandedCategoryIds = expandCategorySubtree(categoryIds, allCategories);
   const catalogQuery = useMastersSearch<SearchProductHit>('products', debouncedTerm, !isOffline, POS_PAGE_SIZE, { posSellable: true, categoryIds }, page * POS_PAGE_SIZE);
-  const queryMatches = !isOffline && !catalogQuery.isPlaceholderData && (catalogQuery.data?.query.trim().toLowerCase() ?? '') === parsed.term.trim().toLowerCase();
+  const queryMatches = !isOffline && !catalogQuery.isPlaceholderData && (catalogQuery.data?.query?.trim().toLowerCase() ?? '') === parsed.term.trim().toLowerCase();
   const cachedLists = cachedPosProductLists(qc);
   const offlinePage = isOffline ? paginateCachedCatalogPage(cachedLists, parsed.term, POS_PAGE_SIZE, page, expandedCategoryIds) : null;
   const activePage = offlinePage ? offlinePage.activePage : page;

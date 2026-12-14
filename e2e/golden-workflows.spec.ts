@@ -28,9 +28,6 @@ async function pickListboxOption(page: Page, label: RegExp | string, optionText:
 }
 
 test.describe('TezAccount Golden Browser Workflows + Deterministic DB Invariants', () => {
-  const runSuffix = 'E2E01';
-  const usdSupplierName = 'E2E ShenZhen Export';
-
   test.beforeAll(async ({ request }) => {
     await enableModulesForE2e(request);
   });
@@ -93,6 +90,8 @@ test.describe('TezAccount Golden Browser Workflows + Deterministic DB Invariants
 
   test('3. Supplier Bill: Cash | Credit toggle, foreign USD blank cost guard, and WDV Fixed Asset input', async ({ page, request }) => {
     const guard = attachBrowserErrorGuards(page);
+    const runSuffix = crypto.randomUUID().slice(0, 6).toUpperCase();
+    const usdSupplierName = `E2E ShenZhen Export ${runSuffix}`;
 
     const supRes = await request.post('/api/masters/suppliers', {
       data: {
@@ -163,12 +162,34 @@ test.describe('TezAccount Golden Browser Workflows + Deterministic DB Invariants
 
   test('4. Supplier Payment: Supplier-list Pay initializes USD currency/balance and posts cleanly', async ({ page, request }) => {
     const guard = attachBrowserErrorGuards(page);
+    const paySuffix = crypto.randomUUID().slice(0, 6).toUpperCase();
+    const paySupplierName = `E2E USD Pay Supplier ${paySuffix}`;
+    const supRes = await request.post('/api/masters/suppliers', {
+      data: { accountNumber: `USDPAY-${paySuffix}`, businessName: paySupplierName, termDays: 30 },
+    });
+
+    expect(supRes.status()).toBe(201);
+    const createdSup = (await supRes.json()) as { supplier: { id: string } };
+    const ovRes = await request.get('/api/purchases/overview?limit=5');
+    const ov = (await ovRes.json()) as { products: Array<{ id: string }> };
+    const billRes = await request.post('/api/purchases/bills', {
+      headers: { 'Idempotency-Key': `e2e-4-usd-bill-${paySuffix}` },
+      data: {
+        supplierId: createdSup.supplier.id,
+        billDate: new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi' }).format(new Date()),
+        currencyCode: 'USD',
+        exchangeRate: '280',
+        lines: [{ productId: ov.products[0]?.id, qty: 1, unitCostMajor: '75', taxRatePct: 0 }],
+      },
+    });
+
+    expect(billRes.status()).toBe(201);
 
     await page.goto('/purchases/suppliers');
     const searchInput = page.getByPlaceholder(/Search/i).first();
 
-    await searchInput.fill(usdSupplierName);
-    const actions = page.getByRole('row').filter({ hasText: usdSupplierName }).getByRole('button', { name: 'Actions' }).first();
+    await searchInput.fill(paySupplierName);
+    const actions = page.getByRole('row').filter({ hasText: paySupplierName }).getByRole('button', { name: 'Actions' }).first();
 
     await expect(actions).toBeVisible();
     await actions.click();
@@ -233,8 +254,9 @@ test.describe('TezAccount Golden Browser Workflows + Deterministic DB Invariants
 
   test('6. Categories Drawer: Add, Rename, case-insensitive duplicate guard, Archive, Archived tab, Activate', async ({ page, request }) => {
     const guard = attachBrowserErrorGuards(page);
-    const initialName = `E2E Solar ${runSuffix}`;
-    const renamedName = `E2E Inverters ${runSuffix}`;
+    const catSuffix = crypto.randomUUID().slice(0, 6).toUpperCase();
+    const initialName = `E2E Solar ${catSuffix}`;
+    const renamedName = `E2E Inverters ${catSuffix}`;
 
     await page.goto('/inventory/products');
     await page.getByRole('button', { name: /Categories/i }).first().click();

@@ -15,7 +15,7 @@ import { PosCartPanel } from './pos-cart-panel';
 import { buildCustomerDraftPatch, loadPosCart, newSaleDraft, reconcileRestoredPosCart, type PosCheckoutDraft } from './pos-cart-storage';
 import { computePosCartTotals } from './pos-cart-totals';
 import { PosCatalogPanel } from './pos-catalog-panel';
-import { PosPageHeader, PosQueueAttention, type PosWorkstationMode } from './pos-header-badges';
+import { PosPageHeader, PosQueueAttention, readPosEntryMode, writePosEntryMode, type PosWorkstationMode } from './pos-header-badges';
 import { PosHandheldView } from './pos-handheld-view';
 import type { PosCatalogKeyboardHandle } from './pos-keyboard-utils';
 import { PosRapidEntryPanel } from './pos-rapid-entry-panel';
@@ -43,7 +43,7 @@ export function PosPage({ data }: { data: KhataOverviewResponse }) {
   const [restored] = useState(() => reconcileRestoredPosCart(loadPosCart(orgId), new Set(offline.items.map((o) => o.clientOfflineId))));
   const [draftState, setDraftState] = useState<PosCheckoutDraft>(restored.draft);
   const [overrideCreditLimit, setOverrideCreditLimit] = useState(false);
-  const [workstationMode, setWorkstationMode] = useState<PosWorkstationMode>('rapid');
+  const [workstationMode, setWorkstationMode] = useState<PosWorkstationMode>(readPosEntryMode);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const tenderInputRef = useRef<HTMLInputElement | null>(null);
   const catalogNavRef = useRef<PosCatalogKeyboardHandle | null>(null);
@@ -137,6 +137,7 @@ export function PosPage({ data }: { data: KhataOverviewResponse }) {
     }
 
     setWorkstationMode(mode);
+    writePosEntryMode(mode);
     globalThis.requestAnimationFrame(focusSearch);
   }
 

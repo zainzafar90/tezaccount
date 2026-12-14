@@ -35,7 +35,7 @@ export function PosHandheldView(props: PosHandheldViewProps) {
   useMastersSearch<SearchProductHit>('products', '', !isOffline, 40, POS_SELLABLE, 0);
   const resultsQuery = useMastersSearch<SearchProductHit>('products', debouncedTerm, isSearching && !isOffline, HANDHELD_RESULT_LIMIT, POS_SELLABLE, 0);
   const isCurrent = isSearching && debouncedTerm === parsed.term && !resultsQuery.isPlaceholderData
-    && (resultsQuery.data?.query.trim().toLowerCase() ?? '') === parsed.term.trim().toLowerCase();
+    && (resultsQuery.data?.query?.trim().toLowerCase() ?? '') === parsed.term.trim().toLowerCase();
   const offlineItems = isSearching ? cachedMatches(parsed.term) : [];
   const liveItems = isCurrent ? (resultsQuery.data?.items ?? []) : [];
   const items = isOffline ? offlineItems : liveItems;
@@ -151,7 +151,7 @@ export function PosHandheldView(props: PosHandheldViewProps) {
 
   return (
     <div data-pos-handheld="true" className="flex flex-col gap-3">
-      <div className="sticky top-[57px] z-20 -mx-4 bg-white/95 px-4 py-2 backdrop-blur sm:-mx-6 sm:px-6 dark:bg-zinc-900/95">
+      <div className="sticky top-[57px] z-20 -mx-3 bg-white/95 px-3 py-2 backdrop-blur dark:bg-zinc-900/95">
         <div className="relative">
           <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-zinc-400" />
           <input

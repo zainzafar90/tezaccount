@@ -105,7 +105,7 @@ export function SidebarLayout({
       >
         {topBar && <div className="shrink-0 border-b border-ui-border-base px-3 py-2 lg:px-4">{topBar}</div>}
         <div className={cn('mx-auto flex w-full min-w-0 max-w-[1600px] grow flex-col p-3 lg:p-4', fillViewport && 'lg:min-h-0')}>
-          <div className={fillViewport ? 'min-w-0 lg:flex lg:min-h-0 lg:w-full lg:flex-1 lg:flex-col' : 'min-w-0'}>{children}</div>
+          <div data-page-content="" className={fillViewport ? 'min-w-0 lg:flex lg:min-h-0 lg:w-full lg:flex-1 lg:flex-col' : 'min-w-0'}>{children}</div>
         </div>
       </main>
 

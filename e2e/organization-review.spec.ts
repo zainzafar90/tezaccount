@@ -94,7 +94,7 @@ test('review keeps the Customer statement and blocks edits, receipts and deep-li
 });
 
 test('revalidates the session and drops stale Customer data when the same Organization enters review', async ({ page }) => {
-  const { enable } = await workspace(page, false);
+  const { enable, errors } = await workspace(page, false);
 
   await page.goto('/sales/customers');
   await expect(page.getByText('Ordinary buyer')).toBeVisible();
@@ -108,6 +108,7 @@ test('revalidates the session and drops stale Customer data when the same Organi
   await expect(page.getByText('Review buyer')).toBeVisible();
   await expect(page.getByText('Ordinary buyer')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'New Customer' })).toHaveCount(0);
+  expect(errors).toEqual([]);
 });
 
 test('review keeps statement PDF controls and removes WhatsApp and clipboard sharing', async ({ page }) => {

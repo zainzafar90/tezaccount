@@ -126,7 +126,7 @@ test.describe('POS sale integrity', () => {
     await expect(page.locator('[data-pos-receipt-dialog="true"]')).toBeVisible();
 
     await page.reload();
-    await expect(page.locator('[data-pos-rapid-panel="true"]')).toBeVisible();
+    await expect(page.locator('[data-pos-search="true"]')).toBeVisible();
     await expect(customer).toHaveValue('');
     await expect(page.getByRole('button', { name: 'Payment Method' })).toContainText('Cash Till');
     guard.assertClean();

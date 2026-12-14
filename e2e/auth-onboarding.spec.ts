@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { attachBrowserErrorGuards } from './e2e-helpers.js';
 
 test.describe('Better Auth sign-up, organization onboarding, and sign-in', () => {
-  test('signs up a real user, onboards a new organization in browser, rejects bad password, and signs back in', async ({ browser }) => {
+  test('signs up a real user, onboards a new organization in browser, rejects bad password, and signs back in', async ({ browser, baseURL }) => {
     const suffix = `${Date.now()}`;
     const email = `e2e-auth-${suffix}@tezaccount.test`;
     const password = `StrongPass!${suffix}`;
@@ -47,15 +47,16 @@ test.describe('Better Auth sign-up, organization onboarding, and sign-in', () =>
       await page.getByRole('button', { name: 'Sign out' }).click();
       await signOutPromise;
 
+      const origin = new URL(baseURL ?? page.url()).origin;
       const badSignIn = await context.request.post('/api/auth/sign-in/email', {
-        headers: { Origin: 'http://127.0.0.1:4011' },
+        headers: { Origin: origin },
         data: { email, password: 'WrongPassword123!' },
       });
 
       expect(badSignIn.status()).toBe(401);
 
       const goodSignIn = await context.request.post('/api/auth/sign-in/email', {
-        headers: { Origin: 'http://127.0.0.1:4011' },
+        headers: { Origin: origin },
         data: { email, password },
       });
 
