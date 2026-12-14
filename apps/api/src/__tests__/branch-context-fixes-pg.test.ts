@@ -89,6 +89,24 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Branch context fixes', () => {
     expect((await resolve()).branchId).toBe(mainDefaults.branchId);
   });
 
+  it('keeps the default standard warehouse on Main branch when another warehouse precedes it', async () => {
+    const { adminDb, appDb, app, org } = await makeTenant(`mwh${sfxNow()}`);
+    const resolve = (branchId?: string) =>
+      runWithRequestBranch(branchId, () => withTenantTx(appDb, org.id, (tx) => resolveTenantDefaultsTx(tx, org.id)));
+    const [main] = await adminDb.select().from(branches).where(and(eq(branches.organizationId, org.id), eq(branches.isDefault, true)));
+    const before = await resolve();
+    const created = await send(app, 'POST', '/api/inventory/warehouses', { code: 'WH2', name: 'Secondary Store' });
+
+    expect(created.status).toBe(201);
+    const { warehouse: wh2 } = (await created.json()) as { warehouse: { id: string } };
+
+    await adminDb.update(warehouses).set({ isDefault: false }).where(eq(warehouses.id, before.mainWarehouseId));
+    await adminDb.update(warehouses).set({ isDefault: true }).where(eq(warehouses.id, wh2.id));
+
+    expect((await resolve()).mainWarehouseId).toBe(wh2.id);
+    expect((await resolve(main?.id)).mainWarehouseId).toBe(wh2.id);
+  });
+
   it('stamps the POS invoice and receipt with the warehouse branch and binds idempotency to the branch', async () => {
     const sfx = sfxNow();
     const { adminDb, appDb, app, org } = await makeTenant(`p${sfx}`);
