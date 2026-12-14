@@ -1,8 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiHttpError } from './http-client';
-import {
-  clearAllIdempotencyKeys, clearIdempotencyScope, createIdempotencyTracker, fingerprintOf, idempotencyHeaders, isDefinitiveRejection,
-} from './idempotent-mutation';
+import { clearAllIdempotencyKeys, clearIdempotencyScope, createIdempotencyTracker, fingerprintOf, idempotencyHeaders, isDefinitiveRejection } from './idempotent-mutation';
 
 let minted = 0;
 let branch = 'branch-A';
@@ -33,12 +31,30 @@ async function settle(promise: Promise<unknown>) {
   await promise.catch(() => undefined);
 }
 
+function memoryStorage(): Storage {
+  const map = new Map<string, string>();
+
+  return {
+    get length() {
+      return map.size;
+    },
+    clear: () => map.clear(),
+    getItem: (k) => map.get(k) ?? null,
+    key: (i) => Array.from(map.keys())[i] ?? null,
+    removeItem: (k) => void map.delete(k),
+    setItem: (k, v) => void map.set(k, String(v)),
+  };
+}
+
 beforeEach(() => {
+  vi.stubGlobal('sessionStorage', memoryStorage());
   clearAllIdempotencyKeys();
   minted = 0;
   branch = 'branch-A';
   clock = 1_000_000;
 });
+
+afterEach(() => vi.unstubAllGlobals());
 
 describe('createIdempotencyTracker', () => {
   it.each([new ApiHttpError('offline', 0), new ApiHttpError('down', 500), new ApiHttpError('slow', 408), new ApiHttpError('busy', 429), new Error('timeout')])(
