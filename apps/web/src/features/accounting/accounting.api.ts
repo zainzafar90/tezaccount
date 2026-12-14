@@ -1,50 +1,31 @@
-import type { DocumentDraftRef, CreateManualJournalInput, ReverseJournalInput } from '@tezaccount/shared';
+import type { CreateAccountInput, CreateManualJournalInput, DocumentDraftRef, ReverseJournalInput, UpdateAccountInput } from '@tezaccount/shared';
 import { requestJson } from '../../app/http-client';
 import { idempotencyHeaders } from '../../app/idempotent-mutation';
-import type { AccountingBasis, AccountingStatementsResponse } from './accounting.types';
+import type {
+  AccountingBasis,
+  AccountingStatementsResponse,
+  ActiveBankAccountsResponse,
+  ChartOfAccountsResponse,
+  CoaAccountDto,
+  JournalDetailDto,
+  JournalRegisterDto,
+  JournalRegisterParams,
+} from './accounting.types';
 
-export interface JournalRegisterDto {
-  today: string;
-  totalEntries: number;
-  filteredTotalDebit: number | null;
-  accounts: Array<{ code: string; name: string; category: string }>;
-  journals: Array<{
-    id: string;
-    voucherType: string;
-    voucherNo: string;
-    entryDate: string;
-    reference: string;
-    memo: string;
-    status: string;
-    reversedByEntryId: string | null;
-    reversalOfEntryId: string | null;
-    totalDebit: number;
-  }>;
+function query(params: Record<string, string | number | undefined>): string {
+  const qs = new URLSearchParams();
+
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== '') {
+      qs.set(key, String(value));
+    }
+  }
+
+  return qs.toString();
 }
 
-export interface JournalDetailDto {
-  canPrint: boolean;
-  entry: {
-    id: string;
-    voucherType: string;
-    voucherNo: string;
-    entryDate: string;
-    reference: string;
-    memo: string;
-    status: string;
-    reversalOfEntryId: string | null;
-    reversedByEntryId: string | null;
-  };
-  lines: Array<{
-    id: string;
-    lineNo: number;
-    accountCode: string;
-    accountName: string;
-    divisionName: string;
-    description: string;
-    debit: number;
-    credit: number;
-  }>;
+function postJson<T>(url: string, body: unknown, idempotencyKey?: string): Promise<T> {
+  return requestJson<T>(url, { method: 'POST', headers: idempotencyHeaders(idempotencyKey), body: JSON.stringify(body) });
 }
 
 export function fetchAccountingStatements(
@@ -55,48 +36,13 @@ export function fetchAccountingStatements(
   nominalPage?: { limit: number; offset: number },
   signal?: AbortSignal
 ): Promise<AccountingStatementsResponse> {
-  const qs = new URLSearchParams({ basis });
+  const qs = query({ basis, limit: nominalPage?.limit, offset: nominalPage?.offset, businessUnitId, fromDate, toDate });
 
-  if (nominalPage) {
-    qs.set('limit', String(nominalPage.limit));
-    qs.set('offset', String(nominalPage.offset));
-  }
-
-  if (businessUnitId) {
-    qs.set('businessUnitId', businessUnitId);
-  }
-
-  if (fromDate) {
-    qs.set('fromDate', fromDate);
-  }
-
-  if (toDate) {
-    qs.set('toDate', toDate);
-  }
-
-  return requestJson<AccountingStatementsResponse>(`/api/accounting/statements?${qs.toString()}`, { signal });
-}
-
-export interface JournalRegisterParams {
-  limit: number;
-  offset: number;
-  q?: string;
-  dateFrom?: string;
-  dateTo?: string;
+  return requestJson<AccountingStatementsResponse>(`/api/accounting/statements?${qs}`, { signal });
 }
 
 export function fetchJournalRegister(params: JournalRegisterParams, signal?: AbortSignal): Promise<JournalRegisterDto> {
-  const qs = new URLSearchParams({ limit: String(params.limit), offset: String(params.offset) });
-
-  for (const key of ['q', 'dateFrom', 'dateTo'] as const) {
-    const value = params[key];
-
-    if (value) {
-      qs.set(key, value);
-    }
-  }
-
-  return requestJson<JournalRegisterDto>(`/api/accounting/journals?${qs.toString()}`, { signal });
+  return requestJson<JournalRegisterDto>(`/api/accounting/journals?${query({ ...params })}`, { signal });
 }
 
 export function fetchJournalDetail(journalId: string, signal?: AbortSignal): Promise<JournalDetailDto> {
@@ -104,20 +50,38 @@ export function fetchJournalDetail(journalId: string, signal?: AbortSignal): Pro
 }
 
 export function postManualJournalVoucher(payload: CreateManualJournalInput & { draft?: DocumentDraftRef }, idempotencyKey?: string) {
-  return requestJson<{ ok: boolean; journal: { voucherNo: string } }>('/api/accounting/journals', {
-    method: 'POST',
-    headers: idempotencyHeaders(idempotencyKey),
-    body: JSON.stringify(payload),
-  });
+  return postJson<{ ok: boolean; journal: { voucherNo: string } }>('/api/accounting/journals', payload, idempotencyKey);
 }
 
 export function postJournalReversal(journalId: string, payload: ReverseJournalInput, idempotencyKey?: string) {
-  return requestJson<{ ok: boolean; reversal: { reversalVoucherNo: string } }>(
+  return postJson<{ ok: boolean; reversal: { reversalVoucherNo: string } }>(
     `/api/accounting/journals/${journalId}/reverse`,
-    {
-      method: 'POST',
-      headers: idempotencyHeaders(idempotencyKey),
-      body: JSON.stringify(payload),
-    }
+    payload,
+    idempotencyKey
   );
+}
+
+export function fetchChartOfAccounts(): Promise<ChartOfAccountsResponse> {
+  return requestJson<ChartOfAccountsResponse>('/api/accounting/accounts');
+}
+
+export function fetchActiveBankAccounts(): Promise<ActiveBankAccountsResponse> {
+  return requestJson<ActiveBankAccountsResponse>('/api/banking/accounts');
+}
+
+export function postCreateAccount(payload: CreateAccountInput & { idempotencyKey?: string }, fallbackKey?: string) {
+  const { idempotencyKey, ...body } = payload;
+
+  return postJson<{ ok: boolean; account: { id: string; code: string; name: string } }>(
+    '/api/accounting/accounts',
+    body,
+    idempotencyKey ?? fallbackKey
+  );
+}
+
+export function patchUpdateAccount(accountId: string, payload: UpdateAccountInput) {
+  return requestJson<{ ok: boolean; account: CoaAccountDto }>(`/api/accounting/accounts/${accountId}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
 }

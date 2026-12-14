@@ -1,22 +1,5 @@
 import { fetchMastersSearch, type SearchProductHit } from '../masters/masters-search.api';
-import {
-  cachedPosProductLists,
-  collectEligibleCached,
-  expandCategorySubtree,
-  isExactProductCode,
-  isPosSellableProduct,
-  paginateCachedProducts,
-  searchCachedProducts,
-} from './pos-offline-catalog';
-
-export {
-  cachedPosProductLists,
-  expandCategorySubtree,
-  isExactProductCode,
-  isPosSellableProduct,
-  paginateCachedProducts,
-  searchCachedProducts,
-};
+import { collectEligibleCached, isExactProductCode, isPosSellableProduct } from './pos-offline-catalog';
 
 export interface PosSearchHit {
   product: SearchProductHit;
@@ -27,15 +10,12 @@ export interface PosSearchHit {
 export type PosSearchResult = PosSearchHit | { product: null; matchedTerm: false; failed: boolean };
 
 export interface ResolvePosSearchOptions {
-  preferPickIndex?: boolean;
-  isOffline?: boolean;
-  cachedLists?: SearchProductHit[][];
-  offlineCategoryIds?: string[];
+  preferPickIndex?: boolean; isOffline?: boolean; cachedLists?: SearchProductHit[][]; offlineCategoryIds?: string[];
 }
 
 type ExactMatchLookup = { status: 'none' } | { status: 'unique'; product: SearchProductHit } | { status: 'ambiguous' };
 
-export function resolveExactProductMatch(items: SearchProductHit[], term: string): ExactMatchLookup {
+function resolveExactProductMatch(items: SearchProductHit[], term: string): ExactMatchLookup {
   const needle = term.trim().toLowerCase();
 
   if (!needle) {
@@ -63,7 +43,7 @@ export function resolveExactProductMatch(items: SearchProductHit[], term: string
   return only ? { status: 'unique', product: only } : { status: 'none' };
 }
 
-export function exactMatchToResult(lookup: ExactMatchLookup): PosSearchResult | null {
+function exactMatchToResult(lookup: ExactMatchLookup): PosSearchResult | null {
   if (lookup.status === 'unique') {
     return { product: lookup.product, matchedTerm: true };
   }
@@ -73,16 +53,11 @@ export function exactMatchToResult(lookup: ExactMatchLookup): PosSearchResult | 
 
 /* Scanners submit before the debounced query settles */
 export async function resolvePosSearchHit(
-  items: SearchProductHit[],
-  term: string,
-  debouncedTerm: string,
-  categoryIds: string[],
-  pickIndex: number,
-  isStale = false,
-  options: ResolvePosSearchOptions = {}
+  items: SearchProductHit[], term: string, debouncedTerm: string, categoryIds: string[], pickIndex: number,
+  isStale = false, options: ResolvePosSearchOptions = {}
 ): Promise<PosSearchResult> {
   const { preferPickIndex = false, isOffline = false, cachedLists, offlineCategoryIds } = options;
-  const cacheCategoryIds = offlineCategoryIds ?? categoryIds;
+  const cachedPool = () => [...collectEligibleCached(cachedLists, offlineCategoryIds ?? categoryIds), ...(!isStale ? items.filter(isPosSellableProduct) : [])];
 
   if (preferPickIndex && !isStale && items.length > 0) {
     const picked = items[Math.min(pickIndex, items.length - 1)];
@@ -93,8 +68,7 @@ export async function resolvePosSearchHit(
   }
 
   if (isOffline && term) {
-    const pool = [...collectEligibleCached(cachedLists, cacheCategoryIds), ...(!isStale ? items.filter(isPosSellableProduct) : [])];
-    const exactRes = exactMatchToResult(resolveExactProductMatch(pool, term));
+    const exactRes = exactMatchToResult(resolveExactProductMatch(cachedPool(), term));
 
     return exactRes ?? { product: null, matchedTerm: false, failed: true };
   }
@@ -116,8 +90,7 @@ export async function resolvePosSearchHit(
       return exactFresh ?? { product: null, matchedTerm: false, failed: true };
     }
 
-    const fallbackPool = [...collectEligibleCached(cachedLists, cacheCategoryIds), ...(!isStale ? items.filter(isPosSellableProduct) : [])];
-    const fallback = resolveExactProductMatch(fallbackPool, term);
+    const fallback = resolveExactProductMatch(cachedPool(), term);
 
     return fallback.status === 'unique'
       ? { product: fallback.product, matchedTerm: true }

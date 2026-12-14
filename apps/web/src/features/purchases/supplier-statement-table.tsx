@@ -28,14 +28,7 @@ export interface SupplierStatementTableProps {
   currencyPrefix: string;
 }
 
-export function SupplierStatementTable({
-  fromDate,
-  broughtForward,
-  rows,
-  hasData,
-  isPending,
-  currencyPrefix,
-}: SupplierStatementTableProps) {
+export function SupplierStatementTable({ fromDate, broughtForward, rows, hasData, isPending, currencyPrefix }: SupplierStatementTableProps) {
   const { t } = useTranslation(['purchases', 'common']);
 
   return (

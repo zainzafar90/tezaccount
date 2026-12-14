@@ -7,7 +7,7 @@ import {
   fetchChartOfAccounts,
   patchUpdateAccount,
   postCreateAccount,
-} from './accounts.api';
+} from './accounting.api';
 
 export function useChartOfAccounts() {
   return useQuery({

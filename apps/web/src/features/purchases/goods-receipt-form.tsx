@@ -13,9 +13,8 @@ import { usePostingForm } from '../../components/ui/use-posting-form';
 import { useSessionQuery } from '../auth/auth.queries';
 import { DocumentDraftPanel } from '../drafts/document-draft-panel';
 import { useDocumentDraft } from '../drafts/use-document-draft';
-import { resumeReceiptFields, saveReceiptFields } from './goods-receipt-drafts';
 import { hasPurchaseTaxId } from './supplier-bill-rows';
-import { goodsDraft, receiptDraftTotal, type GoodsForm, type ReceiptDraft } from './goods-receipt-rows';
+import { goodsDraft, receiptDraftTotal, resumeReceiptFields, saveReceiptFields, type GoodsForm, type ReceiptDraft } from './goods-receipt-rows';
 import { postSupplierBill } from './purchases.api';
 import type { PurchaseOrderDto } from './purchases.types';
 

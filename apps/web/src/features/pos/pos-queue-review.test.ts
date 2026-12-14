@@ -3,8 +3,7 @@ import { ApiHttpError } from '../../app/http-client';
 import * as posApi from './pos.api';
 import type { QueuedPosOrder } from './pos-offline-queue';
 import { confirmAndRepriceQueuedOrder } from './pos-queue-confirm';
-import { repriceQueuedOrder } from './pos-queue-reprice';
-import { classifyPosSyncError } from './pos-queue-review';
+import { classifyPosSyncError, repriceQueuedOrder } from './pos-queue-review';
 
 function makeOrder(
   id: string,

@@ -4,14 +4,12 @@ import { toast } from 'sonner';
 import { useSessionQuery } from '../auth/auth.queries';
 import { viewStorageKey, type Register } from './view-preferences';
 
-function subscribe(notify: () => void) {
-  window.addEventListener('storage', notify);
-  window.addEventListener('view-preferences-changed', notify);
+const EVENTS = ['storage', 'view-preferences-changed'];
 
-  return () => {
-    window.removeEventListener('storage', notify);
-    window.removeEventListener('view-preferences-changed', notify);
-  };
+function subscribe(notify: () => void) {
+  EVENTS.forEach(name => window.addEventListener(name, notify));
+
+  return () => EVENTS.forEach(name => window.removeEventListener(name, notify));
 }
 
 function stored(key: string) {

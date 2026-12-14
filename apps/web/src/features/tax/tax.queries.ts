@@ -1,13 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../../app/query-keys';
-import {
-  fetchIrisAnnexH1,
-  fetchIrisAnnexJ,
-  fetchTaxOverview,
-  patchTaxRate,
-  postTaxRate,
-  postWhtRemittance,
-} from './tax.api';
+import { fetchIrisAnnexH1, fetchIrisAnnexJ, fetchTaxOverview, patchTaxRate, postTaxRate, postWhtRemittance } from './tax.api';
 
 export function useTaxOverview() {
   return useQuery({ queryKey: queryKeys.taxOverview, queryFn: ({ signal }) => fetchTaxOverview(signal) });
@@ -24,9 +17,9 @@ export function useIrisAnnexJ(month: string) {
 export function useTaxMutations() {
   const qc = useQueryClient();
   const invalidate = () => {
-    void qc.invalidateQueries({ queryKey: queryKeys.taxOverview });
-    void qc.invalidateQueries({ queryKey: ['accounting'] });
-    void qc.invalidateQueries({ queryKey: queryKeys.banking });
+    for (const queryKey of [queryKeys.taxOverview, ['accounting'], queryKeys.banking]) {
+      void qc.invalidateQueries({ queryKey });
+    }
   };
 
   return {

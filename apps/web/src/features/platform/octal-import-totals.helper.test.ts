@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { summariseImportTotals } from './octal-import-totals.helper';
+import { summariseImportTotals } from './octal-import-datasets';
 
 describe('summariseImportTotals', () => {
   it('sums debit and credit exactly for opening balances', () => {

@@ -3,9 +3,40 @@ import { NamedPrintTemplates } from './named-print-templates';
 import { ReportPrintDefaults, type ReportPrintDefaultsProps } from '../reports/report-print-controls';
 import { useTranslation } from 'react-i18next';
 import { Container, ContainerHeader, ContainerSection } from '../../components/ui/container';
+import { cn } from '../../components/ui/cn';
 import { Select } from '../../components/ui/select';
-import { SettingsSwitchRow } from './settings-switch-row';
+import { Switch } from '../../components/ui/switch';
 import type { SmartPreferencesDto } from './smart-settings.api';
+
+interface SettingsSwitchRowProps {
+  id: string;
+  label: string;
+  description: string;
+  checked: boolean;
+  ariaLabel: string;
+  disabled?: boolean;
+  title?: string;
+  onChange: (next: boolean) => void;
+}
+
+export function SettingsSwitchRow({ id, label, description, checked, ariaLabel, disabled = false, title, onChange }: SettingsSwitchRowProps) {
+  return (
+    <label
+      htmlFor={id}
+      title={title}
+      className={cn(
+        'flex items-center justify-between gap-4 px-4 py-3 transition-colors sm:px-6',
+        disabled ? 'cursor-not-allowed' : 'cursor-pointer hover:bg-ui-bg-base-hover'
+      )}
+    >
+      <span className="min-w-0">
+        <span className="block text-sm font-medium text-ui-fg-base">{label}</span>
+        <span className="mt-0.5 block text-sm text-ui-fg-subtle">{description}</span>
+      </span>
+      <Switch id={id} checked={checked} disabled={disabled} ariaLabel={ariaLabel} onChange={onChange} />
+    </label>
+  );
+}
 
 export interface SettingsPrintDefaultsCardProps extends ReportPrintDefaultsProps {
   canEditAdminPolicy: boolean;
@@ -18,6 +49,21 @@ export function SettingsPrintDefaultsCard({ prefs, canEditAdminPolicy, onSave }:
     { value: 'a4', label: t('ui:voucher.a4') },
     { value: 'mini80mm', label: t('ui:voucher.thermal') },
   ];
+
+  const switches = [
+    {
+      id: 'pref-warn-oversale', key: 'warnOnOversale', checked: Boolean(prefs.warnOnOversale), locked: false,
+      label: t('features.defaults.warnOversale.label'), desc: t('features.defaults.warnOversale.desc'),
+    },
+    {
+      id: 'pref-round-off-sales', key: 'roundOffSales', checked: Boolean(prefs.roundOffSales), locked: false,
+      label: t('features.defaults.roundOff.label'), desc: t('features.defaults.roundOff.desc'),
+    },
+    {
+      id: 'pref-allow-pos-credit', key: 'allowPosCreditSales', checked: prefs.allowPosCreditSales !== false, locked: !canEditAdminPolicy,
+      label: t('features.defaults.allowPosCredit.label'), desc: t('features.defaults.allowPosCredit.desc'),
+    },
+  ] as const;
 
   return (
     <Container>
@@ -84,31 +130,18 @@ export function SettingsPrintDefaultsCard({ prefs, canEditAdminPolicy, onSave }:
 
       <NamedPrintTemplates templates={prefs.printTemplates ?? []} />
       <div className="divide-y divide-ui-border-base">
-        <SettingsSwitchRow
-          id="pref-warn-oversale"
-          label={t('features.defaults.warnOversale.label')}
-          description={t('features.defaults.warnOversale.desc')}
-          checked={Boolean(prefs.warnOnOversale)}
-          ariaLabel={t('features.toggleAria', { name: t('features.defaults.warnOversale.label') })}
-          onChange={(next) => onSave('warnOnOversale', next)}
-        />
-        <SettingsSwitchRow
-          id="pref-round-off-sales"
-          label={t('features.defaults.roundOff.label')}
-          description={t('features.defaults.roundOff.desc')}
-          checked={Boolean(prefs.roundOffSales)}
-          ariaLabel={t('features.toggleAria', { name: t('features.defaults.roundOff.label') })}
-          onChange={(next) => onSave('roundOffSales', next)}
-        />
-        <SettingsSwitchRow
-          id="pref-allow-pos-credit"
-          label={t('features.defaults.allowPosCredit.label')}
-          description={t('features.defaults.allowPosCredit.desc')}
-          checked={prefs.allowPosCreditSales !== false}
-          disabled={!canEditAdminPolicy}
-          ariaLabel={t('features.toggleAria', { name: t('features.defaults.allowPosCredit.label') })}
-          onChange={(next) => onSave('allowPosCreditSales', next)}
-        />
+        {switches.map(({ id, key, checked, locked, label, desc }) => (
+          <SettingsSwitchRow
+            key={id}
+            id={id}
+            label={label}
+            description={desc}
+            checked={checked}
+            disabled={locked}
+            ariaLabel={t('features.toggleAria', { name: label })}
+            onChange={(next) => onSave(key, next)}
+          />
+        ))}
       </div>
     </Container>
   );

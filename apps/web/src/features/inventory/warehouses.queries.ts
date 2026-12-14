@@ -2,10 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { useIdempotentMutation } from '../../app/idempotent-mutation';
 import { queryKeys } from '../../app/query-keys';
 import {
-  fetchLabelsPage,
-  fetchStockAdjustments,
-  fetchTransfersPage,
-  fetchWarehousesPage,
+  fetchInventoryPage,
   fetchWarehousesOverview,
   patchWarehouse,
   postProductUom,
@@ -13,35 +10,39 @@ import {
   postStockTransfer,
   postUom,
   postWarehouse,
+  type LabelsPageDto,
   type PageParams,
+  type StockAdjustmentsPageDto,
+  type TransfersPageDto,
+  type WarehousesPageDto,
 } from './warehouses.api';
 
 export function useWarehousesOverview() {
   return useQuery({ queryKey: queryKeys.warehousesOverview, queryFn: ({ signal }) => fetchWarehousesOverview(signal) });
 }
 
-function usePagedInventoryQuery<T>(kind: string, params: PageParams, fetcher: (p: PageParams, signal?: AbortSignal) => Promise<T>) {
+function usePagedInventoryQuery<T>(kind: string, path: string, params: PageParams) {
   return useQuery({
     queryKey: [...queryKeys.warehousesOverview, kind, params],
-    queryFn: ({ signal }) => fetcher(params, signal),
+    queryFn: ({ signal }) => fetchInventoryPage<T>(path, params, signal),
     placeholderData: keepPreviousData,
   });
 }
 
 export function useStockAdjustments(params: PageParams) {
-  return usePagedInventoryQuery('adjustments', params, fetchStockAdjustments);
+  return usePagedInventoryQuery<StockAdjustmentsPageDto>('adjustments', 'adjustments', params);
 }
 
 export function useWarehousesPage(params: PageParams) {
-  return usePagedInventoryQuery('locations', params, fetchWarehousesPage);
+  return usePagedInventoryQuery<WarehousesPageDto>('locations', 'warehouses', params);
 }
 
 export function useTransfersPage(params: PageParams) {
-  return usePagedInventoryQuery('transfers', params, fetchTransfersPage);
+  return usePagedInventoryQuery<TransfersPageDto>('transfers', 'transfers', params);
 }
 
 export function useLabelsPage(params: PageParams) {
-  return usePagedInventoryQuery('labels', params, fetchLabelsPage);
+  return usePagedInventoryQuery<LabelsPageDto>('labels', 'labels', params);
 }
 
 export function useWarehouseMutations() {

@@ -15,11 +15,10 @@ import { QueryErrorState } from '../../components/ui/query-error-state';
 import { InvoicePrintModal, type PrintTemplateKind } from '../sales/invoice-print-modal';
 import { useSmartSettings } from '../settings/smart-settings.queries';
 import { QuotationPrintModal } from './quotation-print-modal';
-import { QuotationsFilters } from './quotations-filters';
+import { QuotationsFilters, useQuotationFilters } from './quotations-filters';
 import { QuotationsTable } from './quotations-table';
 import type { QuotationListRow } from './quotations.api';
 import { useApproveQuotationMutation, useQuotationActionMutation, useQuotationsList } from './quotations.queries';
-import { useQuotationFilters } from './use-quotation-filters';
 
 export interface QuotationsPageProps {
   onNavigate: NavigateFn;
@@ -51,11 +50,7 @@ export function QuotationsPage({ onNavigate, initialAction, onConsumeAction }: Q
     try {
       const res = await approveMut.mutateAsync({
         quoteId: row.id,
-        payload: {
-          expectedVersion: row.version,
-          invoiceDate: todayPktIsoDate(),
-          idempotencyKey: `approve-${row.id}-v${row.version}`,
-        },
+        payload: { expectedVersion: row.version, invoiceDate: todayPktIsoDate(), idempotencyKey: `approve-${row.id}-v${row.version}` },
       });
 
       toast.success(t('quotations.toast.approvedInvoice', { invoiceNumber: res.invoice.invoiceNumber }));
@@ -114,18 +109,10 @@ export function QuotationsPage({ onNavigate, initialAction, onConsumeAction }: Q
           <QuotationsFilters filters={filters} />
         </ContainerSection>
         <QuotationsTable
-          rows={rows}
-          sortBy={filters.sortBy}
-          sortDir={filters.sortDir}
-          onSort={filters.handleSort}
-          currencyPrefix={currencyPrefix}
-          busy={busy}
-          onNavigate={onNavigate}
-          onApprove={(row) => void handleQuickApprove(row)}
-          onAction={(row, action) => void handleAction(row, action)}
-          onBilling={setBillingQuote}
-          onPrintQuote={setPrintQuoteId}
-          onPrintInvoice={setPrintInvoiceId}
+          rows={rows} sortBy={filters.sortBy} sortDir={filters.sortDir} onSort={filters.handleSort}
+          currencyPrefix={currencyPrefix} busy={busy} onNavigate={onNavigate}
+          onApprove={(row) => void handleQuickApprove(row)} onAction={(row, action) => void handleAction(row, action)}
+          onBilling={setBillingQuote} onPrintQuote={setPrintQuoteId} onPrintInvoice={setPrintInvoiceId}
         />
         <PaginationBar flush page={filters.page} pageSize={filters.pageSize} total={total} onPageChange={filters.setPage} />
       </Container>

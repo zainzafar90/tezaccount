@@ -16,12 +16,10 @@ import { PaginationBar } from '../../components/ui/pagination-bar';
 import { QueryErrorState } from '../../components/ui/query-error-state';
 import { SegmentedButtons, useDirectoryPagePending } from '../masters/directory-filters';
 import { fetchQuotations } from '../quotations/quotations.api';
-import { SalesDispatchNotes } from './sales-dispatch-notes';
 import { SalesOrderList } from './sales-order-list';
-import { SalesPipelineQuotes } from './sales-pipeline-quotes';
+import { SalesDispatchNotes, SalesPipelineQuotes } from './sales-pipeline-tables';
 import { SalesRegisterFilters } from './sales-register-filters';
-import { fetchSalesOrders } from './sales.api';
-import { useSalesPipelineMutations } from './sales.queries';
+import { fetchSalesOrders, useSalesPipelineMutations } from './sales.api';
 import { useSalesRegisterFilters } from './use-sales-register-filters';
 
 export type SalesPipelineTab = 'quotations' | 'orders';

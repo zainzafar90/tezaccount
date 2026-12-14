@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ANALYTICAL_PRESETS, exportReportSchema, reportFilters, runReportSchema, sortReportRows } from '@tezaccount/shared';
+import { reportSupportsBranch } from './report-labels';
 
 describe('Report filters and sorting', () => {
   it('keeps combined pending amounts with the group once when sorting', () => {
@@ -125,5 +126,26 @@ describe('Report filters and sorting', () => {
     expect(sortReportRows(rows, { key: 'number', direction: 'asc' })).toEqual([rows[1], rows[2], rows[0]]);
     expect(sortReportRows(rows, { key: 'total', direction: 'desc' })).toEqual([rows[1], rows[2], rows[0]]);
     expect(rows[0]?.number).toBe('SI10');
+  });
+});
+
+describe('reportSupportsBranch', () => {
+  it('allows profit and loss, trial balance and ledger activity but not balance sheet', () => {
+    expect(reportSupportsBranch('financial_statements', 'Profit & Loss Account')).toBe(true);
+    expect(reportSupportsBranch('financial_statements', 'Trial Balance')).toBe(true);
+    expect(reportSupportsBranch('ledger_activity', 'Day Book')).toBe(true);
+    expect(reportSupportsBranch('financial_statements', 'Balance Sheet')).toBe(false);
+    expect(reportSupportsBranch('projects_accounting', 'project_listing')).toBe(false);
+    expect(reportSupportsBranch('projects_accounting', 'project_cash_flow')).toBe(true);
+    expect(reportSupportsBranch('manufacturing_costing', 'assembly_nominals')).toBe(true);
+    expect(reportSupportsBranch('fixed_assets', 'asset_depreciation')).toBe(true);
+    expect(reportSupportsBranch('tax_compliance', 'gst_summary')).toBe(true);
+    expect(reportSupportsBranch('tax_compliance', 'adt_annual')).toBe(true);
+    expect(reportSupportsBranch('tax_compliance', 'fed_rates')).toBe(false);
+    expect(reportSupportsBranch('tax_compliance', 'iris_h1')).toBe(false);
+    expect(reportSupportsBranch('tax_compliance', 'iris_j')).toBe(false);
+    expect(reportSupportsBranch('wht_compliance', 'wht_rates')).toBe(false);
+    expect(reportSupportsBranch('wht_compliance', 'wht_bills_date')).toBe(true);
+    expect(reportSupportsBranch('sales_register', 'Summary')).toBe(false);
   });
 });

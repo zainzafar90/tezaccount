@@ -38,7 +38,9 @@ export function partyDirectoryQuery(params?: DirectoryParams) {
     }
   }
 
-  return query.size ? '?' + query.toString() : '';
+  const serialized = query.toString();
+
+  return serialized ? '?' + serialized : '';
 }
 
 export function useSupplierDirectory(params: DirectoryParams) {

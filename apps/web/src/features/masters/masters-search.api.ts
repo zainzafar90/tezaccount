@@ -59,21 +59,16 @@ export function fetchMastersSearch<T>(
   signal?: AbortSignal
 ): Promise<MastersSearchResponse<T>> {
   const qs = new URLSearchParams({ type, q, limit: String(limit), offset: String(offset) });
+  const extras: Array<[string, string | undefined]> = [
+    ['inStock', opts?.inStock ? '1' : undefined], ['posSellable', opts?.posSellable ? '1' : undefined],
+    ['ids', opts?.ids?.length ? opts.ids.join(',') : undefined],
+    ['categoryId', opts?.categoryIds?.length ? opts.categoryIds.join(',') : undefined],
+  ];
 
-  if (opts?.inStock) {
-    qs.set('inStock', '1');
-  }
-
-  if (opts?.posSellable) {
-    qs.set('posSellable', '1');
-  }
-
-  if (opts?.ids && opts.ids.length > 0) {
-    qs.set('ids', opts.ids.join(','));
-  }
-
-  if (opts?.categoryIds && opts.categoryIds.length > 0) {
-    qs.set('categoryId', opts.categoryIds.join(','));
+  for (const [key, value] of extras) {
+    if (value !== undefined) {
+      qs.set(key, value);
+    }
   }
 
   return requestJson<MastersSearchResponse<T>>(`/api/masters/search?${qs.toString()}`, { signal });

@@ -8,7 +8,7 @@ import { Table, TableBody, TableCell, TableEmptyRow, TableHead, TableHeaderCell,
 import { TableContainer } from '../../components/ui/table-container';
 import type { NominalActivityRowItem } from './accounting.types';
 
-export interface NominalActivityTableProps {
+interface NominalActivityTableProps {
   rows: NominalActivityRowItem[];
   total: number;
   page: number;
@@ -51,12 +51,8 @@ export function NominalActivityTable({ rows, total, page, pageSize, onPageChange
                   </TableCell>
                   <TableCell className="max-w-48 truncate" title={row.businessUnitName}>{row.businessUnitName}</TableCell>
                   <TableCell className="max-w-sm truncate" title={row.description}>{row.description}</TableCell>
-                  <TableCell isNumeric className="text-ui-fg-base">
-                    {row.debit > 0 ? formatDisplayCurrency(row.debit, currencyPrefix) : '—'}
-                  </TableCell>
-                  <TableCell isNumeric className="text-ui-fg-base">
-                    {row.credit > 0 ? formatDisplayCurrency(row.credit, currencyPrefix) : '—'}
-                  </TableCell>
+                  <TableCell isNumeric className="text-ui-fg-base">{row.debit > 0 ? formatDisplayCurrency(row.debit, currencyPrefix) : '—'}</TableCell>
+                  <TableCell isNumeric className="text-ui-fg-base">{row.credit > 0 ? formatDisplayCurrency(row.credit, currencyPrefix) : '—'}</TableCell>
                 </TableRow>
               );
             })}

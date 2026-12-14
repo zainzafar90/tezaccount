@@ -8,11 +8,9 @@ import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
 import { Select } from '../../../components/ui/select';
 import { SheetDialog } from '../../../components/ui/sheet-dialog';
-import { ChequeFormatFiles } from './cheque-format-files';
-import { ChequeFormatFields } from './cheque-format-fields';
+import { ChequeFormatFields, ChequeFormatFiles } from './cheque-format-fields';
 import { defaultFormat, readFormats, validLayout, type ChequeDetails } from './cheque-layout';
-import { ChequeLeaf } from './cheque-leaf';
-import { useChequePrint } from './use-cheque-print';
+import { ChequeLeaf, useChequePrint } from './cheque-leaf';
 
 interface Props {
   storageKey: string;

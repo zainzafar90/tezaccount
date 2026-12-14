@@ -125,3 +125,70 @@ describe('resolveReceiptRoute', () => {
     expect(resolveReceiptRoute('cash', '2027-01-01', '2026-12-09')).toBe('tranche');
   });
 });
+
+function makeCombinedInvoice(id = 'inv-1', date = '2026-12-03'): InvoiceView {
+  return {
+    ...bill(id, date, 0, 0),
+    invoiceNumber: 'SI-0001',
+    total: 15000,
+    balanceDue: 15000,
+    unitSlices: [
+      { businessUnitId: 'u-panels', businessUnitName: 'Panels', priorityRank: 3, original: 8000, credited: 0, paid: 0, remaining: 8000 },
+      { businessUnitId: 'u-bat', businessUnitName: 'Batteries', priorityRank: 2, original: 5000, credited: 0, paid: 0, remaining: 5000 },
+      { businessUnitId: 'u-acc', businessUnitName: 'Accessories', priorityRank: 1, original: 2000, credited: 0, paid: 0, remaining: 2000 },
+    ],
+  };
+}
+
+function divisionsOf(invoices: InvoiceView[], amount: string, mode: 'pro_rata' | 'priority_waterfall') {
+  return new Map(buildReceivePlan(invoices, toMinor(amount), mode).divisions.map((d) => [d.name, d.minor]));
+}
+
+describe('buildReceivePlan divisions (shared accounting-core bigint allocator)', () => {
+  it('matches server Pro-Rata paisa tie-breaking by priorityRank (Accessories=1, Batteries=2, Panels=3)', () => {
+    const byName = divisionsOf([makeCombinedInvoice()], '5000.00', 'pro_rata');
+
+    expect(byName.get('Panels')).toBe(toMinor('2666.66'));
+    expect(byName.get('Batteries')).toBe(toMinor('1666.67'));
+    expect(byName.get('Accessories')).toBe(toMinor('666.67'));
+    expect([...byName.values()].reduce((sum, minor) => sum + minor, 0n)).toBe(toMinor('5000'));
+  });
+
+  it('clears divisions sequentially by priorityRank in priority_waterfall mode', () => {
+    const byName = divisionsOf([makeCombinedInvoice()], '5000', 'priority_waterfall');
+
+    expect(byName.get('Accessories')).toBe(toMinor('2000'));
+    expect(byName.get('Batteries')).toBe(toMinor('3000'));
+    expect(byName.has('Panels')).toBe(false);
+  });
+
+  it('allocates a lump sum FIFO across multiple open bills without float drift', () => {
+    const byName = divisionsOf([makeCombinedInvoice('inv-2', '2026-12-05'), makeCombinedInvoice('inv-1', '2026-12-01')], '20000', 'pro_rata');
+
+    expect(byName.get('Panels')).toBe(toMinor('10666.66'));
+    expect(byName.get('Batteries')).toBe(toMinor('6666.67'));
+    expect(byName.get('Accessories')).toBe(toMinor('2666.67'));
+  });
+
+  it('uses exact remainingMinor strings to match server tie-breaking even at huge balances', () => {
+    const hugeInv: InvoiceView = {
+      ...makeCombinedInvoice('inv-huge'),
+      unitSlices: [
+        {
+          businessUnitId: 'u-a', businessUnitName: 'A', priorityRank: 1,
+          original: 90071992547409.92, credited: 0, paid: 0, remaining: 90071992547409.92,
+          originalMinor: '9007199254740992', creditedMinor: '0', paidMinor: '0', remainingMinor: '9007199254740992',
+        },
+        {
+          businessUnitId: 'u-b', businessUnitName: 'B', priorityRank: 2,
+          original: Number('90071992547409.93'), credited: 0, paid: 0, remaining: Number('90071992547409.93'),
+          originalMinor: '9007199254740993', creditedMinor: '0', paidMinor: '0', remainingMinor: '9007199254740993',
+        },
+      ],
+    };
+    const byName = divisionsOf([hugeInv], '1.01', 'pro_rata');
+
+    expect(byName.get('A')).toBe(toMinor('0.50'));
+    expect(byName.get('B')).toBe(toMinor('0.51'));
+  });
+});

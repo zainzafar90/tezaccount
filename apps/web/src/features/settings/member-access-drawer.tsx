@@ -7,7 +7,7 @@ import { Select } from '../../components/ui/select';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
 import type { GovernanceMemberDto, GovernanceRoleDto } from '../governance/governance.api';
 import { useGovernanceMutations } from '../governance/governance.queries';
-import { lockSnapshot } from './member-locks.api';
+import { lockSnapshot } from './settings.api';
 import { MemberControlsSection, MemberLockSection, type MemberLockMode } from './member-access-sections';
 import { apiErrorMessage } from '../../app/api-error-message';
 
@@ -19,53 +19,62 @@ export interface MemberAccessDrawerProps {
   onClose: () => void;
 }
 
+interface AccessForm {
+  name: string;
+  email: string;
+  initialPassword: string;
+  roleId: string;
+  lockMode: MemberLockMode;
+  fixedLockDate: string;
+  rollingDays: string;
+  hideCost: boolean;
+  lockPrice: boolean;
+  lockDiscount: boolean;
+  strictCredit: boolean;
+  isActive: boolean;
+}
+
+function initialForm(editing: GovernanceMemberDto | null, roles: GovernanceRoleDto[], today: string): AccessForm {
+  if (!editing) {
+    const cashier = roles.find((r) => r.name.toLowerCase().includes('cashier'));
+
+    return {
+      name: '', email: '', initialPassword: '', roleId: cashier?.id ?? roles[0]?.id ?? '', lockMode: 'none',
+      fixedLockDate: today, rollingDays: '7', hideCost: false, lockPrice: false, lockDiscount: false, strictCredit: false, isActive: true,
+    };
+  }
+
+  return {
+    name: editing.name,
+    email: editing.email,
+    initialPassword: '',
+    roleId: editing.roleId,
+    lockMode: editing.lockMode,
+    fixedLockDate: editing.fixedLockDate ?? today,
+    rollingDays: String(editing.lockMode === 'rolling_days' ? editing.rollingUnlockDays : 7),
+    hideCost: editing.hideCostAndMargin,
+    lockPrice: editing.fixedSaleRate,
+    lockDiscount: editing.fixedDiscount,
+    strictCredit: editing.restrictAboveCreditLimit,
+    isActive: editing.status === 'active',
+  };
+}
+
 export function MemberAccessDrawer({ isOpen, editing, roles, today, onClose }: MemberAccessDrawerProps) {
   const { t } = useTranslation(['settings', 'common']);
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [initialPassword, setInitialPassword] = useState('');
-  const [roleId, setRoleId] = useState(roles[0]?.id ?? '');
-  const [lockMode, setLockMode] = useState<MemberLockMode>('none');
-  const [fixedLockDate, setFixedLockDate] = useState(today);
-  const [rollingDays, setRollingDays] = useState('7');
-  const [hideCost, setHideCost] = useState(false);
-  const [lockPrice, setLockPrice] = useState(false);
-  const [lockDiscount, setLockDiscount] = useState(false);
-  const [strictCredit, setStrictCredit] = useState(false);
-  const [isActive, setIsActive] = useState(true);
-
+  const [form, setForm] = useState(() => initialForm(editing, roles, today));
+  const { name, email, initialPassword, roleId, lockMode, fixedLockDate, rollingDays, hideCost, lockPrice, lockDiscount, strictCredit, isActive } = form;
   const { addMember, updatePolicy } = useGovernanceMutations();
   const isBusy = addMember.isPending || updatePolicy.isPending;
   const idleSubmitLabel = editing ? t('member.saveAccess') : t('member.addMember');
   const submitLabel = isBusy ? t('common:states.saving') : idleSubmitLabel;
 
+  function patch<K extends keyof AccessForm>(key: K) {
+    return (value: AccessForm[K]) => setForm((prev) => ({ ...prev, [key]: value }));
+  }
+
   useEffect(() => {
-    if (editing) {
-      setName(editing.name);
-      setEmail(editing.email);
-      setRoleId(editing.roleId);
-      setLockMode(editing.lockMode);
-      setFixedLockDate(editing.fixedLockDate ?? today);
-      setRollingDays(String(editing.lockMode === 'rolling_days' ? editing.rollingUnlockDays : 7));
-      setHideCost(editing.hideCostAndMargin);
-      setLockPrice(editing.fixedSaleRate);
-      setLockDiscount(editing.fixedDiscount);
-      setStrictCredit(editing.restrictAboveCreditLimit);
-      setIsActive(editing.status === 'active');
-    } else {
-      setName('');
-      setEmail('');
-      setInitialPassword('');
-      setRoleId(roles.find((r) => r.name.toLowerCase().includes('cashier'))?.id ?? roles[0]?.id ?? '');
-      setLockMode('none');
-      setFixedLockDate(today);
-      setRollingDays('7');
-      setHideCost(false);
-      setLockPrice(false);
-      setLockDiscount(false);
-      setStrictCredit(false);
-      setIsActive(true);
-    }
+    setForm(initialForm(editing, roles, today));
   }, [editing, roles, today, isOpen]);
 
   async function handleSubmit(e: FormEvent) {
@@ -119,15 +128,15 @@ export function MemberAccessDrawer({ isOpen, editing, roles, today, onClose }: M
         {!editing && (
           <div className="space-y-3">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <Input id="mem-name" label={t('member.fullName')} value={name} onChange={(e) => setName(e.target.value)} placeholder={t('member.fullNamePlaceholder')} required />
-              <Input id="mem-email" type="email" label={t('member.email')} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="bilal@shop.pk" required />
+              <Input id="mem-name" label={t('member.fullName')} value={name} onChange={(e) => patch('name')(e.target.value)} placeholder={t('member.fullNamePlaceholder')} required />
+              <Input id="mem-email" type="email" label={t('member.email')} value={email} onChange={(e) => patch('email')(e.target.value)} placeholder="bilal@shop.pk" required />
             </div>
             <Input
               id="mem-password"
               type="password"
               label={t('member.password')}
               value={initialPassword}
-              onChange={(e) => setInitialPassword(e.target.value)}
+              onChange={(e) => patch('initialPassword')(e.target.value)}
               placeholder={t('member.passwordPlaceholder')}
               minLength={8}
             />
@@ -138,28 +147,28 @@ export function MemberAccessDrawer({ isOpen, editing, roles, today, onClose }: M
           label={t('member.assignedRole')}
           value={roleId}
           options={roles.map((r) => ({ value: r.id, label: r.name, description: r.description ?? undefined }))}
-          onChange={setRoleId}
+          onChange={patch('roleId')}
         />
 
         <MemberLockSection
           lockMode={lockMode}
           fixedLockDate={fixedLockDate}
           rollingDays={rollingDays}
-          onLockMode={setLockMode}
-          onFixedLockDate={setFixedLockDate}
-          onRollingDays={setRollingDays}
+          onLockMode={patch('lockMode')}
+          onFixedLockDate={patch('fixedLockDate')}
+          onRollingDays={patch('rollingDays')}
         />
 
         <MemberControlsSection
           items={[
-            { id: 'hideCost', checked: hideCost, set: setHideCost },
-            { id: 'lockPrice', checked: lockPrice, set: setLockPrice },
-            { id: 'lockDiscount', checked: lockDiscount, set: setLockDiscount },
-            { id: 'strictCredit', checked: strictCredit, set: setStrictCredit },
+            { id: 'hideCost', checked: hideCost, set: patch('hideCost') },
+            { id: 'lockPrice', checked: lockPrice, set: patch('lockPrice') },
+            { id: 'lockDiscount', checked: lockDiscount, set: patch('lockDiscount') },
+            { id: 'strictCredit', checked: strictCredit, set: patch('strictCredit') },
           ]}
           showActive={Boolean(editing)}
           isActive={isActive}
-          onActive={setIsActive}
+          onActive={patch('isActive')}
         />
 
         <div className="flex justify-end gap-2 pt-1">

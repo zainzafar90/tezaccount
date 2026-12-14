@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { reconciliationAmounts, reconciliationMoney } from './reconciliation-amounts';
 import { StatusDot } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Container, ContainerHeader, ContainerSection } from '../../components/ui/container';
@@ -10,7 +9,7 @@ import { DateText } from '../../components/ui/date-text';
 import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
 import { usePostingForm } from '../../components/ui/use-posting-form';
-import { BankReconciliationTable } from './bank-reconciliation-table';
+import { BankReconciliationTable, reconciliationAmounts, reconciliationMoney } from './bank-reconciliation-table';
 import { useBankReconciliation, useBankingMutations } from './banking.queries';
 import type { BankBalanceDto } from './banking.types';
 import { apiErrorMessage } from '../../app/api-error-message';
@@ -48,9 +47,12 @@ export function BankReconciliationPanel({
   const selectedIn = selected.reduce((total, line) => total + BigInt(line.moneyInMinor), 0n);
   const selectedOut = selected.reduce((total, line) => total + BigInt(line.moneyOutMinor), 0n);
   const digits = ws?.minorDigits ?? 2;
+  const money = (amount: bigint | null) => reconciliationMoney(amount, activeCurrencyPrefix, digits);
   const { cleared, balance, difference } = reconciliationAmounts(ws?.priorReconciledMinor ?? '0', selected, statementBalance, digits);
   const canSave = ws && !recQuery.isFetching && !saveReconciliation.isPending && balance !== null
     && selected.length > 0 && selected.length === selectedIds.length;
+
+  const { formProps, postButtonProps } = usePostingForm(() => handleSave());
 
   function resetSelection() {
     setFrom('');
@@ -68,8 +70,6 @@ export function BankReconciliationPanel({
 
     setSelectedIds((prev) => (prev.length === allIds.length ? [] : allIds));
   }
-
-  const { formProps, postButtonProps } = usePostingForm(() => handleSave());
 
   async function handleSave() {
     if (!canSave) {
@@ -139,7 +139,7 @@ export function BankReconciliationPanel({
             ].map((k) => (
               <div key={k.label} className="rounded-lg bg-ui-bg-base p-4 shadow-elevation-card-rest">
                 <p className="text-sm text-ui-fg-subtle">{k.label}</p>
-                <p className={`mt-1 font-mono-num text-base font-semibold ${k.cls}`}>{reconciliationMoney(k.val, activeCurrencyPrefix, digits)}</p>
+                <p className={`mt-1 font-mono-num text-base font-semibold ${k.cls}`}>{money(k.val)}</p>
               </div>
             ))}
           </div>
@@ -155,8 +155,8 @@ export function BankReconciliationPanel({
                   setThrough(e.target.value);
                   setSelectedIds([]);
                 }} />
-                <p className="text-sm text-ui-fg-subtle">{t('banking:reconcile.selectedIn')} <b className="font-mono-num font-medium text-ui-fg-base">{reconciliationMoney(selectedIn, activeCurrencyPrefix, digits)}</b></p>
-                <p className="text-sm text-ui-fg-subtle">{t('banking:reconcile.selectedOut')} <b className="font-mono-num font-medium text-ui-fg-base">{reconciliationMoney(selectedOut, activeCurrencyPrefix, digits)}</b></p>
+                <p className="text-sm text-ui-fg-subtle">{t('banking:reconcile.selectedIn')} <b className="font-mono-num font-medium text-ui-fg-base">{money(selectedIn)}</b></p>
+                <p className="text-sm text-ui-fg-subtle">{t('banking:reconcile.selectedOut')} <b className="font-mono-num font-medium text-ui-fg-base">{money(selectedOut)}</b></p>
               </div>
               <p className="text-sm text-ui-fg-subtle">{t('banking:reconcile.rangeHelp', { count: selected.length })}</p>
             </ContainerSection>
@@ -178,10 +178,10 @@ export function BankReconciliationPanel({
                   <div key={h.id} className="flex items-center justify-between gap-2 rounded-md bg-ui-bg-subtle px-3 py-2 text-sm">
                     <div className="min-w-0">
                       <p className="font-mono-num font-medium text-ui-fg-base"><DateText value={h.statementDate} /></p>
-                      <p className="truncate text-ui-fg-subtle">{t('banking:reconcile.historyRow', { count: h.matchedCount, balance: reconciliationMoney(BigInt(h.statementMinor), activeCurrencyPrefix, digits) })}</p>
+                      <p className="truncate text-ui-fg-subtle">{t('banking:reconcile.historyRow', { count: h.matchedCount, balance: money(BigInt(h.statementMinor)) })}</p>
                     </div>
                     <StatusDot color={h.differenceMinor === '0' ? 'emerald' : 'amber'}>
-                      {h.differenceMinor === '0' ? t('banking:reconcile.balanced') : t('banking:reconcile.diff', { amount: reconciliationMoney(BigInt(h.differenceMinor), activeCurrencyPrefix, digits) })}
+                      {h.differenceMinor === '0' ? t('banking:reconcile.balanced') : t('banking:reconcile.diff', { amount: money(BigInt(h.differenceMinor)) })}
                     </StatusDot>
                   </div>
                 ))}

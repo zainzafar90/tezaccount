@@ -43,11 +43,9 @@ export function workspaceScope(session?: SessionResponse | null) {
   return org.isolatedDemo ? org.id + ':isolated-demo' : org.id;
 }
 
-export function hasSessionPermission(
-  session: SessionResponse | null | undefined,
-  resourceKey: string,
-  action: string
-): boolean {
+type MaybeSession = SessionResponse | null | undefined;
+
+export function hasSessionPermission(session: MaybeSession, resourceKey: string, action: string): boolean {
   if (!session || !session.authenticated) {
     return false;
   }
@@ -69,11 +67,11 @@ export function hasSessionPermission(
   return actions.includes(action) || (action === 'create' && actions.includes('add'));
 }
 
-export function canViewPurchaseAmounts(session: SessionResponse | null | undefined) {
+export function canViewPurchaseAmounts(session: MaybeSession) {
   return Boolean(session?.canViewCost) && hasSessionPermission(session, 'cost_visibility', 'view');
 }
 
-export function canEditSalePrice(session: SessionResponse | null | undefined) {
+export function canEditSalePrice(session: MaybeSession) {
   if (!session || !session.authenticated || session.organization?.reviewAsOf) {
     return false;
   }
@@ -85,11 +83,7 @@ export function canEditSalePrice(session: SessionResponse | null | undefined) {
   return hasSessionPermission(session, 'price_override', 'approve');
 }
 
-export function hasAnySessionPermission(
-  session: SessionResponse | null | undefined,
-  resourceKeys: readonly string[],
-  action = 'view'
-): boolean {
+export function hasAnySessionPermission(session: MaybeSession, resourceKeys: readonly string[], action = 'view'): boolean {
   return resourceKeys.some((key) => hasSessionPermission(session, key, action));
 }
 
@@ -105,33 +99,24 @@ export async function fetchSession(signal?: AbortSignal): Promise<SessionRespons
   }
 }
 
+function post<T>(url: string, payload: object) {
+  return requestJson<T>(url, { method: 'POST', body: JSON.stringify(payload) });
+}
+
+type AuthUser = { user: SessionResponse['user'] };
+
 export function signInWithEmail(payload: { email: string; password: string }) {
-  return requestJson<{ user: { id: string; email: string; name: string } }>('/api/auth/sign-in/email', {
-    method: 'POST',
-    body: JSON.stringify(payload),
-  });
+  return post<AuthUser>('/api/auth/sign-in/email', payload);
 }
 
 export function signUpWithEmail(payload: { name: string; email: string; password: string }) {
-  return requestJson<{ user: { id: string; email: string; name: string } }>('/api/auth/sign-up/email', {
-    method: 'POST',
-    body: JSON.stringify(payload),
-  });
+  return post<AuthUser>('/api/auth/sign-up/email', payload);
 }
 
 export function signOutSession() {
-  return requestJson<{ success?: boolean }>('/api/auth/sign-out', {
-    method: 'POST',
-    body: JSON.stringify({}),
-  });
+  return post<{ success?: boolean }>('/api/auth/sign-out', {});
 }
 
 export function onboardOrganization(payload: { name: string; locale?: 'en' | 'roman'; shopType?: string }) {
-  return requestJson<{ ok: boolean; organization: { id: string; name: string } }>(
-    '/api/onboarding/organization',
-    {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }
-  );
+  return post<{ ok: boolean; organization: { id: string; name: string } }>('/api/onboarding/organization', payload);
 }

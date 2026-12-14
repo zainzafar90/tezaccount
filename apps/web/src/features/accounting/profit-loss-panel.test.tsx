@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, describe, expect, it } from 'vitest';
 import { changeAppLocale } from '../../i18n';
-import { ProfitLossPanel } from './profit-loss-panel';
+import { ProfitLossPanel } from './accounting-statement-panels';
 
 const profitAndLoss = { revenue: 5000, costOfSales: 1250.5, grossProfit: 3749.5, operatingExpenses: 0, netProfit: 3749.5, lines: [] };
 

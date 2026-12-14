@@ -1,10 +1,40 @@
 import { Popover, PopoverButton, PopoverPanel } from '@headlessui/react';
+import { useQuery } from '@tanstack/react-query';
 import { Info } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { apiErrorMessage } from '../../../app/api-error-message';
 import { formatDisplayCurrency } from '../../../app/format-currency';
+import { requestJson } from '../../../app/http-client';
 import { DateText } from '../../../components/ui/date-text';
-import { useProductCostInsight } from './cost-insight.queries';
+
+interface ProductCostInsightDto {
+  productId: string;
+  code: string;
+  name: string;
+  salePrice: number;
+  catalogPurchaseCost: number;
+  stockOnHand: number;
+  avgCostOnHand: number | null;
+  lastPurchase: {
+    billId: string;
+    billNumber: string;
+    billDate: string;
+    supplierName: string;
+    qtyPurchased: number;
+    unitPurchaseRate: number;
+    landedCostPerUnit: number;
+  } | null;
+}
+
+function useProductCostInsight(productId: string) {
+  return useQuery({
+    queryKey: ['product-cost-insight', productId] as const,
+    queryFn: () => requestJson<ProductCostInsightDto>(`/api/inventory/products/${encodeURIComponent(productId)}/cost-insight`),
+    enabled: Boolean(productId),
+    staleTime: 30_000,
+    retry: false,
+  });
+}
 
 export interface ProductCostInsightPopoverProps {
   productId: string;
@@ -13,7 +43,7 @@ export interface ProductCostInsightPopoverProps {
 
 function CostInsightBody({ productId, currencyPrefix }: ProductCostInsightPopoverProps) {
   const { t } = useTranslation(['sales', 'common']);
-  const query = useProductCostInsight(productId, true);
+  const query = useProductCostInsight(productId);
 
   if (query.isPending) {
     return <p className="text-xs text-ui-fg-muted">{t('costInsight.loading')}</p>;

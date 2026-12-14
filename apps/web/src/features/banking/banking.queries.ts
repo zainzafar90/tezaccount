@@ -46,33 +46,36 @@ export function useBankAccountLedger(
 
 export function useBankReconciliation(bankAccountId: string | null, asOfDate: string) {
   return useQuery({
-    queryKey: [...queryKeys.banking, 'reconciliation', bankAccountId, asOfDate ?? ''],
+    queryKey: [...queryKeys.banking, 'reconciliation', bankAccountId, asOfDate],
     queryFn: ({ signal }) => fetchBankReconciliation(bankAccountId ?? '', asOfDate, signal),
     enabled: Boolean(bankAccountId && asOfDate),
   });
 }
 
-export function useBankingMutations() {
+function useRefreshingMutation<TArgs, TResult>(scope: string, mutationFn: (args: TArgs, key: string) => Promise<TResult>) {
   const queryClient = useQueryClient();
 
-  function refreshAll() {
-    void queryClient.invalidateQueries({ queryKey: queryKeys.banking });
-    void queryClient.invalidateQueries({ queryKey: queryKeys.purchases });
-    invalidateLedgerQueries(queryClient);
-  }
+  return useIdempotentMutation({
+    idempotencyScope: scope,
+    mutationFn,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.banking });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.purchases });
+      invalidateLedgerQueries(queryClient);
+    },
+  });
+}
 
+export function useBankingMutations() {
   return {
-    createPdc: useIdempotentMutation({ idempotencyScope: 'banking:create-pdc', mutationFn: postCreatePdc, onSuccess: refreshAll }),
-    transitionPdc: useIdempotentMutation({
-      idempotencyScope: 'banking:transition-pdc',
-      mutationFn: (args: { pdcId: string; payload: TransitionPdcInput }, key: string) =>
-        postTransitionPdc(args.pdcId, args.payload, key),
-      onSuccess: refreshAll,
-    }),
-    transfer: useIdempotentMutation({ idempotencyScope: 'banking:transfer', mutationFn: postBankTransfer, onSuccess: refreshAll }),
-    voucher: useIdempotentMutation({ idempotencyScope: 'banking:voucher', mutationFn: postCashVoucher, onSuccess: refreshAll }),
-    contra: useIdempotentMutation({ idempotencyScope: 'banking:contra', mutationFn: postContraPayment, onSuccess: refreshAll }),
-    saveReconciliation: useIdempotentMutation({ idempotencyScope: 'banking:reconciliation', mutationFn: postBankReconciliation, onSuccess: refreshAll }),
+    createPdc: useRefreshingMutation('banking:create-pdc', postCreatePdc),
+    transitionPdc: useRefreshingMutation('banking:transition-pdc', (args: { pdcId: string; payload: TransitionPdcInput }, key) =>
+      postTransitionPdc(args.pdcId, args.payload, key)
+    ),
+    transfer: useRefreshingMutation('banking:transfer', postBankTransfer),
+    voucher: useRefreshingMutation('banking:voucher', postCashVoucher),
+    contra: useRefreshingMutation('banking:contra', postContraPayment),
+    saveReconciliation: useRefreshingMutation('banking:reconciliation', postBankReconciliation),
   };
 }
 

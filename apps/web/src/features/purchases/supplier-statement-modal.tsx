@@ -63,42 +63,24 @@ function SupplierStatementContent({ supplierId, onClose }: { supplierId: string;
     setter(val);
   }
 
-  const qs = new URLSearchParams();
-
-  if (fromDate) {
-    qs.set('fromDate', fromDate);
-  }
-
-  if (toDate) {
-    qs.set('toDate', toDate);
-  }
-
+  const qs = new URLSearchParams(Object.entries({ fromDate, toDate }).filter(([, value]) => value));
   const querySuffix = qs.toString() ? `?${qs.toString()}` : '';
   const stmtQuery = useQuery({
     queryKey: ['supplier-statement', supplierId, fromDate, toDate],
-    queryFn: () =>
-      requestJson<SupplierStatementDto>(`/api/purchases/suppliers/${encodeURIComponent(supplierId)}/statement${querySuffix}`),
+    queryFn: () => requestJson<SupplierStatementDto>(`/api/purchases/suppliers/${encodeURIComponent(supplierId)}/statement${querySuffix}`),
   });
 
   const data = stmtQuery.data;
   const pdfUrl = `/api/purchases/suppliers/${encodeURIComponent(supplierId)}/statement/pdf${querySuffix}`;
   const waUrl = canDeliver && data?.supplier.phone
-    ? buildWhatsAppShareUrl(
-        data.supplier.phone,
-        t('statement.share', {
-          name: data.supplier.name,
-          account: data.supplier.accountNumber,
-          amount: formatCurrency(data.closingBalance, currencyPrefix),
-        })
-      )
+    ? buildWhatsAppShareUrl(data.supplier.phone, t('statement.share', {
+        name: data.supplier.name, account: data.supplier.accountNumber, amount: formatCurrency(data.closingBalance, currencyPrefix),
+      }))
     : null;
 
   return (
     <SheetDialog
-      isOpen
-      onClose={onClose}
-      size="2xl"
-      layout="fill"
+      isOpen onClose={onClose} size="2xl" layout="fill"
       title={data ? t('statement.titleNamed', { name: data.supplier.name }) : t('statement.title')}
       subtitle={data ? t('statement.subtitle', { account: isolateLtr(data.supplier.accountNumber), amount: isolateLtr(formatDisplayCurrency(data.closingBalance, currencyPrefix)) }) : undefined}
     >
@@ -157,12 +139,8 @@ function SupplierStatementContent({ supplierId, onClose }: { supplierId: string;
           </div>
         ) : (
           <SupplierStatementTable
-            fromDate={fromDate}
-            broughtForward={data?.broughtForward ?? 0}
-            rows={data?.rows ?? []}
-            hasData={Boolean(data)}
-            isPending={stmtQuery.isPending}
-            currencyPrefix={currencyPrefix}
+            fromDate={fromDate} broughtForward={data?.broughtForward ?? 0} rows={data?.rows ?? []}
+            hasData={Boolean(data)} isPending={stmtQuery.isPending} currencyPrefix={currencyPrefix}
           />
         )}
       </div>

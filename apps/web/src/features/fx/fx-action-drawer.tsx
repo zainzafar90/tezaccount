@@ -13,13 +13,7 @@ import { isolateLtr } from '../../app/format-currency';
 
 export type FxActionKind = 'rate' | 'revalue';
 
-export interface FxActionDrawerProps {
-  kind: FxActionKind | null;
-  data: FxOverviewDto;
-  onClose: () => void;
-}
-
-export function FxActionDrawer({ kind, data, onClose }: FxActionDrawerProps) {
+export function FxActionDrawer({ kind, data, onClose }: { kind: FxActionKind | null; data: FxOverviewDto; onClose: () => void }) {
   const { t } = useTranslation(['fx', 'common']);
   const [currencyCode, setCurrencyCode] = useState('');
   const [rateToBase, setRateToBase] = useState('');
@@ -39,12 +33,7 @@ export function FxActionDrawer({ kind, data, onClose }: FxActionDrawerProps) {
 
     try {
       if (kind === 'rate') {
-        await saveRate.mutateAsync({
-          currencyCode,
-          effectiveDate: data.today,
-          rateToBase: Number(rateToBase),
-          source: 'manual',
-        });
+        await saveRate.mutateAsync({ currencyCode, effectiveDate: data.today, rateToBase: Number(rateToBase), source: 'manual' });
         toast.success(t('drawer.rateSaved', { currency: currencyCode, base: data.baseCurrency, rate: rateToBase }));
       } else if (kind === 'revalue') {
         const res = await runRevaluation.mutateAsync({
@@ -69,54 +58,34 @@ export function FxActionDrawer({ kind, data, onClose }: FxActionDrawerProps) {
 
   return (
     <SheetDialog
-      isOpen={kind !== null}
-      onClose={onClose}
-      title={kind === 'rate' ? t('drawer.rateTitle') : t('drawer.revalTitle')}
-      subtitle={t('drawer.subtitle', { base: data.baseCurrency })}
+      isOpen={kind !== null} onClose={onClose}
+      title={kind === 'rate' ? t('drawer.rateTitle') : t('drawer.revalTitle')} subtitle={t('drawer.subtitle', { base: data.baseCurrency })}
     >
       <form className="space-y-4" {...formProps}>
         <Select
-          searchable
-          label={t('drawer.currency')}
-          placeholder={t('drawer.currencySearch')}
-          value={currencyCode}
-          onChange={setCurrencyCode}
-          options={data.currencies
-            .filter((c) => c.code !== data.baseCurrency)
-            .map((c) => ({ value: c.code, label: `${c.code} — ${c.name} (${c.symbol})` }))}
+          searchable label={t('drawer.currency')} placeholder={t('drawer.currencySearch')} value={currencyCode} onChange={setCurrencyCode}
+          options={data.currencies.filter((c) => c.code !== data.baseCurrency).map((c) => ({ value: c.code, label: `${c.code} — ${c.name} (${c.symbol})` }))}
         />
 
         {kind === 'revalue' && (
           <>
             <Select
-              searchable
-              label={t('drawer.account')}
-              placeholder={t('drawer.accountSearch')}
-              value={accountCode}
-              onChange={setAccountCode}
+              searchable label={t('drawer.account')} placeholder={t('drawer.accountSearch')} value={accountCode} onChange={setAccountCode}
               options={data.monetaryAccounts.map((a) => ({
                 value: a.code,
                 label: t('drawer.accountOption', { code: a.code, name: a.name, balance: isolateLtr(a.baseBalance.toLocaleString()) }),
               }))}
             />
             <Input
-              label={t('drawer.foreignBalance', { currency: currencyCode })}
-              isMono
-              value={foreignBalance}
+              label={t('drawer.foreignBalance', { currency: currencyCode })} isMono value={foreignBalance} required
               onChange={(e) => setForeignBalance(e.target.value)}
-              required
             />
           </>
         )}
 
         <Input
-          label={t('drawer.rateLabel', { currency: currencyCode, base: data.baseCurrency })}
-          isMono
-          type="number"
-          step="0.0001"
-          value={rateToBase}
-          onChange={(e) => setRateToBase(e.target.value)}
-          required
+          label={t('drawer.rateLabel', { currency: currencyCode, base: data.baseCurrency })} isMono type="number" step="0.0001"
+          value={rateToBase} onChange={(e) => setRateToBase(e.target.value)} required
         />
 
         {kind === 'revalue' && (
@@ -124,9 +93,7 @@ export function FxActionDrawer({ kind, data, onClose }: FxActionDrawerProps) {
         )}
 
         <div className="flex justify-end gap-2 pt-2">
-          <Button type="button" variant="outline" onClick={onClose}>
-            {t('common:actions.cancel')}
-          </Button>
+          <Button type="button" variant="outline" onClick={onClose}>{t('common:actions.cancel')}</Button>
           <Button {...postButtonProps} disabled={saveRate.isPending || runRevaluation.isPending}>
             {kind === 'rate' ? t('drawer.saveRate') : t('drawer.postFxr')}
           </Button>

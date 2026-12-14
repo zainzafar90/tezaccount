@@ -7,15 +7,11 @@ import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
 import { changeAppLocale, localeFromI18nCode } from '../../i18n';
 import { SHOP_TYPES, type ShopType } from '@tezaccount/shared';
+import { apiErrorMessage } from '../../app/api-error-message';
 import type { SessionResponse } from './auth.api';
 import { useOnboardOrgMutation, useSignInMutation, useSignOutMutation, useSignUpMutation } from './auth.queries';
-import { apiErrorMessage } from '../../app/api-error-message';
 
-export interface AuthGatePageProps {
-  session: SessionResponse | null;
-}
-
-export function AuthGatePage({ session }: AuthGatePageProps) {
+export function AuthGatePage({ session }: { session: SessionResponse | null }) {
   const { t, i18n } = useTranslation(['auth', 'common']);
   const language = localeFromI18nCode(i18n.language);
   const [mode, setMode] = useState<'sign-in' | 'sign-up'>('sign-in');
@@ -79,27 +75,11 @@ export function AuthGatePage({ session }: AuthGatePageProps) {
 
         {needsOnboarding ? (
           <form onSubmit={(e) => void handleOnboardSubmit(e)} className="mt-6 space-y-4">
-            <Input
-              id="org-name"
-              label={t('onboarding.businessName')}
-              placeholder={t('onboarding.businessNamePlaceholder')}
-              value={orgName}
-              onChange={(e) => setOrgName(e.target.value)}
-              required
-            />
-            <Select
-              label={t('onboarding.language')}
-              value={language}
-              onChange={(next) => void changeAppLocale(next === 'roman' ? 'roman' : 'en')}
-              options={[
-                { value: 'en', label: t('onboarding.languages.en') },
-                { value: 'roman', label: t('onboarding.languages.roman') },
-              ]}
-            />
-            <Select
-              label={t('onboarding.shopType')}
-              placeholder={t('onboarding.shopTypePlaceholder')}
-              value={shopType}
+            <Input id="org-name" label={t('onboarding.businessName')} placeholder={t('onboarding.businessNamePlaceholder')}
+              value={orgName} onChange={(e) => setOrgName(e.target.value)} required />
+            <Select label={t('onboarding.language')} value={language} onChange={(next) => void changeAppLocale(next === 'roman' ? 'roman' : 'en')}
+              options={[{ value: 'en', label: t('onboarding.languages.en') }, { value: 'roman', label: t('onboarding.languages.roman') }]} />
+            <Select label={t('onboarding.shopType')} placeholder={t('onboarding.shopTypePlaceholder')} value={shopType}
               onChange={(next) => setShopType(SHOP_TYPES.find((s) => s === next) ?? '')}
               options={[
                 { value: 'retail', label: t('onboarding.shopTypes.retail') },
@@ -107,12 +87,9 @@ export function AuthGatePage({ session }: AuthGatePageProps) {
                 { value: 'mobile_electronics', label: t('onboarding.shopTypes.mobile_electronics') },
                 { value: 'manufacturer', label: t('onboarding.shopTypes.manufacturer') },
                 { value: 'other', label: t('onboarding.shopTypes.other') },
-              ]}
-            />
+              ]} />
             <div className="flex items-center justify-between gap-2 pt-2">
-              <Button type="button" variant="outline" onClick={() => void signOutMutation.mutateAsync()}>
-                {t('actions.signOut')}
-              </Button>
+              <Button type="button" variant="outline" onClick={() => void signOutMutation.mutateAsync()}>{t('actions.signOut')}</Button>
               <Button type="submit" disabled={isBusy || !shopType}>
                 {onboardMutation.isPending ? t('onboarding.launching') : t('onboarding.launch')}
               </Button>
@@ -121,34 +98,13 @@ export function AuthGatePage({ session }: AuthGatePageProps) {
         ) : (
           <form onSubmit={(e) => void handleAuthSubmit(e)} className="mt-6 space-y-4">
             {mode === 'sign-up' && (
-              <Input
-                id="auth-name"
-                label={t('fields.fullName')}
-                placeholder={t('fields.fullNamePlaceholder')}
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                required
-              />
+              <Input id="auth-name" label={t('fields.fullName')} placeholder={t('fields.fullNamePlaceholder')}
+                value={name} onChange={(e) => setName(e.target.value)} required />
             )}
-            <Input
-              id="auth-email"
-              type="email"
-              label={t('common:fields.email')}
-              placeholder={t('fields.emailPlaceholder')}
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-            />
-            <Input
-              id="auth-password"
-              type="password"
-              label={t('fields.password')}
-              placeholder={t('fields.passwordPlaceholder')}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              minLength={8}
-              required
-            />
+            <Input id="auth-email" type="email" label={t('common:fields.email')}
+              placeholder={t('fields.emailPlaceholder')} value={email} onChange={(e) => setEmail(e.target.value)} required />
+            <Input id="auth-password" type="password" label={t('fields.password')} placeholder={t('fields.passwordPlaceholder')}
+              value={password} onChange={(e) => setPassword(e.target.value)} minLength={8} required />
 
             <Button type="submit" className="w-full" disabled={isBusy}>
               {mode === 'sign-in' ? t('actions.signIn') : t('actions.createAccount')}

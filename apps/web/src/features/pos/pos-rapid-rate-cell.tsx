@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
-import { COMPLETE_RAPID_RATE_RE, isValidPosRateAmount, normalizeRapidRate, RAPID_DECIMAL_RE, type PosLineDraft } from './pos-cart-lines';
-import type { PosCartLine } from './pos-cart-types';
+import { COMPLETE_RAPID_RATE_RE, isValidPosRateAmount, normalizeRapidRate, RAPID_DECIMAL_RE, type PosCartLine, type PosLineDraft } from './pos-cart-lines';
+import { isImeKey, isPlainEnter } from './pos-keyboard-utils';
 
-export const isImeKey = (e: KeyboardEvent<HTMLInputElement>) => Boolean(e.nativeEvent.isComposing || e.keyCode === 229 || e.nativeEvent.keyCode === 229);
-export const CELL_INPUT_CLS = 'font-mono-num h-7 w-full rounded-md border border-transparent bg-[var(--ui-bg-field)] px-2 text-end text-[13px] text-[var(--ui-fg-base)] outline-none ring-1 ring-[var(--ui-border-base)] transition hover:bg-[var(--ui-bg-field-hover)] focus:border-[var(--ui-accent-border)] focus:bg-[var(--ui-bg-base)] focus:ring-0 focus:shadow-[var(--ui-shadow-focus)] disabled:opacity-50';
+const CELL_INPUT_CLS = 'font-mono-num h-7 w-full rounded-md border border-transparent bg-[var(--ui-bg-field)] px-2 text-end text-[13px] text-[var(--ui-fg-base)] outline-none ring-1 ring-[var(--ui-border-base)] transition hover:bg-[var(--ui-bg-field-hover)] focus:border-[var(--ui-accent-border)] focus:bg-[var(--ui-bg-base)] focus:ring-0 focus:shadow-[var(--ui-shadow-focus)] disabled:opacity-50';
 
 export function cellInputCls(invalid: boolean) {
   return invalid ? `${CELL_INPUT_CLS} ring-rose-500 focus:border-rose-500` : CELL_INPUT_CLS;
@@ -79,7 +78,7 @@ export function PosRapidRateCell({
       return;
     }
 
-    if (event.key === 'Enter' && !event.shiftKey && !event.metaKey && !event.ctrlKey && !event.altKey) {
+    if (isPlainEnter(event)) {
       event.preventDefault();
       commitRate();
 
@@ -104,8 +103,7 @@ export function PosRapidRateCell({
           type="text" inputMode="decimal" aria-invalid={rateInvalid}
           aria-label={t('rapid.rateAria', { name: item.name })} data-pos-line-rate={item.productId} disabled={locked}
           value={rateText} onFocus={(e) => e.currentTarget.select()} onChange={(e) => handleRateChange(e.target.value)}
-          onBlur={commitRate} onKeyDown={handleRateKeyDown}
-          className={cellInputCls(rateInvalid)}
+          onBlur={commitRate} onKeyDown={handleRateKeyDown} className={cellInputCls(rateInvalid)}
         />
       ) : (
         <div className="inline-flex h-7 items-center justify-end gap-1">

@@ -15,7 +15,7 @@ import { DocumentDraftPanel } from '../drafts/document-draft-panel';
 import { useDocumentDraft } from '../drafts/use-document-draft';
 import { useSmartSettings } from '../settings/smart-settings.queries';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
-import { useRecordSupplierPaymentMutation } from './purchases.queries';
+import { useRecordSupplierPaymentMutation } from './purchases.api';
 import type { PurchasesOverviewDto } from './purchases.types';
 import { previewForeignMajorBase, resolveSupplierPaymentDefaults } from './supplier-bill-rows';
 import { apiErrorMessage } from '../../app/api-error-message';
@@ -29,24 +29,18 @@ export interface SupplierPaymentDrawerProps {
   onClose: () => void;
 }
 
-type PurchasesKey = ParseKeys<'purchases'>;
+type Option<T> = { value: T; labelKey: ParseKeys<'purchases'> };
 
-const MODE_OPTIONS: Array<{ value: TrancheAllocationMode; labelKey: PurchasesKey }> = [
-  { value: 'pro_rata', labelKey: 'payment.alloc.pro_rata' },
-  { value: 'priority_waterfall', labelKey: 'payment.alloc.priority_waterfall' },
+const MODE_OPTIONS: Array<Option<TrancheAllocationMode>> = [
+  { value: 'pro_rata', labelKey: 'payment.alloc.pro_rata' }, { value: 'priority_waterfall', labelKey: 'payment.alloc.priority_waterfall' },
 ];
-
-const PAYMENT_METHODS: Array<{ value: PaymentMode; labelKey: PurchasesKey }> = [
-  { value: 'bank_transfer', labelKey: 'payment.methods.bank_transfer' },
-  { value: 'cash', labelKey: 'payment.methods.cash' },
+const PAYMENT_METHODS: Array<Option<PaymentMode>> = [
+  { value: 'bank_transfer', labelKey: 'payment.methods.bank_transfer' }, { value: 'cash', labelKey: 'payment.methods.cash' },
   { value: 'cheque', labelKey: 'payment.methods.cheque' },
 ];
-
-const WHT_PRESETS: Array<{ value: string; labelKey: PurchasesKey }> = [
-  { value: '0', labelKey: 'payment.wht.none' },
-  { value: '4.5', labelKey: 'payment.wht.goodsFiler' },
-  { value: '5.5', labelKey: 'payment.wht.goodsNonFiler' },
-  { value: '9', labelKey: 'payment.wht.servicesFiler' },
+const WHT_PRESETS: Array<Option<string>> = [
+  { value: '0', labelKey: 'payment.wht.none' }, { value: '4.5', labelKey: 'payment.wht.goodsFiler' },
+  { value: '5.5', labelKey: 'payment.wht.goodsNonFiler' }, { value: '9', labelKey: 'payment.wht.servicesFiler' },
 ];
 
 export function SupplierPaymentDrawer({ isOpen, data, initialSupplierId, onClose }: SupplierPaymentDrawerProps) {

@@ -1,28 +1,8 @@
 import { useEffect, useRef, type RefObject } from 'react';
-import {
-  hasOpenOverlay,
-  isEditableTarget,
-  type GridNavDirection,
-  type PosCatalogKeyboardHandle,
-} from './pos-keyboard-utils';
-
-export {
-  hasOpenOverlay,
-  isEditableTarget,
-  isEmptyPosSearchTarget,
-  isMacPlatform,
-  parsePosSearchQuery,
-  type GridNavDirection,
-  type PosCatalogKeyboardHandle,
-} from './pos-keyboard-utils';
+import { hasOpenOverlay, isEditableTarget, type GridNavDirection, type PosCatalogKeyboardHandle } from './pos-keyboard-utils';
 
 const PRINTABLE_TYPE_RE = /^[a-zA-Z0-9*]$/;
-const ARROW_TO_DIR: Record<string, GridNavDirection> = {
-  ArrowRight: 'right',
-  ArrowLeft: 'left',
-  ArrowDown: 'down',
-  ArrowUp: 'up',
-};
+const ARROW_TO_DIR: Record<string, GridNavDirection> = { ArrowRight: 'right', ArrowLeft: 'left', ArrowDown: 'down', ArrowUp: 'up' };
 
 function focusAndSelect(el: HTMLInputElement | null): void {
   el?.focus();
@@ -38,15 +18,10 @@ function focusById(id: string): void {
 }
 
 export interface PosShortcutConfig {
-  searchInputRef: RefObject<HTMLInputElement | null>;
-  tenderInputRef: RefObject<HTMLInputElement | null>;
-  catalogNavRef: RefObject<PosCatalogKeyboardHandle | null>;
-  customerInputId: string;
-  onToggleSaleType: () => void;
-  onToggleViewMode?: () => void;
-  onAdjustLastQty: (delta: number) => void;
-  onClearCart: () => void;
-  onCheckout: () => void;
+  searchInputRef: RefObject<HTMLInputElement | null>; tenderInputRef: RefObject<HTMLInputElement | null>;
+  catalogNavRef: RefObject<PosCatalogKeyboardHandle | null>; customerInputId: string;
+  onToggleSaleType: () => void; onToggleViewMode?: () => void; onAdjustLastQty: (delta: number) => void;
+  onClearCart: () => void; onCheckout: () => void;
 }
 
 export function usePosShortcuts(config: PosShortcutConfig): void {
@@ -62,11 +37,13 @@ export function usePosShortcuts(config: PosShortcutConfig): void {
 
       const cfg = ref.current;
       const target = event.target;
-      const overlayOpen = hasOpenOverlay();
       const mod = event.metaKey || event.ctrlKey;
-      const altOnly = event.altKey && !mod;
+      const altActions: Record<string, (() => void) | undefined> = {
+        KeyC: () => focusById(cfg.customerInputId), KeyM: cfg.onToggleSaleType, KeyG: cfg.onToggleViewMode, KeyX: cfg.onClearCart,
+      };
+      const altAction = event.altKey && !mod ? altActions[event.code] : undefined;
 
-      if (overlayOpen) {
+      if (hasOpenOverlay()) {
         return;
       }
 
@@ -95,37 +72,16 @@ export function usePosShortcuts(config: PosShortcutConfig): void {
         }
       }
 
-      if (event.key === 'F4' || (altOnly && event.code === 'KeyP')) {
+      if (event.key === 'F4' || (event.altKey && !mod && event.code === 'KeyP')) {
         event.preventDefault();
         focusAndSelect(cfg.tenderInputRef.current);
 
         return;
       }
 
-      if (altOnly && event.code === 'KeyC') {
+      if (altAction) {
         event.preventDefault();
-        focusById(cfg.customerInputId);
-
-        return;
-      }
-
-      if (altOnly && event.code === 'KeyM') {
-        event.preventDefault();
-        cfg.onToggleSaleType();
-
-        return;
-      }
-
-      if (altOnly && event.code === 'KeyG' && cfg.onToggleViewMode) {
-        event.preventDefault();
-        cfg.onToggleViewMode();
-
-        return;
-      }
-
-      if (altOnly && event.code === 'KeyX') {
-        event.preventDefault();
-        cfg.onClearCart();
+        altAction();
 
         return;
       }
@@ -151,16 +107,9 @@ export function usePosShortcuts(config: PosShortcutConfig): void {
         return;
       }
 
-      if (event.key === '+' || event.key === '=') {
+      if (event.key === '+' || event.key === '=' || event.key === '-') {
         event.preventDefault();
-        cfg.onAdjustLastQty(1);
-
-        return;
-      }
-
-      if (event.key === '-') {
-        event.preventDefault();
-        cfg.onAdjustLastQty(-1);
+        cfg.onAdjustLastQty(event.key === '-' ? -1 : 1);
 
         return;
       }

@@ -1,5 +1,8 @@
+import { useEffect } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../../app/query-keys';
+import { useUrlParam } from '../../app/url-state';
+import { useDebouncedValue } from '../../app/use-debounced-value';
 import {
   assignPriceListCustomersApi,
   createPriceListApi,
@@ -10,7 +13,43 @@ import {
   removePriceListRateApi,
   savePriceListRatesApi,
   updatePriceListApi,
+  type PriceListPatch,
+  type PriceListRateItem,
 } from './price-lists.api';
+
+export function usePriceListPage(prefix: string, pageSize: number) {
+  const [search, setSearch] = useUrlParam(prefix + 'Search', '');
+  const [rawPage, setPage] = useUrlParam(prefix + 'Page', '0');
+  const q = useDebouncedValue(search.trim());
+  const page = /^\d+$/.test(rawPage) ? Math.min(Number(rawPage), Math.floor(1_000_000 / pageSize)) : 0;
+
+  function onSearch(value: string) {
+    setSearch(value);
+    setPage('0');
+  }
+
+  return {
+    search,
+    isSearchPending: search.trim() !== q,
+    onSearch,
+    filter: { q, limit: String(pageSize), offset: String(pageSize * page) },
+    pagination: { page, pageSize, onPageChange: (next: number) => setPage(String(next)) },
+  };
+}
+
+export type PriceListPage = ReturnType<typeof usePriceListPage>;
+
+type BoundedQuery = { data?: { total: number }; isPlaceholderData: boolean };
+
+export function usePriceListPageBounds({ pagination: { page, pageSize, onPageChange } }: PriceListPage, query: BoundedQuery) {
+  const total = query.isPlaceholderData ? undefined : query.data?.total;
+
+  useEffect(() => {
+    if (total !== undefined && page > 0 && page * pageSize >= total) {
+      onPageChange(Math.max(0, Math.ceil(total / pageSize) - 1));
+    }
+  }, [page, pageSize, total, onPageChange]);
+}
 
 function usePriceListInvalidator() {
   const qc = useQueryClient();
@@ -42,10 +81,7 @@ export function usePriceListsOverview(filter: Record<string, string>, selectedId
 }
 
 export function usePriceListOptions() {
-  return useQuery({
-    queryKey: [...queryKeys.priceLists, 'options'],
-    queryFn: fetchPriceListOptions,
-  });
+  return useQuery({ queryKey: [...queryKeys.priceLists, 'options'], queryFn: fetchPriceListOptions });
 }
 
 export function usePriceListProducts(id: string, filter: Record<string, string>, customOnly: boolean) {
@@ -69,28 +105,19 @@ export function usePriceListCustomers(id: string, filter: Record<string, string>
 }
 
 export function useCreatePriceListMutation() {
-  return useMutation({
-    mutationFn: createPriceListApi,
-    onSuccess: usePriceListInvalidator(),
-  });
+  return useMutation({ mutationFn: createPriceListApi, onSuccess: usePriceListInvalidator() });
 }
 
 export function useUpdatePriceListMutation() {
   return useMutation({
-    mutationFn: (p: {
-      id: string;
-      payload: { name?: string; description?: string | null; isDefault?: boolean; status?: 'active' | 'inactive' };
-    }) => updatePriceListApi(p.id, p.payload),
+    mutationFn: (p: { id: string; payload: PriceListPatch }) => updatePriceListApi(p.id, p.payload),
     onSuccess: usePriceListInvalidator(),
   });
 }
 
 export function useSavePriceListRatesMutation() {
   return useMutation({
-    mutationFn: (p: {
-      id: string;
-      items: Array<{ productId: string; customPriceMajor: string | number; overrideDiscounts: boolean }>;
-    }) => savePriceListRatesApi(p.id, p.items),
+    mutationFn: (p: { id: string; items: PriceListRateItem[] }) => savePriceListRatesApi(p.id, p.items),
     onSuccess: usePriceListInvalidator(),
   });
 }

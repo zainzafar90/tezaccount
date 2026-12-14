@@ -12,15 +12,8 @@ export interface PendingSearchHandle {
 }
 
 export async function runPendingPosScan(params: {
-  items: SearchProductHit[];
-  term: string;
-  debouncedTerm: string;
-  categoryIds: string[];
-  pickIndex: number;
-  isStale: boolean;
-  options: ResolvePosSearchOptions;
-  pendingSearch?: PendingSearchHandle;
-  onUnavailable?: () => void;
+  items: SearchProductHit[]; term: string; debouncedTerm: string; categoryIds: string[]; pickIndex: number; isStale: boolean;
+  options: ResolvePosSearchOptions; pendingSearch?: PendingSearchHandle; onUnavailable?: () => void;
 }): Promise<PosSearchHit | null> {
   const pending = params.pendingSearch?.begin();
 
@@ -95,16 +88,10 @@ export function usePosPendingSearch(saleEpoch: number, scopeKey?: string | null)
     cancelledTokensRef.current.delete(token);
     setHasPendingSearch(tokensRef.current.size > 0);
   }, []);
-  const isCurrent = useCallback(
-    (epoch: number, token?: number) => epoch === cancelEpochRef.current && (token === undefined || !cancelledTokensRef.current.has(token)),
-    []
-  );
+  const isCurrent = useCallback((epoch: number, token?: number) => epoch === cancelEpochRef.current && (token === undefined || !cancelledTokensRef.current.has(token)), []);
   const hasActive = useCallback(() => tokensRef.current.size > 0, []);
 
-  return {
-    hasPendingSearch,
-    handle: { begin, end, isCurrent, cancelToken, cancelAll, hasActive } satisfies PendingSearchHandle,
-  };
+  return { hasPendingSearch, handle: { begin, end, isCurrent, cancelToken, cancelAll, hasActive } satisfies PendingSearchHandle };
 }
 
 export function useEpochSearchDraft(saleEpoch: number) {

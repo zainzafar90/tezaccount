@@ -3,9 +3,12 @@ import { useTranslation } from 'react-i18next';
 import { Select } from '../../components/ui/select';
 import { canViewPurchaseAmounts, hasSessionPermission } from '../auth/auth.api';
 import { useSessionQuery } from '../auth/auth.queries';
+import { ReportCheckbox } from './report-master-fields';
 import type { RunReportPayload } from './reports.api';
 
 type Values = Partial<RunReportPayload>;
+
+const VARIANCE_KEYS = ['excludeZero', 'zeroOutstanding', 'varianceDetail', 'laterPayments'] as const;
 
 interface Props {
   fields: ReturnType<typeof reportFilters>;
@@ -59,13 +62,12 @@ export function ReportPartyOptions({ fields, values, onChange }: Props) {
       )}
       {fields.variance && (
         <>
-          {(['excludeZero', 'zeroOutstanding', 'varianceDetail', 'laterPayments'] as const).map(key =>
+          {VARIANCE_KEYS.map(key =>
             key !== 'laterPayments' || fields.variant === 'customers_variance_recovery' ? (
-              <label key={key} className="flex min-h-11 items-center gap-2 text-sm">
-                <input type="checkbox" checked={Boolean(values[key])} className="size-4 accent-emerald-600"
-                  onChange={e => onChange({ [key]: e.target.checked })} />
-                {varianceOptions[key]}
-              </label>
+              <ReportCheckbox
+                key={key} label={varianceOptions[key]} checked={Boolean(values[key])}
+                className="flex min-h-11 items-center gap-2 text-sm" onChange={checked => onChange({ [key]: checked })}
+              />
             ) : null
           )}
           <p className="col-span-full text-xs text-ui-fg-subtle">
@@ -77,22 +79,13 @@ export function ReportPartyOptions({ fields, values, onChange }: Props) {
         </>
       )}
       {fields.excludeZero && !fields.variance && (
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox" checked={Boolean(values.excludeZero)} className="size-4 accent-emerald-600"
-            onChange={e => onChange({ excludeZero: e.target.checked })}
-          />
-          {fields.fieldSummary ? t('runner.excludeNetZero') : t('runner.excludeZero')}
-        </label>
+        <ReportCheckbox
+          label={fields.fieldSummary ? t('runner.excludeNetZero') : t('runner.excludeZero')}
+          checked={Boolean(values.excludeZero)} onChange={excludeZero => onChange({ excludeZero })}
+        />
       )}
       {fields.includePdc && (canShow || values.includePdc) && (
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox" checked={Boolean(values.includePdc)} className="size-4 accent-emerald-600"
-            onChange={e => onChange({ includePdc: e.target.checked })}
-          />
-          {t('runner.includePdc')}
-        </label>
+        <ReportCheckbox label={t('runner.includePdc')} checked={Boolean(values.includePdc)} onChange={includePdc => onChange({ includePdc })} />
       )}
       {values.includePdc && <p className="col-span-full text-xs text-ui-fg-subtle">{t('runner.pdcHint')}</p>}
     </>

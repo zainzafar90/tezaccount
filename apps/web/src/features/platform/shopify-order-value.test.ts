@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { shopifyOrderValue } from './shopify-order-value';
+import { shopifyOrderValue } from './shopify-orders';
 
 describe('Shopify Sales Order amounts', () => {
   it.each([

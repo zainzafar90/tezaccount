@@ -4,10 +4,9 @@ import { hasAnySessionPermission } from '../auth/auth.api';
 import { useSessionQuery } from '../auth/auth.queries';
 import { useSmartSettings } from '../settings/smart-settings.queries';
 import { useProjectsBudgetsOverview } from '../projects-budgets/projects-budgets.queries';
-import { JournalLineFields, type DraftLine } from './journal-line-fields';
+import { JournalLineFields, journalDraftTotals, type DraftLine } from './journal-line-fields';
 import { useDocumentDraft } from '../drafts/use-document-draft';
 import { DocumentDraftPanel } from '../drafts/document-draft-panel';
-import { journalDraftTotals } from './journal-draft-totals';
 import { Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
@@ -18,23 +17,19 @@ import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
 import { usePostingForm } from '../../components/ui/use-posting-form';
-import type { JournalRegisterDto } from './accounting.api';
+import type { JournalRegisterDto } from './accounting.types';
 import { useManualJournalMutations } from './accounting.queries';
 import { apiErrorMessage } from '../../app/api-error-message';
 
-export interface ManualJournalDrawerProps {
-  isOpen: boolean;
-  register: JournalRegisterDto;
-  onClose: () => void;
-}
+const emptyLines = (): DraftLine[] => [
+  { accountCode: '', debit: '', credit: '' },
+  { accountCode: '', debit: '', credit: '' },
+];
 
-export function ManualJournalDrawer({ isOpen, register, onClose }: ManualJournalDrawerProps) {
+export function ManualJournalDrawer({ isOpen, register, onClose }: { isOpen: boolean; register: JournalRegisterDto; onClose: () => void }) {
   const [entryDate, setEntryDate] = useState(register.today);
   const [memo, setMemo] = useState('');
-  const [lines, setLines] = useState<DraftLine[]>([
-    { accountCode: '', debit: '', credit: '' },
-    { accountCode: '', debit: '', credit: '' },
-  ]);
+  const [lines, setLines] = useState(emptyLines);
 
   const { t } = useTranslation(['accounting', 'common', 'projects']);
   const { currencyPrefix } = useLocale();
@@ -50,10 +45,7 @@ export function ManualJournalDrawer({ isOpen, register, onClose }: ManualJournal
   const { totalDr, totalCr, isBalanced } = journalDraftTotals(lines);
   const canPost = isBalanced && !missingProject && !drafts.open && memo.trim().length >= 2 && lines.every(l => l.accountCode);
 
-  const accountOptions = register.accounts.map((a) => ({
-    value: a.code,
-    label: `${a.code} · ${a.name}`,
-  }));
+  const accountOptions = register.accounts.map((a) => ({ value: a.code, label: `${a.code} · ${a.name}` }));
 
   function updateLine(index: number, patch: Partial<DraftLine>) {
     setLines((prev) => prev.map((line, i) => (i === index ? { ...line, ...patch } : line)));
@@ -81,15 +73,15 @@ export function ManualJournalDrawer({ isOpen, register, onClose }: ManualJournal
         lines: lines.map((line) => ({
           accountCode: line.accountCode,
           projectId: line.projectId,
-          debitMajor: line.debit ? line.debit : '0',
-          creditMajor: line.credit ? line.credit : '0',
+          debitMajor: line.debit || '0',
+          creditMajor: line.credit || '0',
         })),
       });
 
       toast.success(t('manual.posted', { voucherNo: res.journal.voucherNo }));
       drafts.reset();
       setMemo('');
-      setLines([{ accountCode: '', debit: '', credit: '' }, { accountCode: '', debit: '', credit: '' }]);
+      setLines(emptyLines());
       setEntryDate(register.today);
       onClose();
     } catch (error) {
@@ -98,13 +90,7 @@ export function ManualJournalDrawer({ isOpen, register, onClose }: ManualJournal
   }
 
   return (
-    <SheetDialog
-      isOpen={isOpen}
-      title={t('manual.title')}
-      subtitle={t('manual.subtitle')}
-      size="2xl"
-      onClose={onClose}
-    >
+    <SheetDialog isOpen={isOpen} title={t('manual.title')} subtitle={t('manual.subtitle')} size="2xl" onClose={onClose}>
       <div className="mb-4">
         <DocumentDraftPanel
           state={drafts} payload={{ kind: 'journal', entryDate, memo, lines }} disabled={postJournal.isPending}
@@ -154,16 +140,12 @@ export function ManualJournalDrawer({ isOpen, register, onClose }: ManualJournal
           <div className="flex items-center gap-3 font-mono-num">
             <span>{t('manual.drTotal', { amount: formatDisplayCurrency(minorToNumber(totalDr), currencyPrefix) })}</span>
             <span>{t('manual.crTotal', { amount: formatDisplayCurrency(minorToNumber(totalCr), currencyPrefix) })}</span>
-            <Badge color={isBalanced ? 'emerald' : 'rose'}>
-              {isBalanced ? t('manual.balanced') : t('manual.outOfBalance')}
-            </Badge>
+            <Badge color={isBalanced ? 'emerald' : 'rose'}>{isBalanced ? t('manual.balanced') : t('manual.outOfBalance')}</Badge>
           </div>
         </div>
 
         <div className="flex justify-end gap-2 pt-2">
-          <Button type="button" variant="outline" onClick={onClose}>
-            {t('common:actions.cancel')}
-          </Button>
+          <Button type="button" variant="outline" onClick={onClose}>{t('common:actions.cancel')}</Button>
           <Button {...postButtonProps} variant="primary" disabled={!canPost || postJournal.isPending}>
             {postJournal.isPending ? t('common:states.posting') : t('manual.post')}
           </Button>

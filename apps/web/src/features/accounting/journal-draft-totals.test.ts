@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { journalDraftTotals } from './journal-draft-totals';
+import { journalDraftTotals } from './journal-line-fields';
 
 it('compares exact minor units and requires one positive amount per line', () => {
   const dr = (debit: string) => ({ debit, credit: '' });

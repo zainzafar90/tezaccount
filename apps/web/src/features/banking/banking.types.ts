@@ -10,8 +10,6 @@ export interface BankBalanceDto {
   allowPaymentReceipt: boolean;
   allowOverdraft: boolean;
   isSystemAccount: boolean;
-  lastReconciledDate?: string | null;
-  balanceTxnMinor?: string;
   balanceTxn?: number;
   balanceMinor: string;
   balance: number;
@@ -21,8 +19,6 @@ export interface PdcDto {
   printable: boolean;
   id: string;
   direction: 'PDCR' | 'PDCP';
-  partyType: 'customer' | 'supplier';
-  partyId: string;
   partyName: string;
   bankAccountCode: string;
   bankAccountName: string;
@@ -33,110 +29,57 @@ export interface PdcDto {
   amountMinor: string;
   amount: number;
   status: string;
-  clearedSettlementId: string | null;
 }
 
 export interface BankingOverviewDto {
   today: string;
   bankSectionId: string | null;
   nextBankCode: string;
-  summary: {
-    totalCashAndBank: number;
-    openReceivablePdcs: number;
-    openPayablePdcs: number;
-    pendingPdcCount: number;
-    fxBalances?: Array<{ currencyCode: string; totalTxn: number; totalBase: number }>;
-  };
+  summary: { pendingPdcCount: number };
   bankAccounts: BankBalanceDto[];
   pdcs: PdcDto[];
   expenseAccounts: Array<{ id: string; code: string; name: string; category: string }>;
-  defaults: { cashAccountCode: string | null; generalExpenseCode: string | null };
-  customers: Array<{ id: string; name: string; linkedSupplierId: string | null }>;
-  suppliers: Array<{ id: string; name: string; linkedCustomerId: string | null }>;
-  businessUnits: Array<{ id: string; code: string; name: string }>;
+  customers: Array<{ id: string; name: string }>;
+  suppliers: Array<{ id: string; name: string }>;
 }
 
-export interface BankActivityRowDto {
+export interface BankLineDto {
   id: string;
   entryDate: string;
-  bankAccountId: string;
-  bankAccountName: string;
-  currencyCode?: string;
   voucherType: string;
   typeLabel: string;
   voucherNo: string;
-  reference: string;
   description: string;
-  moneyInTxn?: number;
-  moneyOutTxn?: number;
   moneyIn: number;
   moneyOut: number;
 }
 
+export interface BankActivityRowDto extends BankLineDto {
+  bankAccountId: string;
+  bankAccountName: string;
+  currencyCode?: string;
+  moneyInTxn?: number;
+  moneyOutTxn?: number;
+}
+
 export interface BankLedgerDto {
-  account: {
-    id: string;
-    code: string;
-    name: string;
-    currencyCode?: string;
-    bankName: string | null;
-    bankAccountNo: string | null;
-    iban: string | null;
-  };
+  account: { name: string; currencyCode?: string; bankName: string | null; bankAccountNo: string | null };
   openingBalance: number;
   totalRows: number;
-  truncated: boolean;
   closingBalance: number;
   endingBalance: number;
   totalMoneyIn: number;
   totalMoneyOut: number;
-  rows: Array<{
-    id: string;
-    entryDate: string;
-    voucherType: string;
-    typeLabel: string;
-    voucherNo: string;
-    reference: string;
-    description: string;
-    moneyIn: number;
-    moneyOut: number;
-    runningBalance: number;
-  }>;
+  rows: Array<BankLineDto & { runningBalance: number }>;
 }
 
 export interface BankReconciliationWorkspaceDto {
-  asOfDate: string;
-  account: { id: string; code: string; name: string; currencyCode?: string };
-  bookBalance: number;
-  priorReconciledBalance: number;
+  account: { currencyCode?: string };
   priorReconciledMinor: string;
   bookMinor: string;
   minorDigits: number;
-  unreconciledLines: Array<{
-    id: string;
-    entryDate: string;
-    voucherType: string;
-    typeLabel: string;
-    voucherNo: string;
-    reference: string;
-    description: string;
-    moneyIn: number;
-    moneyOut: number;
-    netAmount: number;
-    netMinor: string;
-    moneyInMinor: string;
-    moneyOutMinor: string;
-  }>;
-  history: Array<{
-    id: string;
-    statementDate: string;
-    statementBalance: number;
-    statementMinor: string;
-    differenceMinor: string;
-    bookBalance: number;
-    difference: number;
-    matchedCount: number;
-  }>;
+  unreconciledLines: Array<BankLineDto & { netMinor: string; moneyInMinor: string; moneyOutMinor: string }>;
+  history: Array<{ id: string; statementDate: string; statementMinor: string; differenceMinor: string; matchedCount: number }>;
 }
 
 export interface ExpenseFormDto {
@@ -144,4 +87,58 @@ export interface ExpenseFormDto {
   paymentAccounts: Array<{ code: string; name: string }>;
   expenseAccounts: Array<{ code: string; name: string; category: string }>;
   defaults: { cashAccountCode: string | null };
+}
+
+export type BankingDrawerMode = 'pdc' | 'transfer' | 'expense' | 'receipt' | 'contra';
+
+export interface BankingEntryForm {
+  direction: 'PDCR' | 'PDCP';
+  customerId: string;
+  supplierId: string;
+  fromCode: string;
+  toCode: string;
+  offsetCode: string;
+  amount: string;
+  exchangeRate: string;
+  entryDate: string;
+  chequeNumber: string;
+  issuingBank: string;
+  depositDate: string;
+  memo: string;
+}
+
+export function buildInitialEntryForm(data: Pick<BankingOverviewDto, 'today'>): BankingEntryForm {
+  return {
+    direction: 'PDCR',
+    customerId: '',
+    supplierId: '',
+    fromCode: '',
+    toCode: '',
+    offsetCode: '',
+    amount: '',
+    exchangeRate: '',
+    entryDate: data.today,
+    chequeNumber: '',
+    issuingBank: 'Meezan Bank',
+    depositDate: data.today,
+    memo: '',
+  };
+}
+
+export function isEntryFormComplete(mode: BankingDrawerMode, form: BankingEntryForm): boolean {
+  const hasAmount = form.amount.trim() !== '';
+
+  if (mode === 'contra') {
+    return hasAmount && Boolean(form.customerId && form.supplierId);
+  }
+
+  if (mode === 'transfer') {
+    return hasAmount && Boolean(form.fromCode && form.toCode) && form.fromCode !== form.toCode;
+  }
+
+  if (mode === 'pdc') {
+    return hasAmount && Boolean(form.fromCode && (form.direction === 'PDCR' ? form.customerId : form.supplierId));
+  }
+
+  return hasAmount && Boolean(form.fromCode && form.offsetCode);
 }

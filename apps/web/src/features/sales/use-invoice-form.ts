@@ -1,20 +1,58 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { SavedDocumentDraft } from '@tezaccount/shared';
 import { todayPktIsoDate } from '../../app/format-date';
-import type { SearchPartyHit, SearchProductHit } from '../masters/masters-search.api';
+import type { ComboboxOption } from '../../components/ui/combobox';
+import { fetchMastersSearch, type SearchPartyHit, type SearchProductHit } from '../masters/masters-search.api';
 import { emptyReceipt } from './inline-receipt-rows';
-import type { PostedInvoice } from './invoice-post-save';
-import { restoreInvoiceDraft } from './restore-invoice-draft';
+import type { PostedInvoice } from './new-sales-invoice-parts';
 import { createEmptySalesLine, type SalesDraftLine } from './sales-lines/sales-line-draft.reducer';
 import type { SalesInvoiceDetailResponse } from './sales-register.api';
 import type { Settlement } from './settlement-plan';
-import { useInvoiceCopyPrefill } from './use-invoice-copy-prefill';
-import { useInvoiceQuickCreate } from './use-invoice-quick-create';
 import { useDocumentDraft } from '../drafts/use-document-draft';
 
 const EMPTY_HDR = () => ({ invoiceDate: todayPktIsoDate(), dueDate: '', reference: '', salespersonId: '', notes: '', priceListId: '' });
 
+async function restoreInvoiceDraft({ payload, template }: SavedDocumentDraft) {
+  if (payload.kind !== 'invoice') {
+    throw new Error('Invoice draft required');
+  }
+
+  const ids = [...new Set(payload.lines.map(line => line.productId).filter(Boolean))];
+  const batches: Array<Promise<SearchProductHit[]>> = [];
+
+  for (let i = 0; i < ids.length; i += 50) {
+    batches.push(fetchMastersSearch<SearchProductHit>('products', '', 50, 0, { ids: ids.slice(i, i + 50) }).then(res => res.items));
+  }
+
+  const [party, rows] = await Promise.all([
+    payload.customerId ? fetchMastersSearch<SearchPartyHit>('customers', '', 1, 0, { ids: [payload.customerId] }) : undefined,
+    Promise.all(batches),
+  ]);
+
+  return {
+    ...payload,
+    hdr: template ? { ...payload.hdr, invoiceDate: todayPktIsoDate() } : payload.hdr,
+    receipts: payload.receipts.length ? payload.receipts : [emptyReceipt()],
+    selectedCustomer: party?.items[0] ?? null,
+    selectedProducts: new Map(rows.flat().map(item => [item.id, item])),
+  };
+}
+
+function useQuickCreate() {
+  const [customerName, setCustomerName] = useState<string | null>(null);
+  const [productTarget, setProductTarget] = useState<{ idx: number; name: string } | null>(null);
+  const [extraProductOptions, setExtraProductOptions] = useState<Map<string, ComboboxOption>>(() => new Map());
+
+  function rememberProduct(id: string, label: string) {
+    setExtraProductOptions((prev) => new Map(prev).set(id, { value: id, label }));
+  }
+
+  return { customerName, setCustomerName, productTarget, setProductTarget, extraProductOptions, rememberProduct };
+}
+
 export function useInvoiceForm(initialCustomerId?: string, copy?: SalesInvoiceDetailResponse) {
+  const { t } = useTranslation('sales');
   const [customerId, setCustomerId] = useState(initialCustomerId ?? '');
   const [selectedCustomer, setSelectedCustomer] = useState<SearchPartyHit | null>(null);
   const [selectedProducts, setSelectedProducts] = useState<Map<string, SearchProductHit>>(() => new Map());
@@ -25,11 +63,39 @@ export function useInvoiceForm(initialCustomerId?: string, copy?: SalesInvoiceDe
   const [moreOpen, setMoreOpen] = useState(false);
   const [overrideCreditLimit, setOverrideCreditLimit] = useState(false);
   const [posted, setPosted] = useState<PostedInvoice | null>(null);
-  const quick = useInvoiceQuickCreate();
+  const quick = useQuickCreate();
   const idemKeyRef = useRef(crypto.randomUUID());
+  const prefilledRef = useRef(false);
   const drafts = useDocumentDraft();
 
-  useInvoiceCopyPrefill(copy, { setCustomerId, setHdr, setLines, setSelectedProducts });
+  useEffect(() => {
+    if (!copy || prefilledRef.current) {
+      return;
+    }
+
+    prefilledRef.current = true;
+    setCustomerId(copy.customer.id);
+    setHdr((h) => ({
+      ...h,
+      reference: t('newInvoice.copyOf', { number: copy.invoice.invoiceNumber }),
+      notes: copy.invoice.notes || '',
+      priceListId: copy.invoice.priceListId ?? '',
+    }));
+
+    if (copy.lines.length === 0) {
+      return;
+    }
+
+    setLines(copy.lines.map((l, idx) => ({
+      key: `copy-${idx}-${l.id}`, productId: l.productId, lotId: '', businessUnitId: '',
+      qty: String(l.qty), unitPrice: String(l.unitPrice), discountPct: '', taxRatePct: '0',
+    })));
+    const copyIds = [...new Set(copy.lines.map((l) => l.productId))];
+
+    void fetchMastersSearch<SearchProductHit>('products', '', 50, 0, { ids: copyIds })
+      .then((res) => setSelectedProducts((prev) => new Map([...prev, ...res.items.map((it) => [it.id, it] as const)])))
+      .catch(() => undefined);
+  }, [copy, t]);
 
   async function restore(row: SavedDocumentDraft) {
     const saved = await restoreInvoiceDraft(row);

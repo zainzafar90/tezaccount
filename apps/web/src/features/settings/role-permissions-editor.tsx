@@ -7,8 +7,7 @@ import { cn } from '../../components/ui/cn';
 import { Container, ContainerHeader, ContainerSection } from '../../components/ui/container';
 import type { GovernanceOverviewDto } from '../governance/governance.api';
 import { useGovernanceMutations } from '../governance/governance.queries';
-import { ACTION_KEYS, GROUP_KEYS, resourceLabelKey } from './role-labels';
-import { RoleListCard } from './role-list-card';
+import { ACTION_KEYS, GROUP_KEYS, RoleListCard, resourceLabelKey } from './role-list-card';
 import { apiErrorMessage } from '../../app/api-error-message';
 
 export interface RolePermissionsEditorProps {

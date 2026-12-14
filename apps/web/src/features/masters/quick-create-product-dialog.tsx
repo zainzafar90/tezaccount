@@ -63,10 +63,8 @@ function ProductForm({ initialName, businessUnits, onClose, onCreated }: Omit<Qu
       <Input label={t('quickCreate.salePrice')} inputMode="decimal" value={salePrice} onChange={(e) => setSalePrice(e.target.value)} isMono required />
       {businessUnits.length > 0 && (
         <Select
-          label={t('quickCreate.division')}
-          value={unitId}
+          label={t('quickCreate.division')} value={unitId} onChange={setUnitId}
           options={[{ value: '', label: t('quickCreate.divisionDefault') }, ...businessUnits.map((u) => ({ value: u.id, label: u.name }))]}
-          onChange={setUnitId}
         />
       )}
       <div className="flex justify-end gap-2">

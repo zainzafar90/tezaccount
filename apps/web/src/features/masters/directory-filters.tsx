@@ -64,15 +64,10 @@ export function useDirectoryPagePending(
   return pending;
 }
 
-export interface SegmentedOption<T extends string> {
-  id: T;
-  label: string;
-}
-
-export interface SegmentedButtonsProps<T extends string> {
+interface SegmentedButtonsProps<T extends string> {
   label: string;
   value: T;
-  options: Array<SegmentedOption<T>>;
+  options: Array<{ id: T; label: string }>;
   className?: string;
   onChange: (next: T) => void;
 }

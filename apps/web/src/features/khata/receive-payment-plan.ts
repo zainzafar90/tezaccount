@@ -1,8 +1,9 @@
-import { allocateLumpSumAcrossInvoices, allocateTranche, type TrancheAllocationResult } from '@tezaccount/accounting-core';
-import { minorToDecimalString, toMinor, type MinorUnits } from '@tezaccount/shared';
+import {
+  allocateLumpSumAcrossInvoices, allocateTranche, type DivisionSlice, type TrancheAllocationResult,
+} from '@tezaccount/accounting-core';
+import { minorStringToBigInt, minorToDecimalString, toMinor, type MinorUnits } from '@tezaccount/shared';
 import type { InvoiceView, TrancheMode } from './khata.types';
 import { CASH_ACCOUNT_CODE } from '../sales/payment-method-account';
-import { toCoreSlices } from './tranche-preview';
 
 export type SplitMode = Exclude<TrancheMode, 'manual'>;
 export type ReceiptRoute = 'tranche' | 'pdc';
@@ -19,6 +20,28 @@ export interface ReceivePlan {
 interface PlannedBill {
   invoiceId: string;
   allocation: TrancheAllocationResult;
+}
+
+export function toCoreSlices(invoice: InvoiceView): DivisionSlice[] {
+  return invoice.unitSlices
+    .filter((slice) => (slice.remainingMinor ? minorStringToBigInt(slice.remainingMinor) > 0n : slice.remaining > 0))
+    .map((slice) => ({
+      businessUnitId: slice.businessUnitId,
+      businessUnitName: slice.businessUnitName,
+      priorityRank: slice.priorityRank,
+      originalAmountMinor: slice.originalMinor
+        ? minorStringToBigInt(slice.originalMinor)
+        : toMinor(slice.original.toFixed(2)),
+      creditedAmountMinor: slice.creditedMinor
+        ? minorStringToBigInt(slice.creditedMinor)
+        : toMinor(slice.credited.toFixed(2)),
+      paidAmountMinor: slice.paidMinor
+        ? minorStringToBigInt(slice.paidMinor)
+        : toMinor(slice.paid.toFixed(2)),
+      remainingAmountMinor: slice.remainingMinor
+        ? minorStringToBigInt(slice.remainingMinor)
+        : toMinor(slice.remaining.toFixed(2)),
+    }));
 }
 
 export function oldestFirst(invoices: InvoiceView[]): InvoiceView[] {

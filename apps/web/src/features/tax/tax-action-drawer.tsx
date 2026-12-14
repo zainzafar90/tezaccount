@@ -11,13 +11,7 @@ import { apiErrorMessage } from '../../app/api-error-message';
 
 export type TaxActionKind = 'rate' | 'wht_remit';
 
-export interface TaxActionDrawerProps {
-  kind: TaxActionKind | null;
-  data: TaxOverviewDto;
-  onClose: () => void;
-}
-
-export function TaxActionDrawer({ kind, data, onClose }: TaxActionDrawerProps) {
+export function TaxActionDrawer({ kind, data, onClose }: { kind: TaxActionKind | null; data: TaxOverviewDto; onClose: () => void }) {
   const { t } = useTranslation(['tax', 'common']);
   const [taxType, setTaxType] = useState('GST');
   const [code, setCode] = useState('');
@@ -37,9 +31,7 @@ export function TaxActionDrawer({ kind, data, onClose }: TaxActionDrawerProps) {
     try {
       if (kind === 'rate') {
         await createRate.mutateAsync({
-          taxType,
-          code,
-          name,
+          taxType, code, name,
           ratePct: Number(ratePct),
           additionalRatePct: Number(additionalRatePct || 0),
           appliesToNonFiler: Number(additionalRatePct || 0) > 0,
@@ -47,13 +39,7 @@ export function TaxActionDrawer({ kind, data, onClose }: TaxActionDrawerProps) {
         });
         toast.success(t('drawer.rateSaved', { code: code.toUpperCase() }));
       } else if (kind === 'wht_remit') {
-        const res = await remitWht.mutateAsync({
-          paymentDate: data.today,
-          bankAccountCode: bankCode,
-          amountMajor: amount,
-          taxPeriod,
-          cprNumber,
-        });
+        const res = await remitWht.mutateAsync({ paymentDate: data.today, bankAccountCode: bankCode, amountMajor: amount, taxPeriod, cprNumber });
 
         toast.success(t('drawer.remitted', { voucherNo: res.payment.voucherNo }));
       }
@@ -66,18 +52,14 @@ export function TaxActionDrawer({ kind, data, onClose }: TaxActionDrawerProps) {
 
   return (
     <SheetDialog
-      isOpen={kind !== null}
-      onClose={onClose}
-      title={kind === 'rate' ? t('drawer.rateTitle') : t('drawer.remitTitle')}
-      subtitle={t('drawer.subtitle')}
+      isOpen={kind !== null} onClose={onClose}
+      title={kind === 'rate' ? t('drawer.rateTitle') : t('drawer.remitTitle')} subtitle={t('drawer.subtitle')}
     >
       <form className="space-y-4" onSubmit={(e) => void handleSubmit(e)}>
         {kind === 'rate' && (
           <>
             <Select
-              label={t('drawer.taxType')}
-              value={taxType}
-              onChange={setTaxType}
+              label={t('drawer.taxType')} value={taxType} onChange={setTaxType}
               options={[
                 { value: 'GST', label: t('drawer.gst') },
                 { value: 'ADT', label: t('drawer.adt') },
@@ -100,9 +82,7 @@ export function TaxActionDrawer({ kind, data, onClose }: TaxActionDrawerProps) {
         {kind === 'wht_remit' && (
           <>
             <Select
-              label={t('drawer.bankAccount')}
-              value={bankCode}
-              onChange={setBankCode}
+              label={t('drawer.bankAccount')} value={bankCode} onChange={setBankCode}
               options={data.bankAccounts.map((b) => ({ value: b.code, label: `${b.code} ${b.name}` }))}
             />
             <div className="grid grid-cols-2 gap-3">
@@ -114,9 +94,7 @@ export function TaxActionDrawer({ kind, data, onClose }: TaxActionDrawerProps) {
         )}
 
         <div className="flex justify-end gap-2 pt-2">
-          <Button type="button" variant="outline" onClick={onClose}>
-            {t('common:actions.cancel')}
-          </Button>
+          <Button type="button" variant="outline" onClick={onClose}>{t('common:actions.cancel')}</Button>
           <Button type="submit" disabled={createRate.isPending || remitWht.isPending}>
             {kind === 'rate' ? t('drawer.saveRate') : t('drawer.postRemit')}
           </Button>

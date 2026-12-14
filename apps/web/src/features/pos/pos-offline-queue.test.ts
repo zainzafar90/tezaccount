@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { stubBrowserStorage } from './pos-memory-storage';
-import { adoptLegacyPosOrder, discardLegacyPosOrder, listLegacyPosOrders, LEGACY_POS_QUEUE_KEY } from './pos-offline-legacy';
-import { createPosOfflineQueue, type QueuedPosOrder } from './pos-offline-queue';
+import {
+  adoptLegacyPosOrder, createPosOfflineQueue, discardLegacyPosOrder, listLegacyPosOrders, LEGACY_POS_QUEUE_KEY, type QueuedPosOrder,
+} from './pos-offline-queue';
 
 function order(id: string): QueuedPosOrder {
   return {

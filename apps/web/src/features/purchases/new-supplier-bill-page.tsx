@@ -3,6 +3,7 @@ import { ArrowLeft } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { CURRENCY_BY_CODE, minorToDecimalString, minorToNumber } from '@tezaccount/shared';
 import { DocumentDraftPanel } from '../drafts/document-draft-panel';
+import { formatDisplayCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import type { NavigateFn } from '../../app/nav-items';
 import { Button } from '../../components/ui/button';
@@ -10,20 +11,23 @@ import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { SectionHeader } from '../../components/ui/section-header';
 import { usePostingForm } from '../../components/ui/use-posting-form';
 import { useSessionQuery } from '../auth/auth.queries';
+import { QuickCreatePartyDialog, type QuickCreatedParty } from '../masters/quick-create-party-dialog';
+import { QuickCreateProductDialog } from '../masters/quick-create-product-dialog';
+import type { ProductMasterDto } from '../masters/masters.types';
 import { useSmartSettings } from '../settings/smart-settings.queries';
 import { InlineReceiptPanel } from '../sales/inline-receipt-panel';
 import { CASH_ACCOUNT_CODE } from '../sales/payment-method-account';
-import { useBillEntry } from './use-bill-entry';
 import { SettlementToggle } from '../sales/settlement-toggle';
-import { BillPostSave, type PostedBill } from './bill-post-save';
-import { BillQuickCreate } from './bill-quick-create';
 import { NewSupplierBillHeaderFields } from './new-supplier-bill-header-fields';
-import { usePurchasesOverview } from './purchases.queries';
+import { usePurchasesOverview } from './purchases.api';
 import type { PurchasesOverviewDto, PurchasesSupplierDto } from './purchases.types';
-import { SupplierBillLinesSection } from './supplier-bill-lines-section';
-import { hasPurchaseTaxId, canBillOrderDirectly, emptyBillProdRow, previewForeignBaseAmount } from './supplier-bill-rows';
-import { billExpensesTotalMinor, billProductsTotalMinor } from './supplier-bill-total';
-import { useBillPost } from './use-bill-post';
+import { SupplierBillExpenseRows } from './supplier-bill-expense-rows';
+import { BillPostSave, useBillPost, type PostedBill } from './supplier-bill-post';
+import { SupplierBillProductRows } from './supplier-bill-product-rows';
+import {
+  billExpensesTotalMinor, billProductsTotalMinor, canBillOrderDirectly, formatPurchaseAmount, hasPurchaseTaxId, previewForeignBaseAmount,
+} from './supplier-bill-rows';
+import { useBillEntry } from './use-bill-entry';
 
 export interface NewSupplierBillPageProps { onNavigate: NavigateFn; initialPoId?: string; }
 type BillProduct = PurchasesOverviewDto['products'][number];
@@ -36,13 +40,9 @@ export function NewSupplierBillPage({ onNavigate, initialPoId }: NewSupplierBill
   const modules = useSmartSettings().data?.modules;
   const fxEnabled = Boolean(modules?.fx);
   const allowLineRoles = fxEnabled || Boolean(modules?.fixedAssets);
-
-  const {
-    payload, draft, restore, openPos, idemKeyRef, handleCurrencyChange, handleSelectPo, reset,
-    setSupplierId, setPay, setHdr, setFxFields, setProdRows, setExpRows, setSettlement,
-    moreOpen, setMoreOpen, allowOverbilling, setAllowOverbilling,
-  } = useBillEntry(ovQuery.data, initialPoId);
-  const { supplierId, sourcePoId, hdr, fxFields, prodRows, expRows, settlement, pay } = payload;
+  const entry = useBillEntry(ovQuery.data, initialPoId);
+  const { payload, draft, setPay } = entry;
+  const { sourcePoId, fxFields, prodRows, expRows, settlement, pay } = payload;
   const [posted, setPosted] = useState<PostedBill | null>(null);
   const [extraSuppliers, setExtraSuppliers] = useState<PurchasesSupplierDto[]>([]);
   const [extraProducts, setExtraProducts] = useState<BillProduct[]>([]);
@@ -55,16 +55,11 @@ export function NewSupplierBillPage({ onNavigate, initialPoId }: NewSupplierBill
   const totalMinor = prodMinor + expMinor;
   const totalMajor = digits ? minorToDecimalString(totalMinor, digits) : totalMinor.toString();
   const total = minorToNumber(totalMinor, digits);
-  const prodTotal = minorToNumber(prodMinor, digits);
-  const expTotal = minorToNumber(expMinor, digits);
   const basePreviewTotal = previewForeignBaseAmount(totalMinor, fxFields.currencyCode, fxFields.exchangeRate);
   const suppliers = [...(ovQuery.data?.suppliers ?? []), ...extraSuppliers];
   const { post, isPending } = useBillPost(
-    {
-      supplierId, sourcePoId, allowOverbilling, draft: draft.source, ...hdr, ...fxFields,
-      prodRows, expRows, settlement, payment: { ...pay, amount: pay.amount.trim() || totalMajor }, total, suppliers,
-    },
-    idemKeyRef,
+    { payload, draft: draft.source, allowOverbilling: entry.allowOverbilling, total, totalMajor, suppliers },
+    entry.idemKeyRef,
     { onSaveAndNew: () => resetForm(true), onPosted: setPosted }
   );
   const { formProps, postButtonProps } = usePostingForm(() => post('sheet'));
@@ -74,9 +69,9 @@ export function NewSupplierBillPage({ onNavigate, initialPoId }: NewSupplierBill
   }
 
   const data = ovQuery.data;
-  const products = [...data.products, ...extraProducts];
-  const hasTaxId = hasPurchaseTaxId(sessionQuery.data?.organization);
+  const showTax = hasPurchaseTaxId(sessionQuery.data?.organization);
   const docPrefix = fxFields.currencyCode !== 'PKR' ? fxFields.currencyCode : currencyPrefix;
+  const display = (minor: bigint) => formatPurchaseAmount(minorToNumber(minor, digits), fxFields.currencyCode, currencyPrefix);
 
   if (!posted && sourcePoId && !data.purchaseOrders.some(po => po.id === sourcePoId && canBillOrderDirectly(po))) {
     return <div role="alert">{t('goods.stale')} <Button onClick={() => onNavigate('purchase-orders')}>{t('page.titles.orders')}</Button></div>;
@@ -84,18 +79,19 @@ export function NewSupplierBillPage({ onNavigate, initialPoId }: NewSupplierBill
 
   function resetForm(keepSupplier: boolean) {
     setPosted(null);
-    reset(keepSupplier);
+    entry.reset(keepSupplier);
   }
 
-  function handleSupplierCreated(party: { id: string; accountNumber: string; businessName: string; phone: string | null; termDays: number; status: string }) {
+  function handleSupplierCreated(party: QuickCreatedParty) {
     setExtraSuppliers((prev) => [...prev, { ...party, defaultSupplierWarrantyDays: null, balanceDueMinor: '0', balanceDue: 0 }]);
-    handleSelectPo('');
-    setSupplierId(party.id);
+    entry.selectSupplier(party.id);
   }
 
-  function handleProductCreated(idx: number, p: { id: string; code: string; name: string; defaultBusinessUnitId: string | null; purchaseCost: number; defaultShelfLifeDays?: number | null; defaultSupplierWarrantyDays?: number | null }) {
+  function handleProductCreated(p: ProductMasterDto) {
+    const idx = newProductTarget?.idx ?? 0;
+
     setExtraProducts((prev) => [...prev, { ...p, defaultShelfLifeDays: p.defaultShelfLifeDays ?? null, defaultSupplierWarrantyDays: p.defaultSupplierWarrantyDays ?? null }]);
-    setProdRows((rows) => rows.map((r, i) => (i === idx ? { ...r, productId: p.id } : r)));
+    entry.setProdRows((rows) => rows.map((r, i) => (i === idx ? { ...r, productId: p.id } : r)));
   }
 
   return (
@@ -111,38 +107,28 @@ export function NewSupplierBillPage({ onNavigate, initialPoId }: NewSupplierBill
             </div>
           }
         />
-        <DocumentDraftPanel state={draft} payload={payload} onRestore={restore} disabled={isPending} />
-        <SettlementToggle value={settlement} nowLabel={t('settlement.cash')} laterLabel={t('settlement.credit')} ariaLabel={t('settlement.label')} onChange={setSettlement} />
+        <DocumentDraftPanel state={draft} payload={payload} onRestore={entry.restore} disabled={isPending} />
+        <SettlementToggle value={settlement} nowLabel={t('settlement.cash')} laterLabel={t('settlement.credit')} ariaLabel={t('settlement.label')} onChange={entry.setSettlement} />
 
-        <NewSupplierBillHeaderFields
-          suppliers={suppliers} openPos={openPos} currencyPrefix={currencyPrefix} fxEnabled={fxEnabled}
-          currencyCode={fxFields.currencyCode} exchangeRate={fxFields.exchangeRate} shipmentRef={fxFields.shipmentRef}
-          supplierId={supplierId} sourcePoId={sourcePoId} billDate={hdr.billDate} dueDate={hdr.dueDate}
-          reference={hdr.reference} notes={hdr.notes} allowOverbilling={allowOverbilling} moreOpen={moreOpen}
-          onToggleMore={() => setMoreOpen((v) => !v)} onCreateSupplier={setNewSupplierName} onSupplierChange={id => {
-            handleSelectPo('');
-            setSupplierId(id);
-          }}
-          onSelectPo={handleSelectPo} onBillDateChange={(v) => setHdr((h) => ({ ...h, billDate: v }))} onDueDateChange={(v) => setHdr((h) => ({ ...h, dueDate: v }))}
-          onReferenceChange={(v) => setHdr((h) => ({ ...h, reference: v }))} onNotesChange={(v) => setHdr((h) => ({ ...h, notes: v }))}
-          onOverbillingChange={setAllowOverbilling} onCurrencyChange={handleCurrencyChange}
-          onExchangeRateChange={(v) => setFxFields((f) => ({ ...f, exchangeRate: v }))} onShipmentRefChange={(v) => setFxFields((f) => ({ ...f, shipmentRef: v }))}
-        />
+        <NewSupplierBillHeaderFields entry={entry} suppliers={suppliers} currencyPrefix={currencyPrefix} fxEnabled={fxEnabled} onCreateSupplier={setNewSupplierName} />
 
-        <SupplierBillLinesSection
-          products={products} expAccounts={data.expenseAccounts ?? []} fixedAssetAccounts={data.fixedAssetAccounts}
-          clearingAccountCode={data.clearingAccountCode} allowLineRoles={allowLineRoles}
-          billCurrency={fxFields.currencyCode} basePreviewTotal={basePreviewTotal}
-          prodRows={prodRows} expRows={expRows} prodTotal={prodTotal} expTotal={expTotal} total={total}
-          currencyPrefix={currencyPrefix} showTax={hasTaxId} showExpenses={moreOpen || expRows.length > 0 || allowLineRoles}
-          onCreateProduct={(idx, name) => setNewProductTarget({ idx, name })}
-          onAddProd={() => setProdRows((p) => [...p, emptyBillProdRow(`p-${Date.now()}`)])}
-          onUpdateProd={(idx, patch) => setProdRows((p) => p.map((r, i) => (i === idx ? { ...r, ...patch } : r)))}
-          onRemoveProd={(idx) => setProdRows((p) => p.filter((_, i) => i !== idx))}
-          onAddExp={() => setExpRows((p) => [...p, { key: `e-${Date.now()}`, lineRole: 'expense', accountCode: '', description: '', amount: '', taxRatePct: '0' }])}
-          onUpdateExp={(idx, patch) => setExpRows((p) => p.map((r, i) => (i === idx ? { ...r, ...patch } : r)))}
-          onRemoveExp={(idx) => setExpRows((p) => p.filter((_, i) => i !== idx))}
+        <SupplierBillProductRows
+          products={[...data.products, ...extraProducts]} billCurrency={fxFields.currencyCode} prodRows={prodRows} showTax={showTax}
+          setProdRows={entry.setProdRows} onCreateProduct={(idx, name) => setNewProductTarget({ idx, name })}
         />
+        {(entry.moreOpen || expRows.length > 0 || allowLineRoles) && (
+          <SupplierBillExpenseRows
+            expAccounts={data.expenseAccounts ?? []} fixedAssetAccounts={data.fixedAssetAccounts ?? []} clearingAccountCode={data.clearingAccountCode}
+            expRows={expRows} showTax={showTax} allowRoles={allowLineRoles} setExpRows={entry.setExpRows}
+          />
+        )}
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-ui-bg-base px-4 py-3 text-sm shadow-elevation-card-rest">
+          <span className="text-xs text-ui-fg-muted">{t('lines.totals', { products: display(prodMinor), expenses: display(expMinor) })}</span>
+          <div className="text-end">
+            <span className="font-mono-num font-bold text-ui-fg-base">{t('lines.billTotal', { total: display(totalMinor) })}</span>
+            {basePreviewTotal !== null && <p className="font-mono-num text-[11px] text-ui-fg-muted">≈ {formatDisplayCurrency(basePreviewTotal, currencyPrefix)}</p>}
+          </div>
+        </div>
 
         {settlement === 'now' && (
           <InlineReceiptPanel
@@ -155,7 +141,14 @@ export function NewSupplierBillPage({ onNavigate, initialPoId }: NewSupplierBill
           />
         )}
       </form>
-      <BillQuickCreate supplierName={newSupplierName} productTarget={newProductTarget} businessUnits={data.businessUnits} onCloseSupplier={() => setNewSupplierName(null)} onCloseProduct={() => setNewProductTarget(null)} onSupplierCreated={handleSupplierCreated} onProductCreated={handleProductCreated} />
+      <QuickCreatePartyDialog
+        kind="supplier" open={newSupplierName !== null} initialName={newSupplierName ?? ''}
+        onClose={() => setNewSupplierName(null)} onCreated={handleSupplierCreated}
+      />
+      <QuickCreateProductDialog
+        open={newProductTarget !== null} initialName={newProductTarget?.name ?? ''} businessUnits={data.businessUnits}
+        onClose={() => setNewProductTarget(null)} onCreated={handleProductCreated}
+      />
       <BillPostSave key={posted?.id ?? 'none'} posted={posted} currencyPrefix={docPrefix} onNew={() => resetForm(false)} onClose={() => onNavigate('purchases')} />
     </>
   );

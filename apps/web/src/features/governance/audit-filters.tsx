@@ -38,7 +38,7 @@ const EVENT_OPTIONS: Array<{ value: string; labelKey: SettingsKey }> = [
   { value: 'delete', labelKey: 'activity.events.delete' },
 ];
 
-function formatEntity(raw: string): string {
+export function formatEntity(raw: string): string {
   return raw.replace(/_/g, ' ').replace(/\b\w/g, (ch) => ch.toUpperCase());
 }
 

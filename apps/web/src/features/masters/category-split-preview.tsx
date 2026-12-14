@@ -20,17 +20,7 @@ export function CategorySplitPreview({ suggestions, onClose }: CategorySplitPrev
   const splitMut = useSplitFlatCategoriesMutation();
 
   function toggle(id: string) {
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-
-      if (next.has(id)) {
-        next.delete(id);
-      } else {
-        next.add(id);
-      }
-
-      return next;
-    });
+    setSelectedIds((prev) => (prev.has(id) ? new Set([...prev].filter((item) => item !== id)) : new Set([...prev, id])));
   }
 
   async function handleApply() {
@@ -41,9 +31,7 @@ export function CategorySplitPreview({ suggestions, onClose }: CategorySplitPrev
     }
 
     try {
-      const res = await splitMut.mutateAsync({
-        items: chosen.map((s) => ({ categoryId: s.categoryId, segments: s.segments })),
-      });
+      const res = await splitMut.mutateAsync({ items: chosen.map((s) => ({ categoryId: s.categoryId, segments: s.segments })) });
 
       toast.success(t('masters:categories.splitSuccess', { count: res.splitCount }));
       onClose();
@@ -83,12 +71,7 @@ export function CategorySplitPreview({ suggestions, onClose }: CategorySplitPrev
         {suggestions.map((s) => (
           <li key={s.categoryId} className="px-3 py-2 text-xs">
             <label className="flex cursor-pointer items-center gap-2.5">
-              <input
-                type="checkbox"
-                checked={selectedIds.has(s.categoryId)}
-                onChange={() => toggle(s.categoryId)}
-                className="size-3.5 accent-emerald-600"
-              />
+              <input type="checkbox" checked={selectedIds.has(s.categoryId)} onChange={() => toggle(s.categoryId)} className="size-3.5 accent-emerald-600" />
               <span className="truncate text-ui-fg-muted line-through">{s.originalName}</span>
               <span className="text-ui-fg-muted">→</span>
               <span className="truncate font-medium text-ui-fg-base">{s.previewPath}</span>

@@ -2,7 +2,7 @@ import { isWithinPgBigIntMinor, minorStringToBigInt, minorToNumber, posCheckoutS
 import { ApiHttpError } from '../../app/http-client';
 import { toPriceListOverride } from '../sales/sales-preview.api';
 import type { PosCheckoutPayload } from './pos.api';
-import type { PosCartLine } from './pos-cart-types';
+import type { PosCartLine } from './pos-cart-lines';
 import type { PosCheckoutDraft, SubmittedPosSale } from './pos-cart-storage';
 import { parsePosDiscountInput } from './pos-cart-totals';
 
@@ -48,13 +48,8 @@ export function isDefinitivePosClientError(error: unknown, ambiguous = false): b
 }
 
 export function buildPosCheckoutPayload(
-  draft: PosCheckoutDraft,
-  cart: PosCartLine[],
-  saleDate: string,
-  clientOfflineId: string,
-  overrideCreditLimit = false,
-  acceptedQuote?: PosQuote,
-  capturedOffline = false
+  draft: PosCheckoutDraft, cart: PosCartLine[], saleDate: string, clientOfflineId: string,
+  overrideCreditLimit = false, acceptedQuote?: PosQuote, capturedOffline = false
 ): PosCheckoutPayload {
   const parsedDisc = parsePosDiscountInput(draft.discountType, draft.discountValue);
   const discount = draft.discountType === 'pct' ? parsedDisc.pctValue : minorToNumber(parsedDisc.flatMinor);
@@ -98,18 +93,12 @@ export function buildPosCheckoutPayload(
 }
 
 export function freezeSubmittedSale(
-  existing: SubmittedPosSale | null,
-  build: () => Omit<SubmittedPosSale, 'branchId'>,
-  activeBranchId: string | null
+  existing: SubmittedPosSale | null, build: () => Omit<SubmittedPosSale, 'branchId'>, activeBranchId: string | null
 ): SubmittedPosSale {
   return existing ?? { ...build(), branchId: activeBranchId };
 }
 
-export function isPosQuoteOutOfRange(
-  quote: PosQuote | undefined,
-  tenderedMajor?: string,
-  lines?: ReadonlyArray<{ qty: number }>
-): boolean {
+export function isPosQuoteOutOfRange(quote: PosQuote | undefined, tenderedMajor?: string, lines?: ReadonlyArray<{ qty: number }>): boolean {
   const trimmedTender = tenderedMajor?.trim();
 
   if (trimmedTender && (!VALID_TENDER_RE.test(trimmedTender) || !isWithinPgBigIntMinor(toMinor(trimmedTender)))) {
@@ -128,10 +117,9 @@ export function isPosQuoteOutOfRange(
 
   for (const [idx, line] of quote.lines.entries()) {
     const unitMinor = minorStringToBigInt(line.unitPriceMinor);
-    const discountMinor = minorStringToBigInt(line.discountMinor);
-    const lineTotalMinor = minorStringToBigInt(line.lineTotalMinor);
+    const amounts = [unitMinor, minorStringToBigInt(line.discountMinor), minorStringToBigInt(line.lineTotalMinor)];
 
-    if (!isWithinPgBigIntMinor(unitMinor) || !isWithinPgBigIntMinor(discountMinor) || !isWithinPgBigIntMinor(lineTotalMinor)) {
+    if (!amounts.every(isWithinPgBigIntMinor)) {
       return true;
     }
 
@@ -151,10 +139,9 @@ export function isPosQuoteOutOfRange(
   return false;
 }
 
-export function offlineEnqueueErrorKey(
-  payload: PosCheckoutPayload,
-  summaryTotal: number
-): 'page.toast.creditOfflineBlocked' | 'cart.zeroTotalPaidBlocked' | 'cart.invalidAmountHint' | null {
+type OfflineEnqueueErrorKey = 'page.toast.creditOfflineBlocked' | 'cart.zeroTotalPaidBlocked' | 'cart.invalidAmountHint';
+
+export function offlineEnqueueErrorKey(payload: PosCheckoutPayload, summaryTotal: number): OfflineEnqueueErrorKey | null {
   if (payload.saleType === 'credit') {
     return 'page.toast.creditOfflineBlocked';
   }

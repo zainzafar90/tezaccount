@@ -8,18 +8,10 @@ import { usePostingForm } from '../../components/ui/use-posting-form';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
-import { usePartyFx, usePartyWrites, useReviewPreview } from './fx-party.api';
-import { FxPartyDecisions } from './fx-party-decisions';
-import { FxPartyPolicy } from './fx-party-policy';
-import { FxReviewValues, hasFxDelta } from './fx-review-values';
+import { FxPartyDecisions, FxPartyPolicy, FxReviewValues, hasFxDelta } from './fx-party-decisions';
+import { usePartyFx, usePartyWrites, useReviewPreview } from './fx.queries';
 
-interface Props {
-  today: string;
-  partyType: FxPartyType;
-  onClose: () => void;
-}
-
-export function FxPartyDrawer({ today, partyType, onClose }: Props) {
+export function FxPartyDrawer({ today, partyType, onClose }: { today: string; partyType: FxPartyType; onClose: () => void }) {
   const { t } = useTranslation('fx');
   const [date, setDate] = useState(today);
   const [reversal, setReversal] = useState(() => addDaysIso(today, 1));
@@ -44,7 +36,6 @@ export function FxPartyDrawer({ today, partyType, onClose }: Props) {
     group.rows.push(row);
     options.set(row.partyId, group);
   }
-
 
   const currencies = [...new Set(positions.filter(row => selected.includes(row.partyId)).map(row => row.currencyCode))];
   const matches = [...options].filter(([, { name }]) => name.toLowerCase().includes(search.trim().toLowerCase()));

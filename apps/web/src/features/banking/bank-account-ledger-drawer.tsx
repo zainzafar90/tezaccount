@@ -1,14 +1,12 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
-import { DateText } from '../../components/ui/date-text';
 import { PaginationBar } from '../../components/ui/pagination-bar';
 import { Input } from '../../components/ui/input';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
-import { Table, TableBody, TableCell, TableEmptyRow, TableHead, TableHeaderCell, TableRow } from '../../components/ui/table';
-import { TableContainer } from '../../components/ui/table-container';
+import { BankTable, type BankColumn, IN_TONE, OUT_TONE, dateColumn, descriptionColumn, flowColumn, voucherColumn } from './bank-activity-table';
 import { useBankAccountLedger } from './banking.queries';
-import { bankVoucherLabel } from './banking-voucher-types';
+import type { BankLedgerDto } from './banking.types';
 
 const LEDGER_PAGE_SIZE = 50;
 
@@ -48,6 +46,21 @@ export function BankAccountLedgerDrawer({
   const baseSubtitle = data?.account.bankName ? `${data.account.bankName}${acctNoSuffix}` : '';
   const ledgerSubtitle = [baseSubtitle, ccyLabel].filter(Boolean).join(' · ') || undefined;
   const displayPrefix = ccyLabel || currencyPrefix;
+
+  const columns: Array<BankColumn<BankLedgerDto['rows'][number]>> = [
+    dateColumn(t('common:fields.date')),
+    voucherColumn(t('banking:columns.typeRef')),
+    descriptionColumn(t('common:fields.description')),
+    flowColumn(t('banking:columns.moneyIn'), 'w-36', IN_TONE, (r) => r.moneyIn, (r) => formatDisplayCurrency(r.moneyIn, displayPrefix)),
+    flowColumn(t('banking:columns.moneyOut'), 'w-36', OUT_TONE, (r) => r.moneyOut, (r) => formatDisplayCurrency(r.moneyOut, displayPrefix)),
+    {
+      header: t('common:fields.balance'),
+      width: 'w-40',
+      align: 'end',
+      className: 'font-medium text-ui-fg-base',
+      cell: (r) => formatDisplayCurrency(r.runningBalance, displayPrefix),
+    },
+  ];
 
   return (
     <SheetDialog
@@ -93,46 +106,12 @@ export function BankAccountLedgerDrawer({
               })}
             </p>
 
-            <TableContainer stickyHeader>
-              <Table>
-                <TableHead>
-                  <tr>
-                    <TableHeaderCell className="w-32">{t('common:fields.date')}</TableHeaderCell>
-                    <TableHeaderCell className="w-80">{t('banking:columns.typeRef')}</TableHeaderCell>
-                    <TableHeaderCell className="max-w-0 min-w-48">{t('common:fields.description')}</TableHeaderCell>
-                    <TableHeaderCell align="end" className="w-36">{t('banking:columns.moneyIn')}</TableHeaderCell>
-                    <TableHeaderCell align="end" className="w-36">{t('banking:columns.moneyOut')}</TableHeaderCell>
-                    <TableHeaderCell align="end" className="w-40">{t('common:fields.balance')}</TableHeaderCell>
-                  </tr>
-                </TableHead>
-                <TableBody>
-                  {data.rows.length === 0 && <TableEmptyRow colSpan={6}>{t('banking:ledger.empty')}</TableEmptyRow>}
-                  {data.rows.map((row) => (
-                    <TableRow key={row.id}>
-                      <TableCell className="w-32 font-mono-num whitespace-nowrap"><DateText value={row.entryDate} /></TableCell>
-                      <TableCell className="w-80">
-                        <div className="max-w-64 truncate" title={row.voucherNo}>
-                          <span className="font-medium text-ui-fg-base">{bankVoucherLabel((key) => t(`banking:${key}`), row.voucherType, row.typeLabel)}</span>
-                          <span className="ms-1.5 font-mono-num text-ui-fg-muted">{row.voucherNo}</span>
-                        </div>
-                      </TableCell>
-                      <TableCell className="max-w-0 min-w-48">
-                        <div className="truncate" title={row.description}>{row.description}</div>
-                      </TableCell>
-                      <TableCell isNumeric className={row.moneyIn > 0 ? 'w-36 text-emerald-600 dark:text-emerald-400' : 'w-36 text-ui-fg-muted'}>
-                        {row.moneyIn > 0 ? formatDisplayCurrency(row.moneyIn, displayPrefix) : '—'}
-                      </TableCell>
-                      <TableCell isNumeric className={row.moneyOut > 0 ? 'w-36 text-rose-600 dark:text-rose-400' : 'w-36 text-ui-fg-muted'}>
-                        {row.moneyOut > 0 ? formatDisplayCurrency(row.moneyOut, displayPrefix) : '—'}
-                      </TableCell>
-                      <TableCell isNumeric className="w-40 font-medium text-ui-fg-base">
-                        {formatDisplayCurrency(row.runningBalance, displayPrefix)}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </TableContainer>
+            <BankTable
+              stickyHeader
+              rows={data.rows}
+              empty={t('banking:ledger.empty')}
+              columns={columns}
+            />
 
             <PaginationBar page={page} pageSize={LEDGER_PAGE_SIZE} total={data.totalRows} onPageChange={setPage} />
           </>

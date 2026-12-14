@@ -13,17 +13,15 @@ import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { PaginationBar } from '../../components/ui/pagination-bar';
 import { QueryErrorState } from '../../components/ui/query-error-state';
 import { useSmartSettings } from '../settings/smart-settings.queries';
-import type { MasterEntityTab } from './master-form-state';
-import {
-  buildDirectoryRows, findDirectoryRecord, MASTER_TABS, STOCK_FILTER_OPTIONS, normalizeMasterTab,
-  type DirectoryRow,
-} from './masters-directory-rows';
+import { StockTransferDrawer } from '../inventory/stock-transfer-drawer';
+import { CategoriesDrawer } from './categories-drawer';
+import { MasterCreateDrawer } from './master-create-drawer';
+import { buildDirectoryRows, findDirectoryRecord, MASTER_TABS, normalizeMasterTab, type DirectoryRow } from './masters-directory-rows';
 import { ProductBrandsButton } from './product-brands-button';
 import { MastersDirectoryTable } from './masters-directory-table';
-import { MastersDrawers } from './masters-drawers';
-import { MastersFilterBar } from './masters-filter-bar';
+import { MastersFilterBar, useMasterProductFilters } from './masters-filter-bar';
 import { useMastersOverview, useToggleMasterStatusMutation } from './masters.queries';
-import type { EditableMasterRecord } from './masters.types';
+import type { EditableMasterRecord, MasterEntityTab } from './masters.types';
 import { apiErrorMessage } from '../../app/api-error-message';
 
 export interface MastersPageProps {
@@ -41,11 +39,8 @@ export function MastersPage({ lockedTab, initialStockFilter, initialAction, acti
   const isProducts = activeTab === 'products';
   const filters = useDirectoryFilters(isProducts ? 'products' : 'masters');
   const { list, status: statusFilter, sort } = filters;
-  const [rawStock, setStockFilter] = useUrlParam('stockFilter', 'all');
-  const stockFilter = STOCK_FILTER_OPTIONS.find((opt) => opt.id === rawStock)?.id ?? initialStockFilter ?? 'all';
-  const [brandId, setBrandId] = useUrlParam('brandId', '');
-  const [categoryId, setCategoryId] = useUrlParam('categoryId', '');
-  const [businessUnitId, setBusinessUnitId] = useUrlParam('businessUnitId', '');
+  const product = useMasterProductFilters(filters.resetPage, initialStockFilter);
+  const { stockFilter, brandId, categoryId, businessUnitId } = product;
   const [showCategories, setShowCategories] = useState(false);
   const [transferProductId, setTransferProductId] = useState<string | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
@@ -117,17 +112,7 @@ export function MastersPage({ lockedTab, initialStockFilter, initialAction, acti
     setTabParam(nextTab);
     filters.clearSort();
     filters.ranges.clear();
-    setBusinessUnitId('');
-    setBrandId('');
-    setCategoryId('');
-    setStockFilter('all');
-  }
-
-  function updateFilter(set: (value: string) => void) {
-    return (value: string) => {
-      set(value);
-      filters.resetPage();
-    };
+    product.clear();
   }
 
   return (
@@ -138,7 +123,7 @@ export function MastersPage({ lockedTab, initialStockFilter, initialAction, acti
           subtitle={t('masters:page.recordCount', { count: tabTotal })}
           actions={(
             <>
-              {isProducts && <ProductBrandsButton filter={brandId} onFilter={updateFilter(setBrandId)} />}
+              {isProducts && <ProductBrandsButton filter={brandId} onFilter={product.setBrandId} />}
               {isProducts && onBarcodeLabels && (
                 <Button size="sm" variant="outline" onClick={onBarcodeLabels}>
                   <Barcode className="size-4" /> {t('masters:page.barcodeLabels')}
@@ -159,14 +144,8 @@ export function MastersPage({ lockedTab, initialStockFilter, initialAction, acti
 
         <ContainerSection>
           <MastersFilterBar
-            showTabs={!lockedTab} visibleTabs={visibleTabs} activeTab={activeTab} isProducts={isProducts}
-            statusFilter={statusFilter} stockFilter={stockFilter} categoryId={categoryId}
-            categories={data.categories ?? []} search={list.search}
-            businessUnits={showDivisions ? data.businessUnits : []} businessUnitId={businessUnitId}
-            rangeControls={filters.ranges.controls}
-            onUnitChange={updateFilter(setBusinessUnitId)}
-            onTabChange={handleTabChange} onStatusFilterChange={filters.updateStatus}
-            onStockFilterChange={updateFilter(setStockFilter)} onCategoryChange={updateFilter(setCategoryId)} onSearchChange={list.setSearch}
+            showTabs={!lockedTab} visibleTabs={visibleTabs} activeTab={activeTab} filters={filters} product={product}
+            categories={data.categories ?? []} businessUnits={showDivisions ? data.businessUnits : []} onTabChange={handleTabChange}
           />
         </ContainerSection>
 
@@ -180,21 +159,29 @@ export function MastersPage({ lockedTab, initialStockFilter, initialAction, acti
         {activeTab !== 'units' && <PaginationBar flush page={list.page} pageSize={list.pageSize} total={tabTotal} onPageChange={list.setPage} />}
       </Container>
 
-      <MastersDrawers
-        activeTab={activeTab} isProducts={isProducts} data={data} showCategories={showCategories}
-        transferProductId={transferProductId} isDrawerOpen={isDrawerOpen} editRecord={editRecord}
-        actionSeq={actionSeq} onCloseCategories={() => setShowCategories(false)}
-        onFilterByCategory={(id) => {
-          updateFilter(setCategoryId)(id);
-          setShowCategories(false);
-        }}
-        onCategoryArchived={(id) => {
-          if (categoryId === id) {
-            updateFilter(setCategoryId)('');
-          }
-        }}
-        onCloseTransfer={() => setTransferProductId(null)} onCloseDrawer={() => setIsDrawerOpen(false)}
-      />
+      {isProducts && (
+        <CategoriesDrawer
+          isOpen={showCategories} categories={data.categories ?? []} onClose={() => setShowCategories(false)}
+          onFilterByCategory={(id) => {
+            product.setCategoryId(id);
+            setShowCategories(false);
+          }}
+          onCategoryArchived={(id) => {
+            if (categoryId === id) {
+              product.setCategoryId('');
+            }
+          }}
+        />
+      )}
+
+      {transferProductId && <StockTransferDrawer isOpen initialProductId={transferProductId} onClose={() => setTransferProductId(null)} />}
+
+      {isDrawerOpen && (
+        <MasterCreateDrawer
+          key={`${activeTab}-${editRecord?.id ?? 'new'}-${actionSeq ?? 0}`}
+          isOpen entity={activeTab} editRecord={editRecord} data={data} onClose={() => setIsDrawerOpen(false)}
+        />
+      )}
     </>
   );
 }

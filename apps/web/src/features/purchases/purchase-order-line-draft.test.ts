@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { emptyPoLine, isPoLineComplete, isPoLineTouched } from './purchase-order-lines';
+import { emptyPoLine, isPoLineComplete, isPoLineTouched } from './purchase-order-drawer';
 
 describe('purchase order line draft', () => {
   const blank = emptyPoLine('po-1');

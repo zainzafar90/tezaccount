@@ -13,17 +13,15 @@ import { QueryErrorState } from '../../components/ui/query-error-state';
 import type { BusinessUnitSummary } from '../khata/khata.types';
 import { hasSessionPermission } from '../auth/auth.api';
 import { useSessionQuery } from '../auth/auth.queries';
+import { ClearingLogPanel, ProfitLossPanel, TrialBalanceTable } from './accounting-statement-panels';
 import { AccountingToolbar, type AccountingView } from './accounting-toolbar';
 import { useAccountingStatements, useJournalRegister } from './accounting.queries';
 import type { AccountingBasis } from './accounting.types';
-import { ClearingLogPanel } from './clearing-log-panel';
 import { CoaManagerPanel } from './coa-manager-panel';
 import { DivisionSettlementStrip } from './division-settlement-strip';
 import { JournalRegisterPanel } from './journal-register-panel';
 import { ManualJournalDrawer } from './manual-journal-drawer';
 import { NominalActivityTable } from './nominal-activity-table';
-import { ProfitLossPanel } from './profit-loss-panel';
-import { TrialBalanceTable } from './trial-balance-table';
 import { apiErrorMessage } from '../../app/api-error-message';
 
 const LIST_PAGE_SIZE = 50;
@@ -49,10 +47,7 @@ export function AccountingPage({ businessUnits, initialView, initialAction, acti
   const [nominalPage, setNominalPage] = usePageParam('npage');
   const [isJvOpen, setIsJvOpen] = useState(false);
   const canAddJournal = hasSessionPermission(useSessionQuery().data, 'manual_journals', 'add');
-  const statementsQuery = useAccountingStatements(basis, unitFilter, fromDate, toDate, {
-    limit: LIST_PAGE_SIZE,
-    offset: nominalPage * LIST_PAGE_SIZE,
-  });
+  const statementsQuery = useAccountingStatements(basis, unitFilter, fromDate, toDate, { limit: LIST_PAGE_SIZE, offset: nominalPage * LIST_PAGE_SIZE });
   const registerQuery = useJournalRegister({ ...journalList.params, dateFrom: fromDate || undefined, dateTo: toDate || undefined });
   const resetPages = (apply: (next: string) => void) => (next: string) => {
     apply(next);
@@ -92,25 +87,14 @@ export function AccountingPage({ businessUnits, initialView, initialAction, acti
 
   return (
     <div className="space-y-3">
-      {statementsQuery.isError && (
-        <QueryErrorState title={t('page.refreshFailed', { message: apiErrorMessage(statementsQuery.error) })} onRetry={retry} />
-      )}
+      {statementsQuery.isError && <QueryErrorState title={t('page.refreshFailed', { message: apiErrorMessage(statementsQuery.error) })} onRetry={retry} />}
 
       <Container>
         <ContainerHeader
           level="h1"
           title={t('page.title')}
-          subtitle={t('page.subtitle', {
-            accounts: t('page.accounts', { count: data.coaCount }),
-            lines: t('page.lines', { count: data.nominalActivityCount }),
-          })}
-          badge={
-            data.trialBalance.isBalanced ? (
-              <Badge color="emerald">
-                <CheckCircle2 className="size-3.5" /> {t('page.booksBalanced')}
-              </Badge>
-            ) : null
-          }
+          subtitle={t('page.subtitle', { accounts: t('page.accounts', { count: data.coaCount }), lines: t('page.lines', { count: data.nominalActivityCount }) })}
+          badge={data.trialBalance.isBalanced ? <Badge color="emerald"><CheckCircle2 className="size-3.5" /> {t('page.booksBalanced')}</Badge> : null}
           actions={
             canPostJournal && (
               <Button size="sm" variant="primary" onClick={() => setIsJvOpen(true)}>
@@ -121,12 +105,7 @@ export function AccountingPage({ businessUnits, initialView, initialAction, acti
           }
         />
         <AccountingToolbar
-          view={view}
-          basis={basis}
-          fromDate={fromDate}
-          toDate={toDate}
-          unitFilter={unitFilter}
-          businessUnits={businessUnits}
+          {...{ view, basis, fromDate, toDate, unitFilter, businessUnits }}
           onView={setView}
           onBasis={setBasis}
           onFromDate={setFromDate}
@@ -154,9 +133,7 @@ export function AccountingPage({ businessUnits, initialView, initialAction, acti
         </>
       )}
 
-      {registerQuery.data && canAddJournal && (
-        <ManualJournalDrawer isOpen={isJvOpen} register={registerQuery.data} onClose={() => setIsJvOpen(false)} />
-      )}
+      {registerQuery.data && canAddJournal && <ManualJournalDrawer isOpen={isJvOpen} register={registerQuery.data} onClose={() => setIsJvOpen(false)} />}
     </div>
   );
 }

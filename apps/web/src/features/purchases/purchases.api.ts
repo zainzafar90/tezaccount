@@ -1,6 +1,8 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { DocumentDraftRef, CreateSupplierBillInput, ListRanges, RecordSupplierPaymentInput } from '@tezaccount/shared';
 import { requestJson } from '../../app/http-client';
-import { idempotencyHeaders } from '../../app/idempotent-mutation';
+import { clearIdempotencyScope, idempotencyHeaders, useIdempotentMutation } from '../../app/idempotent-mutation';
+import { invalidateLedgerQueries, queryKeys } from '../../app/query-keys';
 import type { PurchasesOverviewDto } from './purchases.types';
 
 export interface PurchasesOverviewParams extends ListRanges {
@@ -21,70 +23,28 @@ export interface PurchasesOverviewParams extends ListRanges {
   sortDir?: 'asc' | 'desc';
 }
 
-export function fetchPurchasesOverview(params?: PurchasesOverviewParams, signal?: AbortSignal): Promise<PurchasesOverviewDto> {
-  const qs = new URLSearchParams();
+const RANGE_KEYS = ['bankAccountId', 'docNo', 'numberFrom', 'numberTo', 'minAmount', 'maxAmount', 'minBalance', 'maxBalance'] as const;
 
-  if (params?.limit !== undefined) {
-    qs.set('limit', String(params.limit));
-  }
-
-  if (params?.offset) {
-    qs.set('offset', String(params.offset));
-  }
-
-  if (params?.slim) {
-    qs.set('slim', '1');
-  }
-
-  if (params?.registerOnly) {
-    qs.set('registerOnly', '1');
-  }
-
-  for (const key of ['bankAccountId', 'docNo', 'numberFrom', 'numberTo', 'minAmount', 'maxAmount', 'minBalance', 'maxBalance'] as const) {
-    const value = params?.[key];
-
-    if (value) {
-      qs.set(key, value);
-    }
-  }
-
-  if (params?.filter) {
-    qs.set(params.tab === 'bills' ? 'billType' : 'purchaseStatus', params.filter);
-  }
-
-  if (params?.tab) {
-    qs.set('tab', params.tab);
-  }
-
-  if (params?.q?.trim()) {
-    qs.set('q', params.q.trim());
-  }
-
-  if (params?.supplierId) {
-    qs.set('supplierId', params.supplierId);
-  }
-
-  if (params?.statusFilter && params.statusFilter !== 'all') {
-    qs.set('statusFilter', params.statusFilter);
-  }
-
-  if (params?.paymentMode && params.paymentMode !== 'all') {
-    qs.set('paymentMode', params.paymentMode);
-  }
-
-  if (params?.dateFrom) {
-    qs.set('dateFrom', params.dateFrom);
-  }
-
-  if (params?.dateTo) {
-    qs.set('dateTo', params.dateTo);
-  }
-
-  if (params?.sortBy) {
-    qs.set('sortBy', params.sortBy);
-    qs.set('sortDir', params.sortDir ?? 'desc');
-  }
-
+export function fetchPurchasesOverview(params: PurchasesOverviewParams = {}, signal?: AbortSignal): Promise<PurchasesOverviewDto> {
+  const { tab, statusFilter, paymentMode, sortBy } = params;
+  const entries: Array<readonly [string, string | false | undefined]> = [
+    ['limit', params.limit === undefined ? undefined : String(params.limit)],
+    ['offset', params.offset ? String(params.offset) : undefined],
+    ['slim', params.slim && '1'],
+    ['registerOnly', params.registerOnly && '1'],
+    ...RANGE_KEYS.map((key) => [key, params[key]] as const),
+    [tab === 'bills' ? 'billType' : 'purchaseStatus', params.filter],
+    ['tab', tab],
+    ['q', params.q?.trim()],
+    ['supplierId', params.supplierId],
+    ['statusFilter', statusFilter !== 'all' && statusFilter],
+    ['paymentMode', paymentMode !== 'all' && paymentMode],
+    ['dateFrom', params.dateFrom],
+    ['dateTo', params.dateTo],
+    ['sortBy', sortBy],
+    ['sortDir', sortBy && (params.sortDir ?? 'desc')],
+  ];
+  const qs = new URLSearchParams(entries.flatMap(([key, value]) => (value ? [[key, value]] : [])));
   const suffix = qs.toString() ? `?${qs.toString()}` : '';
 
   return requestJson<PurchasesOverviewDto>(`/api/purchases/overview${suffix}`, { signal });
@@ -109,4 +69,35 @@ export function postSupplierPayment(payload: RecordSupplierPaymentInput & { draf
     headers: idempotencyHeaders(idempotencyKey),
     body: JSON.stringify(payload),
   });
+}
+
+export function usePurchasesOverview(params?: PurchasesOverviewParams, enabled = true) {
+  return useQuery({
+    queryKey: params ? [...queryKeys.purchases, params] : queryKeys.purchases,
+    queryFn: ({ signal }) => fetchPurchasesOverview(params, signal),
+    enabled,
+    placeholderData: (prev) => prev,
+  });
+}
+
+function usePurchasesPostMutation<TInput, TResult>(scope: string, mutationFn: (input: TInput, key?: string) => Promise<TResult>) {
+  const queryClient = useQueryClient();
+
+  return useIdempotentMutation({
+    idempotencyScope: scope,
+    mutationFn,
+    onSuccess: () => {
+      clearIdempotencyScope('fixed-assets:depreciation');
+      void queryClient.invalidateQueries({ queryKey: queryKeys.purchases });
+      invalidateLedgerQueries(queryClient);
+    },
+  });
+}
+
+export function useCreateSupplierBillMutation() {
+  return usePurchasesPostMutation('purchases:supplier-bill', postSupplierBill);
+}
+
+export function useRecordSupplierPaymentMutation() {
+  return usePurchasesPostMutation('purchases:supplier-payment', postSupplierPayment);
 }

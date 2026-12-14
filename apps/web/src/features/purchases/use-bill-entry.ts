@@ -5,8 +5,9 @@ import { todayPktIsoDate } from '../../app/format-date';
 import { useDocumentDraft } from '../drafts/use-document-draft';
 import type { Settlement } from '../sales/settlement-plan';
 import type { PurchasesOverviewDto } from './purchases.types';
-import type { BillExpRow, BillProdRow } from './supplier-bill-types';
-import { buildRowsFromPo, canBillOrderDirectly, emptyBillProdRow } from './supplier-bill-rows';
+import { buildRowsFromPo, canBillOrderDirectly, emptyBillProdRow, type BillExpRow, type BillProdRow } from './supplier-bill-rows';
+
+export type BillEntry = ReturnType<typeof useBillEntry>;
 
 export function useBillEntry(data: PurchasesOverviewDto | undefined, initialPoId?: string) {
   const { t } = useTranslation('purchases');
@@ -92,6 +93,11 @@ export function useBillEntry(data: PurchasesOverviewDto | undefined, initialPoId
     }
   }
 
+  function selectSupplier(id: string) {
+    handleSelectPo('');
+    setSupplierId(id);
+  }
+
   function reset(keepSupplier: boolean) {
     idemKeyRef.current = crypto.randomUUID();
     setProdRows([emptyBillProdRow(`p-${Date.now()}`)]);
@@ -110,8 +116,8 @@ export function useBillEntry(data: PurchasesOverviewDto | undefined, initialPoId
   }
 
   return {
-    payload, draft, restore, openPos, idemKeyRef, handleCurrencyChange, handleSelectPo, reset,
-    setSupplierId, setPay, setHdr, setFxFields, setProdRows, setExpRows, setSettlement,
+    payload, draft, restore, openPos, idemKeyRef, handleCurrencyChange, handleSelectPo, selectSupplier, reset,
+    setPay, setHdr, setFxFields, setProdRows, setExpRows, setSettlement,
     moreOpen, setMoreOpen, allowOverbilling, setAllowOverbilling,
   };
 }

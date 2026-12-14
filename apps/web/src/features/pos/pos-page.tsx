@@ -15,19 +15,18 @@ import { PosCartPanel } from './pos-cart-panel';
 import { buildCustomerDraftPatch, loadPosCart, newSaleDraft, reconcileRestoredPosCart, type PosCheckoutDraft } from './pos-cart-storage';
 import { computePosCartTotals } from './pos-cart-totals';
 import { PosCatalogPanel } from './pos-catalog-panel';
-import { PosPageHeader, type PosWorkstationMode } from './pos-header-badges';
+import { PosPageHeader, PosQueueAttention, type PosWorkstationMode } from './pos-header-badges';
 import { PosHandheldView } from './pos-handheld-view';
-import { PosQueueAttention } from './pos-queue-attention';
+import type { PosCatalogKeyboardHandle } from './pos-keyboard-utils';
 import { PosRapidEntryPanel } from './pos-rapid-entry-panel';
 import { POS_WORKSTATION_GRID_CLS } from './pos-page-skeleton';
 import { PosReceiptDialog, usePosReceiptState } from './pos-receipt-dialog';
 import { usePosCart } from './use-pos-cart';
 import { usePosCheckout } from './use-pos-checkout';
-import { usePosCustomerDraft } from './use-pos-customer-draft';
-import { usePosCustomerPrices } from './use-pos-customer-prices';
+import { usePosCustomerDraft, usePosCustomerPrices } from './use-pos-customer-prices';
 import { usePosOfflineSync } from './use-pos-offline-sync';
 import { usePosPendingSearch } from './use-pos-pending-search';
-import { usePosShortcuts, type PosCatalogKeyboardHandle } from './use-pos-shortcuts';
+import { usePosShortcuts } from './use-pos-shortcuts';
 
 const POS_CUSTOMER_INPUT_ID = 'pos-customer-input';
 

@@ -1,6 +1,33 @@
+import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { formatCurrency } from '../../../app/format-currency';
-import { useInvoiceLineContext, type InvoiceLineContextDto } from './invoice-line-context.queries';
+import { requestJson } from '../../../app/http-client';
+import { queryKeys } from '../../../app/query-keys';
+
+export interface InvoiceLineContextDto {
+  productId: string;
+  customerId: string | null;
+  lastRate: { unitPrice: number; baseUomCode: string | null; invoiceNumber: string; invoiceDate: string } | null;
+  stockByLocation: Array<{ warehouseId: string; name: string; qty: number }>;
+}
+
+function useInvoiceLineContext(productId: string, customerId: string) {
+  return useQuery({
+    queryKey: queryKeys.invoiceLineContext(productId, customerId),
+    queryFn: () => {
+      const qs = new URLSearchParams({ productId });
+
+      if (customerId) {
+        qs.set('customerId', customerId);
+      }
+
+      return requestJson<InvoiceLineContextDto>(`/api/sales/line-context?${qs.toString()}`);
+    },
+    enabled: Boolean(productId),
+    staleTime: 30_000,
+    retry: false,
+  });
+}
 
 export function formatStockByLocation(rows: InvoiceLineContextDto['stockByLocation']): string {
   return rows.map((r) => `${r.name} ${r.qty}`).join(' · ');

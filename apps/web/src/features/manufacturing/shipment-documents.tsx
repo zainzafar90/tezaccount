@@ -1,4 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
+import { Printer } from 'lucide-react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { requestJson } from '../../app/http-client';
 import { queryKeys } from '../../app/query-keys';
@@ -11,26 +13,60 @@ import { Input } from '../../components/ui/input';
 import { PaginationBar } from '../../components/ui/pagination-bar';
 import { QueryErrorState } from '../../components/ui/query-error-state';
 import { Select } from '../../components/ui/select';
-import { hasAnySessionPermission, hasSessionPermission } from '../auth/auth.api';
+import { VoucherPdfModal } from '../../components/ui/voucher-pdf-modal';
+import { canViewPurchaseAmounts, hasAnySessionPermission, hasSessionPermission } from '../auth/auth.api';
 import { useSessionQuery } from '../auth/auth.queries';
 import { usePrintTemplateLabels } from '../settings/print-template-labels';
-import { useOperationPrint } from './use-operation-print';
 
-interface Documents {
-  rows: Array<{ id: string; number: string; date: string; shipment: string | null; reference: string }>;
-  total: number;
+interface Documents { rows: Array<{ id: string; number: string; date: string; shipment: string | null; reference: string }>; total: number }
+
+const documents = {
+  LC: { path: 'manufacturing/lcs', resource: 'lc_register' },
+  LND: { path: 'manufacturing/landed-costs', resource: 'landed_cost_vouchers' },
+};
+
+type Kind = keyof typeof documents;
+
+function useOperationPrint() {
+  const { t } = useTranslation('common');
+  const { data: session } = useSessionQuery();
+  const labels = usePrintTemplateLabels();
+  const [target, setTarget] = useState<{ kind: Kind; id: string; number: string; org?: string; user?: string }>();
+  const org = session?.organization?.id;
+  const user = session?.user.id;
+
+  function allowed(kind: Kind) {
+    const { resource } = documents[kind];
+
+    return canViewPurchaseAmounts(session)
+      && hasSessionPermission(session, resource, 'view') && hasSessionPermission(session, resource, 'print');
+  }
+
+  function button(kind: Kind, id: string, number: string) {
+    return allowed(kind) && (
+      <Button size="xs" variant="outline" aria-label={t('actions.print') + ' ' + number}
+        onClick={() => setTarget({ kind, id, number, org, user })}>
+        <Printer className="size-3.5" /> {t('actions.print')}
+      </Button>
+    );
+  }
+
+  const preview = target && org === target.org && user === target.user && allowed(target.kind) && (
+    <VoucherPdfModal isOpen title={labels.types[target.kind] + ' · ' + target.number}
+      filename={target.kind + '-' + target.number.replace(/[^\p{L}\p{N}._-]+/gu, '-')}
+      basePdfUrl={'/api/' + documents[target.kind].path + '/' + target.id + '/pdf'}
+      documentType={target.kind} onClose={() => setTarget(undefined)} />
+  );
+
+  return { button, preview };
 }
-
-const resources = { LC: 'lc_register', LND: 'landed_cost_vouchers' };
-
-type Kind = keyof typeof resources;
 
 export function ShipmentDocuments({ children }: { children: React.ReactNode }) {
   const { t } = useTranslation('manufacturing');
   const { data: session } = useSessionQuery();
   const [tab, setTab] = useUrlParam('importTab', '', { push: true });
   const overview = hasAnySessionPermission(session, ['boms', 'assembly_jobs']);
-  const kinds = (['LC', 'LND'] as const).filter(kind => hasSessionPermission(session, resources[kind], 'view'));
+  const kinds = (['LC', 'LND'] as const).filter(kind => hasSessionPermission(session, documents[kind].resource, 'view'));
   const show = kinds.length > 0 && (tab === 'documents' || !overview);
 
   return (

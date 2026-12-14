@@ -1,14 +1,7 @@
 import type { WarrantyCapPolicy } from '@tezaccount/shared';
 import type {
-  BusinessUnitMasterDto,
-  CustomerMasterDto,
-  EditableMasterRecord,
-  MastersOverviewDto,
-  ProductMasterDto,
-  SupplierMasterDto,
+  BusinessUnitMasterDto, CustomerMasterDto, EditableMasterRecord, MasterEntityTab, MastersOverviewDto, ProductMasterDto, SupplierMasterDto,
 } from './masters.types';
-
-export type MasterEntityTab = 'customers' | 'suppliers' | 'products' | 'units';
 
 export interface MasterFormState {
   name: string;
@@ -62,25 +55,20 @@ export function buildInitialMasterState(
     return base;
   }
 
-  if (entity === 'customers') {
+  if (entity === 'customers' || entity === 'suppliers') {
+    const party = rec as CustomerMasterDto | SupplierMasterDto;
+    const partyState = {
+      ...base, name: party.businessName, phone: party.phone ?? '', email: party.email ?? '',
+      billingAddress: party.billingAddress ?? '', ntn: party.ntn ?? '', stn: party.stn ?? '', termDays: String(party.termDays),
+    };
+
+    if (entity === 'suppliers') {
+      return { ...partyState, supplierWarrantyDays: String((rec as SupplierMasterDto).defaultSupplierWarrantyDays ?? 0) };
+    }
+
     const c = rec as CustomerMasterDto;
 
-    return {
-      ...base, name: c.businessName, phone: c.phone ?? '', email: c.email ?? '',
-      billingAddress: c.billingAddress ?? '', ntn: c.ntn ?? '', stn: c.stn ?? '',
-      defaultDiscountPct: String(c.defaultDiscountPct ?? 0), priceListId: c.priceListId ?? '',
-      termDays: String(c.termDays), creditOrSale: String(c.creditLimit),
-    };
-  }
-
-  if (entity === 'suppliers') {
-    const s = rec as SupplierMasterDto;
-
-    return {
-      ...base, name: s.businessName, phone: s.phone ?? '', email: s.email ?? '',
-      billingAddress: s.billingAddress ?? '', ntn: s.ntn ?? '', stn: s.stn ?? '',
-      termDays: String(s.termDays), supplierWarrantyDays: String(s.defaultSupplierWarrantyDays ?? 0),
-    };
+    return { ...partyState, defaultDiscountPct: String(c.defaultDiscountPct ?? 0), priceListId: c.priceListId ?? '', creditOrSale: String(c.creditLimit) };
   }
 
   if (entity === 'products') {

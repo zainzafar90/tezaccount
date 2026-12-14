@@ -38,13 +38,7 @@ function qtyLabel(value: number) {
 }
 
 export function PurchaseOrdersTable({
-  orders,
-  currencyPrefix,
-  hideCost = false,
-  sortBy,
-  sortDir = 'desc',
-  onSort,
-  onConvertToBill,
+  orders, currencyPrefix, hideCost = false, sortBy, sortDir = 'desc', onSort, onConvertToBill,
 }: PurchaseOrdersTableProps) {
   const { t } = useTranslation(['purchases', 'common']);
   const [selectedId, setSelectedId] = useState('');

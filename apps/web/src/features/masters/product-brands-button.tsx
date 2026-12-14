@@ -8,12 +8,9 @@ import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
 import { BrandAssignment } from './brand-assignment';
-import { useBrandMutation, useProductBrands, type ProductBrand } from './product-brands.queries';
+import { useBrandMutation, useProductBrands, type ProductBrand } from './masters.queries';
 
-interface BrandFilterProps {
-  filter: string;
-  onFilter: (value: string) => void;
-}
+type BrandFilterProps = { filter: string; onFilter: (value: string) => void };
 
 function rateLabel(rate?: number | null) {
   return rate == null ? '' : minorToDecimalString(BigInt(rate));
@@ -38,16 +35,10 @@ function BrandEditor({ current, onClose }: { current?: ProductBrand; onClose: ()
     const fields = { name: name.trim(), commissionRateBps: rate ? Number(toMinor(rate)) : null };
 
     try {
-      const saved = await mutation.save(current
-        ? { action: 'update', id: current.id, version: current.version, active, ...fields }
-        : { action: 'create', ...fields });
-
-      if (!saved) {
-        return;
+      if (await mutation.save(current ? { action: 'update', id: current.id, version: current.version, active, ...fields } : { action: 'create', ...fields })) {
+        toast.success(t('brands.saved'));
+        onClose();
       }
-
-      toast.success(t('brands.saved'));
-      onClose();
     } catch (error) {
       toast.error(apiErrorMessage(error));
     }

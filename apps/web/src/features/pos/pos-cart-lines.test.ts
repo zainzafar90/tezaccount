@@ -5,7 +5,6 @@ import { I18nextProvider } from 'react-i18next';
 import { posCheckoutSchema } from '@tezaccount/shared';
 import { i18n } from '../../i18n';
 import type { SearchProductHit } from '../masters/masters-search.api';
-import { handleDiscountOrNotesKeyDown } from './pos-cart-discount';
 import { EMPTY_POS_DRAFT } from './pos-cart-storage';
 import { PosCheckoutFooter } from './pos-checkout-footer';
 import { PosPaymentSection } from './pos-payment-section';
@@ -23,6 +22,7 @@ import {
   trySetCartLineQty,
   validateRapidQtyInput,
 } from './pos-cart-lines';
+import { submitOnEnterKeyDown } from './pos-keyboard-utils';
 import { offlineEnqueueErrorKey } from './pos-checkout-payload';
 
 const charger = { id: 'p1', name: 'Charger', salePrice: 2000 } as SearchProductHit;
@@ -85,11 +85,11 @@ describe('pos cart lines', () => {
 
     const submit = vi.fn();
 
-    handleDiscountOrNotesKeyDown({ key: 'Enter', keyCode: 229, preventDefault: vi.fn(), nativeEvent: { isComposing: true, keyCode: 229 } }, submit);
-    handleDiscountOrNotesKeyDown({ key: 'Enter', keyCode: 229, preventDefault: vi.fn(), nativeEvent: { isComposing: false } }, submit);
+    submitOnEnterKeyDown({ key: 'Enter', keyCode: 229, preventDefault: vi.fn(), nativeEvent: { isComposing: true, keyCode: 229 } }, submit);
+    submitOnEnterKeyDown({ key: 'Enter', keyCode: 229, preventDefault: vi.fn(), nativeEvent: { isComposing: false } }, submit);
     expect(submit).not.toHaveBeenCalled();
 
-    handleDiscountOrNotesKeyDown({ key: 'Enter', keyCode: 13, preventDefault: vi.fn(), nativeEvent: { isComposing: false, keyCode: 13 } }, submit);
+    submitOnEnterKeyDown({ key: 'Enter', keyCode: 13, preventDefault: vi.fn(), nativeEvent: { isComposing: false, keyCode: 13 } }, submit);
     expect(submit).toHaveBeenCalledTimes(1);
   });
 

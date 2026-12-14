@@ -4,6 +4,8 @@ import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '../../../app/locale-context';
 import { queryKeys } from '../../../app/query-keys';
+import { useUrlPagedList } from '../../../app/use-url-paged-list';
+import { useUrlParam } from '../../../app/url-state';
 import type { NavigateFn } from '../../../app/nav-params';
 import { ContainerSection } from '../../../components/ui/container';
 import { ListSearchInput } from '../../../components/ui/list-search-input';
@@ -11,11 +13,33 @@ import { PaginationBar } from '../../../components/ui/pagination-bar';
 import { QueryErrorState } from '../../../components/ui/query-error-state';
 import { TableContainer } from '../../../components/ui/table-container';
 import { ViewTabs } from '../view-tabs';
-import { useClaimListParams } from './claim-list-params';
-import { CLAIM_LIST_FILTERS, fetchClaimList, type ClaimListFilter, type ClaimListParams } from './claims-list.api';
+import { CLAIM_LIST_FILTERS, fetchClaimList, parseClaimListFilter, type ClaimListFilter, type ClaimListParams } from './claims-list.api';
 import { WarrantyClaimsTable } from './warranty-claims-table';
 
 const HIGHLIGHT_MS = 6000;
+
+export function useClaimListParams() {
+  const list = useUrlPagedList('c', 25);
+  const [rawStatus, setRawStatus] = useUrlParam('cstatus', 'all');
+  const [highlightId, setHighlightId] = useUrlParam('highlight', '');
+  const status = parseClaimListFilter(rawStatus);
+
+  function setStatus(next: ClaimListFilter) {
+    setRawStatus(next);
+    list.setPage(0);
+  }
+
+  function focusClaim(claimId: string) {
+    list.setSearch('');
+    setRawStatus('all');
+    setHighlightId(claimId);
+  }
+
+  return {
+    ...list, status, setStatus, highlightId, setHighlightId, focusClaim,
+    params: { ...list.params, status },
+  };
+}
 
 function useClaimList(params: ClaimListParams, enabled = true) {
   return useQuery({

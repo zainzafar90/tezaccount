@@ -13,9 +13,13 @@ import {
   type SessionResponse,
 } from './auth.api';
 
-export function resetSessionScopedCache(queryClient: QueryClient, clearSession = false) {
+function removeScopedQueries(queryClient: QueryClient) {
   clearAllIdempotencyKeys();
   queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== queryKeys.session[0] });
+}
+
+export function resetSessionScopedCache(queryClient: QueryClient, clearSession = false) {
+  removeScopedQueries(queryClient);
 
   if (clearSession) {
     queryClient.setQueryData(queryKeys.session, null);
@@ -35,8 +39,7 @@ export const sessionOptions = {
     const scope = workspaceScope(next);
 
     if (previous && (workspaceScope(previous) !== scope || previous.user.id !== next?.user.id)) {
-      clearAllIdempotencyKeys();
-      client.removeQueries({ predicate: query => query.queryKey[0] !== queryKeys.session[0] });
+      removeScopedQueries(client);
     }
 
     bindApiWorkspace(scope, next?.organization?.isolatedDemo === true);
@@ -53,46 +56,29 @@ export function useSessionQuery() {
   return useQuery(sessionOptions);
 }
 
-export function useSignInMutation() {
+function useSessionResetMutation<TData, TVariables = void>(mutationFn: (variables: TVariables) => Promise<TData>, clearSession = false) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: signInWithEmail,
+    mutationFn,
     onSuccess: () => {
-      resetSessionScopedCache(queryClient);
+      resetSessionScopedCache(queryClient, clearSession);
     },
   });
+}
+
+export function useSignInMutation() {
+  return useSessionResetMutation(signInWithEmail);
 }
 
 export function useSignUpMutation() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: signUpWithEmail,
-    onSuccess: () => {
-      resetSessionScopedCache(queryClient);
-    },
-  });
+  return useSessionResetMutation(signUpWithEmail);
 }
 
 export function useOnboardOrgMutation() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: onboardOrganization,
-    onSuccess: () => {
-      resetSessionScopedCache(queryClient);
-    },
-  });
+  return useSessionResetMutation(onboardOrganization);
 }
 
 export function useSignOutMutation() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: signOutSession,
-    onSuccess: () => {
-      resetSessionScopedCache(queryClient, true);
-    },
-  });
+  return useSessionResetMutation(signOutSession, true);
 }

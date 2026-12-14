@@ -7,16 +7,15 @@ import { hasSessionPermission } from '../auth/auth.api';
 import { useSessionQuery } from '../auth/auth.queries';
 import { useSmartSettings } from '../settings/smart-settings.queries';
 import { ChequeFormatDialog } from './cheques/cheque-format-dialog';
-import { PdcClearDialog } from './pdc-clear-dialog';
 import { Button } from '../../components/ui/button';
 import { ContainerSection } from '../../components/ui/container';
 import { Input } from '../../components/ui/input';
 import { PaginationBar } from '../../components/ui/pagination-bar';
 import { Select } from '../../components/ui/select';
-import { BankingPillTabs } from './banking-pill-tabs';
+import { BankingPillTabs } from './banking-page-header';
 import { useBankingMutations } from './banking.queries';
 import type { PdcDto } from './banking.types';
-import { PdcTable, type PdcTransitionEvent } from './pdc-table';
+import { PdcClearDialog, PdcTable, type PdcTransitionEvent } from './pdc-table';
 import { apiErrorMessage } from '../../app/api-error-message';
 
 type BankingKey = ParseKeys<'banking'>;

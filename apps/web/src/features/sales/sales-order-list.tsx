@@ -17,8 +17,7 @@ import { DocumentReviewButton } from '../governance/document-review';
 import { DocumentPrintButton } from '../settings/document-print-button';
 import { DispatchDialog } from './dispatch-dialog';
 import { DispatchInvoiceDialog, invoiceNeedsReview, useOrderInvoicing } from './dispatch-invoice-action';
-import type { SalesOrderRegister } from './sales.api';
-import type { useSalesPipelineMutations } from './sales.queries';
+import type { SalesOrderRegister, useSalesPipelineMutations } from './sales.api';
 
 type Order = SalesOrderRegister['orders'][number];
 

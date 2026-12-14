@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { reportColumnStyle, reportColumnWidth, reportTextWidth } from './report-column-widths';
+import { reportColumnStyle, reportColumnWidth, reportTextWidth } from './report-result-table';
 
 describe('reportColumnWidth', () => {
   it('fits the longest value across every row so sorting never shifts columns', () => {
