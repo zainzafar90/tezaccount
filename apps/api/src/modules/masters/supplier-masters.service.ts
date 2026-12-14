@@ -7,8 +7,7 @@ import { nextMasterCodeTx } from '../ledger/document-sequence.js';
 import { serializeSupplier } from './masters.query.js';
 
 async function assertLinkedCustomerTx(
-  tx: TezAccountTx,
-  organizationId: string,
+  tx: TezAccountTx, organizationId: string,
   customerId: string | null | undefined
 ): Promise<void> {
   if (!customerId) {
@@ -33,10 +32,7 @@ export async function createSupplier(
   return withTenantTx(db, input.organizationId, async (tx) => {
     const { organizationId, idempotencyKey, ...payload } = input;
     const { result, replayed } = await runIdempotentTx(tx, {
-      organizationId,
-      idempotencyKey,
-      scope: 'POST:/api/masters/suppliers',
-      requestPayload: payload,
+      organizationId, idempotencyKey, scope: 'POST:/api/masters/suppliers', requestPayload: payload,
       execute: async () => {
         await assertLinkedCustomerTx(tx, organizationId, payload.linkedCustomerId);
 
@@ -46,22 +42,12 @@ export async function createSupplier(
         const [created] = await tx
           .insert(suppliers)
           .values({
-            organizationId,
-            accountNumber,
-            customFields: payload.customFields,
-            businessName: payload.businessName,
-            contactName: payload.contactName ?? null,
-            email: payload.email ?? null,
-            phone: payload.phone ?? null,
-            mobile: payload.mobile ?? null,
-            billingAddress: payload.billingAddress ?? null,
-            termDays: payload.termDays,
+            organizationId, accountNumber, customFields: payload.customFields, businessName: payload.businessName,
+            contactName: payload.contactName ?? null, email: payload.email ?? null, phone: payload.phone ?? null,
+            mobile: payload.mobile ?? null, billingAddress: payload.billingAddress ?? null, termDays: payload.termDays,
             defaultWhtRateCode: payload.defaultWhtRateCode ?? null,
-            defaultSupplierWarrantyDays: payload.defaultSupplierWarrantyDays ?? null,
-            ntn: payload.ntn ?? null,
-            stn: payload.stn ?? null,
-            isTaxFiler: payload.isTaxFiler,
-            linkedCustomerId: payload.linkedCustomerId ?? null,
+            defaultSupplierWarrantyDays: payload.defaultSupplierWarrantyDays ?? null, ntn: payload.ntn ?? null,
+            stn: payload.stn ?? null, isTaxFiler: payload.isTaxFiler, linkedCustomerId: payload.linkedCustomerId ?? null,
           })
           .returning();
 
@@ -97,8 +83,7 @@ export async function updateSupplier(
     const [updated] = await tx
       .update(suppliers)
       .set({
-        accountNumber: input.accountNumber ?? existing.accountNumber,
-        customFields: input.customFields,
+        accountNumber: input.accountNumber ?? existing.accountNumber, customFields: input.customFields,
         businessName: input.businessName ?? existing.businessName,
         contactName: input.contactName !== undefined ? input.contactName : existing.contactName,
         email: input.email !== undefined ? input.email : existing.email,
@@ -112,8 +97,7 @@ export async function updateSupplier(
           input.defaultSupplierWarrantyDays !== undefined
             ? input.defaultSupplierWarrantyDays
             : existing.defaultSupplierWarrantyDays,
-        ntn: input.ntn !== undefined ? input.ntn : existing.ntn,
-        stn: input.stn !== undefined ? input.stn : existing.stn,
+        ntn: input.ntn !== undefined ? input.ntn : existing.ntn, stn: input.stn !== undefined ? input.stn : existing.stn,
         isTaxFiler: input.isTaxFiler ?? existing.isTaxFiler,
         linkedCustomerId:
           input.linkedCustomerId !== undefined ? input.linkedCustomerId : existing.linkedCustomerId,

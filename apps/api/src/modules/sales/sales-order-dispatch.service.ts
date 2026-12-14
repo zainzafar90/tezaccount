@@ -1,16 +1,8 @@
 import { toMinor } from '@tezaccount/shared';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import {
-  auditLogs,
-  costLayerConsumptions,
-  fulfillmentNotes,
-  products,
-  salesOrderLines,
-  salesOrders,
-  warehouses,
-  withTenantTx,
-  type TezAccountDb,
-  type TezAccountTx,
+  auditLogs, costLayerConsumptions, fulfillmentNotes, products, salesOrderLines, salesOrders, warehouses,
+  withTenantTx, type TezAccountDb, type TezAccountTx,
 } from '@tezaccount/db';
 import type { DocumentDraftRef } from '@tezaccount/shared';
 import { consumeDocumentDraftTx, draftFingerprint, draftPostingKey } from '../drafts/document-draft.service.js';
@@ -24,24 +16,14 @@ import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { assertDateNotLockedTx } from '../ledger/lock-date.helper.js';
 
 interface DispatchRequest {
-  draft?: DocumentDraftRef;
-  lines?: Array<{ orderLineId: string; qty: number }>;
-  organizationId: string;
-  orderId: string;
-  expectedVersion?: number;
-  docDate: string;
-  warehouseId?: string;
-  notes?: string;
-  actorId?: string;
-  idempotencyKey?: string;
+  draft?: DocumentDraftRef; lines?: Array<{ orderLineId: string; qty: number }>; organizationId: string; orderId: string;
+  expectedVersion?: number; docDate: string; warehouseId?: string; notes?: string; actorId?: string; idempotencyKey?: string;
 }
 
 export async function dispatchSalesOrderGdn(db: TezAccountDb, params: DispatchRequest) {
   return withTenantTx(db, params.organizationId, async (tx) => {
     const { result } = await runIdempotentTx(tx, {
-      organizationId: params.organizationId,
-      scope: 'POST:/api/sales/orders/dispatch',
-      idempotencyKey: draftPostingKey(params),
+      organizationId: params.organizationId, scope: 'POST:/api/sales/orders/dispatch', idempotencyKey: draftPostingKey(params),
       requestPayload: {
         orderId: params.orderId, docDate: params.docDate, warehouseId: params.warehouseId, notes: params.notes,
         expectedVersion: params.expectedVersion, lines: params.lines, draft: draftFingerprint(params),
@@ -115,12 +97,7 @@ async function dispatchOrderTx(tx: TezAccountTx, params: DispatchRequest) {
   const prodById = new Map(prodRows.map((p) => [p.id, p]));
   const gdnNumber = await nextDocumentNumberTx(tx, params.organizationId, order.branchId ?? defaults.branchId, 'GDN', params.docDate);
   const dispatchedLines: Array<{
-    orderLineId: string;
-    productId: string;
-    qty: number;
-    lotId: string | null;
-    totalCostMinor: string;
-    consumptionIds: string[];
+    orderLineId: string; productId: string; qty: number; lotId: string | null; totalCostMinor: string; consumptionIds: string[];
     splits: Array<{ layerId: string; lotId?: string; qtyConsumed: number; unitTotalCostMinor: string; totalCostMinor: string }>;
   }> = [];
 
@@ -139,27 +116,15 @@ async function dispatchOrderTx(tx: TezAccountTx, params: DispatchRequest) {
 
     const method = prod.trackShelfExpiry || prod.warrantyCapPolicy === 'capped_by_supplier' ? 'fefo' : 'fifo';
     const stockRes = await consumeInventoryTx(tx, {
-      productId: prod.id,
-      warehouseId,
-      qty: openQty,
-      singleSerialLine: true,
-      method,
-      issueDate: params.docDate, excludeExpired: true,
+      productId: prod.id, warehouseId, qty: openQty, singleSerialLine: true, method, issueDate: params.docDate, excludeExpired: true,
     });
 
     dispatchedLines.push({
-      orderLineId: line.id,
-      productId: prod.id,
-      qty: openQty,
-      lotId: stockRes.chosenLotId,
-      totalCostMinor: stockRes.consumed.totalCostMinor.toString(),
-      consumptionIds: [],
+      orderLineId: line.id, productId: prod.id, qty: openQty, lotId: stockRes.chosenLotId,
+      totalCostMinor: stockRes.consumed.totalCostMinor.toString(), consumptionIds: [],
       splits: stockRes.consumed.splits.map((s) => ({
-        layerId: s.layerId,
-        lotId: s.lotId,
-        qtyConsumed: s.qtyConsumed,
-        unitTotalCostMinor: s.unitTotalCostMinor.toString(),
-        totalCostMinor: s.totalCostMinor.toString(),
+        layerId: s.layerId, lotId: s.lotId, qtyConsumed: s.qtyConsumed,
+        unitTotalCostMinor: s.unitTotalCostMinor.toString(), totalCostMinor: s.totalCostMinor.toString(),
       })),
     });
   }
@@ -167,9 +132,7 @@ async function dispatchOrderTx(tx: TezAccountTx, params: DispatchRequest) {
   const [gdn] = await tx.insert(fulfillmentNotes).values({
     organizationId: params.organizationId, branchId: order.branchId ?? defaults.branchId, docType: 'GDN',
     docNumber: gdnNumber, sourceOrderId: order.id, partyType: 'customer', partyId: order.customerId,
-    warehouseId, docDate: params.docDate, status: 'dispatched',
-    linesJson: dispatchedLines,
-    notes: params.notes ?? `Dispatch for ${order.docNumber}`,
+    warehouseId, docDate: params.docDate, status: 'dispatched', linesJson: dispatchedLines, notes: params.notes ?? `Dispatch for ${order.docNumber}`,
   }).returning();
 
   if (!gdn) {
@@ -183,14 +146,8 @@ async function dispatchOrderTx(tx: TezAccountTx, params: DispatchRequest) {
 
     const inserted = await tx.insert(costLayerConsumptions).values(
       dl.splits.map((sp, splitIdx) => ({
-        organizationId: params.organizationId,
-        costLayerId: sp.layerId,
-        consumerType: 'GDN' as const,
-        consumerId: gdn.id,
-        allocationSeq: splitIdx,
-        qtyConsumedBase: String(sp.qtyConsumed),
-        unitTotalCostMinor: BigInt(sp.unitTotalCostMinor),
-        totalCostMinor: BigInt(sp.totalCostMinor),
+        organizationId: params.organizationId, costLayerId: sp.layerId, consumerType: 'GDN' as const, consumerId: gdn.id, allocationSeq: splitIdx,
+        qtyConsumedBase: String(sp.qtyConsumed), unitTotalCostMinor: BigInt(sp.unitTotalCostMinor), totalCostMinor: BigInt(sp.totalCostMinor),
       }))
     ).returning({ id: costLayerConsumptions.id });
 

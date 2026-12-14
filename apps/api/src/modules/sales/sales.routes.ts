@@ -6,13 +6,14 @@ import {
   createSalesOrderSchema, createSalesPipelineDocSchema, dispatchSalesOrderSchema, isoDateSchema } from '@tezaccount/shared';
 import { parseListPageQuery } from '../../infra/pagination.helper.js';
 import { assertActorPermission, assertPermissionOrRole, requireAnyPermission, requirePermission, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
-import { createCombinedInvoice } from './combined-invoice.service.js';
+import { batchCreateInvoices, createCombinedInvoice } from './combined-invoice.service.js';
 import { createSalesCreditNote } from './sales-credit.service.js';
 import { markSalesOrderFulfilled } from './sales-order-progress.js';
 import { createSalesOrder, listSalesOrders } from './sales-order.service.js';
 import { convertQuoteToSalesOrder, convertSalesOrderToInvoice, dispatchSalesOrderGdn } from './sales-pipeline-actions.service.js';
 import { createSalesPipelineDoc, getSalesPipelineOverview } from './sales-pipeline.service.js';
-import { batchCreateInvoices, getSalesInvoiceDetail, listSalesInvoicesRegister } from './sales-register.service.js';
+import { getSalesInvoiceDetail } from './sales-invoice-detail.query.js';
+import { listSalesInvoicesRegister } from './sales-register.service.js';
 import { actorOf, apiRoute, idParamSchema, writeActorOf } from '../../infra/route-helpers.js';
 
 const invoiceOrderBody = z.object({ dispatchId: z.string().uuid().optional(), invoiceDate: isoDateSchema, dueDate: isoDateSchema.optional(), expectedVersion: z.number().int().positive().optional() });

@@ -1,7 +1,6 @@
 import { and, asc, eq } from 'drizzle-orm';
 import {
-  splitForeignSlicesToBase,
-  transitionInvoiceSettlement,
+  splitForeignSlicesToBase, transitionInvoiceSettlement,
   type JournalLineInput,
 } from '@tezaccount/accounting-core';
 import { invoiceUnitSlices, supplierBills, type TezAccountTx } from '@tezaccount/db';
@@ -82,9 +81,7 @@ export async function reconcileLcLinkedBillTx(
 
       const slRemTxn = sl.remainingTxnMinor > 0n ? sl.remainingTxnMinor : sl.remainingAmountMinor;
       const sliceBase = computeStrictCarryingRelief({
-        settledTxnMinor: item.baseMinor,
-        remainingTxnMinor: slRemTxn,
-        remainingBaseMinor: sl.remainingAmountMinor,
+        settledTxnMinor: item.baseMinor, remainingTxnMinor: slRemTxn, remainingBaseMinor: sl.remainingAmountMinor,
         label: `LC bill ${bill.billNumber} slice`,
       });
 
@@ -92,32 +89,22 @@ export async function reconcileLcLinkedBillTx(
       await tx
         .update(invoiceUnitSlices)
         .set({
-          paidTxnMinor: sl.paidTxnMinor + item.baseMinor,
-          remainingTxnMinor: slRemTxn - item.baseMinor,
-          paidAmountMinor: sl.paidAmountMinor + sliceBase,
-          remainingAmountMinor: sl.remainingAmountMinor - sliceBase,
+          paidTxnMinor: sl.paidTxnMinor + item.baseMinor, remainingTxnMinor: slRemTxn - item.baseMinor,
+          paidAmountMinor: sl.paidAmountMinor + sliceBase, remainingAmountMinor: sl.remainingAmountMinor - sliceBase,
           updatedAt: new Date(),
         })
         .where(eq(invoiceUnitSlices.id, sl.id));
       apDebitLines.push({
         accountCode: NOMINAL_CODES.TRADE_CREDITORS,
         description: `${params.lcNumber} reclassify AP`,
-        currencyCode: params.lcCurrencyCode,
-        exchangeRate: reclassRate,
-        debitTxnMinor: item.baseMinor,
-        creditTxnMinor: 0n,
-        debitBaseMinor: sliceBase,
-        creditBaseMinor: 0n,
-        businessUnitId: sl.businessUnitId,
-        partyType: 'supplier',
+        currencyCode: params.lcCurrencyCode, exchangeRate: reclassRate, debitTxnMinor: item.baseMinor, creditTxnMinor: 0n,
+        debitBaseMinor: sliceBase, creditBaseMinor: 0n, businessUnitId: sl.businessUnitId, partyType: 'supplier',
         partyId: params.supplierId,
       });
     }
   } else {
     reclassBaseMinor = computeStrictCarryingRelief({
-      settledTxnMinor: params.lcAmountMinor,
-      remainingTxnMinor: billRemTxn,
-      remainingBaseMinor: bill.balanceDueMinor,
+      settledTxnMinor: params.lcAmountMinor, remainingTxnMinor: billRemTxn, remainingBaseMinor: bill.balanceDueMinor,
       label: `LC bill ${bill.billNumber}`,
     });
   }
@@ -127,18 +114,13 @@ export async function reconcileLcLinkedBillTx(
   const nextPaidBase = bill.paidMinor + reclassBaseMinor;
   const nextBalBase = bill.balanceDueMinor - reclassBaseMinor;
   const nextBillStatus = transitionInvoiceSettlement(bill.status, {
-    balanceDueMinor: nextBalBase,
-    paidMinor: nextPaidBase,
-    creditedMinor: 0n,
+    balanceDueMinor: nextBalBase, paidMinor: nextPaidBase, creditedMinor: 0n,
   });
 
   await tx
     .update(supplierBills)
     .set({
-      paidTxnMinor: nextPaidTxn,
-      balanceDueTxnMinor: nextBalTxn,
-      paidMinor: nextPaidBase,
-      balanceDueMinor: nextBalBase,
+      paidTxnMinor: nextPaidTxn, balanceDueTxnMinor: nextBalTxn, paidMinor: nextPaidBase, balanceDueMinor: nextBalBase,
       status: nextBillStatus,
     })
     .where(eq(supplierBills.id, bill.id));

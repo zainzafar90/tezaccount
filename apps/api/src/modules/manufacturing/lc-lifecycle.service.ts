@@ -14,7 +14,7 @@ import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
-import { lockLcForEventTx } from './lc-event.query.js';
+import { lockLcForEventTx } from './lc-cancel.service.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { assertSettlementAvailableTx } from '../ledger/settlement-availability.js';
 import { reconcileLcLinkedBillTx } from './lc-bill-reconcile.helper.js';
@@ -29,9 +29,7 @@ export async function utilizeLc(
   return withTenantTx(db, input.organizationId, async (tx) => {
     const { organizationId, lcId, actorId, idempotencyKey, ...payload } = input;
     const { result, replayed } = await runIdempotentTx(tx, {
-      organizationId,
-      scope: 'POST:/api/manufacturing/lcs/utilize',
-      idempotencyKey,
+      organizationId, scope: 'POST:/api/manufacturing/lcs/utilize', idempotencyKey,
       requestPayload: { lcId, ...payload },
       statusCode: 200,
       execute: async () => {
@@ -105,9 +103,7 @@ export async function settleLc(
   return withTenantTx(db, input.organizationId, async (tx) => {
     const { organizationId, lcId, actorId, idempotencyKey, ...payload } = input;
     const { result, replayed } = await runIdempotentTx(tx, {
-      organizationId,
-      scope: 'POST:/api/manufacturing/lcs/settle',
-      idempotencyKey,
+      organizationId, scope: 'POST:/api/manufacturing/lcs/settle', idempotencyKey,
       requestPayload: { lcId, ...payload },
       statusCode: 200,
       execute: async () => {
@@ -166,8 +162,7 @@ export async function settleLc(
         return {
           id: lc.id, lcNumber: lc.lcNumber, status: nextState,
           settlementBase: minorToNumber(calc.settlementBaseMinor, baseDigits),
-          fxGain: minorToNumber(calc.fxGainMinor, baseDigits),
-          fxLoss: minorToNumber(calc.fxLossMinor, baseDigits),
+          fxGain: minorToNumber(calc.fxGainMinor, baseDigits), fxLoss: minorToNumber(calc.fxLossMinor, baseDigits),
           netBankOutflow: minorToNumber(calc.netBankOutflowMinor, baseDigits),
         };
       },

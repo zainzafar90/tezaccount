@@ -28,15 +28,10 @@ async function enqueueDueTemplates(boss: PgBoss, adminDb: TezAccountDb, appDb: T
       }
 
       const dates = computeMissedScheduledDates({
-        nextRunDate: tpl.nextRunDate,
-        asOfDate: today,
+        nextRunDate: tpl.nextRunDate, asOfDate: today,
         rule: {
-          pattern: tpl.pattern as RecurrencePattern,
-          intervalCount: tpl.intervalCount,
-          ordinalWeek: tpl.ordinalWeek,
-          ordinalWeekday: tpl.ordinalWeekday,
-          endDate: tpl.endDate,
-          remainingOccurrences: tpl.remainingOccurrences,
+          pattern: tpl.pattern as RecurrencePattern, intervalCount: tpl.intervalCount, ordinalWeek: tpl.ordinalWeek,
+          ordinalWeekday: tpl.ordinalWeekday, endDate: tpl.endDate, remainingOccurrences: tpl.remainingOccurrences,
         },
         maxCount: 12,
       });
@@ -54,8 +49,7 @@ async function enqueueDueTemplates(boss: PgBoss, adminDb: TezAccountDb, appDb: T
 
 /* Registers pg-boss scanner and tenant-safe recurring executor */
 export async function registerRecurringWorker(
-  boss: PgBoss,
-  adminDb: TezAccountDb,
+  boss: PgBoss, adminDb: TezAccountDb,
   appDb: TezAccountDb
 ): Promise<void> {
   boss.on('error', (err) => {
@@ -81,9 +75,7 @@ export async function registerRecurringWorker(
 
       try {
         await executeRecurringTemplate(appDb, {
-          organizationId: data.organizationId,
-          templateId: data.templateId,
-          scheduledDate: data.scheduledDate,
+          organizationId: data.organizationId, templateId: data.templateId, scheduledDate: data.scheduledDate,
         });
       } catch (err) {
         if (err instanceof MigrationHoldError) {
@@ -91,10 +83,7 @@ export async function registerRecurringWorker(
         }
 
         logError('worker.job_failed', 'Recurring template execution failed', err, {
-          queue: JOB_QUEUES.RECURRENCE_EXECUTE,
-          jobId: job.id,
-          organizationId: data.organizationId,
-          templateId: data.templateId,
+          queue: JOB_QUEUES.RECURRENCE_EXECUTE, jobId: job.id, organizationId: data.organizationId, templateId: data.templateId,
           scheduledDate: data.scheduledDate,
         });
         throw err;

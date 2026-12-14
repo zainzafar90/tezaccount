@@ -10,21 +10,15 @@ import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 export type TemplatePayload = CreateRecurringTemplateInput['payload'];
 
 export function buildRecurringLines(
-  templateType: string,
-  payload: TemplatePayload,
-  scheduledDate: string,
+  templateType: string, payload: TemplatePayload, scheduledDate: string,
   name: string
 ): JournalLineInput[] {
   const settledIso = `${scheduledDate}T00:00:00.000Z`;
 
   if (templateType === 'JN') {
     return (payload.journalLines ?? []).map((l) => ({
-      accountCode: l.accountCode,
-      description: l.description ?? name,
-      debitBaseMinor: toMinor(l.debitMajor),
-      creditBaseMinor: toMinor(l.creditMajor),
-      businessUnitId: payload.businessUnitId,
-      projectId: payload.projectId,
+      accountCode: l.accountCode, description: l.description ?? name, debitBaseMinor: toMinor(l.debitMajor),
+      creditBaseMinor: toMinor(l.creditMajor), businessUnitId: payload.businessUnitId, projectId: payload.projectId,
     }));
   }
 
@@ -46,10 +40,7 @@ export function buildRecurringLines(
 }
 
 export async function assertRecurringAccountsValidTx(
-  tx: TezAccountTx,
-  organizationId: string,
-  templateType: string,
-  payload: TemplatePayload,
+  tx: TezAccountTx, organizationId: string, templateType: string, payload: TemplatePayload,
   lines: JournalLineInput[]
 ): Promise<void> {
   const codes = [...new Set(lines.map((l) => l.accountCode))];
@@ -115,26 +106,15 @@ export async function createDraftJournalTx(
 
   const voucherNo = await nextDocumentNumberTx(tx, params.organizationId, params.branchId, params.voucherType);
   const validated = validateAndBuildJournalEntry({
-    id: 'draft-preview',
-    organizationId: params.organizationId,
-    voucherType: params.voucherType,
-    voucherNo,
-    entryDate: params.entryDate,
-    memo: params.memo,
-    status: 'draft',
-    lines: params.lines,
+    id: 'draft-preview', organizationId: params.organizationId, voucherType: params.voucherType, voucherNo,
+    entryDate: params.entryDate, memo: params.memo, status: 'draft', lines: params.lines,
   });
   const accountMap = await ensureDefaultCoaAccountsTx(tx, params.organizationId, validated.lines.map((l) => l.accountCode));
   const [entry] = await tx
     .insert(journalEntries)
     .values({
-      organizationId: params.organizationId,
-      branchId: params.branchId,
-      voucherType: params.voucherType,
-      voucherNo,
-      entryDate: params.entryDate,
-      memo: params.memo,
-      status: 'draft',
+      organizationId: params.organizationId, branchId: params.branchId, voucherType: params.voucherType, voucherNo,
+      entryDate: params.entryDate, memo: params.memo, status: 'draft',
     })
     .returning();
 
@@ -151,20 +131,10 @@ export async function createDraftJournalTx(
       }
 
       return {
-        organizationId: params.organizationId,
-        journalEntryId: entry.id,
-        lineNo: idx + 1,
-        accountId,
-        description: line.description,
-        currencyCode: 'PKR',
-        exchangeRate: '1.00000000',
-        debitTxnMinor: line.debitBaseMinor,
-        creditTxnMinor: line.creditBaseMinor,
-        debitBaseMinor: line.debitBaseMinor,
-        creditBaseMinor: line.creditBaseMinor,
-        branchId: params.branchId,
-        businessUnitId: line.businessUnitId,
-        projectId: line.projectId,
+        organizationId: params.organizationId, journalEntryId: entry.id, lineNo: idx + 1, accountId,
+        description: line.description, currencyCode: 'PKR', exchangeRate: '1.00000000', debitTxnMinor: line.debitBaseMinor,
+        creditTxnMinor: line.creditBaseMinor, debitBaseMinor: line.debitBaseMinor, creditBaseMinor: line.creditBaseMinor,
+        branchId: params.branchId, businessUnitId: line.businessUnitId, projectId: line.projectId,
         cashSettledAt: line.cashSettledAt ? new Date(line.cashSettledAt) : undefined,
       };
     })

@@ -1,20 +1,41 @@
-import { and, asc, eq, type SQL } from 'drizzle-orm';
-import {
-  products,
-  salesInvoiceLines,
-  suppliers,
-  warehouses,
-  withTenantTx,
-  type TezAccountDb,
-  type TezAccountTx,
-} from '@tezaccount/db';
-import { minorToNumber } from '@tezaccount/shared';
+import { and, asc, eq, sql, type SQL } from 'drizzle-orm';
+import { products, salesInvoiceLines, suppliers, warehouses, withTenantTx, type TezAccountDb, type TezAccountTx } from '@tezaccount/db';
+import { CURRENCY_BY_CODE, minorToNumber } from '@tezaccount/shared';
+import { DomainError } from '../../infra/errors.js';
 import { reconstructHistoricalLayersTx } from '../reports/historical-stock.helper.js';
 import { queryPurchasedQuantitiesTx, queryTaxDocumentsTx } from './tax-documents.query.js';
 import { queryWithholdingTx } from './withholding.query.js';
-import { assertIrisAnnexAllowedTx } from './iris-annex-guard.js';
 
-export const HS_CODE_MISSING = 'MISSING';
+const HS_CODE_MISSING = 'MISSING';
+
+type IrisAnnexKind = 'H1' | 'J';
+
+async function assertIrisAnnexAllowedTx(
+  tx: TezAccountTx, kind: IrisAnnexKind,
+  opts?: { fromDate?: string; toDate?: string }
+) {
+  if (!opts?.fromDate || !opts.toDate) {
+    throw new DomainError('Pick a period (from and to date) for this annex', 400, 'ANNEX_PERIOD_REQUIRED');
+  }
+
+  const rows = await tx.execute<{ id: string; currency: string; ntn: string | null; stn: string | null }>(
+    sql`SELECT id, base_currency AS currency, ntn, stn FROM organizations WHERE id = current_setting('app.current_org_id')::uuid`
+  );
+  const org = rows.rows[0];
+  const registration = kind === 'H1' ? org?.stn : org?.ntn;
+
+  if (!org || !registration?.trim()) {
+    const [message, code] = kind === 'H1'
+      ? ['Add your STRN in company settings before running Annex H1', 'ANNEX_STRN_REQUIRED']
+      : ['Add your NTN in company settings before running Annex J', 'ANNEX_NTN_REQUIRED'];
+
+    throw new DomainError(message, 400, code);
+  }
+
+  const baseDigits = CURRENCY_BY_CODE.get(org.currency.toUpperCase())?.minorDigits ?? 2;
+
+  return { organizationId: org.id, baseDigits, fromDate: opts.fromDate, toDate: opts.toDate };
+}
 
 const FORMULA_PREFIX_RE = /^[\t\r\n ]*[=+\-@]|^[\t\r]/;
 
@@ -68,8 +89,7 @@ export async function queryIrisAnnexH1Tx(
     const signBig = BigInt(sign);
 
     salesByProd.set(line.productId, {
-      qty: prev.qty + sign * Number(line.qtyBase),
-      taxable: prev.taxable + signBig * (line.lineTotalMinor - line.taxMinor),
+      qty: prev.qty + sign * Number(line.qtyBase), taxable: prev.taxable + signBig * (line.lineTotalMinor - line.taxMinor),
       tax: prev.tax + signBig * line.taxMinor,
     });
   }
@@ -86,26 +106,20 @@ export async function queryIrisAnnexH1Tx(
     const sold = salesByProd.get(p.id) ?? { qty: 0, taxable: 0n, tax: 0n };
 
     return {
-      hsCode: p.hsCode ?? HS_CODE_MISSING,
-      productCode: p.code,
-      productName: p.name,
-      purchasedQty: Number((purchased.get(p.id) ?? 0).toFixed(4)),
-      soldQty: Number(sold.qty.toFixed(4)),
-      closingQty: Number((closing.get(p.id) ?? 0).toFixed(4)),
-      soldTaxableValue: minorToNumber(sold.taxable, period.baseDigits),
+      hsCode: p.hsCode ?? HS_CODE_MISSING, productCode: p.code, productName: p.name,
+      purchasedQty: Number((purchased.get(p.id) ?? 0).toFixed(4)), soldQty: Number(sold.qty.toFixed(4)),
+      closingQty: Number((closing.get(p.id) ?? 0).toFixed(4)), soldTaxableValue: minorToNumber(sold.taxable, period.baseDigits),
       outputSalesTax: minorToNumber(sold.tax, period.baseDigits),
     };
   });
 }
 
 export async function getIrisAnnexH1(
-  db: TezAccountDb,
-  organizationId: string,
+  db: TezAccountDb, organizationId: string,
   opts?: { fromDate?: string; toDate?: string }
 ) {
   return withTenantTx(db, organizationId, (tx) => queryIrisAnnexH1Tx(tx, opts), {
-    isolationLevel: 'repeatable read',
-    accessMode: 'read only',
+    isolationLevel: 'repeatable read', accessMode: 'read only',
   });
 }
 
@@ -123,9 +137,7 @@ export async function queryIrisAnnexJTx(tx: TezAccountTx, opts?: { fromDate?: st
     const prev = agg.get(b.partyId) ?? { bills: 0, sub: 0n, gst: 0n, wht: 0n };
 
     agg.set(b.partyId, {
-      bills: b.docType === 'VI' && b.sign > 0 ? prev.bills + 1 : prev.bills,
-      sub: prev.sub + b.taxable,
-      gst: prev.gst + b.tax,
+      bills: b.docType === 'VI' && b.sign > 0 ? prev.bills + 1 : prev.bills, sub: prev.sub + b.taxable, gst: prev.gst + b.tax,
       wht: prev.wht,
     });
   }
@@ -140,25 +152,19 @@ export async function queryIrisAnnexJTx(tx: TezAccountTx, opts?: { fromDate?: st
     const row = agg.get(s.id) ?? { bills: 0, sub: 0n, gst: 0n, wht: 0n };
 
     return {
-      supplierCode: s.accountNumber,
-      supplierName: s.businessName,
-      ntn: s.ntn ?? 'UNREGISTERED',
-      filerStatus: s.isTaxFiler ? 'Filer' : 'Non-Filer',
-      billCount: row.bills,
-      taxablePurchases: minorToNumber(row.sub, period.baseDigits),
-      inputSalesTax: minorToNumber(row.gst, period.baseDigits),
+      supplierCode: s.accountNumber, supplierName: s.businessName, ntn: s.ntn ?? 'UNREGISTERED',
+      filerStatus: s.isTaxFiler ? 'Filer' : 'Non-Filer', billCount: row.bills,
+      taxablePurchases: minorToNumber(row.sub, period.baseDigits), inputSalesTax: minorToNumber(row.gst, period.baseDigits),
       whtWithheld: minorToNumber(row.wht, period.baseDigits),
     };
   });
 }
 
 export async function getIrisAnnexJ(
-  db: TezAccountDb,
-  organizationId: string,
+  db: TezAccountDb, organizationId: string,
   opts?: { fromDate?: string; toDate?: string }
 ) {
   return withTenantTx(db, organizationId, (tx) => queryIrisAnnexJTx(tx, opts), {
-    isolationLevel: 'repeatable read',
-    accessMode: 'read only',
+    isolationLevel: 'repeatable read', accessMode: 'read only',
   });
 }

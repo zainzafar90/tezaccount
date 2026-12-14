@@ -1,16 +1,17 @@
 import { and, asc, eq, getTableColumns, inArray, sql } from 'drizzle-orm';
 import {
   accounts, businessUnits, invoiceUnitSlices, products, purchaseOrderLines,
-  purchaseOrders, supplierBills, supplierPayments, suppliers, withTenantTx, type TezAccountDb,
+  purchaseOrders, supplierBills, supplierPayments, suppliers, withTenantTx, type TezAccountDb, type TezAccountTx,
 } from '@tezaccount/db';
 import { CURRENCY_BY_CODE, minorToNumber } from '@tezaccount/shared';
 import { hasActorPermission, todayIsoDate, type ActorRole } from '../../infra/tenant-context.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
-import { purchaseSuppliersTx } from './purchase-suppliers.query.js';
+import { groupBy } from '../tranches/tranche-plan.js';
+import { queryPartyBalancesAsOfTx } from '../ledger/party-ledger.query.js';
 import { printableBillReceiptIdsTx } from './supplier-bill-receipt.query.js';
 import {
-  buildPurchaseBillsWhere, buildPurchaseOrdersWhere, buildPurchasePaymentsWhere, buildPurchasesOrders, type PurchasesFilterOpts,
+  buildPurchaseBillsWhere, buildPurchaseOrdersWhere, buildPurchasePaymentsWhere, buildPurchasesOrders, PURCHASE_SUMMARY, type PurchasesFilterOpts,
 } from './purchases-query-filters.helper.js';
 
 export async function getPurchasesOverview(
@@ -71,33 +72,17 @@ export async function getPurchasesOverview(
           (bankFilter && canBanks) || (!register && (canBanks || canExpAccts || canFaAccts))
             ? tx.select().from(accounts).where(and(eq(accounts.organizationId, organizationId), bankFilter ? eq(accounts.isBankOrCash, true) : undefined)).orderBy(asc(accounts.code))
             : Promise.resolve([]),
-          billTypes.length > 0
-            ? tx.select({
-                openBills: sql<number>`COUNT(*) FILTER (WHERE ${supplierBills.docType} = 'VI' AND ${supplierBills.status} NOT IN ('voided', 'draft') AND ${supplierBills.balanceDueMinor} > 0)::int`,
-                totalBills: sql<number>`COUNT(*)::int`,
-                payable: sql<string>`COALESCE(SUM(CASE WHEN ${supplierBills.docType} = 'VC' THEN -${supplierBills.balanceDueMinor}
-                  ELSE ${supplierBills.balanceDueMinor} END) FILTER (WHERE ${supplierBills.status} NOT IN ('voided', 'draft')), 0)::text`,
-              }).from(supplierBills).where(billWhere)
-            : Promise.resolve([{ openBills: 0, totalBills: 0, payable: '0' }]),
-          canPo
-            ? tx.select({ openOrders: sql<number>`COUNT(*) FILTER (WHERE ${purchaseOrders.status} NOT IN ('fulfilled', 'voided', 'rejected', 'pending_approval'))::int`, totalOrders: sql<number>`COUNT(*)::int` }).from(purchaseOrders).where(poWhere)
-            : Promise.resolve([{ openOrders: 0, totalOrders: 0 }]),
-          canPay
-            ? tx.select({
-                totalPaid: sql<string>`COALESCE(SUM(${supplierPayments.totalSettledMinor}) FILTER (WHERE ${supplierPayments.status} <> 'voided'), 0)::text`,
-                totalPayments: sql<number>`COUNT(*)::int`,
-              }).from(supplierPayments).where(payWhere)
-            : Promise.resolve([{ totalPaid: '0', totalPayments: 0 }]),
+          billTypes.length > 0 ? tx.select(PURCHASE_SUMMARY.bills).from(supplierBills).where(billWhere) : Promise.resolve([{ openBills: 0, totalBills: 0, payable: '0' }]),
+          canPo ? tx.select(PURCHASE_SUMMARY.orders).from(purchaseOrders).where(poWhere) : Promise.resolve([{ openOrders: 0, totalOrders: 0 }]),
+          canPay ? tx.select(PURCHASE_SUMMARY.payments).from(supplierPayments).where(payWhere) : Promise.resolve([{ totalPaid: '0', totalPayments: 0 }]),
         ]);
 
-      const poIds = poRows.map((p) => p.id);
-      const billIds = billRows.map((b) => b.id);
-      const supplierIds = register ? [...poRows, ...billRows, ...payRows].map(row => row.supplierId).concat(opts?.supplierId ?? []) : undefined;
+      const supplierIds = register ? [...new Set([...poRows, ...billRows, ...payRows].map(row => row.supplierId).concat(opts?.supplierId ?? []))] : undefined;
       const [{ supRows, payableBySup }, receiptIds, poLineRows, sliceRows] = await Promise.all([
         purchaseSuppliersTx(tx, organizationId, !hideCost && canSup && (canVi || canVc || canPay), supplierIds),
         canVi && hasActorPermission(actor, 'grn', 'view') && hasActorPermission(actor, 'grn', 'print') ? printableBillReceiptIdsTx(tx, billRows) : new Set<string>(),
-        poIds.length > 0 ? tx.select().from(purchaseOrderLines).where(and(eq(purchaseOrderLines.organizationId, organizationId), limit !== undefined ? inArray(purchaseOrderLines.purchaseOrderId, poIds) : sql`true`)) : Promise.resolve([]),
-        billIds.length > 0 ? tx.select().from(invoiceUnitSlices).where(and(eq(invoiceUnitSlices.organizationId, organizationId), eq(invoiceUnitSlices.documentType, 'VI'), limit !== undefined ? inArray(invoiceUnitSlices.documentId, billIds) : sql`true`)) : Promise.resolve([]),
+        poRows.length > 0 ? tx.select().from(purchaseOrderLines).where(and(eq(purchaseOrderLines.organizationId, organizationId), limit !== undefined ? inArray(purchaseOrderLines.purchaseOrderId, poRows.map((p) => p.id)) : sql`true`)) : Promise.resolve([]),
+        billRows.length > 0 ? tx.select().from(invoiceUnitSlices).where(and(eq(invoiceUnitSlices.organizationId, organizationId), eq(invoiceUnitSlices.documentType, 'VI'), limit !== undefined ? inArray(invoiceUnitSlices.documentId, billRows.map((b) => b.id)) : sql`true`)) : Promise.resolve([]),
       ]);
 
       const poProdIds = slim || !canProd ? [...new Set(poLineRows.map((l) => l.productId))] : [];
@@ -105,24 +90,8 @@ export async function getPurchasesOverview(
       const supNameById = new Map(supRows.map((s) => [s.id, s.businessName]));
       const prodById = new Map((slim || !canProd ? slimPoProds : prodRows).map((p) => [p.id, p]));
       const unitMap = new Map(unitRows.map((u) => [u.id, u]));
-      const linesByPo = new Map<string, Array<typeof purchaseOrderLines.$inferSelect>>();
-
-      for (const line of poLineRows) {
-        const list = linesByPo.get(line.purchaseOrderId) ?? [];
-
-        list.push(line);
-        linesByPo.set(line.purchaseOrderId, list);
-      }
-
-      const slicesByBill = new Map<string, Array<typeof invoiceUnitSlices.$inferSelect>>();
-
-      for (const slice of sliceRows) {
-        const list = slicesByBill.get(slice.documentId) ?? [];
-
-        list.push(slice);
-        slicesByBill.set(slice.documentId, list);
-      }
-
+      const linesByPo = groupBy(poLineRows, (line) => line.purchaseOrderId);
+      const slicesByBill = groupBy(sliceRows, (slice) => slice.documentId);
       const filteredBills = filters?.q || filters?.supplierId || filters?.dateFrom || filters?.dateTo || (filters?.statusFilter && filters.statusFilter !== 'all')
         || filters?.docNo || filters?.numberFrom || filters?.numberTo || filters?.minAmount || filters?.maxAmount || filters?.minBalance || filters?.maxBalance;
       const totalPayablesMinor = register || tab === 'bills' || (!tab && filteredBills)
@@ -143,15 +112,7 @@ export async function getPurchasesOverview(
           totalPaid: m(totalPaidMinor), openBills: billSummary?.openBills ?? 0, openOrders: poSummary?.openOrders ?? 0,
         },
         suppliers: canSup
-          ? supRows.map((s) => {
-              const balanceMinor = payableBySup.get(s.id) ?? 0n;
-
-              return {
-                id: s.id, accountNumber: s.accountNumber, businessName: s.businessName, phone: s.phone,
-                termDays: s.termDays, defaultSupplierWarrantyDays: s.defaultSupplierWarrantyDays,
-                balanceDueMinor: ms(balanceMinor), balanceDue: m(balanceMinor), status: s.status,
-              };
-            })
+          ? supRows.map((s) => ({ ...s, balanceDueMinor: ms(payableBySup.get(s.id) ?? 0n), balanceDue: m(payableBySup.get(s.id) ?? 0n) }))
           : [],
         purchaseOrders: poRows.map((po) => ({
           id: po.id, poNumber: po.poNumber, supplierId: po.supplierId,
@@ -217,4 +178,19 @@ export async function getPurchasesOverview(
     },
     { isolationLevel: 'repeatable read', accessMode: 'read only' }
   );
+}
+
+async function purchaseSuppliersTx(tx: TezAccountTx, organizationId: string, showBalances: boolean, ids?: string[]) {
+  const supRows = await tx.select({
+    id: suppliers.id, accountNumber: suppliers.accountNumber, businessName: suppliers.businessName,
+    phone: suppliers.phone, termDays: suppliers.termDays, status: suppliers.status,
+    defaultSupplierWarrantyDays: suppliers.defaultSupplierWarrantyDays,
+  }).from(suppliers)
+    .where(and(eq(suppliers.organizationId, organizationId), ids && inArray(suppliers.id, ids)))
+    .orderBy(asc(suppliers.businessName), asc(suppliers.id));
+  const payableBySup = showBalances && supRows.length
+    ? await queryPartyBalancesAsOfTx(tx, organizationId, 'supplier', undefined, ids)
+    : new Map<string, bigint>();
+
+  return { supRows, payableBySup };
 }

@@ -1,9 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { eq } from 'drizzle-orm';
 import {
-  auditLogs,
-  orgSmartSettings,
-  withTenantTx,
+  auditLogs, orgSmartSettings, withTenantTx,
   type SmartModulesConfig,
   type SmartPreferencesConfig,
   type TezAccountDb,
@@ -13,11 +11,7 @@ import type { ReportPrintPreferences, UpdateSmartSettingsInput } from '@tezaccou
 import { DomainError, ForbiddenError, StateConflictError } from '../../infra/errors.js';
 import type { ActorRole } from '../../infra/tenant-context.js';
 import {
-  DEFAULT_FAVOURITE_REPORTS,
-  DEFAULT_SMART_MODULES,
-  DEFAULT_SMART_PREFERENCES,
-  LEGACY_FAVOURITE_REMAP,
-  MAX_FAVOURITES,
+  DEFAULT_FAVOURITE_REPORTS, DEFAULT_SMART_MODULES, DEFAULT_SMART_PREFERENCES, LEGACY_FAVOURITE_REMAP, MAX_FAVOURITES,
   VALID_REPORT_ENGINE_IDS,
 } from './smart-settings-defaults.js';
 
@@ -55,11 +49,8 @@ async function lockOrSeedSmartSettingsTx(tx: TezAccountTx, organizationId: strin
   await tx
     .insert(orgSmartSettings)
     .values({
-      organizationId,
-      modulesJson: DEFAULT_SMART_MODULES,
-      preferencesJson: DEFAULT_SMART_PREFERENCES,
-      favouriteReportsJson: DEFAULT_FAVOURITE_REPORTS,
-      updatedAt: new Date(),
+      organizationId, modulesJson: DEFAULT_SMART_MODULES, preferencesJson: DEFAULT_SMART_PREFERENCES,
+      favouriteReportsJson: DEFAULT_FAVOURITE_REPORTS, updatedAt: new Date(),
     })
     .onConflictDoNothing({ target: orgSmartSettings.organizationId });
 
@@ -126,9 +117,7 @@ export async function updateOrgSmartSettings(
       favouriteReportsJson?: string[];
       updatedAt: Date;
     } = {
-      modulesJson: nextModules,
-      preferencesJson: nextPrefs,
-      updatedAt: new Date(),
+      modulesJson: nextModules, preferencesJson: nextPrefs, updatedAt: new Date(),
     };
 
     if (params.favouriteReports !== undefined) {
@@ -145,10 +134,7 @@ export async function updateOrgSmartSettings(
     );
 
     await tx.insert(auditLogs).values({
-      organizationId: params.organizationId,
-      actorId: params.actorId,
-      eventType: 'update',
-      entityType: 'org_smart_settings',
+      organizationId: params.organizationId, actorId: params.actorId, eventType: 'update', entityType: 'org_smart_settings',
       diffJson: { modules: nextModules, preferences: nextPrefs, favCount: nextFavs.length },
     });
 

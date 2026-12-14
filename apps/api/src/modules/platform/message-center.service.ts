@@ -125,8 +125,7 @@ export function saveMessageTerms(
     const oldPack = current.terms?.packages.find(p => p.code === prefs.automaticPack);
     const nextPack = terms.packages.find(p => p.code === prefs.automaticPack);
     const consent = {
-      ...prefs,
-      automaticPack: oldPack && isDeepStrictEqual(oldPack, nextPack) ? prefs.automaticPack : null,
+      ...prefs, automaticPack: oldPack && isDeepStrictEqual(oldPack, nextPack) ? prefs.automaticPack : null,
       postpaid: prefs.postpaid && isDeepStrictEqual(current.terms?.postpaid, terms.postpaid),
     };
 

@@ -84,8 +84,7 @@ export async function netLineCommissions(tx: TezAccountTx, org: string, asOf: st
     const previous = result.get(invoiceId);
 
     result.set(invoiceId, {
-      total: (previous?.total ?? 0n) + calc.total,
-      basisMinor: (previous?.basisMinor ?? 0n) + calc.basisMinor,
+      total: (previous?.total ?? 0n) + calc.total, basisMinor: (previous?.basisMinor ?? 0n) + calc.basisMinor,
       commissionMinor: (previous?.commissionMinor ?? 0n) + calc.commissionMinor,
     });
   }

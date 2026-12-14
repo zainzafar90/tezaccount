@@ -2,15 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { addDaysIso } from '@tezaccount/accounting-core';
 import {
-  businessUnits,
-  customers,
-  inventoryCostLayers,
-  organizations,
-  products,
-  stockLots,
-  suppliers,
-  withTenantTx,
-  type TezAccountDb,
+  businessUnits, customers, inventoryCostLayers, organizations, products, stockLots, suppliers, withTenantTx, type TezAccountDb,
 } from '@tezaccount/db';
 import { toMinor } from '@tezaccount/shared';
 import { DomainError } from '../../infra/errors.js';
@@ -22,19 +14,12 @@ import { recordTranchePayment } from '../tranches/tranche-payment.service.js';
 import { bootstrapTenantOrg, ensureOrgOwnerUser } from './bootstrap-tenant.js';
 import { seedDemoShopSubscription } from './seed-demo-subscription.helper.js';
 
-export const DEMO_ORG_SLUG = 'al-noor-electronics-hallroad';
-
 export async function ensureDemoShopSeeded(
-  adminDb: TezAccountDb,
-  appDb: TezAccountDb,
-  slug = DEMO_ORG_SLUG
+  adminDb: TezAccountDb, appDb: TezAccountDb,
+  slug = 'al-noor-electronics-hallroad'
 ): Promise<{ orgId: string; ownerUserId: string }> {
   const ownerEmail = `owner+${slug}@tezaccount.local`;
-  const existing = await adminDb
-    .select({ id: organizations.id })
-    .from(organizations)
-    .where(eq(organizations.slug, slug))
-    .limit(1);
+  const existing = await adminDb.select({ id: organizations.id }).from(organizations).where(eq(organizations.slug, slug)).limit(1);
 
   if (existing[0]) {
     const ownerUserId = await ensureOrgOwnerUser(adminDb, existing[0].id, ownerEmail);
@@ -83,20 +68,13 @@ export async function ensureDemoShopSeeded(
 
     const [cBismillah, cMadina] = await tx
       .insert(customers)
-      .values([
-        {
-          organizationId: tenant.org.id, accountNumber: 'CUS-1001', businessName: 'Bismillah Mobile Zone',
-          phone: '+92-300-4112233', portalEnabled: true, liveKhataToken: randomBytes(16).toString('hex'),
-        },
-        {
-          organizationId: tenant.org.id, accountNumber: 'CUS-1002', businessName: 'Al-Madina Repair Lab',
-          phone: '+92-321-8899001', portalEnabled: true, liveKhataToken: randomBytes(16).toString('hex'),
-        },
-        {
-          organizationId: tenant.org.id, accountNumber: 'CUS-1003', businessName: 'Cash Counter Walk-In',
-          phone: '+92-333-0000000', portalEnabled: true, liveKhataToken: randomBytes(16).toString('hex'),
-        },
-      ])
+      .values(([
+        ['CUS-1001', 'Bismillah Mobile Zone', '+92-300-4112233'],
+        ['CUS-1002', 'Al-Madina Repair Lab', '+92-321-8899001'],
+        ['CUS-1003', 'Cash Counter Walk-In', '+92-333-0000000'],
+      ] as const).map(([accountNumber, businessName, phone]) => ({
+        organizationId: tenant.org.id, accountNumber, businessName, phone, portalEnabled: true, liveKhataToken: randomBytes(16).toString('hex'),
+      })))
       .returning();
 
     if (!uPanels || !uBatteries || !uAccessories || !supShenzhen || !supLahore || !cBismillah || !cMadina) {
@@ -178,8 +156,7 @@ export async function ensureDemoShopSeeded(
       await tx.insert(inventoryCostLayers).values({
         organizationId: tenant.org.id, productId: seed.prod.id, warehouseId: tenant.mainWarehouse.id,
         lotId: lot.id, layerDate: seed.received, sourceType: 'OS', sourceId: osJe.id,
-        qtyInBase: String(seed.qty), qtyRemainingBase: String(seed.qty), unitCostMinor: seed.cost,
-        remainingCostMinor: totalVal,
+        qtyInBase: String(seed.qty), qtyRemainingBase: String(seed.qty), unitCostMinor: seed.cost, remainingCostMinor: totalVal,
       });
     }
 

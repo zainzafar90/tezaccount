@@ -1,29 +1,14 @@
 import { OpenAPIHono, z } from '@hono/zod-openapi';
 import type { TezAccountDb } from '@tezaccount/db';
 import {
-  createBranchSchema,
-  createCategorySchema,
-  createChequeBookSchema,
-  splitFlatCategoriesSchema,
-  updateBranchSchema,
-  updateCategorySchema,
-  updateEmployeeSchema,
-  updateTaxRateSchema,
-  updateWarehouseSchema,
+  createBranchSchema, createCategorySchema, createChequeBookSchema, splitFlatCategoriesSchema, updateBranchSchema,
+  updateCategorySchema, updateEmployeeSchema, updateTaxRateSchema, updateWarehouseSchema,
 } from '@tezaccount/shared';
 import { requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
+import { createCategory, updateCategory } from './category-crud.service.js';
+import { applyFlatCategorySplits } from './category-split.service.js';
 import {
-  applyFlatCategorySplits,
-  createBranch,
-  createCategory,
-  createChequeBook,
-  listBranches,
-  listChequeBooks,
-  updateBranch,
-  updateCategory,
-  updateEmployee,
-  updateTaxRate,
-  updateWarehouse,
+  createBranch, createChequeBook, listBranches, listChequeBooks, updateBranch, updateEmployee, updateTaxRate, updateWarehouse,
 } from './entity-crud.service.js';
 import { listCategoryOptions } from './masters.query.js';
 import { searchMastersEntity } from './masters-search.query.js';
@@ -31,12 +16,9 @@ import { actorOf, apiRoute, idParamSchema } from '../../infra/route-helpers.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const mastersSearchQuery = z.object({
-  type: z.enum(['products', 'customers', 'suppliers']),
-  q: z.string().max(120).optional(),
-  limit: z.coerce.number().int().min(1).max(100).optional(),
-  offset: z.coerce.number().int().min(0).optional(),
-  inStock: z.enum(['0', '1', 'true', 'false']).optional(),
-  posSellable: z.enum(['0', '1', 'true', 'false']).optional(),
+  type: z.enum(['products', 'customers', 'suppliers']), q: z.string().max(120).optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(), offset: z.coerce.number().int().min(0).optional(),
+  inStock: z.enum(['0', '1', 'true', 'false']).optional(), posSellable: z.enum(['0', '1', 'true', 'false']).optional(),
   includeInactive: z.enum(['0', '1', 'true', 'false']).optional(),
   categoryId: z
     .string()
@@ -82,11 +64,7 @@ export function createEntityCrudRoutes(db: TezAccountDb) {
           db,
           c.get('organizationId'),
           {
-            type: q.type,
-            q: q.q,
-            limit: q.limit,
-            offset: q.offset,
-            inStock: q.inStock === '1' || q.inStock === 'true',
+            type: q.type, q: q.q, limit: q.limit, offset: q.offset, inStock: q.inStock === '1' || q.inStock === 'true',
             posSellable: q.posSellable === '1' || q.posSellable === 'true',
             includeInactive: q.includeInactive === '1' || q.includeInactive === 'true',
             categoryIds: q.categoryId ? q.categoryId.split(',').map((s) => s.trim()).slice(0, 50) : undefined,

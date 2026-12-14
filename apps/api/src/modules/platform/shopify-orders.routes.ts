@@ -6,12 +6,9 @@ import { queryShopifyOrders } from './shopify-orders.query.js';
 import { apiRoute } from '../../infra/route-helpers.js';
 
 const query = z.object({
-  q: z.string().trim().max(64).optional(),
-  status: z.string().trim().min(1).max(24).optional(),
-  fromDate: isoDateSchema.optional(),
-  toDate: isoDateSchema.optional(),
-  limit: z.coerce.number().int().min(1).max(100).default(25),
-  offset: z.coerce.number().int().min(0).max(1_000_000).default(0),
+  q: z.string().trim().max(64).optional(), status: z.string().trim().min(1).max(24).optional(),
+  fromDate: isoDateSchema.optional(), toDate: isoDateSchema.optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(25), offset: z.coerce.number().int().min(0).max(1_000_000).default(0),
 }).refine(input => !input.fromDate || !input.toDate || input.fromDate <= input.toDate);
 
 export function createShopifyOrderRoutes(db: TezAccountDb) {

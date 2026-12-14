@@ -1,13 +1,6 @@
 import { and, eq, inArray } from 'drizzle-orm';
 import { convertQtyToBaseUnits } from '@tezaccount/accounting-core';
-import {
-  accounts,
-  products,
-  productUoms,
-  warehouses,
-  withTenantTx,
-  type TezAccountDb,
-} from '@tezaccount/db';
+import { accounts, products, productUoms, warehouses, withTenantTx, type TezAccountDb } from '@tezaccount/db';
 import { minorToNumber, type PosCheckoutInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
@@ -16,14 +9,9 @@ import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { createCombinedInvoiceInTx } from '../sales/combined-invoice.service.js';
 import { recordTranchePaymentInTx } from '../tranches/tranche-payment-tx.js';
 import { resolveMoneyMinor } from '../tranches/tranche-plan.js';
-import {
-  assertActivePosBankAccount,
-  buildPosReceiptDto,
-  executePosCreditSaleTx,
-} from './pos-credit-sale.helper.js';
+import { assertActivePosBankAccount, assertPosQuote, buildPosReceiptDto, executePosCreditSaleTx } from './pos-credit-sale.helper.js';
 import { applyPosCartDiscountTx } from './pos-discount.helper.js';
 import { selectPosCustomerTx } from './pos-prices.query.js';
-import { assertPosQuote } from './pos-quote.js';
 
 export async function runPosCheckout(
   db: TezAccountDb,
@@ -48,11 +36,7 @@ export async function runPosCheckout(
       ? { ...payload, bankAccountCode: hasCreditTender ? bankCode : undefined }
       : { ...payload, bankAccountCode: bankCode };
     const { result, replayed } = await runIdempotentTx(tx, {
-      organizationId,
-      scope: 'POST:/api/pos/checkout',
-      idempotencyKey: effectiveKey,
-      requestPayload,
-      statusCode: 201,
+      organizationId, scope: 'POST:/api/pos/checkout', idempotencyKey: effectiveKey, requestPayload, statusCode: 201,
       execute: async () => {
         const productIds = [...new Set(payload.lines.map((line) => line.productId))];
         const [acctRows, customer, prodRows, prodUomRows] = await Promise.all([
@@ -119,42 +103,19 @@ export async function runPosCheckout(
           }
 
           return {
-            productId: prod.id,
-            uomId: line.uomId ?? prod.baseUomId ?? undefined,
-            qty: line.qty,
-            qtyBase,
-            packFactor,
-            packCataloguePriceMinor,
-            unitPriceMinor: line.unitPriceMinor,
-            unitPriceMajor: line.unitPriceMajor,
-            discountPct: line.discountPct,
-            taxRatePct: line.taxRatePct,
+            productId: prod.id, uomId: line.uomId ?? prod.baseUomId ?? undefined, qty: line.qty, qtyBase, packFactor, packCataloguePriceMinor,
+            unitPriceMinor: line.unitPriceMinor, unitPriceMajor: line.unitPriceMajor, discountPct: line.discountPct, taxRatePct: line.taxRatePct,
           };
         });
         const discountedLines = await applyPosCartDiscountTx(tx, {
-          organizationId,
-          customerId: customer.id,
-          priceListId: payload.priceListId,
-          discountType: payload.discountType,
-          discountValue: payload.discountValue,
-          lines: resolvedLines,
-          salePricesByProductId: new Map(prodRows.map((p) => [p.id, p.salePriceMinor])),
+          organizationId, customerId: customer.id, priceListId: payload.priceListId, discountType: payload.discountType,
+          discountValue: payload.discountValue, lines: resolvedLines, salePricesByProductId: new Map(prodRows.map((p) => [p.id, p.salePriceMinor])),
         });
 
         if (isCredit) {
           return executePosCreditSaleTx(tx, {
-            organizationId,
-            actorId,
-            permissions,
-            isOrgAdmin,
-            payload,
-            legacyTotalMinor,
-            customer,
-            checkoutBranchId,
-            bankCode,
-            acctRows,
-            discountedLines,
-            prodById,
+            organizationId, actorId, permissions, isOrgAdmin, payload, legacyTotalMinor, customer, checkoutBranchId,
+            bankCode, acctRows, discountedLines, prodById,
           });
         }
 
@@ -162,8 +123,7 @@ export async function runPosCheckout(
           organizationId, actorId, permissions, isOrgAdmin, warehouseId: payload.warehouseId, branchId: checkoutBranchId,
           customerId: customer.id, priceListId: payload.priceListId, invoiceDate: payload.saleDate,
           reference: payload.clientOfflineId ? `POS:${payload.clientOfflineId}` : 'POS Counter Sale',
-          notes: payload.notes?.trim() || undefined,
-          allowArchivedForOfflinePos: payload.capturedOffline,
+          notes: payload.notes?.trim() || undefined, allowArchivedForOfflinePos: payload.capturedOffline,
           skipCreditLimitCheck: true, lines: discountedLines,
         });
 
@@ -176,11 +136,7 @@ export async function runPosCheckout(
             : totalMinor;
 
         if (tenderedMinor < totalMinor) {
-          throw new DomainError(
-            `Tendered amount (${minorToNumber(tenderedMinor)}) is less than POS total (${minorToNumber(totalMinor)})`,
-            400,
-            'INSUFFICIENT_TENDER'
-          );
+          throw new DomainError(`Tendered amount (${minorToNumber(tenderedMinor)}) is less than POS total (${minorToNumber(totalMinor)})`, 400, 'INSUFFICIENT_TENDER');
         }
 
         const changeMinor = tenderedMinor - totalMinor;
@@ -193,20 +149,8 @@ export async function runPosCheckout(
         });
 
         return buildPosReceiptDto({
-          invoice,
-          insertedLines,
-          prodById,
-          branchId: checkoutBranchId,
-          receiptVoucherNo: payRes.voucherNo,
-          saleDate: payload.saleDate,
-          customerName: customer.businessName,
-          saleType: 'paid',
-          paymentMode: payload.paymentMode,
-          clientOfflineId: payload.clientOfflineId ?? null,
-          tenderedMinor,
-          paidMinor: totalMinor,
-          balanceDueMinor: 0n,
-          changeMinor,
+          invoice, insertedLines, prodById, payload, branchId: checkoutBranchId, receiptVoucherNo: payRes.voucherNo,
+          customerName: customer.businessName, saleType: 'paid', tenderedMinor, paidMinor: totalMinor, balanceDueMinor: 0n, changeMinor,
         });
       },
     });

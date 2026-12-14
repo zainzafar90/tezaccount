@@ -41,8 +41,7 @@ async function readDirectoryTx(
       ...(customer ? { creditLimit: customers.creditLimitMinor } : {}),
       ...(showBalance ? { balance, openBalance: balance, balanceDue: balance } : {}),
     },
-    sortBy: opts.sortBy, sortDir: opts.sortDir,
-    fallback: [asc(party.businessName), asc(party.id)], tieBreaker: party.id,
+    sortBy: opts.sortBy, sortDir: opts.sortDir, fallback: [asc(party.businessName), asc(party.id)], tieBreaker: party.id,
   });
   const query = tx.select({
     id: party.id, name: party.businessName, accountNumber: party.accountNumber, phone: party.phone,

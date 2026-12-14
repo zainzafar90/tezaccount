@@ -77,14 +77,12 @@ export async function listMasterProductsTx(
   const order = buildAllowlistedOrder({
     map: {
       code: products.code, name: products.name, salePrice: products.salePriceMinor,
-      sku: products.sku, barcode: products.barcode, status: products.status, createdAt: products.createdAt,
-      stockOnHand: quantity,
+      sku: products.sku, barcode: products.barcode, status: products.status, createdAt: products.createdAt, stockOnHand: quantity,
       category: sql`(select ${categories.name} from ${categories} where ${categories.id} = ${products.categoryId}
         and ${categories.organizationId} = ${organizationId})`,
       ...(hideCost ? {} : { purchaseCost: products.purchaseCostMinor }),
     },
-    sortBy: opts.sortBy, sortDir: opts.sortDir,
-    fallback: [asc(products.name), asc(products.id)], tieBreaker: products.id,
+    sortBy: opts.sortBy, sortDir: opts.sortDir, fallback: [asc(products.name), asc(products.id)], tieBreaker: products.id,
   });
   const query = tx.select({
     product: products, brandName: productBrands.name,

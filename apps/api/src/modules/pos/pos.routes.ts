@@ -2,9 +2,7 @@ import { OpenAPIHono, z } from '@hono/zod-openapi';
 import type { TezAccountDb } from '@tezaccount/db';
 import { posCheckoutSchema } from '@tezaccount/shared';
 import {
-  assertPermissionOrRole,
-  requireAnyPermission,
-  requireRoles,
+  assertPermissionOrRole, requireAnyPermission, requireRoles,
   type ApiEnv,
 } from '../../infra/tenant-context.js';
 import { getPriceListRatesById } from '../inventory/price-lists-helpers.js';

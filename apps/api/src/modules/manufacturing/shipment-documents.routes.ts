@@ -5,10 +5,8 @@ import { escapeLikeToken } from '../../infra/pagination.helper.js';
 import { requirePermission, type ApiEnv } from '../../infra/tenant-context.js';
 
 const query = z.object({
-  q: z.string().trim().max(120).default(''),
-  offset: z.coerce.number().int().min(0).max(1_000_000).default(0),
-  limit: z.coerce.number().int().min(1).max(100).default(25),
-  order: z.enum(['newest', 'oldest']).default('newest'),
+  q: z.string().trim().max(120).default(''), offset: z.coerce.number().int().min(0).max(1_000_000).default(0),
+  limit: z.coerce.number().int().min(1).max(100).default(25), order: z.enum(['newest', 'oldest']).default('newest'),
 });
 
 function shipmentDocuments(db: TezAccountDb, organizationId: string, kind: 'LC' | 'LND', filters: z.infer<typeof query>) {

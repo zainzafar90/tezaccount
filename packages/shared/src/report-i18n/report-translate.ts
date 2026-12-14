@@ -1,4 +1,4 @@
-import { resolveReportVariant } from '../report-registry.js';
+import { resolveReportVariant } from '../report-query.js';
 import { createCatalogLookup, type ReportLocale, type ReportLookup } from './report-catalogs.js';
 import { generatedValueField, generatedValueKey, reportValueKey, SYNTHETIC_ROW_VALUE_KEYS, TOTAL_VALUE_KEYS } from './report-value-keys.js';
 

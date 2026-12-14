@@ -4,7 +4,9 @@ import {
   auditLogs, costLayerConsumptions, customers, invoiceUnitSlices,
   salesInvoiceLines, salesInvoices, withTenantTx, type TezAccountDb, type TezAccountTx,
 } from '@tezaccount/db';
-import { minorToDecimalString, toMinor, type CreateCombinedInvoiceInput, type DocumentDraftRef } from '@tezaccount/shared';
+import {
+  minorToDecimalString, minorToNumber, toMinor, type BatchCreateInvoicesInput, type CreateCombinedInvoiceInput, type DocumentDraftRef,
+} from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
@@ -17,15 +19,8 @@ import { prepareInvoiceLinesTx, type InvoiceLineRequest } from './invoice-line-b
 import { consumeDocumentDraftTx, draftFingerprint, draftPostingKey } from '../drafts/document-draft.service.js';
 
 export interface CreateInvoiceCommand extends Omit<CreateCombinedInvoiceInput, 'lines' | 'overrideCreditLimit'>, InvoicePriceActor {
-  overrideCreditLimit?: boolean;
-  skipCreditLimitCheck?: boolean;
-  skipZeroCreditLimitBlock?: boolean;
-  skipPriceDiscountGuard?: boolean;
-  allowArchivedForOfflinePos?: boolean;
-  lines: InvoiceLineRequest[];
-  organizationId: string;
-  warehouseId?: string;
-  idempotencyKey?: string;
+  overrideCreditLimit?: boolean; skipCreditLimitCheck?: boolean; skipZeroCreditLimitBlock?: boolean; skipPriceDiscountGuard?: boolean;
+  allowArchivedForOfflinePos?: boolean; lines: InvoiceLineRequest[]; organizationId: string; warehouseId?: string; idempotencyKey?: string;
 }
 
 export async function createCombinedInvoiceInTx(tx: TezAccountTx, input: CreateInvoiceCommand, sourceBranchId?: string) {
@@ -46,26 +41,23 @@ export async function createCombinedInvoiceInTx(tx: TezAccountTx, input: CreateI
 
   const invoiceNumber = await nextDocumentNumberTx(tx, input.organizationId, branchId, 'SI', input.invoiceDate);
   const prepared = await prepareInvoiceLinesTx(tx, {
-    organizationId: input.organizationId,
-    invoiceNumber,
-    invoiceDate: input.invoiceDate,
-    customerId: customer.id,
-    priceListId: input.priceListId, expectedTotalMinor: input.expectedTotalMinor,
-    customerDiscountBps: customer.defaultDiscountBps,
-    warehouseId,
-    allowArchivedProducts: Boolean(input.allowArchivedForOfflinePos),
-    lines: input.lines,
+    organizationId: input.organizationId, invoiceNumber, invoiceDate: input.invoiceDate, customerId: customer.id,
+    priceListId: input.priceListId, expectedTotalMinor: input.expectedTotalMinor, customerDiscountBps: customer.defaultDiscountBps,
+    warehouseId, allowArchivedProducts: Boolean(input.allowArchivedForOfflinePos), lines: input.lines,
   });
 
   const guard = await assertActorInvoiceGuardrailsTx(tx, {
     organizationId: input.organizationId, actorId: input.actorId,
     isOrgAdmin: input.isOrgAdmin, permissions: input.permissions,
-    lines: input.lines.map((l, i) => ({
-      unitPriceMinor: l.unitPriceMinor, unitPriceMajor: l.unitPriceMajor, discountPct: l.discountPct, discountMinor: l.discountMinor,
-      resolvedUnitPriceMinor: prepared.preparedLines[i]?.unitPriceMinor, permittedUnitPriceMinor: prepared.preparedLines[i]?.catalogueUnitPriceMinor,
-      appliedDiscountBps: prepared.preparedLines[i]?.discountBps, permittedDiscountBps: prepared.preparedLines[i]?.defaultDiscountBps,
-      appliedDiscountMinor: prepared.preparedLines[i]?.discountMinor, permittedDiscountMinor: prepared.preparedLines[i]?.defaultDiscountMinor,
-    })),
+    lines: input.lines.map((l, i) => {
+      const p = prepared.preparedLines[i];
+
+      return {
+        unitPriceMinor: l.unitPriceMinor, unitPriceMajor: l.unitPriceMajor, discountPct: l.discountPct, discountMinor: l.discountMinor,
+        resolvedUnitPriceMinor: p?.unitPriceMinor, permittedUnitPriceMinor: p?.catalogueUnitPriceMinor, appliedDiscountBps: p?.discountBps,
+        permittedDiscountBps: p?.defaultDiscountBps, appliedDiscountMinor: p?.discountMinor, permittedDiscountMinor: p?.defaultDiscountMinor,
+      };
+    }),
     overrideCreditLimit: input.overrideCreditLimit, skipPriceDiscountGuard: input.skipPriceDiscountGuard,
   });
 
@@ -90,14 +82,9 @@ export async function createCombinedInvoiceInTx(tx: TezAccountTx, input: CreateI
     memo: `Combined invoice ${invoiceNumber} for ${customer.businessName}`, lines: prepared.journalLines,
   });
 
-  const commission = await resolveInvoiceCommissionTx(tx, {
-    organizationId: input.organizationId, salespersonId: input.salespersonId,
-    prepared,
-  });
+  const commission = await resolveInvoiceCommissionTx(tx, { organizationId: input.organizationId, salespersonId: input.salespersonId, prepared });
   const computedDueDate = input.dueDate ?? addDaysIso(input.invoiceDate, customer.termDays);
-  const [invoice] = await tx
-    .insert(salesInvoices)
-    .values({
+  const [invoice] = await tx.insert(salesInvoices).values({
       organizationId: input.organizationId, branchId, docType: 'SI', invoiceNumber, customerId: customer.id,
       priceListId: prepared.resolvedPriceListId, ...commission.header,
       invoiceDate: input.invoiceDate, dueDate: computedDueDate,
@@ -105,75 +92,45 @@ export async function createCombinedInvoiceInTx(tx: TezAccountTx, input: CreateI
       totalMinor: prepared.totalMinor, paidMinor: 0n, creditedMinor: 0n, balanceDueMinor: prepared.totalMinor,
       status: 'approved', journalEntryId: journal.id,
       fiscalStatus: 'disabled', reference: input.reference, notes: input.notes,
-    })
-    .returning();
+    }).returning();
 
   if (!invoice) {
     throw new DomainError('Failed to persist sales invoice', 500, 'INVOICE_INSERT_FAILED');
   }
 
-  const insertedLines = await tx
-    .insert(salesInvoiceLines)
-    .values(
-      prepared.preparedLines.map((line) => ({
+  const insertedLines = await tx.insert(salesInvoiceLines).values(prepared.preparedLines.map((line) => ({
         ...commission.lines.get(line.lineNo),
-        organizationId: input.organizationId, invoiceId: invoice.id, lineNo: line.lineNo,
-        productId: line.productId, businessUnitId: line.businessUnitId, warehouseId,
-        soldProductCode: line.soldProductCode, soldProductName: line.soldProductName,
+        organizationId: input.organizationId, invoiceId: invoice.id, lineNo: line.lineNo, productId: line.productId,
+        businessUnitId: line.businessUnitId, warehouseId, soldProductCode: line.soldProductCode, soldProductName: line.soldProductName,
         uomId: line.uomId, lotId: line.lotId, serialNumber: line.serialNumber, qtyUom: String(line.qtyUom), qtyBase: String(line.qtyBase),
-        unitPriceMinor: line.unitPriceMinor, listPriceMinor: line.catalogueUnitPriceMinor,
-        priceSource: line.priceSource, discountBps: line.discountBps, discountMinor: line.discountMinor,
-        taxBps: line.taxBps, taxMinor: line.taxMinor, lineTotalMinor: line.lineTotalMinor,
+        unitPriceMinor: line.unitPriceMinor, listPriceMinor: line.catalogueUnitPriceMinor, priceSource: line.priceSource,
+        discountBps: line.discountBps, discountMinor: line.discountMinor, taxBps: line.taxBps, taxMinor: line.taxMinor, lineTotalMinor: line.lineTotalMinor,
         claimExpiresAt: line.claimExpiresAt, lotSupplierWarrantyUntil: line.lotSupplierWarrantyUntil,
-      }))
-    )
-    .returning();
+      }))).returning();
 
-  const consumptions = prepared.preparedLines.flatMap((line, index) => {
-    if (line.alreadyRecordedConsumption) {
-      return [];
-    }
+  const consumptions = prepared.preparedLines.flatMap((line, index) => line.alreadyRecordedConsumption ? [] : line.splits.map((split, splitIdx) => {
+    const snap = line.splitWarranties[splitIdx];
 
-    const insertedLine = insertedLines[index];
-
-    return line.splits.map((split, splitIdx) => {
-      const snap = line.splitWarranties[splitIdx];
-
-      return {
-        organizationId: input.organizationId, costLayerId: split.layerId,
-        consumerType: 'SI' as const, consumerId: invoice.id, invoiceLineId: insertedLine?.id,
-        allocationSeq: splitIdx, warrantySnapshotCaptured: Boolean(snap),
-        claimExpiresAt: snap ? snap.claimExpiresAt : line.claimExpiresAt,
-        lotSupplierWarrantyUntil: snap ? snap.lotSupplierWarrantyUntil : line.lotSupplierWarrantyUntil,
-        qtyConsumedBase: String(split.qtyConsumed), unitTotalCostMinor: split.unitTotalCostMinor,
-        totalCostMinor: split.totalCostMinor, journalEntryId: journal.id,
-      };
-    });
-  });
+    return {
+      organizationId: input.organizationId, costLayerId: split.layerId, consumerType: 'SI' as const, consumerId: invoice.id,
+      invoiceLineId: insertedLines[index]?.id, allocationSeq: splitIdx, warrantySnapshotCaptured: Boolean(snap),
+      claimExpiresAt: snap ? snap.claimExpiresAt : line.claimExpiresAt,
+      lotSupplierWarrantyUntil: snap ? snap.lotSupplierWarrantyUntil : line.lotSupplierWarrantyUntil,
+      qtyConsumedBase: String(split.qtyConsumed), unitTotalCostMinor: split.unitTotalCostMinor, totalCostMinor: split.totalCostMinor, journalEntryId: journal.id,
+    };
+  }));
 
   if (consumptions.length > 0) {
     await tx.insert(costLayerConsumptions).values(consumptions);
   }
 
-  await tx.insert(invoiceUnitSlices).values(
-    [...prepared.sliceTotals.entries()].map(([unitId, amount]) => ({
-      organizationId: input.organizationId,
-      documentType: 'SI',
-      documentId: invoice.id,
-      businessUnitId: unitId,
-      originalAmountMinor: amount,
-      creditedAmountMinor: 0n,
-      paidAmountMinor: 0n,
-      remainingAmountMinor: amount,
-    }))
-  );
+  await tx.insert(invoiceUnitSlices).values([...prepared.sliceTotals.entries()].map(([businessUnitId, amount]) => ({
+    organizationId: input.organizationId, documentType: 'SI', documentId: invoice.id, businessUnitId,
+    originalAmountMinor: amount, creditedAmountMinor: 0n, paidAmountMinor: 0n, remainingAmountMinor: amount,
+  })));
 
   await tx.insert(auditLogs).values({
-    organizationId: input.organizationId,
-    actorId: input.actorId,
-    eventType: 'post',
-    entityType: 'sales_invoice',
-    entityId: invoice.id,
+    organizationId: input.organizationId, actorId: input.actorId, eventType: 'post', entityType: 'sales_invoice', entityId: invoice.id,
     diffJson: { invoiceNumber, totalMinor: prepared.totalMinor.toString(), units: prepared.sliceTotals.size, overrideCreditLimit: Boolean(input.overrideCreditLimit) },
   });
 
@@ -181,9 +138,8 @@ export async function createCombinedInvoiceInTx(tx: TezAccountTx, input: CreateI
 
   for (const receipt of receipts) {
     const posted = await recordTranchePaymentInTx(tx, {
-      organizationId: input.organizationId, branchId, actorId: input.actorId, customerId: customer.id,
-      invoiceId: invoice.id, paymentDate: input.invoiceDate, amountMajor: receipt.amountMajor,
-      paymentMode: receipt.paymentMode, bankAccountCode: receipt.bankAccountCode,
+      organizationId: input.organizationId, branchId, actorId: input.actorId, customerId: customer.id, invoiceId: invoice.id,
+      paymentDate: input.invoiceDate, amountMajor: receipt.amountMajor, paymentMode: receipt.paymentMode, bankAccountCode: receipt.bankAccountCode,
       allocationMode: 'pro_rata', reference: receipt.reference ?? `Inline ${invoiceNumber}`, notes: receipt.notes ?? input.notes,
     });
 
@@ -199,8 +155,7 @@ export async function createCombinedInvoice(db: TezAccountDb, input: CreateInvoi
       organizationId: input.organizationId, scope: 'sales_invoice', idempotencyKey: draftPostingKey(input),
       requestPayload: {
         draft: draftFingerprint(input), branchId: input.branchId ?? null, warehouseId: input.warehouseId ?? null, customerId: input.customerId,
-        priceListId: input.priceListId,
-        invoiceDate: input.invoiceDate, dueDate: input.dueDate ?? null, reference: input.reference ?? null,
+        priceListId: input.priceListId, invoiceDate: input.invoiceDate, dueDate: input.dueDate ?? null, reference: input.reference ?? null,
         notes: input.notes ?? null, salespersonId: input.salespersonId ?? null,
         expectedTotalMinor: input.expectedTotalMinor, overrideCreditLimit: Boolean(input.overrideCreditLimit),
         inlineReceipt: input.inlineReceipt ?? null, inlineReceipts: input.inlineReceipts, lines: input.lines,
@@ -215,5 +170,31 @@ export async function createCombinedInvoice(db: TezAccountDb, input: CreateInvoi
     });
 
     return { invoice: { id: result.invoiceId, invoiceNumber: result.invoiceNumber }, lineCount: result.lineCount, statusCode, replayed };
+  });
+}
+
+export async function batchCreateInvoices(
+  db: TezAccountDb,
+  params: BatchCreateInvoicesInput & InvoicePriceActor & { organizationId: string; idempotencyKey?: string }
+) {
+  const { organizationId, actorId, isOrgAdmin, permissions } = params;
+
+  return withTenantTx(db, organizationId, async (tx) => {
+    const { result, replayed } = await runIdempotentTx(tx, {
+      organizationId, scope: 'POST:/api/sales/invoices/batch', idempotencyKey: params.idempotencyKey, requestPayload: params.invoices, statusCode: 201,
+      execute: async () => {
+        const created: Array<{ id: string; invoiceNumber: string; total: number }> = [];
+
+        for (const item of params.invoices) {
+          const { invoice } = await createCombinedInvoiceInTx(tx, { ...item, organizationId, actorId, isOrgAdmin, permissions });
+
+          created.push({ id: invoice.id, invoiceNumber: invoice.invoiceNumber, total: minorToNumber(invoice.totalMinor) });
+        }
+
+        return { count: created.length, invoices: created };
+      },
+    });
+
+    return { ...result, replayed };
   });
 }

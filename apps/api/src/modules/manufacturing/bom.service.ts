@@ -28,10 +28,7 @@ export async function createBom(
       existingBoms.map((b) => [
         b.id,
         {
-          id: b.id,
-          finishedProductId: b.finishedProductId,
-          yieldQtyBase: Number(b.yieldQtyBase),
-          components: b.componentsJson,
+          id: b.id, finishedProductId: b.finishedProductId, yieldQtyBase: Number(b.yieldQtyBase), components: b.componentsJson,
         },
       ])
     );
@@ -46,10 +43,7 @@ export async function createBom(
       }
 
       return {
-        productId: c.productId,
-        qtyPerBatch: c.qtyPerBatch,
-        subBomId: c.subBomId,
-        wastageBps: pctToBps(c.wastagePct ?? 0),
+        productId: c.productId, qtyPerBatch: c.qtyPerBatch, subBomId: c.subBomId, wastageBps: pctToBps(c.wastagePct ?? 0),
       };
     });
 
@@ -57,10 +51,7 @@ export async function createBom(
     const tempId = 'new-bom-preview';
 
     bomMap.set(tempId, {
-      id: tempId,
-      finishedProductId: input.finishedProductId,
-      yieldQtyBase: input.yieldQtyBase,
-      components: normalizedComponents,
+      id: tempId, finishedProductId: input.finishedProductId, yieldQtyBase: input.yieldQtyBase, components: normalizedComponents,
     });
     explodeBomLeafComponents(tempId, bomMap, input.yieldQtyBase);
 
@@ -77,16 +68,10 @@ export async function createBom(
     const [created] = await tx
       .insert(boms)
       .values({
-        organizationId: input.organizationId,
-        code: input.code.toUpperCase(),
-        name: input.name,
-        finishedProductId: input.finishedProductId,
-        yieldQtyBase: input.yieldQtyBase.toFixed(4),
-        componentsJson: normalizedComponents,
-        laborCostMinor,
-        overheadCostMinor,
-        expectedWastageBps: pctToBps(input.expectedWastagePct ?? 0),
-        status: 'active',
+        organizationId: input.organizationId, code: input.code.toUpperCase(), name: input.name,
+        finishedProductId: input.finishedProductId, yieldQtyBase: input.yieldQtyBase.toFixed(4),
+        componentsJson: normalizedComponents, laborCostMinor, overheadCostMinor,
+        expectedWastageBps: pctToBps(input.expectedWastagePct ?? 0), status: 'active',
       })
       .returning();
 
@@ -95,20 +80,13 @@ export async function createBom(
     }
 
     await tx.insert(auditLogs).values({
-      organizationId: input.organizationId,
-      actorId: input.actorId,
-      eventType: 'create',
-      entityType: 'bom',
-      entityId: created.id,
+      organizationId: input.organizationId, actorId: input.actorId, eventType: 'create', entityType: 'bom', entityId: created.id,
       diffJson: { code: created.code, components: normalizedComponents.length },
     });
 
     return {
       bom: {
-        id: created.id,
-        code: created.code,
-        name: created.name,
-        finishedProductId: created.finishedProductId,
+        id: created.id, code: created.code, name: created.name, finishedProductId: created.finishedProductId,
         yieldQtyBase: Number(created.yieldQtyBase),
       },
     };

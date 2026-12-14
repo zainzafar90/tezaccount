@@ -2,8 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import { customers, suppliers, withTenantTx, type TezAccountDb, type TezAccountTx } from '@tezaccount/db';
 import {
-  minorStringToBigInt,
-  toMinor,
+  minorStringToBigInt, toMinor,
   type CreateCustomerInput,
   type UpdateCustomerInput,
 } from '@tezaccount/shared';
@@ -26,8 +25,7 @@ function resolveOptionalMinor(minorStr: string | undefined, major: string | numb
 }
 
 async function assertLinkedSupplierTx(
-  tx: TezAccountTx,
-  organizationId: string,
+  tx: TezAccountTx, organizationId: string,
   supplierId: string | null | undefined
 ): Promise<void> {
   if (!supplierId) {
@@ -52,10 +50,7 @@ export async function createCustomer(
   return withTenantTx(db, input.organizationId, async (tx) => {
     const { organizationId, idempotencyKey, hidePortalToken, ...payload } = input;
     const { result, replayed } = await runIdempotentTx(tx, {
-      organizationId,
-      idempotencyKey,
-      scope: 'POST:/api/masters/customers',
-      requestPayload: payload,
+      organizationId, idempotencyKey, scope: 'POST:/api/masters/customers', requestPayload: payload,
       execute: async () => {
         await assertLinkedSupplierTx(tx, organizationId, payload.linkedSupplierId);
 
@@ -67,25 +62,12 @@ export async function createCustomer(
         const [created] = await tx
           .insert(customers)
           .values({
-            organizationId,
-            accountNumber,
-            customFields: payload.customFields,
-            businessName: payload.businessName,
-            contactName: payload.contactName ?? null,
-            email: payload.email ?? null,
-            phone: payload.phone ?? null,
-            mobile: payload.mobile ?? null,
-            billingAddress: payload.billingAddress ?? null,
-            termDays: payload.termDays,
-            creditLimitMinor,
-            defaultDiscountBps: Math.round(payload.defaultDiscountPct * 100),
-            ntn: payload.ntn ?? null,
-            stn: payload.stn ?? null,
-            cnic: payload.cnic ?? null,
-            isTaxFiler: payload.isTaxFiler,
-            portalEnabled: payload.portalEnabled ?? true,
-            liveKhataToken,
-            linkedSupplierId: payload.linkedSupplierId ?? null,
+            organizationId, accountNumber, customFields: payload.customFields, businessName: payload.businessName,
+            contactName: payload.contactName ?? null, email: payload.email ?? null, phone: payload.phone ?? null,
+            mobile: payload.mobile ?? null, billingAddress: payload.billingAddress ?? null, termDays: payload.termDays,
+            creditLimitMinor, defaultDiscountBps: Math.round(payload.defaultDiscountPct * 100), ntn: payload.ntn ?? null,
+            stn: payload.stn ?? null, cnic: payload.cnic ?? null, isTaxFiler: payload.isTaxFiler,
+            portalEnabled: payload.portalEnabled ?? true, liveKhataToken, linkedSupplierId: payload.linkedSupplierId ?? null,
           })
           .returning();
 
@@ -134,21 +116,16 @@ export async function updateCustomer(
     const [updated] = await tx
       .update(customers)
       .set({
-        accountNumber: input.accountNumber ?? existing.accountNumber,
-        customFields: input.customFields,
+        accountNumber: input.accountNumber ?? existing.accountNumber, customFields: input.customFields,
         businessName: input.businessName ?? existing.businessName,
         contactName: input.contactName !== undefined ? input.contactName : existing.contactName,
         email: input.email !== undefined ? input.email : existing.email,
         phone: input.phone !== undefined ? input.phone : existing.phone,
         mobile: input.mobile !== undefined ? input.mobile : existing.mobile,
         billingAddress: input.billingAddress !== undefined ? input.billingAddress : existing.billingAddress,
-        termDays: input.termDays ?? existing.termDays,
-        creditLimitMinor,
-        defaultDiscountBps,
-        ntn: input.ntn !== undefined ? input.ntn : existing.ntn,
-        stn: input.stn !== undefined ? input.stn : existing.stn,
-        cnic: input.cnic !== undefined ? input.cnic : existing.cnic,
-        isTaxFiler: input.isTaxFiler ?? existing.isTaxFiler,
+        termDays: input.termDays ?? existing.termDays, creditLimitMinor, defaultDiscountBps,
+        ntn: input.ntn !== undefined ? input.ntn : existing.ntn, stn: input.stn !== undefined ? input.stn : existing.stn,
+        cnic: input.cnic !== undefined ? input.cnic : existing.cnic, isTaxFiler: input.isTaxFiler ?? existing.isTaxFiler,
         portalEnabled: input.portalEnabled ?? existing.portalEnabled,
         linkedSupplierId:
           input.linkedSupplierId !== undefined ? input.linkedSupplierId : existing.linkedSupplierId,

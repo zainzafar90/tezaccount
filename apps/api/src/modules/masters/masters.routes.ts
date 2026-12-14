@@ -43,10 +43,7 @@ export function createMastersRoutes(db: TezAccountDb) {
       const body = c.req.valid('json');
       const hidePortalToken = !canActorViewPublicKhata({ actorRole: c.get('actorRole'), isOrgAdmin: c.get('isOrgAdmin'), permissions: c.get('permissions') });
       const { customer, replayed } = await createCustomer(db, {
-        ...body,
-        organizationId: c.get('organizationId'),
-        idempotencyKey: c.req.header('Idempotency-Key'),
-        hidePortalToken,
+        ...body, organizationId: c.get('organizationId'), idempotencyKey: c.req.header('Idempotency-Key'), hidePortalToken,
       });
 
       return c.json({ ok: true, customer, replayed }, 201);
@@ -63,10 +60,7 @@ export function createMastersRoutes(db: TezAccountDb) {
       const body = c.req.valid('json');
       const hidePortalToken = !canActorViewPublicKhata({ actorRole: c.get('actorRole'), isOrgAdmin: c.get('isOrgAdmin'), permissions: c.get('permissions') });
       const customer = await updateCustomer(db, {
-        ...body,
-        organizationId: c.get('organizationId'),
-        customerId: id,
-        hidePortalToken,
+        ...body, organizationId: c.get('organizationId'), customerId: id, hidePortalToken,
       });
 
       return c.json({ ok: true, customer });
@@ -81,9 +75,7 @@ export function createMastersRoutes(db: TezAccountDb) {
     async (c) => {
       const body = c.req.valid('json');
       const { supplier, replayed } = await createSupplier(db, {
-        ...body,
-        organizationId: c.get('organizationId'),
-        idempotencyKey: c.req.header('Idempotency-Key'),
+        ...body, organizationId: c.get('organizationId'), idempotencyKey: c.req.header('Idempotency-Key'),
       });
 
       return c.json({ ok: true, supplier, replayed }, 201);
@@ -99,9 +91,7 @@ export function createMastersRoutes(db: TezAccountDb) {
       const { id } = c.req.valid('param');
       const body = c.req.valid('json');
       const supplier = await updateSupplier(db, {
-        ...body,
-        organizationId: c.get('organizationId'),
-        supplierId: id,
+        ...body, organizationId: c.get('organizationId'), supplierId: id,
       });
 
       return c.json({ ok: true, supplier });
@@ -116,9 +106,7 @@ export function createMastersRoutes(db: TezAccountDb) {
     async (c) => {
       const body = c.req.valid('json');
       const { product, replayed } = await createProduct(db, {
-        ...body,
-        organizationId: c.get('organizationId'),
-        idempotencyKey: c.req.header('Idempotency-Key'),
+        ...body, organizationId: c.get('organizationId'), idempotencyKey: c.req.header('Idempotency-Key'),
       });
 
       return c.json({ ok: true, product, replayed }, 201);
@@ -134,9 +122,7 @@ export function createMastersRoutes(db: TezAccountDb) {
       const { id } = c.req.valid('param');
       const body = c.req.valid('json');
       const product = await updateProduct(db, {
-        ...body,
-        organizationId: c.get('organizationId'),
-        productId: id,
+        ...body, organizationId: c.get('organizationId'), productId: id,
       });
 
       return c.json({ ok: true, product });
@@ -151,9 +137,7 @@ export function createMastersRoutes(db: TezAccountDb) {
     async (c) => {
       const body = c.req.valid('json');
       const { businessUnit, replayed } = await createBusinessUnit(db, {
-        ...body,
-        organizationId: c.get('organizationId'),
-        idempotencyKey: c.req.header('Idempotency-Key'),
+        ...body, organizationId: c.get('organizationId'), idempotencyKey: c.req.header('Idempotency-Key'),
       });
 
       return c.json({ ok: true, businessUnit, replayed }, 201);
@@ -169,9 +153,7 @@ export function createMastersRoutes(db: TezAccountDb) {
       const { id } = c.req.valid('param');
       const body = c.req.valid('json');
       const businessUnit = await updateBusinessUnit(db, {
-        ...body,
-        organizationId: c.get('organizationId'),
-        unitId: id,
+        ...body, organizationId: c.get('organizationId'), unitId: id,
       });
 
       return c.json({ ok: true, businessUnit });

@@ -3,13 +3,14 @@
 Read `CONTEXT.md` first and use canonical domain terms everywhere. Never invent synonyms.
 
 ## Commands (Run Before Claiming Done)
-- Full check: `pnpm check` (`lint:structure` + `lint` + `typecheck` + accounting-core tests + web tests + web build)
+- Full check: `pnpm check` (`check:invariants` + `lint:structure` + `lint` + `typecheck` + statecharts + accounting-core tests + web tests + web build)
 - Real PostgreSQL 17 suite: `RUN_PG_TESTS=1 pnpm --filter @tezaccount/api test`
 - Schema push + RLS + triggers: `pnpm db:push` (never run raw `drizzle-kit push` alone; Drizzle drops unmanaged RLS policies and `CHECK` constraints)
 - Isolated parallel worktree DB (~80ms): `./ops/create-agent-db.sh <lane_name>` (pass `--reset` to recreate an existing DB)
 
-## Automated Gates (`pnpm lint:structure` & `pnpm lint`)
-- `scripts/check-standards.mjs` enforces `<= 220` lines per TS/TSX file (200 target, +10% tolerance; static catalogs allowlisted), `kebab-case` paths, zero `any`, zero `console.log`, zero `//` comments, zero `try/catch` in `*.routes.ts`, zero raw 6-digit nominal strings outside `nominal-codes.ts`, zero `X-Org-Id` runtime reads, zero hardcoded date/FY literals in non-test code, and no frontend root `utils`/`helpers`/`hooks`/`lib`/`types` folders.
+## Automated Gates (`pnpm check:invariants`, `pnpm lint:structure` & `pnpm lint`)
+- `scripts/check-invariants.mjs` enforces RLS parity, write/GET RBAC coverage, tenant tx safety, Zod PATCH `.default()` safety, client & server journal-posting idempotency, `FOR NO KEY UPDATE` party lock ordering, static `sql.raw()`, zero circular imports, zero dead source files, draft-first journals, and statechart coverage.
+- `scripts/check-standards.mjs` enforces `<= 200` lines per non-test TS/TSX/MTS/CTS file (`<= 220` for tests; pure static catalogs only allowlisted), `kebab-case` paths, zero `any`/`as unknown as`/`@ts-*`/`eslint-disable`/`parseFloat(`/console.log/`//`, `/* <= 8 words */` comments, zero `try/catch` in `*.routes.ts`, zero raw 6-digit nominals outside `nominal-codes.ts`, zero `X-Org-Id` runtime reads, zero hardcoded date/FY literals in non-test code, and no frontend root `utils`/`helpers`/`hooks`/`lib`/`types` folders.
 - `eslint.config.mjs` enforces multiline braces (`curly`, `brace-style`), `code-spacing` blank lines, zero `no-nested-ternary`, zero non-null `!`, named exports only in `src/`, and centralized `process.env` reads via `apps/api/src/config/env.ts`.
 
 ## Repo Skills (`.agents/skills/`)

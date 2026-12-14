@@ -44,8 +44,7 @@ export function createFixedAssetsRoutes(db: TezAccountDb) {
     async (c) => {
       const orgId = c.get('organizationId');
       const hideCost = await withTenantTx(
-        db,
-        orgId,
+        db, orgId,
         (tx) => isCostHiddenForActorTx(tx, orgId, c.get('actorId'), c.get('actorRole'), c.get('permissions'), c.get('hideCostAndMargin')),
         { accessMode: 'read only' }
       );
@@ -56,9 +55,7 @@ export function createFixedAssetsRoutes(db: TezAccountDb) {
 
       const res = await runMonthlyDepreciation(db, {
         ...c.req.valid('json'),
-        organizationId: orgId,
-        actorId: c.get('actorId'),
-        idempotencyKey: c.req.header('Idempotency-Key'),
+        organizationId: orgId, actorId: c.get('actorId'), idempotencyKey: c.req.header('Idempotency-Key'),
       });
 
       return c.json({ ok: true, ...res }, 201);
@@ -73,8 +70,7 @@ export function createFixedAssetsRoutes(db: TezAccountDb) {
     async (c) => {
       const orgId = c.get('organizationId');
       const hideCost = await withTenantTx(
-        db,
-        orgId,
+        db, orgId,
         (tx) => isCostHiddenForActorTx(tx, orgId, c.get('actorId'), c.get('actorRole'), c.get('permissions'), c.get('hideCostAndMargin')),
         { accessMode: 'read only' }
       );
@@ -85,9 +81,7 @@ export function createFixedAssetsRoutes(db: TezAccountDb) {
 
       const res = await disposeFixedAsset(db, {
         ...c.req.valid('json'),
-        fixedAssetId: c.req.valid('param').id,
-        organizationId: orgId,
-        actorId: c.get('actorId'),
+        fixedAssetId: c.req.valid('param').id, organizationId: orgId, actorId: c.get('actorId'),
         idempotencyKey: c.req.header('Idempotency-Key'),
       });
 

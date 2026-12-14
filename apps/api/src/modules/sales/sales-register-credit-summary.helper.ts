@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import { products, salesInvoiceLines, warehouses, type TezAccountTx } from '@tezaccount/db';
-import { soldProductFields } from './sold-product-fields.js';
+import { soldProductFields } from './sales-invoice-detail.query.js';
 
 export interface SalesCreditLineSummaryItem {
   productCode: string;

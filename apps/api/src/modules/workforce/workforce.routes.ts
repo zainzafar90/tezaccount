@@ -1,10 +1,7 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import type { TezAccountDb } from '@tezaccount/db';
 import {
-  accrueCommissionSchema,
-  createEmployeeSchema,
-  createSalesTargetSchema,
-  payCommissionSchema,
+  accrueCommissionSchema, createEmployeeSchema, createSalesTargetSchema, payCommissionSchema,
 } from '@tezaccount/shared';
 import { requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { accrueSalesCommission, paySalesCommission } from './commission.service.js';
@@ -30,8 +27,7 @@ export function createWorkforceRoutes(db: TezAccountDb) {
     async (c) => {
       const res = await createEmployee(db, {
         ...c.req.valid('json'),
-        organizationId: c.get('organizationId'),
-        actorId: c.get('actorId'),
+        organizationId: c.get('organizationId'), actorId: c.get('actorId'),
       });
 
       return c.json({ ok: true, ...res }, 201);
@@ -46,8 +42,7 @@ export function createWorkforceRoutes(db: TezAccountDb) {
     async (c) => {
       const res = await createSalesTarget(db, {
         ...c.req.valid('json'),
-        organizationId: c.get('organizationId'),
-        actorId: c.get('actorId'),
+        organizationId: c.get('organizationId'), actorId: c.get('actorId'),
       });
 
       return c.json({ ok: true, ...res }, 201);

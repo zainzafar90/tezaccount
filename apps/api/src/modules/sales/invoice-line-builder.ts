@@ -6,8 +6,7 @@ import { DomainError, NotFoundError, StateConflictError } from '../../infra/erro
 import { resolvePriceOverridesTx } from '../inventory/price-lists-helpers.js';
 import { stockCostByUnitTx } from '../purchases/receipt-lot-units.js';
 import { buildInvoiceLineJournalLines } from './invoice-journal.js';
-import { consumeInvoiceLineStockTx, type PreConsumedStockLine } from './invoice-line-stock.helper.js';
-import { computeSplitWarrantiesTx, type SplitWarrantySnapshot } from './split-warranty.helper.js';
+import { computeSplitWarrantiesTx, consumeInvoiceLineStockTx, type PreConsumedStockLine, type SplitWarrantySnapshot } from './invoice-line-stock.helper.js';
 
 export type { PreConsumedStockLine } from './invoice-line-stock.helper.js';
 

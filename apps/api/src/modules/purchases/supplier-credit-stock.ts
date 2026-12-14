@@ -1,11 +1,66 @@
 import { and, eq, inArray } from 'drizzle-orm';
 import {
-  costLayerConsumptions, inventoryCostLayers, receiptUnitAllocations, type TezAccountTx,
+  costLayerConsumptions, goodsReceiptLines, inventoryCostLayers, products, purchaseBillAllocations,
+  receiptUnitAllocations, stockLots, type TezAccountTx,
 } from '@tezaccount/db';
-import { toMinor } from '@tezaccount/shared';
+import { minorToNumber, mulQtyMinor, toMinor } from '@tezaccount/shared';
 import { StateConflictError } from '../../infra/errors.js';
 import { landedCostLayersTx } from '../inventory/landed-cost-availability.js';
-import { supplierBillStockTx } from './supplier-bill-stock.query.js';
+
+async function supplierBillStockTx(tx: TezAccountTx, billId: string) {
+  const direct = await tx.select().from(inventoryCostLayers)
+    .where(and(eq(inventoryCostLayers.sourceType, 'VI'), eq(inventoryCostLayers.sourceId, billId)));
+
+  if (direct.length) {
+    return direct.map(row => ({
+      productId: row.productId, lotId: row.lotId, qtyInBase: row.qtyInBase, unitCostMinor: row.unitCostMinor,
+      lineMinor: mulQtyMinor(Number(row.qtyInBase), row.unitCostMinor),
+    }));
+  }
+
+  return tx.select({
+    productId: inventoryCostLayers.productId, lotId: goodsReceiptLines.lotId, qtyInBase: purchaseBillAllocations.qtyBase,
+    unitCostMinor: inventoryCostLayers.unitCostMinor, lineMinor: purchaseBillAllocations.amountMinor,
+  }).from(purchaseBillAllocations)
+    .innerJoin(goodsReceiptLines, eq(goodsReceiptLines.id, purchaseBillAllocations.receiptLineId))
+    .innerJoin(inventoryCostLayers, and(eq(inventoryCostLayers.lotId, goodsReceiptLines.lotId),
+      eq(inventoryCostLayers.sourceType, 'GRN'), eq(inventoryCostLayers.sourceId, goodsReceiptLines.receiptId)))
+    .where(eq(purchaseBillAllocations.billId, billId));
+}
+
+function supplierCreditStockTx(tx: TezAccountTx, organizationId: string, creditId: string) {
+  return tx.select({
+    productId: inventoryCostLayers.productId, lotId: inventoryCostLayers.lotId, qtyInBase: costLayerConsumptions.qtyConsumedBase,
+    unitCostMinor: costLayerConsumptions.unitTotalCostMinor, lineMinor: costLayerConsumptions.totalCostMinor,
+  }).from(costLayerConsumptions)
+    .leftJoin(inventoryCostLayers, and(eq(inventoryCostLayers.organizationId, organizationId), eq(inventoryCostLayers.id, costLayerConsumptions.costLayerId)))
+    .where(and(eq(costLayerConsumptions.organizationId, organizationId), eq(costLayerConsumptions.consumerType, 'VC'), eq(costLayerConsumptions.consumerId, creditId)));
+}
+
+export async function supplierDocumentStockLinesTx(tx: TezAccountTx, organizationId: string, doc: { id: string; docType: string }) {
+  const isVc = doc.docType === 'VC';
+  const rows = isVc ? await supplierCreditStockTx(tx, organizationId, doc.id) : await supplierBillStockTx(tx, doc.id);
+  const prodIds = [...new Set(rows.flatMap((row) => (row.productId ? [row.productId] : [])))];
+  const lotIds = [...new Set(rows.flatMap((row) => (row.lotId ? [row.lotId] : [])))];
+  const [prodRows, lotRows] = await Promise.all([
+    prodIds.length > 0 ? tx.select({ id: products.id, code: products.code, name: products.name }).from(products).where(and(eq(products.organizationId, organizationId), inArray(products.id, prodIds))) : Promise.resolve([]),
+    lotIds.length > 0 ? tx.select({ id: stockLots.id, lotCode: stockLots.lotCode, shelfExpiryDate: stockLots.shelfExpiryDate, supplierWarrantyUntil: stockLots.supplierWarrantyUntil }).from(stockLots).where(and(eq(stockLots.organizationId, organizationId), inArray(stockLots.id, lotIds))) : Promise.resolve([]),
+  ]);
+  const prodById = new Map(prodRows.map((p) => [p.id, p]));
+  const lotById = new Map(lotRows.map((l) => [l.id, l]));
+
+  return rows.map((row) => {
+    const prod = row.productId ? prodById.get(row.productId) : undefined;
+    const lot = row.lotId ? lotById.get(row.lotId) : undefined;
+
+    return {
+      productCode: prod?.code ?? '', productName: prod?.name ?? (isVc ? 'Returned Inventory Item' : 'Inventory Item'),
+      lotCode: lot?.lotCode ?? '', qty: Number(row.qtyInBase), unitCost: minorToNumber(row.unitCostMinor),
+      lineTotal: minorToNumber(row.lineMinor ?? 0n), shelfExpiryDate: lot?.shelfExpiryDate ?? null,
+      supplierWarrantyUntil: lot?.supplierWarrantyUntil ?? null,
+    };
+  });
+}
 
 export async function returnableLotsTx(tx: TezAccountTx, billId: string, productId: string) {
   const rows = await supplierBillStockTx(tx, billId);

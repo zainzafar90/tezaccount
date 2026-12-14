@@ -1,13 +1,7 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import type { TezAccountDb } from '@tezaccount/db';
 import {
-  cancelLcSchema,
-  createBomSchema,
-  fundLcMarginSchema,
-  openLcSchema,
-  postLandedCostSchema,
-  runAssemblyJobSchema,
-  settleLcSchema,
+  cancelLcSchema, createBomSchema, fundLcMarginSchema, openLcSchema, postLandedCostSchema, runAssemblyJobSchema, settleLcSchema,
   utilizeLcSchema,
 } from '@tezaccount/shared';
 import { requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
@@ -36,9 +30,7 @@ export function createManufacturingRoutes(db: TezAccountDb) {
     async (c) =>
       c.json(
         await getManufacturingOverview(db, c.get('organizationId'), {
-          actorId: c.get('actorId'),
-          actorRole: c.get('actorRole'),
-          hideCostAndMargin: c.get('hideCostAndMargin'),
+          actorId: c.get('actorId'), actorRole: c.get('actorRole'), hideCostAndMargin: c.get('hideCostAndMargin'),
           permissions: c.get('permissions'),
         })
       )
@@ -52,8 +44,7 @@ export function createManufacturingRoutes(db: TezAccountDb) {
     async (c) => {
       const res = await createBom(db, {
         ...c.req.valid('json'),
-        organizationId: c.get('organizationId'),
-        actorId: c.get('actorId'),
+        organizationId: c.get('organizationId'), actorId: c.get('actorId'),
       });
 
       return c.json({ ok: true, ...res }, 201);
@@ -68,9 +59,7 @@ export function createManufacturingRoutes(db: TezAccountDb) {
     async (c) => {
       const res = await runAssemblyJob(db, {
         ...c.req.valid('json'),
-        organizationId: c.get('organizationId'),
-        actor: actorOf(c),
-        idempotencyKey: c.req.header('Idempotency-Key'),
+        organizationId: c.get('organizationId'), actor: actorOf(c), idempotencyKey: c.req.header('Idempotency-Key'),
       });
 
       return c.json({ ok: true, ...res }, 201);

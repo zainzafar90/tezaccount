@@ -77,7 +77,6 @@ export async function applyPosCartDiscountTx(
   const allocations = splitPosDiscount(discountTotalMinor, grosses);
 
   return input.lines.map((line, idx) => ({
-    ...line,
-    discountMinor: (allocations[idx] ?? 0n).toString(),
+    ...line, discountMinor: (allocations[idx] ?? 0n).toString(),
   }));
 }

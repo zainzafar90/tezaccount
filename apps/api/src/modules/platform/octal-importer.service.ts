@@ -1,10 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import {
-  auditLogs,
-  customers,
-  importBatches,
-  suppliers,
-  withTenantTx,
+  auditLogs, customers, importBatches, suppliers, withTenantTx,
   type TezAccountDb,
 } from '@tezaccount/db';
 import { pctToBps, type OctalImportInput } from '@tezaccount/shared';
@@ -15,8 +11,7 @@ import { assertDateNotLockedTx } from '../ledger/lock-date.helper.js';
 import { normalizePkPhone, parseCsvTable, sanitizeMoneyCsv, sanitizePercentCsv } from './csv-parser.helper.js';
 import { importCoaAccountsTx, importPartyOpeningBalancesTx, importPriceListsTx } from './octal-extra-importers.helper.js';
 import {
-  importOpeningBalancesTx,
-  importProductsOpeningStockTx,
+  importOpeningBalancesTx, importProductsOpeningStockTx,
   type ImportRowError,
 } from './octal-opening-importer.helper.js';
 
@@ -40,9 +35,7 @@ export async function runOctalDataImport(
       scope: `POST:/api/platform/import:${input.entityType}`,
       idempotencyKey: input.dryRun ? undefined : input.idempotencyKey,
       requestPayload: {
-        entityType: input.entityType,
-        sourceFormat: input.sourceFormat,
-        entryDate: input.entryDate ?? null,
+        entityType: input.entityType, sourceFormat: input.sourceFormat, entryDate: input.entryDate ?? null,
         csvText: input.csvText,
       },
       statusCode: 201,
@@ -95,14 +88,9 @@ export async function runOctalDataImport(
               const [inserted] = await tx
                 .insert(customers)
                 .values({
-                  organizationId: input.organizationId,
-                  accountNumber: acc.toUpperCase(),
-                  businessName: name,
-                  phone: normalizePkPhone(r.phone || r.mobile),
-                  defaultDiscountBps: pctToBps(discPct),
-                  creditLimitMinor,
-                  portalEnabled: true,
-                  liveKhataToken: randomBytes(16).toString('hex'),
+                  organizationId: input.organizationId, accountNumber: acc.toUpperCase(), businessName: name,
+                  phone: normalizePkPhone(r.phone || r.mobile), defaultDiscountBps: pctToBps(discPct), creditLimitMinor,
+                  portalEnabled: true, liveKhataToken: randomBytes(16).toString('hex'),
                 })
                 .onConflictDoNothing()
                 .returning({ id: customers.id });
@@ -132,11 +120,8 @@ export async function runOctalDataImport(
               const [inserted] = await tx
                 .insert(suppliers)
                 .values({
-                  organizationId: input.organizationId,
-                  accountNumber: acc.toUpperCase(),
-                  businessName: name,
-                  phone: normalizePkPhone(r.phone || r.mobile),
-                  defaultWhtRateCode: r.whtratecode || r.whtratepct || null,
+                  organizationId: input.organizationId, accountNumber: acc.toUpperCase(), businessName: name,
+                  phone: normalizePkPhone(r.phone || r.mobile), defaultWhtRateCode: r.whtratecode || r.whtratepct || null,
                 })
                 .onConflictDoNothing()
                 .returning({ id: suppliers.id });

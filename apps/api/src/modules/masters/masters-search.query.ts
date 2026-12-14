@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, ne, sql, type SQL } from 'drizzle-orm';
 import {
   customers, inventoryCostLayers, products, stockLots, suppliers, warehouses,
   withTenantTx, type TezAccountDb,
@@ -23,10 +23,28 @@ export interface MastersSearchInput {
   includeInactive?: boolean;
 }
 
+function scopeClauses(
+  table: typeof customers | typeof suppliers | typeof products, organizationId: string, input: MastersSearchInput,
+  ids: string[] | undefined,
+  tokenMatch: SQL | undefined
+) {
+  const clauses: SQL[] = [eq(table.organizationId, organizationId)];
+
+  if (!ids && !input.includeInactive) {
+    clauses.push(eq(table.status, 'active'));
+  }
+
+  if (ids) {
+    clauses.push(inArray(table.id, ids));
+  } else if (tokenMatch) {
+    clauses.push(tokenMatch);
+  }
+
+  return clauses;
+}
+
 export async function searchMastersEntity(
-  db: TezAccountDb,
-  organizationId: string,
-  input: MastersSearchInput,
+  db: TezAccountDb, organizationId: string, input: MastersSearchInput,
   actor?: MastersActorContext
 ) {
   assertMastersSearchAccess(actor, input.type);
@@ -40,22 +58,11 @@ export async function searchMastersEntity(
   const ids = input.ids && input.ids.length > 0 ? input.ids.slice(0, 50) : undefined;
 
   return withTenantTx(
-    db,
-    organizationId,
+    db, organizationId,
     async (tx) => {
       if (input.type === 'customers') {
         const hideTokens = !canActorViewPublicKhata(actor);
-        const clauses = [eq(customers.organizationId, organizationId)];
-
-        if (!ids && !input.includeInactive) {
-          clauses.push(eq(customers.status, 'active'));
-        }
-
-        if (ids) {
-          clauses.push(inArray(customers.id, ids));
-        } else if (tokenMatch) {
-          clauses.push(tokenMatch);
-        }
+        const clauses = scopeClauses(customers, organizationId, input, ids, tokenMatch);
 
         const whereClause = and(...clauses);
         const orderCols = q
@@ -69,10 +76,8 @@ export async function searchMastersEntity(
         return {
           type: 'customers' as const, query: q, total: cnt?.cnt ?? 0, limit, offset,
           items: rows.map((c) => ({
-            id: c.id, accountNumber: c.accountNumber, businessName: c.businessName,
-            phone: c.phone ?? '', termDays: c.termDays,
-            creditLimit: minorToNumber(c.creditLimitMinor),
-            creditLimitMinor: c.creditLimitMinor.toString(),
+            id: c.id, accountNumber: c.accountNumber, businessName: c.businessName, phone: c.phone ?? '', termDays: c.termDays,
+            creditLimit: minorToNumber(c.creditLimitMinor), creditLimitMinor: c.creditLimitMinor.toString(),
             defaultDiscountPct: c.defaultDiscountBps / 100,
             liveKhataToken: !hideTokens && c.portalEnabled && c.status === 'active' ? c.liveKhataToken : null, status: c.status,
           })),
@@ -80,17 +85,7 @@ export async function searchMastersEntity(
       }
 
       if (input.type === 'suppliers') {
-        const clauses = [eq(suppliers.organizationId, organizationId)];
-
-        if (!ids && !input.includeInactive) {
-          clauses.push(eq(suppliers.status, 'active'));
-        }
-
-        if (ids) {
-          clauses.push(inArray(suppliers.id, ids));
-        } else if (tokenMatch) {
-          clauses.push(tokenMatch);
-        }
+        const clauses = scopeClauses(suppliers, organizationId, input, ids, tokenMatch);
 
         const whereClause = and(...clauses);
         const orderCols = q
@@ -115,17 +110,7 @@ export async function searchMastersEntity(
         : true;
       const defaults = await resolveTenantDefaultsTx(tx, organizationId);
       const branchWarehouseId = currentRequestBranchId() ? defaults.mainWarehouseId : undefined;
-      const clauses = [eq(products.organizationId, organizationId)];
-
-      if (!ids && !input.includeInactive) {
-        clauses.push(eq(products.status, 'active'));
-      }
-
-      if (ids) {
-        clauses.push(inArray(products.id, ids));
-      } else if (tokenMatch) {
-        clauses.push(tokenMatch);
-      }
+      const clauses = scopeClauses(products, organizationId, input, ids, tokenMatch);
 
       if (input.categoryIds && input.categoryIds.length > 0) {
         const expandedIds = await resolveCategorySubtreeIdsTx(tx, organizationId, input.categoryIds);
@@ -194,16 +179,10 @@ export async function searchMastersEntity(
         type: 'products' as const, query: q, total: cnt?.cnt ?? 0, limit, offset,
         items: rows.map((p) => ({
           id: p.id, code: p.code, sku: p.sku, barcode: p.barcode, name: p.name, productType: p.productType,
-          categoryId: p.categoryId,
-          defaultBusinessUnitId: p.defaultBusinessUnitId,
-          salePrice: minorToNumber(p.salePriceMinor),
-          salePriceMinor: p.salePriceMinor.toString(),
-          itemDiscountBps: p.itemDiscountBps,
-          purchaseCost: hideCost ? 0 : minorToNumber(p.purchaseCostMinor),
-          lowStockThreshold: p.lowStockThreshold,
-          stockOnHand: stockByProd.get(p.id) ?? 0,
-          lots: lotsByProd.get(p.id) ?? [],
-          status: p.status,
+          categoryId: p.categoryId, defaultBusinessUnitId: p.defaultBusinessUnitId,
+          salePrice: minorToNumber(p.salePriceMinor), salePriceMinor: p.salePriceMinor.toString(), itemDiscountBps: p.itemDiscountBps,
+          purchaseCost: hideCost ? 0 : minorToNumber(p.purchaseCostMinor), lowStockThreshold: p.lowStockThreshold,
+          stockOnHand: stockByProd.get(p.id) ?? 0, lots: lotsByProd.get(p.id) ?? [], status: p.status,
         })),
       };
     },

@@ -18,11 +18,7 @@ export async function disposeFixedAsset(db: TezAccountDb, input: DisposalInput &
   return withTenantTx(db, input.organizationId, async (tx) => {
     const { idempotencyKey, organizationId, actorId, ...payload } = input;
     const { result } = await runIdempotentTx(tx, {
-      organizationId,
-      scope: 'POST:/api/fixed-assets/:id/dispose',
-      idempotencyKey,
-      requestPayload: payload,
-      statusCode: 200,
+      organizationId, scope: 'POST:/api/fixed-assets/:id/dispose', idempotencyKey, requestPayload: payload, statusCode: 200,
       execute: () => disposeFixedAssetTx(tx, { ...payload, organizationId, actorId }),
     });
 
@@ -56,9 +52,7 @@ async function disposeFixedAssetTx(tx: TezAccountTx, input: DisposalInput) {
       ? resolveMoneyMinor(input.proceedsMinor, input.proceedsMajor, 'disposal proceeds', baseDigits)
       : 0n;
   const calc = computeAssetDisposal({
-    costMinor: asset.costMinor,
-    accumulatedDepMinor: asset.accumulatedDepMinor,
-    proceedsMinor,
+    costMinor: asset.costMinor, accumulatedDepMinor: asset.accumulatedDepMinor, proceedsMinor,
   });
   const proceedsCode = input.proceedsAccountCode ?? NOMINAL_CODES.CURRENT_BANK;
 
@@ -88,10 +82,7 @@ async function disposeFixedAssetTx(tx: TezAccountTx, input: DisposalInput) {
     lines.push({
       accountCode: proceedsAcct.code,
       description: `${asset.assetCode} disposal proceeds`,
-      debitBaseMinor: proceedsMinor,
-      creditBaseMinor: 0n,
-      businessUnitId: unitId,
-      projectId,
+      debitBaseMinor: proceedsMinor, creditBaseMinor: 0n, businessUnitId: unitId, projectId,
       cashSettledAt: proceedsAcct.isBankOrCash ? `${input.disposalDate}T00:00:00.000Z` : undefined,
     });
   }
@@ -100,10 +91,7 @@ async function disposeFixedAssetTx(tx: TezAccountTx, input: DisposalInput) {
     lines.push({
       accountCode: accumAcct.code,
       description: `${asset.assetCode} clear accumulated depreciation`,
-      debitBaseMinor: asset.accumulatedDepMinor,
-      creditBaseMinor: 0n,
-      businessUnitId: unitId,
-      projectId,
+      debitBaseMinor: asset.accumulatedDepMinor, creditBaseMinor: 0n, businessUnitId: unitId, projectId,
     });
   }
 
@@ -111,30 +99,21 @@ async function disposeFixedAssetTx(tx: TezAccountTx, input: DisposalInput) {
     lines.push({
       accountCode: NOMINAL_CODES.ASSET_DISPOSAL_LOSS,
       description: `${asset.assetCode} disposal loss`,
-      debitBaseMinor: calc.lossMinor,
-      creditBaseMinor: 0n,
-      businessUnitId: unitId,
-      projectId,
+      debitBaseMinor: calc.lossMinor, creditBaseMinor: 0n, businessUnitId: unitId, projectId,
     });
   }
 
   lines.push({
     accountCode: assetAcct.code,
     description: `${asset.assetCode} derecognize asset cost`,
-    debitBaseMinor: 0n,
-    creditBaseMinor: asset.costMinor,
-    businessUnitId: unitId,
-    projectId,
+    debitBaseMinor: 0n, creditBaseMinor: asset.costMinor, businessUnitId: unitId, projectId,
   });
 
   if (calc.gainMinor > 0n) {
     lines.push({
       accountCode: NOMINAL_CODES.ASSET_DISPOSAL_GAIN,
       description: `${asset.assetCode} disposal gain`,
-      debitBaseMinor: 0n,
-      creditBaseMinor: calc.gainMinor,
-      businessUnitId: unitId,
-      projectId,
+      debitBaseMinor: 0n, creditBaseMinor: calc.gainMinor, businessUnitId: unitId, projectId,
     });
   }
 
@@ -153,13 +132,8 @@ async function disposeFixedAssetTx(tx: TezAccountTx, input: DisposalInput) {
   const disposalBranchId = acqBranchId ?? asset.branchId ?? defaults.branchId;
   const voucherNo = await nextDocumentNumberTx(tx, input.organizationId, disposalBranchId, 'DEP', input.disposalDate);
   const journal = await postJournalInTx(tx, {
-    organizationId: input.organizationId,
-    branchId: disposalBranchId,
-    actorId: input.actorId,
-    voucherType: 'DEP',
-    voucherNo,
-    entryDate: input.disposalDate,
-    reference: asset.assetCode,
+    organizationId: input.organizationId, branchId: disposalBranchId, actorId: input.actorId, voucherType: 'DEP', voucherNo,
+    entryDate: input.disposalDate, reference: asset.assetCode,
     memo: input.notes ?? `Dispose fixed asset ${asset.assetCode}`,
     lines,
   });
@@ -167,31 +141,22 @@ async function disposeFixedAssetTx(tx: TezAccountTx, input: DisposalInput) {
   await tx
     .update(fixedAssets)
     .set({
-      status: nextStatus,
-      disposalDate: input.disposalDate,
-      disposalProceedsMinor: proceedsMinor,
-      disposalGainLossMinor: calc.signedGainLossMinor,
-      disposalJournalEntryId: journal.id,
+      status: nextStatus, disposalDate: input.disposalDate, disposalProceedsMinor: proceedsMinor,
+      disposalGainLossMinor: calc.signedGainLossMinor, disposalJournalEntryId: journal.id,
     })
     .where(eq(fixedAssets.id, asset.id));
 
   await tx.insert(auditLogs).values({
-    organizationId: input.organizationId,
-    actorId: input.actorId,
-    eventType: 'dispose',
-    entityType: 'fixed_asset',
+    organizationId: input.organizationId, actorId: input.actorId, eventType: 'dispose', entityType: 'fixed_asset',
     entityId: asset.id,
     diffJson: { assetCode: asset.assetCode, proceeds: minorToNumber(proceedsMinor, baseDigits), gainLoss: minorToNumber(calc.signedGainLossMinor, baseDigits) },
   });
 
   return {
     asset: {
-      id: asset.id,
-      assetCode: asset.assetCode,
-      status: nextStatus,
+      id: asset.id, assetCode: asset.assetCode, status: nextStatus,
       netBookValue: minorToNumber(calc.netBookValueMinor, baseDigits),
-      gainLoss: minorToNumber(calc.signedGainLossMinor, baseDigits),
-      voucherNo,
+      gainLoss: minorToNumber(calc.signedGainLossMinor, baseDigits), voucherNo,
     },
   };
 }

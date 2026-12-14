@@ -1,17 +1,11 @@
-import {
-  AccountingValidationError,
-  allocateTranche,
-  splitForeignSlicesToBase,
-  type DivisionSlice,
-  type JournalLineInput,
-} from '@tezaccount/accounting-core';
+import { AccountingValidationError, allocateTranche, splitForeignSlicesToBase, type JournalLineInput } from '@tezaccount/accounting-core';
 import type { businessUnits, invoiceUnitSlices, supplierBills, TezAccountTx } from '@tezaccount/db';
 import type { RecordSupplierPaymentInput } from '@tezaccount/shared';
 import { DomainError } from '../../infra/errors.js';
 import { allocateAvailableTx } from '../ledger/settlement-availability.js';
 import { computeStrictCarryingRelief } from '../fx/fx-context.helper.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
-import { resolveMoneyMinor } from '../tranches/tranche-plan.js';
+import { resolveMoneyMinor, toDomainSlices } from '../tranches/tranche-plan.js';
 
 export interface ForeignBillSettlementUpdate {
   bill: typeof supplierBills.$inferSelect;
@@ -47,17 +41,8 @@ export async function buildForeignSupplierPaymentPlan(tx: TezAccountTx, params: 
   totalSignedFx: bigint;
 }> {
   const { payload, targetBills, slicesByBill, unitById, foreignDigits } = params;
-  const openDocs: Array<{ invoiceId: string; invoiceDate: string; slices: DivisionSlice[] }> = targetBills.map((bill) => ({
-    invoiceId: bill.id,
-    invoiceDate: bill.billDate,
-    slices: (slicesByBill.get(bill.id) ?? []).map((sl) => ({
-      businessUnitId: sl.businessUnitId,
-      priorityRank: unitById.get(sl.businessUnitId)?.priorityRank ?? 100,
-      originalAmountMinor: sl.originalTxnMinor,
-      creditedAmountMinor: sl.creditedTxnMinor,
-      paidAmountMinor: sl.paidTxnMinor,
-      remainingAmountMinor: sl.remainingTxnMinor,
-    })),
+  const openDocs = targetBills.map((bill) => ({
+    invoiceId: bill.id, invoiceDate: bill.billDate, slices: toDomainSlices(slicesByBill.get(bill.id) ?? [], unitById, true),
   }));
   const manualAllocations = payload.manualSplits?.map((m) => ({
     businessUnitId: m.businessUnitId,
@@ -89,10 +74,7 @@ export async function buildForeignSupplierPaymentPlan(tx: TezAccountTx, params: 
     }
   }
 
-  const baseBuckets: Array<{ id: string; txnMinor: bigint }> = plannedBills.map((p) => ({
-    id: p.bill.id,
-    txnMinor: p.allocation.appliedMinor,
-  }));
+  const baseBuckets = plannedBills.map((p) => ({ id: p.bill.id, txnMinor: p.allocation.appliedMinor }));
 
   if (unallocatedTxnMinor > 0n) {
     baseBuckets.push({ id: '__unallocated__', txnMinor: unallocatedTxnMinor });
@@ -114,22 +96,17 @@ export async function buildForeignSupplierPaymentPlan(tx: TezAccountTx, params: 
 
     const billSettledBase = settledBaseSplit.get(plan.bill.id) ?? 0n;
     const rawSlices = slicesByBill.get(plan.bill.id) ?? [];
-    const nonZeroAllocs = plan.allocation.allocations.filter((a) => a.allocatedMinor > 0n);
     const sliceCarryByUnit = new Map<string, { txn: bigint; base: bigint }>();
     let carryingBase = 0n;
 
-    for (const a of nonZeroAllocs) {
+    for (const a of plan.allocation.allocations.filter((item) => item.allocatedMinor > 0n)) {
       const dbSlice = rawSlices.find((r) => r.businessUnitId === a.businessUnitId);
-      let sliceBase = 0n;
-
-      if (dbSlice) {
-        sliceBase = computeStrictCarryingRelief({
-          settledTxnMinor: a.allocatedMinor,
-          remainingTxnMinor: dbSlice.remainingTxnMinor,
-          remainingBaseMinor: dbSlice.remainingAmountMinor,
-          label: `bill ${plan.bill.billNumber} slice`,
-        });
-      }
+      const sliceBase = dbSlice
+        ? computeStrictCarryingRelief({
+            settledTxnMinor: a.allocatedMinor, remainingTxnMinor: dbSlice.remainingTxnMinor,
+            remainingBaseMinor: dbSlice.remainingAmountMinor, label: `bill ${plan.bill.billNumber} slice`,
+          })
+        : 0n;
 
       sliceCarryByUnit.set(a.businessUnitId, { txn: a.allocatedMinor, base: sliceBase });
       carryingBase += sliceBase;
@@ -141,18 +118,10 @@ export async function buildForeignSupplierPaymentPlan(tx: TezAccountTx, params: 
 
     for (const [unitId, carry] of sliceCarryByUnit) {
       journalLines.push({
-        accountCode: NOMINAL_CODES.TRADE_CREDITORS,
-        description: `${params.voucherNo} settle ${plan.bill.billNumber}`,
-        currencyCode: params.paymentCurrency,
-        exchangeRate: plan.bill.exchangeRate,
-        debitTxnMinor: carry.txn,
-        creditTxnMinor: 0n,
-        debitBaseMinor: carry.base,
-        creditBaseMinor: 0n,
-        businessUnitId: unitId,
-        partyType: 'supplier',
-        partyId: params.supplierId,
-        cashSettledAt: settledIso,
+        accountCode: NOMINAL_CODES.TRADE_CREDITORS, description: `${params.voucherNo} settle ${plan.bill.billNumber}`,
+        currencyCode: params.paymentCurrency, exchangeRate: plan.bill.exchangeRate,
+        debitTxnMinor: carry.txn, creditTxnMinor: 0n, debitBaseMinor: carry.base, creditBaseMinor: 0n,
+        businessUnitId: unitId, partyType: 'supplier', partyId: params.supplierId, cashSettledAt: settledIso,
       });
     }
 
@@ -168,17 +137,10 @@ export async function buildForeignSupplierPaymentPlan(tx: TezAccountTx, params: 
     }
 
     journalLines.push({
-      accountCode: NOMINAL_CODES.TRADE_CREDITORS,
-      description: `${params.voucherNo} supplier advance (${params.paymentCurrency})`,
-      currencyCode: params.paymentCurrency,
-      exchangeRate: params.settlementRateStr,
-      debitTxnMinor: unallocatedTxnMinor,
-      creditTxnMinor: 0n,
-      debitBaseMinor: unallocatedBaseMinor,
-      creditBaseMinor: 0n,
-      partyType: 'supplier',
-      partyId: params.supplierId,
-      cashSettledAt: settledIso,
+      accountCode: NOMINAL_CODES.TRADE_CREDITORS, description: `${params.voucherNo} supplier advance (${params.paymentCurrency})`,
+      currencyCode: params.paymentCurrency, exchangeRate: params.settlementRateStr,
+      debitTxnMinor: unallocatedTxnMinor, creditTxnMinor: 0n, debitBaseMinor: unallocatedBaseMinor, creditBaseMinor: 0n,
+      partyType: 'supplier', partyId: params.supplierId, cashSettledAt: settledIso,
     });
   }
 

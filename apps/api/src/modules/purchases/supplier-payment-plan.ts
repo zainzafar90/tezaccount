@@ -1,9 +1,5 @@
 import { and, eq } from 'drizzle-orm';
-import {
-  allocateTranche,
-  transitionInvoiceSettlement,
-  type DivisionSlice,
-} from '@tezaccount/accounting-core';
+import { allocateTranche, transitionInvoiceSettlement } from '@tezaccount/accounting-core';
 import {
   interUnitClearingEntries,
   invoiceUnitSlices,
@@ -16,7 +12,7 @@ import type { RecordSupplierPaymentInput } from '@tezaccount/shared';
 import { DomainError, StateConflictError } from '../../infra/errors.js';
 import { allocateAvailableTx, assertSettlementAvailableTx } from '../ledger/settlement-availability.js';
 import { allocateSettlementWht } from '../tranches/tranche-journal.js';
-import { resolveMoneyMinor } from '../tranches/tranche-plan.js';
+import { resolveMoneyMinor, toDomainSlices } from '../tranches/tranche-plan.js';
 
 import type { PlannedBillAllocation } from './supplier-payment-journal.js';
 
@@ -31,19 +27,9 @@ export async function buildSupplierPaymentPlan(tx: TezAccountTx, date: string, p
   explicitBillId?: string;
   manualSplits?: RecordSupplierPaymentInput['manualSplits'];
 }): Promise<{ planned: PlannedBillAllocation[]; unallocatedMinor: bigint }> {
-  const openDocs: Array<{ invoiceId: string; invoiceDate: string; slices: DivisionSlice[] }> =
-    params.targetBills.map((bill) => ({
-      invoiceId: bill.id,
-      invoiceDate: bill.billDate,
-      slices: (params.slicesByBill.get(bill.id) ?? []).map((sl) => ({
-        businessUnitId: sl.businessUnitId,
-        priorityRank: params.unitById.get(sl.businessUnitId)?.priorityRank ?? 100,
-        originalAmountMinor: sl.originalAmountMinor,
-        creditedAmountMinor: sl.creditedAmountMinor,
-        paidAmountMinor: sl.paidAmountMinor,
-        remainingAmountMinor: sl.remainingAmountMinor,
-      })),
-    }));
+  const openDocs = params.targetBills.map((bill) => ({
+    invoiceId: bill.id, invoiceDate: bill.billDate, slices: toDomainSlices(params.slicesByBill.get(bill.id) ?? [], params.unitById),
+  }));
 
   const manualAllocations = params.manualSplits?.map((m) => ({
     businessUnitId: m.businessUnitId,

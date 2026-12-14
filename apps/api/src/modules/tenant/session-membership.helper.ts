@@ -1,9 +1,6 @@
 import { and, asc, eq } from 'drizzle-orm';
 import {
-  organizations,
-  orgMemberPolicies,
-  rolePermissions,
-  roles,
+  organizations, orgMemberPolicies, rolePermissions, roles,
   type TezAccountDb,
 } from '@tezaccount/db';
 import { getDefaultRolePermissions } from '@tezaccount/shared';
@@ -23,9 +20,7 @@ export interface ResolvedTenantMembership {
 }
 
 async function activeOrganization(
-  adminDb: TezAccountDb,
-  userId: string,
-  requestedOrgId?: string | null,
+  adminDb: TezAccountDb, userId: string, requestedOrgId?: string | null,
   sessionId?: string | null
 ) {
   const fields = { membership: orgMemberPolicies, organization: organizations };
@@ -59,9 +54,7 @@ async function activeOrganization(
 }
 
 export async function resolveActiveMembershipTx(
-  adminDb: TezAccountDb,
-  userId: string,
-  requestedOrgId?: string | null,
+  adminDb: TezAccountDb, userId: string, requestedOrgId?: string | null,
   sessionId?: string | null
 ): Promise<ResolvedTenantMembership | null> {
   const resolved = await activeOrganization(adminDb, userId, requestedOrgId, sessionId);
@@ -109,13 +102,7 @@ export async function resolveActiveMembershipTx(
     (!membership.fixedSaleRate || membership.isOrgAdmin);
 
   return {
-    membership,
-    organization,
-    roleName: roleRow?.name ?? caps.actorRole,
-    actorRole: caps.actorRole,
-    canOverrideWarranty: caps.canOverrideWarranty,
-    canOverridePrice,
-    canViewCost,
-    permissions,
+    membership, organization, roleName: roleRow?.name ?? caps.actorRole, actorRole: caps.actorRole,
+    canOverrideWarranty: caps.canOverrideWarranty, canOverridePrice, canViewCost, permissions,
   };
 }

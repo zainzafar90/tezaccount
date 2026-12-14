@@ -1,7 +1,6 @@
 import { and, eq } from 'drizzle-orm';
 import {
-  advanceRecurrenceDate,
-  computeMissedScheduledDates,
+  advanceRecurrenceDate, computeMissedScheduledDates,
   type RecurrencePattern,
 } from '@tezaccount/accounting-core';
 import { recurringExecutions, recurringTemplates, withTenantTx, type TezAccountDb, type TezAccountTx } from '@tezaccount/db';
@@ -12,9 +11,7 @@ import { resolveTenantDefaultsTx, todayIsoDate } from '../../infra/tenant-contex
 import { postJournalInTx } from '../ledger/journal-writer.js';
 import { createCombinedInvoiceInTx } from '../sales/combined-invoice.service.js';
 import {
-  assertRecurringAccountsValidTx,
-  buildRecurringLines,
-  createDraftJournalTx,
+  assertRecurringAccountsValidTx, buildRecurringLines, createDraftJournalTx,
   type TemplatePayload,
 } from './recurring-draft.helper.js';
 
@@ -27,12 +24,10 @@ export async function executeRecurringTemplate(db: TezAccountDb, input: Recurrin
     }
 
     const { result } = await runIdempotentTx(tx, {
-      organizationId: input.organizationId,
-      scope: 'POST:/api/recurring/templates/:id/execute',
+      organizationId: input.organizationId, scope: 'POST:/api/recurring/templates/:id/execute',
       idempotencyKey: input.idempotencyKey,
       requestPayload: { templateId: input.templateId, scheduledDate: input.scheduledDate ?? null },
-      statusCode: 201,
-      execute: () => executeRecurringTemplateTx(tx, input),
+      statusCode: 201, execute: () => executeRecurringTemplateTx(tx, input),
     });
 
     return result;
@@ -98,13 +93,9 @@ async function executeRecurringTemplateTx(tx: TezAccountTx, input: RecurringExec
     }
 
     const { invoice } = await createCombinedInvoiceInTx(tx, {
-      organizationId: input.organizationId,
-      actorId: effectiveActorId,
-      customerId: payload.customerId,
-      invoiceDate: scheduledDate,
+      organizationId: input.organizationId, actorId: effectiveActorId, customerId: payload.customerId, invoiceDate: scheduledDate,
       reference: `REC:${tpl.name}`,
-      notes: payload.memo,
-      lines: payload.invoiceLines,
+      notes: payload.memo, lines: payload.invoiceLines,
     });
 
     entityType = 'sales_invoice';
@@ -127,14 +118,8 @@ async function executeRecurringTemplateTx(tx: TezAccountTx, input: RecurringExec
   const [exec] = await tx
     .insert(recurringExecutions)
     .values({
-      organizationId: input.organizationId,
-      templateId: tpl.id,
-      scheduledDate,
-      executedAt: new Date(),
-      status: execStatus,
-      generatedEntityType: entityType,
-      generatedEntityId: entityId,
-      generatedVoucherNo: voucherNo,
+      organizationId: input.organizationId, templateId: tpl.id, scheduledDate, executedAt: new Date(), status: execStatus,
+      generatedEntityType: entityType, generatedEntityId: entityId, generatedVoucherNo: voucherNo,
     })
     .returning();
 
@@ -145,9 +130,7 @@ async function executeRecurringTemplateTx(tx: TezAccountTx, input: RecurringExec
   await tx
     .update(recurringTemplates)
     .set({
-      lastRunDate: scheduledDate,
-      nextRunDate: isCompleted ? null : nextDate,
-      remainingOccurrences: nextRem,
+      lastRunDate: scheduledDate, nextRunDate: isCompleted ? null : nextDate, remainingOccurrences: nextRem,
       status: isCompleted ? 'completed' : 'active',
     })
     .where(eq(recurringTemplates.id, tpl.id));
@@ -169,15 +152,10 @@ export async function runDueRecurringForOrg(db: TezAccountDb, organizationId: st
 
   for (const tpl of templates) {
     const dueDates = computeMissedScheduledDates({
-      nextRunDate: tpl.nextRunDate,
-      asOfDate: cutoff,
+      nextRunDate: tpl.nextRunDate, asOfDate: cutoff,
       rule: {
-        pattern: tpl.pattern as RecurrencePattern,
-        intervalCount: tpl.intervalCount,
-        ordinalWeek: tpl.ordinalWeek,
-        ordinalWeekday: tpl.ordinalWeekday,
-        endDate: tpl.endDate,
-        remainingOccurrences: tpl.remainingOccurrences,
+        pattern: tpl.pattern as RecurrencePattern, intervalCount: tpl.intervalCount, ordinalWeek: tpl.ordinalWeek,
+        ordinalWeekday: tpl.ordinalWeekday, endDate: tpl.endDate, remainingOccurrences: tpl.remainingOccurrences,
       },
       maxCount: 12,
     });

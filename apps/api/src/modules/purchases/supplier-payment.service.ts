@@ -1,6 +1,6 @@
 import { and, asc, eq, gt, inArray, lte } from 'drizzle-orm';
 import {
-  accounts, auditLogs, businessUnits, invoiceUnitSlices, supplierBills, supplierPayments,
+  accounts, auditLogs, businessUnits, supplierBills, supplierPayments,
   suppliers, withTenantTx, type TezAccountDb, type TezAccountTx,
 } from '@tezaccount/db';
 import type { DocumentDraftRef, RecordSupplierPaymentInput } from '@tezaccount/shared';
@@ -12,7 +12,7 @@ import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
-import { resolveMoneyMinor } from '../tranches/tranche-plan.js';
+import { lockDocumentSlicesTx, resolveMoneyMinor } from '../tranches/tranche-plan.js';
 import { recordForeignSupplierPaymentTx } from './supplier-payment-fx.helper.js';
 import {
   applySupplierPaymentPlansTx, buildSupplierPaymentJournalLines, buildSupplierPaymentPlan,
@@ -43,23 +43,12 @@ export async function recordSupplierPaymentInTx(
     throw new NotFoundError('Supplier not found');
   }
 
-  const lockedAccts = await tx
-    .select()
-    .from(accounts)
-    .where(
-      and(
-        eq(accounts.organizationId, organizationId),
-        inArray(accounts.code, [
-          bankCode,
-          NOMINAL_CODES.TRADE_CREDITORS,
-          NOMINAL_CODES.WHT_DEDUCTIONS,
-          NOMINAL_CODES.FX_REALIZED_GAIN,
-          NOMINAL_CODES.FX_REALIZED_LOSS,
-        ])
-      )
-    )
-    .orderBy(asc(accounts.id))
-    .for('update');
+  const lockedAccts = await tx.select().from(accounts).where(and(
+    eq(accounts.organizationId, organizationId),
+    inArray(accounts.code, [
+      bankCode, NOMINAL_CODES.TRADE_CREDITORS, NOMINAL_CODES.WHT_DEDUCTIONS, NOMINAL_CODES.FX_REALIZED_GAIN, NOMINAL_CODES.FX_REALIZED_LOSS,
+    ])
+  )).orderBy(asc(accounts.id)).for('update');
   const bankAccount = lockedAccts.find((a) => a.code === bankCode);
 
   if (!bankAccount || !bankAccount.isBankOrCash || bankAccount.status !== 'active' || !bankAccount.allowPaymentReceipt) {
@@ -78,11 +67,7 @@ export async function recordSupplierPaymentInTx(
   const requestedCurrency = payload.currencyCode?.toUpperCase() ?? explicitBillCurrency ?? bankAccount.currencyCode.toUpperCase();
 
   if (explicitBillCurrency && requestedCurrency !== explicitBillCurrency) {
-    throw new DomainError(
-      `Payment currency (${requestedCurrency}) must match supplier bill currency (${explicitBillCurrency})`,
-      400,
-      'CURRENCY_MISMATCH'
-    );
+    throw new DomainError(`Payment currency (${requestedCurrency}) must match supplier bill currency (${explicitBillCurrency})`, 400, 'CURRENCY_MISMATCH');
   }
 
   const unitRows = await tx.select().from(businessUnits);
@@ -104,49 +89,21 @@ export async function recordSupplierPaymentInTx(
     throw new DomainError('Payment date cannot precede supplier bill date', 400, 'PAYMENT_DATE_BEFORE_BILL');
   }
 
-  const billIds = targetBills.map((b) => b.id);
-  const allSlices = billIds.length > 0
-    ? await tx.select().from(invoiceUnitSlices)
-        .where(and(eq(invoiceUnitSlices.documentType, 'VI'), inArray(invoiceUnitSlices.documentId, billIds)))
-        .orderBy(asc(invoiceUnitSlices.id)).for('update')
-    : [];
-  const slicesByBill = new Map<string, Array<typeof invoiceUnitSlices.$inferSelect>>();
-
-  for (const sl of allSlices) {
-    const list = slicesByBill.get(sl.documentId) ?? [];
-
-    list.push(sl);
-    slicesByBill.set(sl.documentId, list);
-  }
+  const slicesByBill = await lockDocumentSlicesTx(tx, 'VI', targetBills.map((b) => b.id));
 
   if (requestedCurrency !== baseCurrency) {
     return recordForeignSupplierPaymentTx(tx, {
-      organizationId,
-      branchId: defaults.branchId,
-      actorId,
-      baseCurrency,
-      paymentCurrency: requestedCurrency,
-      payload,
-      bankAccount,
-      targetBills,
-      slicesByBill,
-      unitById,
+      organizationId, branchId: defaults.branchId, actorId, baseCurrency, paymentCurrency: requestedCurrency,
+      payload, bankAccount, targetBills, slicesByBill, unitById,
     });
   }
 
   if (bankAccount.currencyCode.toUpperCase() !== baseCurrency) {
-    throw new DomainError(
-      `Foreign bank ${bankAccount.code} (${bankAccount.currencyCode}) cannot settle ${baseCurrency} supplier bills`,
-      400,
-      'BANK_CURRENCY_MISMATCH'
-    );
+    throw new DomainError(`Foreign bank ${bankAccount.code} (${bankAccount.currencyCode}) cannot settle ${baseCurrency} supplier bills`, 400, 'BANK_CURRENCY_MISMATCH');
   }
 
   const cashMinor = resolveMoneyMinor(payload.amountMinor, payload.amountMajor, 'payment');
-  const whtMinor =
-    payload.whtMinor !== undefined || payload.whtMajor !== undefined
-      ? resolveMoneyMinor(payload.whtMinor, payload.whtMajor, 'wht')
-      : 0n;
+  const whtMinor = payload.whtMinor !== undefined || payload.whtMajor !== undefined ? resolveMoneyMinor(payload.whtMinor, payload.whtMajor, 'wht') : 0n;
   const totalSettledMinor = cashMinor + whtMinor;
 
   if (cashMinor <= 0n || whtMinor < 0n) {
@@ -194,9 +151,7 @@ export async function recordSupplierPaymentInTx(
 
   return {
     id: payment.id, voucherNo, docType, currencyCode: baseCurrency,
-    totalSettledTxnMinor: totalSettledMinor.toString(),
-    totalSettledMinor: totalSettledMinor.toString(),
-    realizedFxGainLossMinor: '0',
+    totalSettledTxnMinor: totalSettledMinor.toString(), totalSettledMinor: totalSettledMinor.toString(), realizedFxGainLossMinor: '0',
   };
 }
 

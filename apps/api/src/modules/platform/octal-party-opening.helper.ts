@@ -1,11 +1,6 @@
 import { and, asc, eq, ne, sql } from 'drizzle-orm';
 import {
-  businessUnits,
-  customers,
-  invoiceUnitSlices,
-  salesInvoices,
-  supplierBills,
-  suppliers,
+  businessUnits, customers, invoiceUnitSlices, salesInvoices, supplierBills, suppliers,
   type TezAccountTx,
 } from '@tezaccount/db';
 import { DomainError } from '../../infra/errors.js';
@@ -14,9 +9,7 @@ import { postJournalInTx } from '../ledger/journal-writer.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import type { ImportRowError } from './octal-opening-importer.helper.js';
 import {
-  buildPartyOpeningDupKey,
-  normalizeOpeningRef,
-  validatePartyOpeningRows,
+  buildPartyOpeningDupKey, normalizeOpeningRef, validatePartyOpeningRows,
 } from './octal-party-opening-validate.helper.js';
 
 export async function importPartyOpeningBalancesTx(
@@ -81,13 +74,8 @@ export async function importPartyOpeningBalancesTx(
     [...existingInvObs, ...existingBillObs].map((r) => buildPartyOpeningDupKey(r.partyId, normalizeOpeningRef(r.ref), r.date))
   );
   const { validRows, errors } = validatePartyOpeningRows({
-    side: params.side,
-    entryDate: params.entryDate,
-    parsed: params.parsed,
-    defaultUnitId: defaults.length === 1 ? defaults[0]?.id : undefined,
-    unitByCode,
-    partyByCode,
-    existingKeys,
+    side: params.side, entryDate: params.entryDate, parsed: params.parsed,
+    defaultUnitId: defaults.length === 1 ? defaults[0]?.id : undefined, unitByCode, partyByCode, existingKeys,
   });
 
   if (!params.dryRun && errors.length > 0) {

@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, join, relative, resolve } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
@@ -7,17 +7,22 @@ const ROOT = process.cwd();
 const SCAN_ROOTS = ['packages', 'apps'];
 const STATIC_CATALOG_ALLOWLIST = new Set([
   'packages/shared/src/currencies.ts',
-  'packages/shared/src/report-registry.ts',
 ]);
 const FORBIDDEN_WEB_ROOT_DIRS = new Set(['utils', 'helpers', 'hooks', 'lib', 'types']);
-const MAX_LINES = 220;
+const MAX_SOURCE_LINES = 200;
+const MAX_TEST_LINES = 220;
 const MAX_COMMENT_WORDS = 8;
 const PARSE_FLOAT_ROOTS = ['packages/accounting-core/src/', 'apps/api/src/'];
 
-const errors = [];
+const TS_FILE_RE = /\.[cm]?tsx?$/;
+const TEST_FILE_RE = /\.test\.[cm]?tsx?$/;
 
 function isTestFile(rel) {
-  return rel.includes('/__tests__/') || rel.endsWith('.test.ts') || rel.endsWith('.test.tsx');
+  return rel.includes('/__tests__/') || TEST_FILE_RE.test(rel);
+}
+
+export function countLines(content) {
+  return content.length === 0 ? 0 : content.replace(/(?:\r\n|\r|\n)$/, '').split(/\r\n|\r|\n/).length;
 }
 
 const REGEX_PREFIX = /(?:[=(,:[!&|?{};+\-*%<>~^]|\b(?:return|typeof|case|do|else|in|of|void|yield|await|delete|throw|new))$/;
@@ -90,7 +95,8 @@ function readTemplateText(content, start, out) {
   return { next: i + 1, open: false };
 }
 
-export function scanTsTokens(content) {
+export function scanTsTokens(rawContent) {
+  const content = rawContent.replace(/\r\n?/g, '\n');
   const out = { code: '', strings: [], blockComments: [], lineComments: [] };
   const braces = [];
   let i = 0;
@@ -199,7 +205,7 @@ export function sourceHygiene(rel, tokens) {
   return found;
 }
 
-function walk(dir) {
+function walk(root, dir, errors) {
   for (const entry of readdirSync(dir)) {
     if (entry === 'node_modules' || entry === 'dist' || entry === '.turbo') {
       continue;
@@ -207,7 +213,7 @@ function walk(dir) {
 
     const full = join(dir, entry);
     const stat = statSync(full);
-    const rel = relative(ROOT, full);
+    const rel = relative(root, full);
 
     if (stat.isDirectory()) {
       if (/[A-Z]/.test(entry)) {
@@ -218,11 +224,11 @@ function walk(dir) {
         errors.push(`Forbidden frontend root dump folder: ${rel}`);
       }
 
-      walk(full);
+      walk(root, full, errors);
       continue;
     }
 
-    if (!entry.endsWith('.ts') && !entry.endsWith('.tsx')) {
+    if (!TS_FILE_RE.test(entry)) {
       continue;
     }
 
@@ -231,10 +237,12 @@ function walk(dir) {
     }
 
     const content = readFileSync(full, 'utf8');
-    const lineCount = content.length === 0 ? 0 : content.replace(/\r?\n$/, '').split(/\r?\n/).length;
+    const lineCount = countLines(content);
 
-    if (!STATIC_CATALOG_ALLOWLIST.has(rel) && lineCount > MAX_LINES) {
-      errors.push(`File exceeds ${MAX_LINES}-line limit (${lineCount} lines): ${rel}`);
+    const maxLines = isTestFile(rel) ? MAX_TEST_LINES : MAX_SOURCE_LINES;
+
+    if (!STATIC_CATALOG_ALLOWLIST.has(rel) && lineCount > maxLines) {
+      errors.push(`File exceeds ${maxLines}-line limit (${lineCount} lines): ${rel}`);
     }
 
     if (/\bconsole\.log\s*\(/.test(content)) {
@@ -282,10 +290,22 @@ function walk(dir) {
   }
 }
 
-function main() {
-  for (const root of SCAN_ROOTS) {
-    walk(join(ROOT, root));
+export function checkRepoStandards(root = ROOT) {
+  const errors = [];
+
+  for (const scanRoot of SCAN_ROOTS) {
+    const dir = join(root, scanRoot);
+
+    if (existsSync(dir)) {
+      walk(root, dir, errors);
+    }
   }
+
+  return errors;
+}
+
+function main() {
+  const errors = checkRepoStandards(ROOT);
 
   if (errors.length > 0) {
     process.stderr.write(`Structure standards check FAILED (${errors.length} violation(s)):\n`);
@@ -298,7 +318,7 @@ function main() {
   }
 
   process.stdout.write(
-    `Structure standards check PASSED (all files <=${MAX_LINES}L, kebab-case, zero any/console.log///, zero route try/catch, zero raw nominals, zero ts/eslint suppressions, comments <=${MAX_COMMENT_WORDS} words).\n`
+    `Structure standards check PASSED (source <=${MAX_SOURCE_LINES}L, tests <=${MAX_TEST_LINES}L, kebab-case, zero any/console.log///, zero route try/catch, zero raw nominals, zero ts/eslint suppressions, comments <=${MAX_COMMENT_WORDS} words).\n`
   );
 }
 

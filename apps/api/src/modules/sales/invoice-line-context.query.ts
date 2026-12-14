@@ -3,8 +3,18 @@ import {
   inventoryCostLayers, products, salesInvoiceLines, salesInvoices, uoms, warehouses,
   withTenantTx, type TezAccountDb,
 } from '@tezaccount/db';
-import { minorToNumber } from '@tezaccount/shared';
-import { perBaseUnitMinor } from './invoice-last-rate.js';
+import { minorToNumber, toMinor, type MinorUnits } from '@tezaccount/shared';
+
+export function perBaseUnitMinor(unitPriceMinor: MinorUnits, qtyUom: string, qtyBase: string): MinorUnits {
+  const uomQty = toMinor(qtyUom, 4);
+  const baseQty = toMinor(qtyBase, 4);
+
+  if (baseQty <= 0n || uomQty === baseQty) {
+    return unitPriceMinor;
+  }
+
+  return (unitPriceMinor * uomQty * 2n + baseQty) / (baseQty * 2n);
+}
 
 export interface InvoiceLineContext {
   productId: string;
