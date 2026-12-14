@@ -26,6 +26,8 @@ export const accountSections = pgTable(
     code: varchar('code', { length: 16 }).notNull(),
     name: varchar('name', { length: 160 }).notNull(),
     displayOrder: integer('display_order').notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     index('idx_account_sections_org').on(t.organizationId),
@@ -58,6 +60,7 @@ export const accounts = pgTable(
     isSystemAccount: boolean('is_system_account').notNull().default(false),
     status: varchar('status', { length: 20 }).notNull().default('active'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     index('idx_accounts_org_cat').on(t.organizationId, t.category),
@@ -77,6 +80,8 @@ export const documentSequences = pgTable(
     fiscalYear: varchar('fiscal_year', { length: 16 }).notNull(),
     prefix: varchar('prefix', { length: 24 }).notNull().default(''),
     nextNumber: integer('next_number').notNull().default(1),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     uniqueIndex('uq_doc_seq_org_branch_type_fy').on(
@@ -114,6 +119,7 @@ export const journalEntries = pgTable(
     postedBy: uuid('posted_by').references(() => users.id),
     postedAt: timestamp('posted_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     index('idx_je_org_date').on(t.organizationId, t.entryDate),

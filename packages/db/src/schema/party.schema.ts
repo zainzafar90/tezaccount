@@ -28,6 +28,7 @@ export const employees = pgTable(
     commissionRateBps: integer('commission_rate_bps').notNull().default(0),
     status: varchar('status', { length: 20 }).notNull().default('active'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [uniqueIndex('uq_employees_org_code').on(t.organizationId, t.code)]
 );
@@ -49,6 +50,8 @@ export const salesTargets = pgTable(
     countTarget: integer('count_target').notNull().default(0),
     notes: text('notes'),
     status: varchar('status', { length: 20 }).notNull().default('active'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index('idx_sales_targets_org_emp').on(t.organizationId, t.employeeId)]
 );
@@ -86,6 +89,7 @@ export const customers = pgTable(
     linkedSupplierId: uuid('linked_supplier_id'),
     status: varchar('status', { length: 20 }).notNull().default('active'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     index('idx_customers_org').on(t.organizationId),
@@ -121,6 +125,7 @@ export const suppliers = pgTable(
     linkedCustomerId: uuid('linked_customer_id'),
     status: varchar('status', { length: 20 }).notNull().default('active'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     index('idx_suppliers_org').on(t.organizationId),

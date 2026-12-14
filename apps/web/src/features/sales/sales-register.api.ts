@@ -58,7 +58,7 @@ export interface SalesRegisterResponse {
   invoices: SalesRegisterInvoiceRow[];
   customers: SalesRegisterCustomer[];
   products: SalesRegisterProduct[];
-  businessUnits: Array<{ id: string; code: string; name: string }>;
+  businessUnits: Array<{ id: string; code: string; name: string; status?: string }>;
   supportsSplitReceipts?: boolean;
   bankAccounts: Array<{ code: string; name: string }>;
   salespeople: Array<{ id: string; name: string; commissionRatePct: number }>;

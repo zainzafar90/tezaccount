@@ -9,6 +9,7 @@ import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { ensureDefaultCoaAccountsTx } from '../ledger/ensure-extended-coa.js';
+import { assertActiveBusinessUnitsTx } from '../ledger/journal-dimensions.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
 import { QUICK_EXPENSE_CODES } from '../ledger/nominal-codes.js';
 import { resolveMoneyMinor } from '../tranches/tranche-plan.js';
@@ -57,6 +58,8 @@ export async function postCashVoucher(
         if (!offsetAcct || offsetAcct.status !== 'active' || offsetAcct.isControlAccount) {
           throw new DomainError(`Invalid offset nominal ${payload.offsetAccountCode}`, 400, 'INVALID_OFFSET_NOMINAL');
         }
+
+        await assertActiveBusinessUnitsTx(tx, organizationId, [payload.businessUnitId]);
 
         const voucherNo = await nextDocumentNumberTx(tx, organizationId, defaults.branchId, payload.docType, payload.voucherDate);
         const settledIso = `${payload.voucherDate}T00:00:00.000Z`;

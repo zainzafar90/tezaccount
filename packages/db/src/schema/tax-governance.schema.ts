@@ -23,6 +23,8 @@ export const taxRegions = pgTable(
       .references(() => organizations.id, { onDelete: 'cascade' }),
     code: varchar('code', { length: 16 }).notNull(),
     name: varchar('name', { length: 100 }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [uniqueIndex('uq_tax_regions_org_code').on(t.organizationId, t.code)]
 );
@@ -44,6 +46,8 @@ export const taxRates = pgTable(
     accountId: uuid('account_id').references(() => accounts.id),
     printLabel: varchar('print_label', { length: 80 }),
     status: varchar('status', { length: 20 }).notNull().default('active'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [uniqueIndex('uq_tax_rates_org_type_code').on(t.organizationId, t.taxType, t.code)]
 );
@@ -62,6 +66,7 @@ export const approvalRequests = pgTable(
     status: varchar('status', { length: 20 }).notNull().default('pending'),
     notes: text('notes'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
     decidedAt: timestamp('decided_at', { withTimezone: true }),
   },
   (t) => [index('idx_approvals_org_entity').on(t.organizationId, t.entityType, t.entityId)]
@@ -101,6 +106,7 @@ export const attachments = pgTable(
     r2Key: text('r2_key').notNull(),
     uploadedBy: uuid('uploaded_by').references(() => users.id),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index('idx_attachments_entity').on(t.organizationId, t.entityType, t.entityId)]
 );
@@ -120,6 +126,7 @@ export const tasks = pgTable(
     dueDate: varchar('due_date', { length: 10 }),
     status: varchar('status', { length: 24 }).notNull().default('open'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index('idx_tasks_org_status').on(t.organizationId, t.status, t.dueDate)]
 );
@@ -147,6 +154,7 @@ export const recurringTemplates = pgTable(
     status: varchar('status', { length: 20 }).notNull().default('active'),
     createdBy: uuid('created_by').references(() => users.id),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index('idx_recur_org_next').on(t.organizationId, t.status, t.nextRunDate)]
 );
@@ -164,6 +172,7 @@ export const idempotencyKeys = pgTable(
     statusCode: integer('status_code').notNull().default(200),
     responseJson: jsonb('response_json').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     uniqueIndex('uq_idempotency_org_scope_key').on(t.organizationId, t.scope, t.idempotencyKey),

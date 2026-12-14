@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 import { calculateDocumentLine, computeEffectiveSaleWarranty, defaultSalesDiscountBps, type JournalLineInput, type LayerConsumptionSplit } from '@tezaccount/accounting-core';
 import { businessUnits, products, type TezAccountTx } from '@tezaccount/db';
 import { isWithinPgBigIntMinor, minorStringToBigInt, mulBps, mulQtyMinor, pctToBps, toMinor, type CreateCombinedInvoiceInput, type MinorUnits, type WarrantyCapPolicy } from '@tezaccount/shared';
@@ -11,12 +11,8 @@ import { computeSplitWarrantiesTx, consumeInvoiceLineStockTx, type PreConsumedSt
 export type { PreConsumedStockLine } from './invoice-line-stock.helper.js';
 
 export type InvoiceLineRequest = CreateCombinedInvoiceInput['lines'][number] & {
-  uomId?: string;
-  qtyBase?: number;
-  packFactor?: number;
-  packCataloguePriceMinor?: MinorUnits;
-  discountMinor?: string;
-  preConsumed?: PreConsumedStockLine;
+  uomId?: string; qtyBase?: number; packFactor?: number;
+  packCataloguePriceMinor?: MinorUnits; discountMinor?: string; preConsumed?: PreConsumedStockLine;
 };
 
 export interface PreparedInvoiceLine {
@@ -86,13 +82,13 @@ export async function prepareInvoiceLinesTx(
   }
 ): Promise<PreparedInvoiceTotals> {
   const [validUnits, resolvedPricing] = await Promise.all([
-    tx.select({ id: businessUnits.id }).from(businessUnits).where(eq(businessUnits.organizationId, params.organizationId)),
+    tx.select({ id: businessUnits.id, status: businessUnits.status }).from(businessUnits).where(eq(businessUnits.organizationId, params.organizationId)).orderBy(asc(businessUnits.id)).for('share'),
     resolvePriceOverridesTx(tx, {
       organizationId: params.organizationId, customerId: params.customerId, priceListId: params.priceListId, productIds: params.lines.map((l) => l.productId),
     }),
   ]);
   const priceOverrides = resolvedPricing.rates;
-  const validUnitIds = new Set(validUnits.map((unit) => unit.id));
+  const unitStatusById = new Map(validUnits.map((unit) => [unit.id, unit.status]));
 
   let subtotalMinor = 0n;
   let discountMinor = 0n;
@@ -114,9 +110,14 @@ export async function prepareInvoiceLinesTx(
     }
 
     const unitId = reqLine.businessUnitId ?? product.defaultBusinessUnitId;
+    const unitStatus = unitId ? unitStatusById.get(unitId) : undefined;
 
-    if (!unitId || !validUnitIds.has(unitId)) {
+    if (!unitId || !unitStatus) {
       throw new NotFoundError(`Business unit not found for product ${product.name}`);
+    }
+
+    if (!params.allowArchivedProducts && !reqLine.preConsumed && unitStatus !== 'active') {
+      throw new DomainError('Cannot post to an archived business division', 400, 'ARCHIVED_BUSINESS_UNIT');
     }
 
     const tierRate = priceOverrides.get(product.id);

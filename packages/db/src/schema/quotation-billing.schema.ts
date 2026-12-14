@@ -7,6 +7,8 @@ import { salesInvoiceLines, salesOrders } from './sales.schema';
 export const quotationPolicies = pgTable('quotation_policies', {
   organizationId: uuid('organization_id').primaryKey().references(() => organizations.id, { onDelete: 'cascade' }),
   policy: jsonb('policy').$type<BillingPolicy>().notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 });
 
 export const quotationBillingRequests = pgTable('quotation_billing_requests', {
@@ -25,6 +27,7 @@ export const quotationBillingRequests = pgTable('quotation_billing_requests', {
   appliedBy: uuid('applied_by').references(() => users.id),
   orderId: uuid('order_id').references(() => salesOrders.id),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 }, t => [
   uniqueIndex('uq_qbr_org').on(t.organizationId, t.id),
   uniqueIndex('uq_qbr_order').on(t.organizationId, t.orderId),
@@ -40,4 +43,5 @@ export const quotationBillings = pgTable('quotation_billings', {
   requestId: uuid('request_id').references(() => quotationBillingRequests.id),
   quotedQty: numeric('quoted_qty', { precision: 18, scale: 4 }).notNull(),
   quotedUnitPriceMinor: bigint('quoted_unit_price_minor', { mode: 'bigint' }).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 }, t => [index('idx_qb_quote').on(t.organizationId, t.quoteId, t.quoteLineId)]);

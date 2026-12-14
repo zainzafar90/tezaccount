@@ -13,6 +13,7 @@ import { assertPermissionOrRole, resolveTenantDefaultsTx, todayIsoDate } from '.
 import { isCostHiddenForActorTx, type CostActorContext } from '../pdf/pdf-access.helper.js';
 import { consumeInventoryTx } from '../inventory/lot-consumption.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
+import { assertActiveBusinessUnitsTx } from '../ledger/journal-dimensions.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { persistAssemblyOutputTx } from './assembly-persistence.js';
@@ -93,6 +94,10 @@ export async function runAssemblyJob(
         }
 
         const fgUnitId = payload.businessUnitId ?? fgProduct.defaultBusinessUnitId ?? undefined;
+        const jobUnitIds = [fgUnitId, ...leafRequirements.map((r) => payload.businessUnitId ?? prodById.get(r.productId)?.defaultBusinessUnitId ?? fgUnitId)];
+
+        await assertActiveBusinessUnitsTx(tx, organizationId, jobUnitIds);
+
         const jobNumber = await nextDocumentNumberTx(tx, organizationId, defaults.branchId, 'ASM', payload.jobDate);
         const consumedSummary: Array<{ productId: string; qtyBase: number; totalCostMinor: string }> = [];
         const allSplits: Array<{ layerId: string; qtyConsumed: number; unitTotalCostMinor: bigint; totalCostMinor: bigint }> = [];

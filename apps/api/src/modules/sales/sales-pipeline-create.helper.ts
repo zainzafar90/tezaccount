@@ -47,7 +47,7 @@ export async function priceSalesPipelineLinesTx(
   const { organizationId, lines } = params;
   const [[customer], unitRows, priceOverrides] = await Promise.all([
     tx.select().from(customers).where(and(eq(customers.id, params.customerId), eq(customers.organizationId, organizationId))).limit(1),
-    tx.select().from(businessUnits).where(eq(businessUnits.organizationId, organizationId)).orderBy(asc(businessUnits.priorityRank)),
+    tx.select().from(businessUnits).where(eq(businessUnits.organizationId, organizationId)).orderBy(asc(businessUnits.id)).for('share'),
     lookupCustomerPriceOverridesTx(tx, organizationId, params.customerId),
   ]);
 
@@ -67,10 +67,12 @@ export async function priceSalesPipelineLinesTx(
   const prodIds = [...new Set(lines.map((l) => l.productId))];
   const prodRows = await tx.select().from(products).where(and(eq(products.organizationId, organizationId), inArray(products.id, prodIds)));
   const prodById = new Map(prodRows.map((p) => [p.id, p]));
-  const fallbackUnitId = unitRows[0]?.id;
+  const unitById = new Map(unitRows.map((u) => [u.id, u]));
+  const activeUnits = unitRows.filter((u) => u.status === 'active').sort((a, b) => a.priorityRank - b.priorityRank);
+  const fallbackUnitId = activeUnits.find((u) => u.isDefault)?.id ?? activeUnits[0]?.id;
 
   if (!fallbackUnitId) {
-    throw new DomainError('Organization requires at least one business unit', 400, 'NO_BUSINESS_UNIT');
+    throw new DomainError('Organization requires at least one active business unit', 400, 'NO_BUSINESS_UNIT');
   }
 
   const prepared: PricedPipelineLine[] = [];
@@ -85,6 +87,11 @@ export async function priceSalesPipelineLinesTx(
     }
 
     const priced = priceLine(line, idx, { prod, customerDiscountBps: customer.defaultDiscountBps, fallbackUnitId, tier: priceOverrides.get(prod.id) });
+    const unit = unitById.get(priced.businessUnitId);
+
+    if (!unit || unit.status !== 'active') {
+      throw new DomainError(unit ? 'Cannot use an archived business division' : 'Business division not found', 400, unit ? 'ARCHIVED_BUSINESS_UNIT' : 'INVALID_BUSINESS_UNIT');
+    }
 
     subtotalMinor += priced.grossMinor;
     totalMinor += priced.lineTotalMinor;

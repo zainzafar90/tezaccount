@@ -14,6 +14,7 @@ import {
   resolveOrgBaseCurrencyTx,
 } from '../fx/fx-context.helper.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
+import { assertActiveBusinessUnitsTx } from '../ledger/journal-dimensions.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { resolveMoneyMinor } from '../tranches/tranche-plan.js';
@@ -37,6 +38,8 @@ export async function postBankTransfer(
         if (payload.fromAccountCode === payload.toAccountCode) {
           throw new DomainError('Source and destination accounts must differ', 400, 'SAME_TRANSFER_ACCOUNT');
         }
+
+        await assertActiveBusinessUnitsTx(tx, organizationId, [payload.businessUnitId]);
 
         const [defaults, { baseCurrency, baseDigits }, acctRows] = await Promise.all([
           resolveTenantDefaultsTx(tx, organizationId),

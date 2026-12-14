@@ -62,10 +62,16 @@ export async function openLetterOfCredit(
         }
 
         if (payload.businessUnitId) {
-          const [bu] = await tx.select({ id: businessUnits.id }).from(businessUnits).where(and(eq(businessUnits.id, payload.businessUnitId), eq(businessUnits.organizationId, organizationId))).limit(1);
+          const [bu] = await tx.select({ id: businessUnits.id, status: businessUnits.status }).from(businessUnits)
+            .where(and(eq(businessUnits.id, payload.businessUnitId), eq(businessUnits.organizationId, organizationId)))
+            .for('share');
 
           if (!bu) {
             throw new NotFoundError('Business unit not found in organization');
+          }
+
+          if (bu.status !== 'active') {
+            throw new DomainError('Cannot open Letter of Credit for an archived business division', 400, 'ARCHIVED_BUSINESS_UNIT');
           }
         }
 

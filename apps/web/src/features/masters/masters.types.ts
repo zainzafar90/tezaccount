@@ -16,6 +16,7 @@ interface PartyMasterBase {
   stn?: string | null;
   isTaxFiler: boolean;
   status: string;
+  updatedAt?: string;
 }
 
 export interface CustomerMasterDto extends PartyMasterBase {
@@ -64,6 +65,7 @@ export interface ProductMasterDto {
   warrantyCapPolicy: WarrantyCapPolicy;
   supplierWarrantyBufferDays: number;
   status: string;
+  updatedAt?: string;
 }
 
 export interface BusinessUnitMasterDto {
@@ -75,6 +77,7 @@ export interface BusinessUnitMasterDto {
   defaultCashAccountId: string | null;
   isDefault: boolean;
   status: string;
+  updatedAt?: string;
 }
 
 export interface CategoryMasterDto {

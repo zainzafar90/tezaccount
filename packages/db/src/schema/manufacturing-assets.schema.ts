@@ -45,6 +45,7 @@ export const projects = pgTable(
     notes: text('notes'),
     status: varchar('status', { length: 24 }).notNull().default('active'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [uniqueIndex('uq_projects_org_code').on(t.organizationId, t.code)]
 );
@@ -63,6 +64,7 @@ export const budgets = pgTable(
     linesJson: jsonb('lines_json').$type<BudgetLineJson[]>().notNull(),
     status: varchar('status', { length: 24 }).notNull().default('active'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     index('idx_budgets_org_fy').on(t.organizationId, t.fiscalYear),
@@ -102,6 +104,7 @@ export const fixedAssets = pgTable(
     disposalJournalEntryId: uuid('disposal_journal_entry_id').references(() => journalEntries.id),
     status: varchar('status', { length: 24 }).notNull().default('active'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [uniqueIndex('uq_fixed_assets_org_code').on(t.organizationId, t.assetCode)]
 );
@@ -121,6 +124,7 @@ export const boms = pgTable(
     expectedWastageBps: integer('expected_wastage_bps').notNull().default(0),
     status: varchar('status', { length: 24 }).notNull().default('active'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [uniqueIndex('uq_boms_org_code').on(t.organizationId, t.code)]
 );
@@ -152,6 +156,7 @@ export const lettersOfCredit = pgTable(
     settlementJournalEntryId: uuid('settlement_journal_entry_id').references(() => journalEntries.id),
     notes: text('notes'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [uniqueIndex('uq_lc_org_num').on(t.organizationId, t.lcNumber)]
 );
@@ -179,6 +184,7 @@ export const landedCosts = pgTable(
     notes: text('notes'),
     createdBy: uuid('created_by').references(() => users.id),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     index('idx_landed_costs_org').on(t.organizationId, t.date),

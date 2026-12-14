@@ -2,8 +2,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { Hono } from 'hono';
 import { createDb } from '@tezaccount/db';
 import { createApp } from '../app.js';
+import { loadApiConfig } from '../config/env.js';
 import { handleApiError } from '../infra/errors.js';
-import { redactLogPath, redactLogText, setLogSinkForTest, type LogRecord } from '../infra/logger.js';
+import { logError, redactLogPath, redactLogText, setLogSinkForTest, type LogRecord } from '../infra/logger.js';
 import { requestObservabilityMiddleware } from '../infra/request-observability.middleware.js';
 import type { ApiEnv } from '../infra/tenant-context.js';
 
@@ -94,13 +95,31 @@ describe('observability and exception tracking', () => {
     expect(JSON.stringify(rec500)).not.toContain('cnic-12345');
 
     const rTrig = await testApp.request('/api/pg-trigger', { headers: { 'X-Request-Id': 'req-trig-0002' } });
+
     expect(rTrig.status).toBe(409);
-    expect(records.find((r) => r.event === 'db.invariant_violation')).toMatchObject({
+
+    const recTrig = records.find((r) => r.event === 'db.invariant_violation');
+
+    expect(recTrig).toMatchObject({
       level: 'error',
       requestId: 'req-trig-0002',
       pgCode: 'P0001',
       pgTable: 'journal_lines',
     });
+    expect(JSON.stringify(recTrig)).not.toContain('Foreign bank account');
+    expect(JSON.stringify(recTrig)).not.toContain('secret');
+    expect(JSON.stringify(recTrig)).not.toContain('enforce_journal_line_currency');
+
+    const directCause = Object.assign(new Error('Raw P0001 secret 03001234567'), { code: 'P0001', table: 'journal_lines' });
+
+    logError('test.direct_p0001', 'Direct P0001 test', Object.assign(new Error('Failed query: secret'), { cause: directCause }));
+
+    const directRec = records.find((r) => r.event === 'test.direct_p0001');
+
+    expect(directRec).toMatchObject({ pgCode: 'P0001', errorMessage: 'Database constraint violation' });
+    expect(directRec?.stack).toBeUndefined();
+    expect(JSON.stringify(directRec)).not.toContain('Raw P0001');
+    expect(JSON.stringify(directRec)).not.toContain('03001234567');
 
     const rDup = await testApp.request('/api/pg-dup', { headers: { 'X-Request-Id': 'req-dup-00003' } });
     expect(rDup.status).toBe(409);
@@ -150,5 +169,22 @@ describe('observability and exception tracking', () => {
     });
     expect(webRec?.fingerprint).toMatch(/^[a-f0-9]{24}$/);
     expect(JSON.stringify(webRec)).not.toMatch(/bearer-token-abc123|example.test|Sensitive customer|Buyer data/);
+  });
+
+  it('defaults API host to 127.0.0.1 when dev session fallback is enabled and enforces loopback HOST', () => {
+    const devFallback = loadApiConfig({ NODE_ENV: 'development', ALLOW_DEV_SESSION_FALLBACK: 'true' });
+    const devDefault = loadApiConfig({ NODE_ENV: 'development', ALLOW_DEV_SESSION_FALLBACK: 'false' });
+    const explicitHost = loadApiConfig({ NODE_ENV: 'development', ALLOW_DEV_SESSION_FALLBACK: 'true', HOST: '::1' });
+    const localhostHost = loadApiConfig({ NODE_ENV: 'development', ALLOW_DEV_SESSION_FALLBACK: 'true', HOST: 'localhost' });
+    const nonFallbackAll = loadApiConfig({ NODE_ENV: 'development', ALLOW_DEV_SESSION_FALLBACK: 'false', HOST: '0.0.0.0' });
+
+    expect(devFallback.host).toBe('127.0.0.1');
+    expect(devDefault.host).toBeUndefined();
+    expect(explicitHost.host).toBe('::1');
+    expect(localhostHost.host).toBe('localhost');
+    expect(nonFallbackAll.host).toBe('0.0.0.0');
+    expect(() => loadApiConfig({ NODE_ENV: 'development', ALLOW_DEV_SESSION_FALLBACK: 'true', HOST: '0.0.0.0' })).toThrow(/loopback HOST/);
+    expect(() => loadApiConfig({ NODE_ENV: 'development', ALLOW_DEV_SESSION_FALLBACK: 'true', HOST: '192.168.1.10' })).toThrow(/loopback HOST/);
+    expect(() => loadApiConfig({ NODE_ENV: 'development', HOST: 'bad host!' })).toThrow();
   });
 });

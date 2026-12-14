@@ -7,6 +7,7 @@ import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
+import { assertActiveBusinessUnitsTx } from '../ledger/journal-dimensions.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { consumeInventoryTx } from './lot-consumption.js';
@@ -52,6 +53,9 @@ export async function recordStockAdjustment(db: TezAccountDb, input: StockAdjust
         }
 
         const unitId = product.defaultBusinessUnitId ?? undefined;
+
+        await assertActiveBusinessUnitsTx(tx, input.organizationId, [unitId]);
+
         const offsetCode = input.offsetAccountCode ?? NOMINAL_CODES.SUPPLIES_EXPENSE;
         const [offsetAcct] = await tx.select().from(accounts).where(eq(accounts.code, offsetCode));
 

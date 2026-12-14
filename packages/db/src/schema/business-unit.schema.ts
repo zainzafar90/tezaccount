@@ -30,6 +30,7 @@ export const businessUnits = pgTable(
     isDefault: boolean('is_default').notNull().default(false),
     status: varchar('status', { length: 20 }).notNull().default('active'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     index('idx_business_units_org').on(t.organizationId),
@@ -59,6 +60,7 @@ export const invoiceUnitSlices = pgTable(
     creditedAmountMinor: bigint('credited_amount_minor', { mode: 'bigint' }).notNull().default(sql`0`),
     paidAmountMinor: bigint('paid_amount_minor', { mode: 'bigint' }).notNull().default(sql`0`),
     remainingAmountMinor: bigint('remaining_amount_minor', { mode: 'bigint' }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
@@ -86,6 +88,7 @@ export const receiptUnitAllocations = pgTable(
     cashAmountMinor: bigint('cash_amount_minor', { mode: 'bigint' }),
     cashAccountId: uuid('cash_account_id').references(() => accounts.id),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     index('idx_rua_org_settlement').on(t.organizationId, t.settlementId),
@@ -111,6 +114,7 @@ export const interUnitClearingEntries = pgTable(
     journalEntryId: uuid('journal_entry_id').references(() => journalEntries.id),
     notes: text('notes'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index('idx_iuce_org_date').on(t.organizationId, t.entryDate)]
 );

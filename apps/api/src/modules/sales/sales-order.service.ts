@@ -20,6 +20,7 @@ import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
+import { assertActiveBusinessUnitsTx } from '../ledger/journal-dimensions.js';
 import { requestDocumentReviewTx } from '../governance/document-review.js';
 import { assertDateNotLockedTx } from '../ledger/lock-date.helper.js';
 import { lookupCustomerPriceOverridesTx } from '../inventory/price-lists-helpers.js';
@@ -60,12 +61,15 @@ export async function createSalesOrder(
             .from(products)
             .where(and(eq(products.organizationId, organizationId), inArray(products.id, prodIds))),
           lookupCustomerPriceOverridesTx(tx, organizationId, customer.id),
-          tx.select({ id: businessUnits.id }).from(businessUnits).where(eq(businessUnits.organizationId, organizationId)).orderBy(asc(businessUnits.priorityRank)).limit(1),
+          tx.select({ id: businessUnits.id, isDefault: businessUnits.isDefault, priorityRank: businessUnits.priorityRank }).from(businessUnits)
+            .where(and(eq(businessUnits.organizationId, organizationId), eq(businessUnits.status, 'active')))
+            .orderBy(asc(businessUnits.id)).for('share'),
         ]);
-        const fallbackUnitId = unitRows[0]?.id;
+        const sortedUnits = [...unitRows].sort((a, b) => a.priorityRank - b.priorityRank);
+        const fallbackUnitId = sortedUnits.find((u) => u.isDefault)?.id ?? sortedUnits[0]?.id;
 
         if (!fallbackUnitId) {
-          throw new DomainError('Organization requires at least one business unit', 400, 'NO_BUSINESS_UNIT');
+          throw new DomainError('Organization requires at least one active business unit', 400, 'NO_BUSINESS_UNIT');
         }
 
         const prodById = new Map(prodRows.map((p) => [p.id, p]));
@@ -118,6 +122,7 @@ export async function createSalesOrder(
           };
         });
 
+        await assertActiveBusinessUnitsTx(tx, organizationId, resolved.map((line) => line.businessUnitId));
         await assertActorInvoiceGuardrailsTx(tx, { organizationId, actorId, isOrgAdmin, permissions, lines: guardLines });
 
         const initialStatus = payload.requestApproval ? salesOrderMachine.initial : 'approved';

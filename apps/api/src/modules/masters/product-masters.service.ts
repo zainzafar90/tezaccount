@@ -62,13 +62,15 @@ export async function updateProduct(
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {
     const [existing] = await tx.select().from(products)
-      .where(and(eq(products.id, input.productId), eq(products.organizationId, input.organizationId))).limit(1);
+      .where(and(eq(products.id, input.productId), eq(products.organizationId, input.organizationId)))
+      .for('no key update');
 
     if (!existing) {
       throw new NotFoundError('Product not found');
     }
 
-    const unitId = input.defaultBusinessUnitId !== undefined
+    const unitChanged = input.defaultBusinessUnitId !== undefined && input.defaultBusinessUnitId !== existing.defaultBusinessUnitId;
+    const unitId = unitChanged
       ? await resolveDefaultUnitIdTx(tx, input.organizationId, input.defaultBusinessUnitId)
       : existing.defaultBusinessUnitId;
     const uomId = input.baseUomId !== undefined
@@ -88,7 +90,8 @@ export async function updateProduct(
         code: input.code ?? existing.code, sku: input.sku ?? existing.sku, barcode: input.barcode ?? existing.barcode,
         hsCode: input.hsCode ?? existing.hsCode, customFields: input.customFields, name: input.name ?? existing.name,
         productType: input.productType ?? existing.productType, brandId: input.brandId,
-        categoryId: input.categoryId !== undefined ? input.categoryId : existing.categoryId, defaultBusinessUnitId: unitId,
+        categoryId: input.categoryId !== undefined ? input.categoryId : existing.categoryId,
+        ...(unitChanged ? { defaultBusinessUnitId: unitId } : {}),
         baseUomId: uomId,
         salePriceMinor: resolveProductMinor(input.salePriceMinor, input.salePriceMajor, existing.salePriceMinor),
         purchaseCostMinor: resolveProductMinor(input.purchaseCostMinor, input.purchaseCostMajor, existing.purchaseCostMinor),

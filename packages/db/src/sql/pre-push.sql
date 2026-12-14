@@ -10,6 +10,35 @@ BEGIN
     TRUNCATE TABLE account_monthly_snapshots, account_month_snapshot_manifests;
   END IF;
 
+  IF to_regclass('public.product_brands') IS NOT NULL THEN
+    IF EXISTS (
+      SELECT 1 FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'product_brands' AND column_name = 'active'
+    ) THEN
+      IF NOT EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'product_brands' AND column_name = 'status'
+      ) THEN
+        ALTER TABLE product_brands
+          ALTER COLUMN active DROP DEFAULT,
+          ALTER COLUMN active TYPE varchar(20) USING CASE WHEN active THEN 'active' ELSE 'inactive' END;
+        ALTER TABLE product_brands RENAME COLUMN active TO status;
+        ALTER TABLE product_brands
+          ALTER COLUMN status SET DEFAULT 'active',
+          ALTER COLUMN status SET NOT NULL;
+      ELSE
+        IF EXISTS (
+          SELECT 1 FROM product_brands
+          WHERE active IS NULL
+             OR status IS DISTINCT FROM (CASE WHEN active THEN 'active' ELSE 'inactive' END)
+        ) THEN
+          RAISE EXCEPTION 'Inconsistent product_brands.active and status values; reconcile before dropping active';
+        END IF;
+        ALTER TABLE product_brands DROP COLUMN active;
+      END IF;
+    END IF;
+  END IF;
+
   IF to_regclass('public.price_lists') IS NOT NULL THEN
     WITH ranked AS (
       SELECT id, organization_id, row_number() OVER (PARTITION BY organization_id ORDER BY name, id) AS position

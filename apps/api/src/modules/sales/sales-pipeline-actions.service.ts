@@ -13,6 +13,7 @@ import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
+import { assertActiveBusinessUnitsTx } from '../ledger/journal-dimensions.js';
 import { assertDateNotLockedTx } from '../ledger/lock-date.helper.js';
 import { assertBaseCurrencySalesDocTx, type InvoicePriceActor } from './invoice-guard.helper.js';
 
@@ -59,6 +60,9 @@ export async function convertQuoteToSalesOrder(
 
         const approval = await authorizeQuotationTx(tx, quote, qLines, params);
         const lines = approval?.lines ?? qLines;
+
+        await assertActiveBusinessUnitsTx(tx, params.organizationId, lines.map((l) => l.businessUnitId));
+
         const defaults = await resolveTenantDefaultsTx(tx, params.organizationId);
         const branchId = quote.branchId ?? defaults.branchId;
         const soNumber = await nextDocumentNumberTx(tx, params.organizationId, branchId, 'SO', quote.docDate);

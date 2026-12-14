@@ -8,6 +8,7 @@ import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx, todayIsoDate } from '../../infra/tenant-context.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
+import { assertActiveBusinessUnitsTx } from '../ledger/journal-dimensions.js';
 import { resolveActorLockPolicyTx } from '../ledger/journal-writer.js';
 import { consumeInventoryTx } from './lot-consumption.js';
 import { createTransferDestinationLotsTx, loadTransferSourcesTx } from './warehouse-transfer-lots.js';
@@ -87,6 +88,9 @@ export async function transferStockBetweenWarehouses(
 
         const method =
           product.trackShelfExpiry || product.warrantyCapPolicy === 'capped_by_supplier' ? 'fefo' : 'fifo';
+
+        await assertActiveBusinessUnitsTx(tx, organizationId, [product.defaultBusinessUnitId]);
+
         const { consumed } = await consumeInventoryTx(tx, {
           issueDate: payload.transferDate,
           productId: product.id,

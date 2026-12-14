@@ -9,6 +9,7 @@ import { DomainError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { nextDocumentNumberTx } from './document-sequence.js';
+import { assertActiveBusinessUnitsTx } from './journal-dimensions.js';
 import { postJournalInTx } from './journal-writer.js';
 
 export { reverseJournalEntry } from './journal-reversal.service.js';
@@ -44,6 +45,8 @@ export async function postManualJournal(
         const defaults = await resolveTenantDefaultsTx(tx, organizationId);
         const acctRows = await tx.select().from(accounts).where(eq(accounts.organizationId, organizationId));
         const acctByCode = new Map(acctRows.map((a) => [a.code, a]));
+
+        await assertActiveBusinessUnitsTx(tx, organizationId, payload.lines.map((l) => l.businessUnitId));
 
         const lines: JournalLineInput[] = payload.lines.map((line) => {
           const acct = acctByCode.get(line.accountCode);

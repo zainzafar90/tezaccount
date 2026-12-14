@@ -44,6 +44,7 @@ export const stockTransfers = pgTable(
     notes: text('notes'),
     createdBy: uuid('created_by').references(() => users.id),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     index('idx_stock_transfers_org_date').on(t.organizationId, t.transferDate),
@@ -63,6 +64,7 @@ export const exchangeRates = pgTable(
     rateToBase: numeric('rate_to_base', { precision: 18, scale: 8 }).notNull(),
     source: varchar('source', { length: 32 }).notNull().default('manual'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     uniqueIndex('uq_fx_rates_org_ccy_date').on(t.organizationId, t.currencyCode, t.effectiveDate),
@@ -94,6 +96,7 @@ export const fxRevaluations = pgTable(
     notes: text('notes'),
     createdBy: uuid('created_by').references(() => users.id),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     index('idx_fx_reval_org_date').on(t.organizationId, t.revaluationDate),
@@ -117,6 +120,7 @@ export const fiscalOutboxEvents = pgTable(
     payloadJson: jsonb('payload_json').notNull(),
     errorMessage: text('error_message'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
     processedAt: timestamp('processed_at', { withTimezone: true }),
   },
   (t) => [
@@ -140,6 +144,8 @@ export const fxReviewRequests = pgTable(
     decidedAt: timestamp('decided_at', { withTimezone: true }),
     reason: text('reason'),
     vouchers: jsonb('vouchers'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   t => [
     uniqueIndex('uq_fx_review_pending').on(t.organizationId, t.fingerprint).where(sql`status = 'pending'`),

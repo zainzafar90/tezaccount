@@ -77,6 +77,7 @@ export async function getSalesPipelineOverview(
         status: o.status,
         actions: o.docType === 'SO' ? salesOrderActions(o.status, oLines) : undefined,
         version: o.version,
+        updatedAt: o.updatedAt.toISOString(),
         notes: o.notes,
         lines: oLines.map((l) => ({
           id: l.id,
@@ -103,6 +104,7 @@ export async function getSalesPipelineOverview(
         customerName: custById.get(n.partyId) ?? 'Customer',
         status: n.status,
         linkedInvoiceId: n.linkedInvoiceId,
+        updatedAt: n.updatedAt.toISOString(),
         notes: n.notes,
       })),
       invoices: invRows
@@ -119,6 +121,7 @@ export async function getSalesPipelineOverview(
         total: minorToNumber(i.totalMinor),
         balanceDue: minorToNumber(i.balanceDueMinor),
         status: i.status,
+        updatedAt: i.updatedAt.toISOString(),
       })),
       customers: custRows.map((c) => ({ id: c.id, name: c.businessName, discountPct: c.defaultDiscountBps / 100 })),
       products: prodRows.map((p) => ({ id: p.id, code: p.code, name: p.name, salePrice: minorToNumber(p.salePriceMinor), businessUnitId: p.defaultBusinessUnitId })),

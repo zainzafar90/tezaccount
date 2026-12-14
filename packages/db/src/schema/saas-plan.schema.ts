@@ -12,6 +12,8 @@ export const plans = pgTable(
     maxUsers: integer('max_users').notNull().default(1),
     maxLocations: integer('max_locations').notNull().default(1),
     isActive: boolean('is_active').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [uniqueIndex('uq_plans_code').on(t.code)]
 );
@@ -26,6 +28,8 @@ export const planEntitlements = pgTable(
     featureKey: varchar('feature_key', { length: 80 }).notNull(),
     enabled: boolean('enabled').notNull().default(true),
     limitValue: integer('limit_value'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [uniqueIndex('uq_plan_entitlements').on(t.planId, t.featureKey)]
 );
@@ -44,6 +48,7 @@ export const orgSubscriptions = pgTable(
     billingCycle: varchar('billing_cycle', { length: 16 }).notNull().default('monthly'),
     currentPeriodEnd: timestamp('current_period_end', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [uniqueIndex('uq_org_subscriptions_org').on(t.organizationId)]
 );
@@ -58,6 +63,7 @@ export const orgAddons = pgTable(
     addonKey: varchar('addon_key', { length: 80 }).notNull(),
     enabled: boolean('enabled').notNull().default(true),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [uniqueIndex('uq_org_addons').on(t.organizationId, t.addonKey)]
 );

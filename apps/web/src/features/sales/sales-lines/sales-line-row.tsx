@@ -16,7 +16,7 @@ import { isSalesLineQtyOutOfRange, MAX_SALES_LINE_QTY, type SalesDraftLine } fro
 
 export interface SalesLineRowProps {
   index: number; isLastRow: boolean; kind: 'quotation' | 'invoice'; line: SalesDraftLine;
-  product?: SearchProductHit; fallbackOption?: ComboboxOption; businessUnits: Array<{ id: string; code: string; name: string }>;
+  product?: SearchProductHit; fallbackOption?: ComboboxOption; businessUnits: Array<{ id: string; code: string; name: string; status?: string }>;
   currencyPrefix: string; previewLine?: InvoicePreviewResponse['lines'][number]; fallbackTotal?: number;
   showAdvancedCols: boolean; showDivisionCol?: boolean; warnOnOversale: boolean;
   canViewCost: boolean; canRemove: boolean; readOnly?: boolean; customerId?: string; showDiscount?: boolean; showTax?: boolean;
@@ -139,7 +139,7 @@ export function SalesLineRow({
         <td className="px-2 py-2">
           <Select
             ariaLabel={t('lines.divisionAria', { n: index + 1 })} compact value={line.businessUnitId} disabled={readOnly}
-            options={[{ value: '', label: t('lines.defaultDivision') }, ...businessUnits.map((u) => ({ value: u.id, label: u.name }))]}
+            options={[{ value: '', label: t('lines.defaultDivision') }, ...businessUnits.filter((u) => u.status !== 'inactive' || u.id === line.businessUnitId).map((u) => ({ value: u.id, label: u.name }))]}
             onChange={(val) => onUpdateLine(index, { businessUnitId: val })}
           />
         </td>

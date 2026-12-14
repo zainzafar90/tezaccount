@@ -79,6 +79,8 @@ export function MasterCreateDrawer({ isOpen, entity, data, editRecord, onClose }
           await createSupplier.mutateAsync({ ...common, isTaxFiler: true });
         }
       } else if (entity === 'products') {
+        const prevUnitId = editRecord && 'defaultBusinessUnitId' in editRecord ? editRecord.defaultBusinessUnitId : null;
+        const unitUnchanged = Boolean(editRecord) && prevUnitId === (form.unitId || null);
         const common = {
           customFields: form.customFields,
           name: form.name,
@@ -90,7 +92,7 @@ export function MasterCreateDrawer({ isOpen, entity, data, editRecord, onClose }
           brandId: editRecord && ('brandId' in editRecord ? editRecord.brandId : null) === (form.brandId || null)
             ? undefined : form.brandId || null,
           preferredSupplierId: form.preferredSupplierId || null,
-          defaultBusinessUnitId: form.unitId || undefined,
+          defaultBusinessUnitId: unitUnchanged ? undefined : form.unitId || undefined,
           salePriceMajor: form.creditOrSale || '0',
           purchaseCostMajor: form.purchaseCost || '0',
           lowStockThreshold: Number(form.lowStockThreshold) || 0,

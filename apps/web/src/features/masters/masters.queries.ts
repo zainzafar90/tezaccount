@@ -31,9 +31,10 @@ export interface MastersOverviewParams {
 export interface ProductBrand {
   id: string;
   name: string;
-  active: boolean;
+  status: 'active' | 'inactive';
   version: number;
   commissionRateBps?: number | null;
+  updatedAt?: string;
 }
 
 type StatusEntity = 'customers' | 'suppliers' | 'products' | 'business-units';

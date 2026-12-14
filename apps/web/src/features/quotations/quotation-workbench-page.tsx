@@ -1,9 +1,11 @@
 import { ArrowLeft } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { minorToDecimalString } from '@tezaccount/shared';
+import { todayPktIsoDate } from '../../app/format-date';
 import { useLocale } from '../../app/locale-context';
 import type { NavigateFn } from '../../app/nav-items';
 import { Button } from '../../components/ui/button';
+import { DateText } from '../../components/ui/date-text';
 import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { QueryErrorState } from '../../components/ui/query-error-state';
 import { SectionHeader } from '../../components/ui/section-header';
@@ -29,7 +31,7 @@ export interface QuotationWorkbenchPageProps {
 
 export function QuotationWorkbenchPage({ onNavigate, quoteId, initialDocType = 'SQ' }: QuotationWorkbenchPageProps) {
   const { currencyPrefix } = useLocale();
-  const { t } = useTranslation('sales');
+  const { t } = useTranslation(['sales', 'common']);
   const sessionQuery = useSessionQuery();
   const smartQuery = useSmartSettings();
   const wb = useQuotationWorkbench(onNavigate, quoteId, initialDocType);
@@ -73,7 +75,16 @@ export function QuotationWorkbenchPage({ onNavigate, quoteId, initialDocType = '
       <SectionHeader
         title={d ? d.quotation.docNumber : newTitle}
         subtitle={t('quotations.workbenchSubtitle')}
-        badge={d ? <StatusBadge status={d.quotation.status} /> : undefined}
+        badge={d ? (
+          <>
+            <StatusBadge status={d.quotation.status} />
+            {d.quotation.updatedAt && (
+              <span className="text-xs text-ui-fg-muted">
+                {t('common:fields.updated')} <DateText value={todayPktIsoDate(new Date(d.quotation.updatedAt))} />
+              </span>
+            )}
+          </>
+        ) : undefined}
         actions={(
           <Button type="button" size="xs" variant="outline" onClick={() => onNavigate(backSection)}>
             <ArrowLeft className="size-3.5 rtl:rotate-180" /> {t('pipeline.quotations')}

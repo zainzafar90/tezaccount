@@ -15,7 +15,7 @@ export function BrandAssignment({ brands }: { brands: ProductBrand[] }) {
   const mutation = useBrandMutation();
   const busy = mutation.isPending || reading;
   const codes = text.split(/\r?\n/).map(code => code.trim()).filter(Boolean);
-  const brand = brands.find(b => b.active && b.id === selected);
+  const brand = brands.find(b => b.status === 'active' && b.id === selected);
   const remove = selected === 'remove';
   const input = assignProductBrandSchema.safeParse({ brandId: remove ? null : brand?.id, codes });
 
@@ -84,7 +84,7 @@ export function BrandAssignment({ brands }: { brands: ProductBrand[] }) {
       <Select
         value={selected} onChange={setSelected} disabled={busy} label={t('brands.destination')} placeholder={t('brands.choose')}
         options={[
-          ...brands.filter(b => b.active).map(b => ({ label: b.name, value: b.id })),
+          ...brands.filter(b => b.status === 'active').map(b => ({ label: b.name, value: b.id })),
           { label: t('brands.remove'), value: 'remove' },
         ]}
       />

@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 import {
   accounts, businessUnits, withTenantTx,
   type TezAccountDb,
@@ -45,6 +45,12 @@ export async function createBusinessUnit(
 
         if (payload.isDefault) {
           await tx
+            .select({ id: businessUnits.id })
+            .from(businessUnits)
+            .where(eq(businessUnits.organizationId, organizationId))
+            .orderBy(asc(businessUnits.id))
+            .for('no key update');
+          await tx
             .update(businessUnits)
             .set({ isDefault: false })
             .where(eq(businessUnits.organizationId, organizationId));
@@ -76,14 +82,31 @@ export async function updateBusinessUnit(
   input: UpdateBusinessUnitInput & { organizationId: string; unitId: string }
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {
-    const [existing] = await tx
+    const orgUnits = await tx
       .select()
       .from(businessUnits)
-      .where(and(eq(businessUnits.id, input.unitId), eq(businessUnits.organizationId, input.organizationId)))
-      .limit(1);
+      .where(eq(businessUnits.organizationId, input.organizationId))
+      .orderBy(asc(businessUnits.id))
+      .for('no key update');
+    const existing = orgUnits.find((unit) => unit.id === input.unitId);
 
     if (!existing) {
       throw new NotFoundError('Business unit not found');
+    }
+
+    const nextStatus = input.status ?? existing.status;
+    const nextIsDefault = input.isDefault ?? existing.isDefault;
+
+    if ((existing.isDefault && (!nextIsDefault || nextStatus !== 'active')) || (nextIsDefault && nextStatus !== 'active')) {
+      throw new DomainError('Default business division must stay active; set another active division as default first', 400, 'CANNOT_ARCHIVE_DEFAULT_UNIT');
+    }
+
+    if (nextStatus === 'inactive' && existing.status === 'active') {
+      const activeCount = orgUnits.filter((unit) => unit.status === 'active').length;
+
+      if (activeCount <= 1) {
+        throw new DomainError('At least one active business division is required', 400, 'CANNOT_ARCHIVE_LAST_UNIT');
+      }
     }
 
     await assertValidCashAccountTx(tx, input.organizationId, input.defaultCashAccountId);

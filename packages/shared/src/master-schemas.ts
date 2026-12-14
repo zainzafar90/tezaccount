@@ -159,7 +159,7 @@ const brandValue = {
 export const saveProductBrandSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('create'), ...brandValue }).strict(),
   z.object({
-    action: z.literal('update'), ...brandValue, id: z.string().uuid(), active: z.boolean(),
+    action: z.literal('update'), ...brandValue, id: z.string().uuid(), status: masterStatusSchema,
     version: z.number().int().positive(),
   }).strict(),
 ]);

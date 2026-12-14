@@ -8,6 +8,7 @@ import { DomainError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
+import { assertActiveBusinessUnitsTx } from '../ledger/journal-dimensions.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { resolveMoneyMinor } from '../tranches/tranche-plan.js';
@@ -108,6 +109,8 @@ export async function remitWhtToFbr(
         if (!bankAcct || !bankAcct.isBankOrCash || bankAcct.status !== 'active' || !bankAcct.allowPaymentReceipt) {
           throw new DomainError(`Invalid bank nominal ${payload.bankAccountCode}`, 400, 'INVALID_BANK_NOMINAL');
         }
+
+        await assertActiveBusinessUnitsTx(tx, organizationId, [payload.businessUnitId]);
 
         const voucherNo = await nextDocumentNumberTx(tx, organizationId, defaults.branchId, 'EP');
         const settledIso = `${payload.paymentDate}T00:00:00.000Z`;

@@ -20,7 +20,7 @@ function BrandEditor({ current, onClose }: { current?: ProductBrand; onClose: ()
   const { t } = useTranslation(['masters', 'common']);
   const [name, setName] = useState(current?.name ?? '');
   const [rate, setRate] = useState(rateLabel(current?.commissionRateBps));
-  const [active, setActive] = useState(current?.active ?? true);
+  const [status, setStatus] = useState<'active' | 'inactive'>(current?.status ?? 'active');
   const mutation = useBrandMutation();
   const invalid = rate !== '' && (!/^\d{1,3}(\.\d{1,2})?$/.test(rate) || toMinor(rate) > 10_000n);
   const disabled = invalid || mutation.isPending || !name.trim();
@@ -35,7 +35,7 @@ function BrandEditor({ current, onClose }: { current?: ProductBrand; onClose: ()
     const fields = { name: name.trim(), commissionRateBps: rate ? Number(toMinor(rate)) : null };
 
     try {
-      if (await mutation.save(current ? { action: 'update', id: current.id, version: current.version, active, ...fields } : { action: 'create', ...fields })) {
+      if (await mutation.save(current ? { action: 'update', id: current.id, version: current.version, status, ...fields } : { action: 'create', ...fields })) {
         toast.success(t('brands.saved'));
         onClose();
       }
@@ -54,7 +54,7 @@ function BrandEditor({ current, onClose }: { current?: ProductBrand; onClose: ()
       </div>
       {current && (
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={!active} onChange={event => setActive(!event.target.checked)} />
+          <input type="checkbox" checked={status === 'inactive'} onChange={event => setStatus(event.target.checked ? 'inactive' : 'active')} />
           {t('brands.archive')}
         </label>
       )}
@@ -99,10 +99,10 @@ function BrandDirectory({ filter, onFilter }: BrandFilterProps) {
         {rows.map(row => (
           <div key={row.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
             <div className="min-w-0 text-sm">
-              <p className="font-medium wrap-anywhere">{row.active ? row.name : t('brands.archived', { name: row.name })}</p>
+              <p className="font-medium wrap-anywhere">{row.status === 'active' ? row.name : t('brands.archived', { name: row.name })}</p>
               {data.canManage && (
                 <p className="text-ui-fg-subtle">
-                  {row.active && row.commissionRateBps != null ? rateLabel(row.commissionRateBps) + '%' : t('brands.inherit')}
+                  {row.status === 'active' && row.commissionRateBps != null ? rateLabel(row.commissionRateBps) + '%' : t('brands.inherit')}
                 </p>
               )}
             </div>

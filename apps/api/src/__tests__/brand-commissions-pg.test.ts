@@ -59,7 +59,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Brand assignment and commission', ()
       engineId: 'workforce_commissions', presetName: 'commission_brands', locale: 'roman', format: 'xlsx',
     })).status).toBe(200);
     await post('masters/brands', {
-      action: 'update', name: 'New name', commissionRateBps: 900, id: first.id, version: 1, active: false,
+      action: 'update', name: 'New name', commissionRateBps: 900, id: first.id, version: 1, status: 'inactive',
     });
     expect((await run()).rows).toEqual(estimate.rows);
     await expect(withTenantTx(db, orgId, tx => tx.update(salesInvoiceLines).set({ commissionMinor: 1n })
@@ -150,7 +150,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Brand assignment and commission', ()
     const { id } = await brand('Archived', 900);
 
     await post('masters/brands/assign', { codes: ['SKU1'], brandId: id });
-    await post('masters/brands', { action: 'update', name: 'Archived', commissionRateBps: 900, id, version: 1, active: false });
+    await post('masters/brands', { action: 'update', name: 'Archived', commissionRateBps: 900, id, version: 1, status: 'inactive' });
     await invoice(await staff(2), [line]);
     expect((await report('commission_products')).totals).toMatchObject({ total: 20, unattributed: 20 });
   });
@@ -184,7 +184,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Brand assignment and commission', ()
     expect(await (await request(path + '/assign', data, key)).json()).toMatchObject({ count: 1, replayed: true });
     expect((await request(path + '/assign', { ...data, brandId: null }, key)).status).toBe(409);
 
-    const edit = { action: 'update', name: 'Renamed', id, active: false, commissionRateBps: null, version: 1 };
+    const edit = { action: 'update', name: 'Renamed', id, status: 'inactive', commissionRateBps: null, version: 1 };
 
     expect((await request(path, edit)).status).toBe(200);
     expect((await request(path, edit)).status).toBe(409);

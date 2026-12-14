@@ -4,6 +4,7 @@ import { auditLogs, recurringTemplates, withTenantTx, type TezAccountDb } from '
 import { toMinor, type CreateRecurringTemplateInput, type UpdateRecurringStatusInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError, StateConflictError } from '../../infra/errors.js';
 import { todayIsoDate } from '../../infra/tenant-context.js';
+import { assertActiveBusinessUnitsTx } from '../ledger/journal-dimensions.js';
 import { resolveActorLockPolicyTx } from '../ledger/journal-writer.js';
 import { assertRecurringAccountsValidTx, buildRecurringLines } from './recurring-draft.helper.js';
 
@@ -24,6 +25,8 @@ export async function createRecurringTemplate(
       if (!input.payload.customerId || !input.payload.invoiceLines || input.payload.invoiceLines.length === 0) {
         throw new DomainError('Recurring SI requires customerId and invoiceLines', 400, 'INVALID_RECURRING_PAYLOAD');
       }
+
+      await assertActiveBusinessUnitsTx(tx, input.organizationId, [input.payload.businessUnitId]);
     } else if (input.templateType === 'JN') {
       if (!input.payload.journalLines || input.payload.journalLines.length < 2) {
         throw new DomainError('Recurring JN requires at least 2 journalLines', 400, 'INVALID_RECURRING_PAYLOAD');

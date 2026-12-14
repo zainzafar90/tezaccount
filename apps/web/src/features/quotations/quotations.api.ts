@@ -18,6 +18,7 @@ export interface QuotationListRow {
   status: QuotationStatus;
   billingState?: 'pending' | 'authorized' | null;
   version: number;
+  updatedAt?: string;
   notes: string;
   convertedInvoiceId: string | null;
   convertedInvoiceNumber: string | null;

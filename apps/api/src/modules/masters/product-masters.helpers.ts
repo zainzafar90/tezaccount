@@ -21,19 +21,25 @@ export function resolveProductMinor(
 export async function resolveDefaultUnitIdTx(tx: TezAccountTx, orgId: string, requested?: string): Promise<string | null> {
   if (requested) {
     const [unit] = await tx.select({ id: businessUnits.id }).from(businessUnits)
-      .where(and(eq(businessUnits.id, requested), eq(businessUnits.organizationId, orgId))).limit(1);
+      .where(and(eq(businessUnits.id, requested), eq(businessUnits.organizationId, orgId), eq(businessUnits.status, 'active')))
+      .orderBy(asc(businessUnits.id))
+      .for('share');
 
     if (!unit) {
-      throw new DomainError('Business unit not found in this organization', 400, 'INVALID_BUSINESS_UNIT');
+      throw new DomainError('Active business unit not found in this organization', 400, 'INVALID_BUSINESS_UNIT');
     }
 
     return unit.id;
   }
 
-  const [fallback] = await tx.select({ id: businessUnits.id }).from(businessUnits)
-    .where(eq(businessUnits.organizationId, orgId)).orderBy(asc(businessUnits.priorityRank)).limit(1);
+  const activeRows = await tx.select({ id: businessUnits.id, isDefault: businessUnits.isDefault, priorityRank: businessUnits.priorityRank })
+    .from(businessUnits)
+    .where(and(eq(businessUnits.organizationId, orgId), eq(businessUnits.status, 'active')))
+    .orderBy(asc(businessUnits.id))
+    .for('share');
+  const sorted = [...activeRows].sort((a, b) => a.priorityRank - b.priorityRank);
 
-  return fallback?.id ?? null;
+  return (sorted.find((u) => u.isDefault) ?? sorted[0])?.id ?? null;
 }
 
 export async function resolveBaseUomIdTx(tx: TezAccountTx, orgId: string, requested?: string): Promise<string | null> {

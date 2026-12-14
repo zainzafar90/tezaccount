@@ -1,4 +1,5 @@
 import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
+import { assertActiveBusinessUnitsTx } from '../ledger/journal-dimensions.js';
 import { and, eq, inArray } from 'drizzle-orm';
 import {
   accounts,
@@ -102,6 +103,8 @@ export async function createBudget(
     if (input.endDate < input.startDate) {
       throw new DomainError('Budget endDate cannot precede startDate', 400, 'INVALID_DATE_RANGE');
     }
+
+    await assertActiveBusinessUnitsTx(tx, input.organizationId, [input.businessUnitId]);
 
     const { baseDigits } = await resolveOrgBaseCurrencyTx(tx, input.organizationId);
     const codes = [...new Set(input.lines.map((l) => l.accountCode))];

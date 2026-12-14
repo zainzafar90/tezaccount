@@ -60,6 +60,7 @@ export const claims = pgTable(
     reason: text('reason').notNull(),
     notes: text('notes'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     uniqueIndex('uq_claims_org_num').on(t.organizationId, t.claimNumber),

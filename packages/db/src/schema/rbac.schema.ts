@@ -41,6 +41,7 @@ export const roles = pgTable(
     description: text('description'),
     isSystemTemplate: boolean('is_system_template').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [uniqueIndex('uq_roles_org_name').on(t.organizationId, t.name)]
 );
@@ -58,6 +59,8 @@ export const rolePermissions = pgTable(
     permissionGroup: varchar('permission_group', { length: 64 }).notNull(),
     resourceKey: varchar('resource_key', { length: 80 }).notNull(),
     actionsJson: jsonb('actions_json').$type<string[]>().notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [uniqueIndex('uq_role_permissions_scope').on(t.roleId, t.resourceKey)]
 );
@@ -93,6 +96,7 @@ export const orgMemberPolicies = pgTable(
     hideCostAndMargin: boolean('hide_cost_and_margin').notNull().default(false),
     status: varchar('status', { length: 20 }).notNull().default('active'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [uniqueIndex('uq_org_member_policies_org_user').on(t.organizationId, t.userId)]
 );
