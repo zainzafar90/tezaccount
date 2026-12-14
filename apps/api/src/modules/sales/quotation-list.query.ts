@@ -44,6 +44,7 @@ export async function listSalesQuotations(db: TezAccountDb, organizationId: stri
     },
     fallback: [desc(salesOrders.docDate), desc(salesOrders.createdAt), desc(salesOrders.id)],
     tieBreaker: salesOrders.id,
+    dateTieBreaker: salesOrders.createdAt,
   });
 
   return withTenantTx(

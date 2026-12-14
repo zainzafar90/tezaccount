@@ -113,5 +113,6 @@ export function salesDocumentOrder(kind: 'invoices' | 'receipts', sortBy?: strin
     sortBy, sortDir,
     fallback: [desc(date), desc(table.createdAt), desc(table.id)],
     tieBreaker: table.id,
+    dateTieBreaker: table.createdAt,
   });
 }

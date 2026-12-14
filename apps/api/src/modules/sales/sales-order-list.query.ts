@@ -49,6 +49,7 @@ function orderFilters(organizationId: string, { documentStatus, ...query }: Reco
     sortBy: page.sortBy, sortDir: page.sortDir,
     fallback: [desc(salesOrders.docDate), desc(salesOrders.createdAt), desc(salesOrders.id)],
     tieBreaker: salesOrders.id,
+    dateTieBreaker: salesOrders.createdAt,
   });
 
   return { where, sort, limit: page.limit, offset: page.offset };
