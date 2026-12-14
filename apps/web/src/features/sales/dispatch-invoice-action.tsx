@@ -4,8 +4,7 @@ import { todayPktIsoDate } from '../../app/format-date';
 import { Button } from '../../components/ui/button';
 import { DateText } from '../../components/ui/date-text';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
-import type { SalesOrderRegister } from './sales.api';
-import type { useSalesPipelineMutations } from './sales.queries';
+import type { SalesOrderRegister, useSalesPipelineMutations } from './sales.api';
 
 type Order = SalesOrderRegister['orders'][number];
 type Notes = SalesOrderRegister['dispatches'];

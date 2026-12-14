@@ -9,7 +9,7 @@ import {
   type ReportLocale,
 } from '@tezaccount/shared';
 import { i18n } from '../../i18n';
-import type { ReportRunResult } from './reports.types';
+import type { ReportRunResult } from './reports.api';
 
 type ReportsKey = ParseKeys<'reports'>;
 

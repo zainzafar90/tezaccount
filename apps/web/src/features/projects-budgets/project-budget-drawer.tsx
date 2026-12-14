@@ -8,8 +8,7 @@ import { Select } from '../../components/ui/select';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
 import { usePostingForm } from '../../components/ui/use-posting-form';
 import { useSessionQuery } from '../auth/auth.queries';
-import type { ProjectsBudgetsOverviewDto } from './projects-budgets.queries';
-import { useProjectsBudgetsMutations } from './projects-budgets.queries';
+import { useProjectsBudgetsMutations, type ProjectsBudgetsOverviewDto } from './projects-budgets.queries';
 import { apiErrorMessage } from '../../app/api-error-message';
 
 export type ProjectBudgetDrawerKind = 'project' | 'budget';
@@ -18,15 +17,7 @@ function newBudgetLine() {
   return { key: crypto.randomUUID(), accountCode: '', annualBudgetMajor: '' };
 }
 
-export function ProjectBudgetDrawer({
-  kind,
-  data,
-  onClose,
-}: {
-  kind: ProjectBudgetDrawerKind | null;
-  data: ProjectsBudgetsOverviewDto;
-  onClose: () => void;
-}) {
+export function ProjectBudgetDrawer({ kind, data, onClose }: { kind: ProjectBudgetDrawerKind | null; data: ProjectsBudgetsOverviewDto; onClose: () => void }) {
   const { t } = useTranslation(['projects', 'common']);
   const yearNum = Number(data.today.slice(0, 4));
   const fiscalStart = Number(data.currentFiscalYear.slice(2, 6));
@@ -51,10 +42,7 @@ export function ProjectBudgetDrawer({
         toast.success(t('drawer.toast.projectCreated', { code }));
       } else if (kind === 'budget') {
         await createBudget.mutateAsync({
-          name: budgetName,
-          fiscalYear: data.currentFiscalYear,
-          startDate,
-          endDate,
+          name: budgetName, fiscalYear: data.currentFiscalYear, startDate, endDate,
           lines: lines.map(({ accountCode, annualBudgetMajor }) => ({ accountCode, annualBudgetMajor })),
         });
         toast.success(t('drawer.toast.budgetCreated', { name: budgetName }));
@@ -69,12 +57,8 @@ export function ProjectBudgetDrawer({
   }
 
   return (
-    <SheetDialog
-      isOpen={kind !== null}
-      onClose={onClose}
-      title={kind === 'project' ? t('drawer.titles.project') : t('drawer.titles.budget')}
-      subtitle={t('drawer.subtitle')}
-    >
+    <SheetDialog isOpen={kind !== null} onClose={onClose} subtitle={t('drawer.subtitle')}
+      title={kind === 'project' ? t('drawer.titles.project') : t('drawer.titles.budget')}>
       <form className="space-y-4" {...formProps}>
         {kind === 'project' ? (
           <>
@@ -113,9 +97,7 @@ export function ProjectBudgetDrawer({
           </>
         )}
         <div className="flex justify-end gap-2 pt-2">
-          <Button type="button" variant="outline" onClick={onClose}>
-            {t('common:actions.cancel')}
-          </Button>
+          <Button type="button" variant="outline" onClick={onClose}>{t('common:actions.cancel')}</Button>
           <Button {...postButtonProps} disabled={createProject.isPending || createBudget.isPending || (kind === 'budget' && missingAccount)}>
             {kind === 'project' ? t('drawer.createProject') : t('drawer.saveBudget')}
           </Button>

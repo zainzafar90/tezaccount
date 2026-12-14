@@ -1,17 +1,102 @@
-import { useCanDeliver, useReviewMode } from '../../app/review-mode';
-import { ArrowDownLeft, ArrowLeft, ExternalLink, FileText, MessageCircle, Plus, ShieldAlert } from 'lucide-react';
 import { useState } from 'react';
+import type { TFunction } from 'i18next';
+import { ArrowDownLeft, ArrowLeft, ExternalLink, FileText, MessageCircle, Plus, ShieldAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
+import { useCanDeliver, useReviewMode } from '../../app/review-mode';
+import { buildWhatsAppShareUrl } from '../../app/whatsapp-share';
 import { ActionMenu } from '../../components/ui/action-menu';
 import { Button } from '../../components/ui/button';
 import { Container, ContainerSection } from '../../components/ui/container';
-import { canRemind } from './khata-reminder';
+import { SheetDialog } from '../../components/ui/sheet-dialog';
 import type { CustomerKhataView } from './khata.types';
-import { ReminderSheet } from './reminder-sheet';
 
 export type KhataDrawerKind = 'none' | 'tranche' | 'sale' | 'claim' | 'share';
+
+export interface ReminderInput {
+  name: string;
+  org: string;
+  netBalance: number;
+  currencyPrefix: string;
+  phone: string;
+}
+
+export function canRemind(netBalance: number): boolean {
+  return netBalance > 0;
+}
+
+export function buildReminderMessage(t: TFunction<'ledger'>, input: ReminderInput): string {
+  return t('reminder.message', {
+    name: input.name,
+    org: input.org,
+    amount: formatDisplayCurrency(input.netBalance, input.currencyPrefix),
+  });
+}
+
+export function buildReminderUrl(input: ReminderInput, message: string): string {
+  return buildWhatsAppShareUrl(input.phone, message);
+}
+
+export function sendReminder(url: string, open: (url: string, target: string, features: string) => unknown): void {
+  open(url, '_blank', 'noopener,noreferrer');
+}
+
+export interface ReminderPanelProps {
+  message: string;
+  onSend: () => void;
+  onCancel: () => void;
+}
+
+export function ReminderPanel({ message, onSend, onCancel }: ReminderPanelProps) {
+  const { t } = useTranslation('ledger');
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <p className="text-sm font-medium text-ui-fg-base">
+          {t('reminder.preview')}
+        </p>
+        <p className="mt-2 whitespace-pre-wrap rounded-lg bg-ui-bg-subtle p-3 text-sm text-ui-fg-base shadow-borders-base">
+          {message}
+        </p>
+      </div>
+      <div className="flex justify-end gap-2">
+        <Button variant="outline" onClick={onCancel}>
+          {t('reminder.cancel')}
+        </Button>
+        <Button variant="primary" onClick={onSend}>
+          <MessageCircle className="size-4" />
+          {t('reminder.send')}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+export interface ReminderSheetProps {
+  open: boolean;
+  input: Omit<ReminderInput, 'currencyPrefix'>;
+  onClose: () => void;
+}
+
+export function ReminderSheet({ open, input, onClose }: ReminderSheetProps) {
+  const { t } = useTranslation('ledger');
+  const { currencyPrefix } = useLocale();
+  const fullInput = { ...input, currencyPrefix };
+  const message = buildReminderMessage(t, fullInput);
+
+  function handleSend() {
+    sendReminder(buildReminderUrl(fullInput, message), (url, target, features) => window.open(url, target, features));
+    onClose();
+  }
+
+  return (
+    <SheetDialog isOpen={open} title={t('reminder.title')} subtitle={input.name} size="md" onClose={onClose}>
+      <ReminderPanel message={message} onSend={handleSend} onCancel={onClose} />
+    </SheetDialog>
+  );
+}
 
 export interface PartyHeaderProps {
   customer: CustomerKhataView;
@@ -21,13 +106,7 @@ export interface PartyHeaderProps {
   onOpenStatement: () => void;
 }
 
-export function PartyHeader({
-  customer,
-  orgName,
-  onBackMobile,
-  onOpenDrawer,
-  onOpenStatement,
-}: PartyHeaderProps) {
+export function PartyHeader({ customer, orgName, onBackMobile, onOpenDrawer, onOpenStatement }: PartyHeaderProps) {
   const review = useReviewMode();
   const canDeliver = useCanDeliver();
   const { t } = useTranslation('ledger');

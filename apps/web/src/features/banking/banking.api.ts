@@ -1,6 +1,7 @@
-import type { DocumentDraftRef,
+import type {
   CreateBankReconciliationInput,
   CreatePdcInput,
+  DocumentDraftRef,
   PostBankTransferInput,
   PostCashVoucherInput,
   PostContraPaymentInput,
@@ -16,58 +17,51 @@ import type {
   ExpenseFormDto,
 } from './banking.types';
 
-export function fetchBankingOverview(signal?: AbortSignal): Promise<BankingOverviewDto> {
+function postJson<T>(path: string, payload: unknown, idempotencyKey?: string): Promise<T> {
+  return requestJson<T>(path, {
+    method: 'POST',
+    headers: idempotencyHeaders(idempotencyKey),
+    body: JSON.stringify(payload),
+  });
+}
+
+export function fetchBankingOverview(signal?: AbortSignal) {
   return requestJson<BankingOverviewDto>('/api/banking/overview', { signal });
 }
 
-export function fetchExpenseForm(signal?: AbortSignal): Promise<ExpenseFormDto> {
+export function fetchExpenseForm(signal?: AbortSignal) {
   return requestJson<ExpenseFormDto>('/api/banking/expense-form', { signal });
 }
 
 export function postCreatePdc(payload: CreatePdcInput, idempotencyKey?: string) {
-  return requestJson<{ ok: boolean; pdc: { chequeNumber: string } }>('/api/banking/pdcs', {
-    method: 'POST',
-    headers: idempotencyHeaders(idempotencyKey),
-    body: JSON.stringify(payload),
-  });
+  return postJson<{ pdc: { chequeNumber: string } }>('/api/banking/pdcs', payload, idempotencyKey);
 }
 
 export function postTransitionPdc(pdcId: string, payload: TransitionPdcInput, idempotencyKey?: string) {
-  return requestJson<{ ok: boolean; pdc: { status: string; settlementVoucherNo: string | null } }>(
+  return postJson<{ pdc: { status: string; settlementVoucherNo: string | null } }>(
     `/api/banking/pdcs/${pdcId}/transition`,
-    {
-      method: 'POST',
-      headers: idempotencyHeaders(idempotencyKey),
-      body: JSON.stringify(payload),
-    }
+    payload,
+    idempotencyKey
   );
 }
 
 export function postBankTransfer(payload: PostBankTransferInput & { draft?: DocumentDraftRef }, idempotencyKey?: string) {
-  return requestJson<{ ok: boolean; transfer: { voucherNo: string } }>('/api/banking/transfers', {
-    method: 'POST',
-    headers: idempotencyHeaders(idempotencyKey),
-    body: JSON.stringify(payload),
-  });
+  return postJson<{ transfer: { voucherNo: string } }>('/api/banking/transfers', payload, idempotencyKey);
 }
 
 export function postCashVoucher(payload: PostCashVoucherInput & { draft?: DocumentDraftRef }, idempotencyKey?: string) {
-  return requestJson<{ ok: boolean; voucher: { voucherNo: string } }>('/api/banking/vouchers', {
-    method: 'POST',
-    headers: idempotencyHeaders(idempotencyKey),
-    body: JSON.stringify(payload),
-  });
+  return postJson<{ voucher: { voucherNo: string } }>('/api/banking/vouchers', payload, idempotencyKey);
 }
 
 export function postContraPayment(payload: PostContraPaymentInput, idempotencyKey?: string) {
-  return requestJson<{ ok: boolean; contra: { voucherNo: string } }>('/api/banking/contra', {
-    method: 'POST',
-    headers: idempotencyHeaders(idempotencyKey),
-    body: JSON.stringify(payload),
-  });
+  return postJson<{ contra: { voucherNo: string } }>('/api/banking/contra', payload, idempotencyKey);
 }
 
-export function fetchBankActivity(signal?: AbortSignal): Promise<{ rows: BankActivityRowDto[] }> {
+export function postBankReconciliation(payload: CreateBankReconciliationInput, idempotencyKey?: string) {
+  return postJson<{ reconciliation: { matchedCount: number } }>('/api/banking/reconciliations', payload, idempotencyKey);
+}
+
+export function fetchBankActivity(signal?: AbortSignal) {
   return requestJson<{ rows: BankActivityRowDto[] }>('/api/banking/activity', { signal });
 }
 
@@ -77,7 +71,7 @@ export function fetchBankAccountLedger(
   toDate?: string,
   page?: { limit: number; offset: number },
   signal?: AbortSignal
-): Promise<BankLedgerDto> {
+) {
   const qs = new URLSearchParams();
 
   if (page) {
@@ -93,24 +87,14 @@ export function fetchBankAccountLedger(
     qs.set('toDate', toDate);
   }
 
-  const suffix = qs.toString() ? `?${qs.toString()}` : '';
+  const serialized = qs.toString();
+  const suffix = serialized ? `?${serialized}` : '';
 
   return requestJson<BankLedgerDto>(`/api/banking/accounts/${bankAccountId}/ledger${suffix}`, { signal });
 }
 
-export function fetchBankReconciliation(bankAccountId: string, asOfDate?: string, signal?: AbortSignal): Promise<BankReconciliationWorkspaceDto> {
+export function fetchBankReconciliation(bankAccountId: string, asOfDate?: string, signal?: AbortSignal) {
   const suffix = asOfDate ? `?asOfDate=${encodeURIComponent(asOfDate)}` : '';
 
   return requestJson<BankReconciliationWorkspaceDto>(`/api/banking/accounts/${bankAccountId}/reconciliation${suffix}`, { signal });
-}
-
-export function postBankReconciliation(payload: CreateBankReconciliationInput, idempotencyKey?: string) {
-  return requestJson<{ ok: boolean; reconciliation: { id: string; difference: number; matchedCount: number } }>(
-    '/api/banking/reconciliations',
-    {
-      method: 'POST',
-      headers: idempotencyHeaders(idempotencyKey),
-      body: JSON.stringify(payload),
-    }
-  );
 }

@@ -1,21 +1,12 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import type { SearchProductHit } from '../masters/masters-search.api';
 import {
-  MAX_POS_LINE_QTY,
-  removeCartLine,
-  resolveLastAddedTarget,
-  setCartLineCustomPrice,
-  tryAddCartLine,
-  tryChangeCartLineQty,
-  trySetCartLineQty,
-  type PosLineDraft,
+  MAX_POS_LINE_QTY, removeCartLine, resolveLastAddedTarget, setCartLineCustomPrice, tryAddCartLine,
+  tryChangeCartLineQty, trySetCartLineQty, type PosCartLine, type PosCartLineMutationResult, type PosLineDraft,
 } from './pos-cart-lines';
-import type { PosCartLine } from './pos-cart-types';
 
 export interface PosCartOptions {
-  isLocked: () => boolean;
-  onChange: () => void;
-  onQtyLimitExceeded?: (maxQty: number) => void;
+  isLocked: () => boolean; onChange: () => void; onQtyLimitExceeded?: (maxQty: number) => void;
 }
 
 export function usePosCart(
@@ -51,10 +42,6 @@ export function usePosCart(
     });
   }, []);
 
-  function clearLineDraft(productId: string) {
-    setLineDraft(productId, { qtyText: undefined, rateText: undefined });
-  }
-
   function reserveSeq(): number {
     seqRef.current += 1;
 
@@ -75,8 +62,7 @@ export function usePosCart(
       return false;
     }
 
-    const effectiveSeq = scanSeq ?? reserveSeq();
-    const target = resolveLastAddedTarget({ id: lastAddedIdRef.current, seq: lastAddedSeqRef.current }, { id: prod.id, seq: effectiveSeq });
+    const target = resolveLastAddedTarget({ id: lastAddedIdRef.current, seq: lastAddedSeqRef.current }, { id: prod.id, seq: scanSeq ?? reserveSeq() });
 
     lastAddedSeqRef.current = target.seq;
     lastAddedIdRef.current = target.id;
@@ -87,57 +73,43 @@ export function usePosCart(
     return true;
   }
 
-  function changeQty(productId: string, delta: number) {
-    if (isLocked()) {
-      return;
-    }
-
-    const result = tryChangeCartLineQty(cartRef.current, productId, delta);
-
+  function applyQtyResult(productId: string, result: PosCartLineMutationResult): boolean {
     if (result.overflow) {
       onQtyLimitExceeded?.(MAX_POS_LINE_QTY);
 
-      return;
+      return false;
     }
 
     if (!result.cart.some((line) => line.productId === productId)) {
       remove(productId);
 
-      return;
+      return false;
     }
 
     lastAddedSeqRef.current = reserveSeq();
     lastAddedIdRef.current = productId;
     cartRef.current = result.cart;
+
+    return true;
+  }
+
+  function changeQty(productId: string, delta: number) {
+    if (isLocked() || !applyQtyResult(productId, tryChangeCartLineQty(cartRef.current, productId, delta))) {
+      return;
+    }
+
     setLineDraft(productId, { qtyText: undefined });
     onChange();
-    setCart(result.cart);
+    setCart(cartRef.current);
   }
 
   function setQty(productId: string, nextQty: number) {
-    if (isLocked()) {
+    if (isLocked() || !applyQtyResult(productId, trySetCartLineQty(cartRef.current, productId, nextQty))) {
       return;
     }
 
-    const result = trySetCartLineQty(cartRef.current, productId, nextQty);
-
-    if (result.overflow) {
-      onQtyLimitExceeded?.(MAX_POS_LINE_QTY);
-
-      return;
-    }
-
-    if (!result.cart.some((line) => line.productId === productId)) {
-      remove(productId);
-
-      return;
-    }
-
-    lastAddedSeqRef.current = reserveSeq();
-    lastAddedIdRef.current = productId;
-    cartRef.current = result.cart;
     onChange();
-    setCart(result.cart);
+    setCart(cartRef.current);
   }
 
   function setCustomPrice(productId: string, priceStr: string) {
@@ -172,7 +144,7 @@ export function usePosCart(
     }
 
     cartRef.current = next;
-    clearLineDraft(productId);
+    setLineDraft(productId, { qtyText: undefined, rateText: undefined });
     onChange();
     setCart(next);
   }

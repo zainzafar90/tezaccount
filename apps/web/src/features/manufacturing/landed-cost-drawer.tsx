@@ -14,13 +14,9 @@ import { createPostingSession } from '../khata/receive-payment-session';
 import type { ManufacturingOverviewDto } from './manufacturing.api';
 import { useManufacturingMutations } from './manufacturing.queries';
 
-interface Props {
-  isOpen: boolean;
-  data: ManufacturingOverviewDto;
-  onClose: () => void;
-}
+const EMPTY_FORM = { reference: '', shipment: '', charges: '', lcId: '' };
 
-export function newLayer() {
+function newLayer() {
   return { key: crypto.randomUUID(), layerId: '', amount: '' };
 }
 
@@ -35,13 +31,10 @@ export function checkLayerCharges(total: string, charges: string[], digits: numb
   return { expected, assigned, balanced: expected > 0n && expected === assigned };
 }
 
-export function LandedCostDrawer({ isOpen, data, onClose }: Props) {
+export function LandedCostDrawer({ isOpen, data, onClose }: { isOpen: boolean; data: ManufacturingOverviewDto; onClose: () => void }) {
   const { t } = useTranslation(['manufacturing', 'common']);
   const currency = useSessionQuery().data?.organization?.baseCurrency;
-  const [reference, setReference] = useState('');
-  const [shipment, setShipment] = useState('');
-  const [charges, setCharges] = useState('');
-  const [lcId, setLcId] = useState('');
+  const [{ reference, shipment, charges, lcId }, setForm] = useState(EMPTY_FORM);
   const [method, setMethod] = useState('by_value');
   const [lines, setLines] = useState(() => [newLayer()]);
   const [session] = useState(() => createPostingSession<PostLandedCostInput>());
@@ -89,10 +82,7 @@ export function LandedCostDrawer({ isOpen, data, onClose }: Props) {
       if (result) {
         toast.success(t('landed.toast.landedPosted', { voucherNo: result.landedCost.voucherNo }));
         setUnconfirmed(false);
-        setReference('');
-        setShipment('');
-        setCharges('');
-        setLcId('');
+        setForm(EMPTY_FORM);
         setLines([newLayer()]);
         onClose();
       }
@@ -107,17 +97,17 @@ export function LandedCostDrawer({ isOpen, data, onClose }: Props) {
       <form className="space-y-4" {...formProps}>
         <fieldset className="min-w-0 space-y-4" disabled={locked}>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Input label={t('landed.reference')} value={reference} minLength={2} maxLength={64} onChange={e => setReference(e.target.value)} required />
-            <Input label={t('landed.shipment')} value={shipment} maxLength={64} onChange={e => setShipment(e.target.value)} />
+            <Input label={t('landed.reference')} value={reference} minLength={2} maxLength={64} onChange={e => setForm({ reference: e.target.value, shipment, charges, lcId })} required />
+            <Input label={t('landed.shipment')} value={shipment} maxLength={64} onChange={e => setForm({ reference, shipment: e.target.value, charges, lcId })} />
           </div>
           <Select
-            label={t('landed.linkLc')} placeholder={t('common:choices.none')} value={lcId} onChange={setLcId}
+            label={t('landed.linkLc')} placeholder={t('common:choices.none')} value={lcId} onChange={value => setForm({ reference, shipment, charges, lcId: value })}
             searchable clearable options={data.lettersOfCredit.map(lc => ({
               value: lc.id, label: [lc.lcNumber, lc.supplierName, lc.shipmentRef, lc.status].filter(Boolean).join(' · '),
             }))}
           />
           <div className="grid gap-3 sm:grid-cols-2">
-            <Input label={t('landed.totalCharges', { currency })} isMono inputMode="decimal" value={charges} onChange={e => setCharges(e.target.value)} required />
+            <Input label={t('landed.totalCharges', { currency })} isMono inputMode="decimal" value={charges} onChange={e => setForm({ reference, shipment, charges: e.target.value, lcId })} required />
             <Select
               label={t('landed.basis')} value={method} onChange={setMethod}
               options={[

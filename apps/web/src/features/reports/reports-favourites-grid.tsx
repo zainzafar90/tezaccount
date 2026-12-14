@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Badge } from '../../components/ui/badge';
 import { IconButton } from '../../components/ui/icon-button';
 import { useReportLabels } from './report-labels';
-import type { ReportEngineItem } from './reports.types';
+import type { ReportEngineItem } from './reports.api';
 
 export interface ReportsFavouritesGridProps {
   favouriteKeys: string[];
@@ -24,9 +24,8 @@ function resolveFavourites(favouriteKeys: string[], engines: ReportEngineItem[])
   return favouriteKeys
     .map((key) => {
       const idx = key.indexOf(':');
-      const engineId = idx > 0 ? key.slice(0, idx) : key;
+      const engine = byId.get(idx > 0 ? key.slice(0, idx) : key);
       const preset = idx > 0 ? key.slice(idx + 1) : '';
-      const engine = byId.get(engineId);
 
       return engine ? { key, engine, preset: preset || engine.samplePresets[0] || engine.name } : null;
     })
@@ -50,9 +49,7 @@ export function ReportsFavouritesGrid({ favouriteKeys, engines, onRun, onToggleS
         return (
           <li key={item.key} className="flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-ui-bg-base-hover sm:px-6">
             <button
-              type="button"
-              disabled={!item.engine.entitled}
-              onClick={() => onRun(item.engine, item.preset)}
+              type="button" disabled={!item.engine.entitled} onClick={() => onRun(item.engine, item.preset)}
               className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-md text-start outline-none focus-visible:shadow-borders-focus disabled:cursor-not-allowed"
             >
               <span className="font-mono-num flex size-6 shrink-0 items-center justify-center rounded-md bg-ui-tag-neutral-bg text-xs font-medium text-ui-fg-subtle">
@@ -70,20 +67,10 @@ export function ReportsFavouritesGrid({ favouriteKeys, engines, onRun, onToggleS
               {item.engine.supportsCashBasis && (
                 <Badge color="sky" className="hidden sm:inline-flex">{t('favourites.accrualCash')}</Badge>
               )}
-              <IconButton
-                variant="transparent"
-                size="xs"
-                onClick={() => onToggleStar(item.key)}
-                aria-label={t('favourites.remove', { preset: presetLabel })}
-              >
+              <IconButton variant="transparent" size="xs" onClick={() => onToggleStar(item.key)} aria-label={t('favourites.remove', { preset: presetLabel })}>
                 <Star className="fill-amber-400 text-amber-500" />
               </IconButton>
-              <IconButton
-                size="xs"
-                disabled={!item.engine.entitled}
-                onClick={() => onRun(item.engine, item.preset)}
-                aria-label={t('favourites.run', { preset: presetLabel })}
-              >
+              <IconButton size="xs" disabled={!item.engine.entitled} onClick={() => onRun(item.engine, item.preset)} aria-label={t('favourites.run', { preset: presetLabel })}>
                 <Play />
               </IconButton>
             </div>

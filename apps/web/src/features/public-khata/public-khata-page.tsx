@@ -3,7 +3,6 @@ import { Download, FileText, Languages, ShieldCheck } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatApiError } from '../../app/api-error-message';
 import { formatDisplayCurrency } from '../../app/format-currency';
-import { formatDisplayDate } from '../../app/format-date';
 import { ApiHttpError, requestJson } from '../../app/http-client';
 import { useLocale } from '../../app/locale-context';
 import { queryKeys } from '../../app/query-keys';
@@ -12,8 +11,7 @@ import { BrandMark } from '../../components/ui/brand-mark';
 import { Button } from '../../components/ui/button';
 import { Divider } from '../../components/ui/divider';
 import type { CustomerKhataView } from '../khata/khata.types';
-import { PublicInvoiceCard } from './public-invoice-card';
-import { PublicPaymentProofPanel } from './public-payment-proof-panel';
+import { PublicInvoiceCard, PublicPaymentProofPanel, PublicReceiptsSection } from './public-khata-sections';
 
 export interface PublicKhataResponse {
   shopName: string;
@@ -158,38 +156,7 @@ export function PublicKhataPage({ token }: PublicKhataPageProps) {
           ))}
         </section>
 
-        <section className="space-y-2.5">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-ui-fg-muted">
-            {t('trancheReceiptsTitle')} ({party.receipts.length})
-          </h2>
-          {party.receipts.length === 0 ? (
-            <p className="text-sm text-ui-fg-muted">{t('public.noPayments')}</p>
-          ) : (
-            party.receipts.map((rec) => (
-              <div
-                key={rec.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-ui-border-base bg-ui-bg-subtle px-3.5 py-2.5 text-xs"
-              >
-                <div className="flex flex-wrap items-center gap-2">
-                  <span dir="ltr" className="font-mono-num font-medium text-ui-fg-base">{rec.voucherNo}</span>
-                  <span dir="ltr" className="font-mono-num font-medium text-ui-fg-base">
-                    +{formatDisplayCurrency(rec.totalSettled, currencyPrefix)}
-                  </span>
-                  <span dir="ltr" className="font-mono-num text-ui-fg-muted">
-                    {formatDisplayDate(rec.paymentDate)}
-                  </span>
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {rec.allocations.map((alloc) => (
-                    <Badge key={`${rec.id}-${alloc.invoiceId}-${alloc.businessUnitId}`} color="zinc">
-                      {alloc.businessUnitName}: {alloc.allocated.toLocaleString()}
-                    </Badge>
-                  ))}
-                </div>
-              </div>
-            ))
-          )}
-        </section>
+        <PublicReceiptsSection receipts={party.receipts} currencyPrefix={currencyPrefix} />
 
         <PublicPaymentProofPanel token={token} />
       </div>

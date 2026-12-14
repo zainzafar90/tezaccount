@@ -48,16 +48,10 @@ export function StockHistoryPanel({ warehouses }: Pick<WarehousesOverviewDto, 'w
     q: list.params.q ?? '', balance: state, sortBy: sort, sortDir: direction, serialized,
   });
 
-  if (warehouse) {
-    params.set('warehouseId', warehouse);
-  }
-
-  if (from) {
-    params.set('dateFrom', from);
-  }
-
-  if (to) {
-    params.set('dateTo', to);
+  for (const [key, value] of [['warehouseId', warehouse], ['dateFrom', from], ['dateTo', to]] as const) {
+    if (value) {
+      params.set(key, value);
+    }
   }
 
   const query = useQuery({

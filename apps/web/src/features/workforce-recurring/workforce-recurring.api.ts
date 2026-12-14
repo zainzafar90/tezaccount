@@ -1,45 +1,14 @@
 import { requestJson } from '../../app/http-client';
 
+type Account = { code: string; name: string };
+type Body = Record<string, unknown>;
+
 export interface WorkforceOverviewDto {
   today: string;
-  employees: Array<{
-    id: string;
-    code: string;
-    name: string;
-    email: string | null;
-    phone: string | null;
-    commissionEligible: boolean;
-    commissionRatePct: number;
-    status: string;
-  }>;
-  targets: Array<{
-    id: string;
-    employeeId: string;
-    employeeName: string;
-    periodType: string;
-    startDate: string;
-    endDate: string;
-    revenueTarget: number;
-    actualRevenue: number;
-    attainmentPct: number;
-    countTarget: number;
-    actualCount: number;
-    status: string;
-  }>;
-  payouts: Array<{
-    id: string;
-    voucherNo: string;
-    employeeName: string;
-    periodStart: string;
-    periodEnd: string;
-    salesBasis: number;
-    commissionRatePct: number | null;
-    commission: number;
-    taxBasis: string;
-    status: string;
-    paidDate: string | null;
-  }>;
-  bankAccounts: Array<{ code: string; name: string }>;
+  employees: Array<{ id: string; code: string; name: string; phone: string | null; commissionRatePct: number; status: string }>;
+  targets: Array<{ id: string; employeeName: string; revenueTarget: number; actualRevenue: number; attainmentPct: number }>;
+  payouts: Array<{ id: string; voucherNo: string; employeeName: string; commission: number; status: string }>;
+  bankAccounts: Account[];
 }
 
 export interface RecurringOverviewDto {
@@ -62,10 +31,7 @@ export interface RecurringOverviewDto {
     templateType: string;
     processAsDraft: boolean;
     pattern: string;
-    intervalCount: number;
     nextRunDate: string | null;
-    lastRunDate: string | null;
-    remainingOccurrences: number | null;
     status: string;
   }>;
   executions: Array<{
@@ -76,8 +42,8 @@ export interface RecurringOverviewDto {
     generatedVoucherNo: string | null;
     executedAt: string | null;
   }>;
-  expenseAccounts: Array<{ code: string; name: string }>;
-  bankAccounts: Array<{ code: string; name: string }>;
+  expenseAccounts: Account[];
+  bankAccounts: Account[];
 }
 
 export type RecurringExecution = RecurringOverviewDto['executions'][number] & {
@@ -86,30 +52,28 @@ export type RecurringExecution = RecurringOverviewDto['executions'][number] & {
   pattern: string;
 };
 
+type Payout = { ok: boolean; payout: { voucherNo: string } };
+
+function send<T>(url: string, method: 'POST' | 'PATCH', body: Body) {
+  return requestJson<T>(url, { method, body: JSON.stringify(body) });
+}
+
 export const workforceRecurringApi = {
   getHistory: (query: string, signal?: AbortSignal) =>
     requestJson<{ total: number; rows: RecurringExecution[] }>(`/api/recurring/history?${query}`, { signal }),
   getWorkforce: (signal?: AbortSignal) => requestJson<WorkforceOverviewDto>('/api/workforce/overview', { signal }),
   getRecurring: (signal?: AbortSignal) => requestJson<RecurringOverviewDto>('/api/recurring/overview', { signal }),
-  createEmployee: (body: Record<string, unknown>) =>
-    requestJson<{ ok: boolean; employee: { code: string } }>('/api/workforce/employees', { method: 'POST', body: JSON.stringify(body) }),
-  updateEmployee: (id: string, body: Record<string, unknown>) =>
-    requestJson<{ ok: boolean }>(`/api/workforce/employees/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
-  createTarget: (body: Record<string, unknown>) =>
-    requestJson<{ ok: boolean }>('/api/workforce/targets', { method: 'POST', body: JSON.stringify(body) }),
-  accrueCommission: (body: Record<string, unknown>) =>
-    requestJson<{ ok: boolean; payout: { voucherNo: string } }>('/api/workforce/commissions/accrue', { method: 'POST', body: JSON.stringify(body) }),
-  payCommission: (id: string, body: Record<string, unknown>) =>
-    requestJson<{ ok: boolean; payout: { voucherNo: string } }>(`/api/workforce/commissions/${id}/pay`, { method: 'POST', body: JSON.stringify(body) }),
-  createTemplate: (body: Record<string, unknown>) =>
-    requestJson<{ ok: boolean; template: { name: string } }>('/api/recurring/templates', { method: 'POST', body: JSON.stringify(body) }),
+  createEmployee: (body: Body) => send<{ ok: boolean; employee: { code: string } }>('/api/workforce/employees', 'POST', body),
+  updateEmployee: (id: string, body: Body) => send<{ ok: boolean }>(`/api/workforce/employees/${id}`, 'PATCH', body),
+  createTarget: (body: Body) => send<{ ok: boolean }>('/api/workforce/targets', 'POST', body),
+  accrueCommission: (body: Body) => send<Payout>('/api/workforce/commissions/accrue', 'POST', body),
+  payCommission: (id: string, body: Body) => send<Payout>(`/api/workforce/commissions/${id}/pay`, 'POST', body),
+  createTemplate: (body: Body) => send<{ ok: boolean; template: { name: string } }>('/api/recurring/templates', 'POST', body),
   updateTemplateStatus: (id: string, status: 'active' | 'paused' | 'cancelled') =>
-    requestJson<{ ok: boolean }>(`/api/recurring/templates/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }),
+    send<{ ok: boolean }>(`/api/recurring/templates/${id}/status`, 'PATCH', { status }),
   executeTemplate: (id: string, scheduledDate?: string) =>
-    requestJson<{ ok: boolean; replayed: boolean; execution: { voucherNo: string; status: string } }>(`/api/recurring/templates/${id}/execute`, {
-      method: 'POST',
-      body: JSON.stringify({ scheduledDate }),
-    }),
-  runDue: (body: Record<string, unknown>) =>
-    requestJson<{ ok: boolean; executedCount: number; failedCount: number }>('/api/recurring/run-due', { method: 'POST', body: JSON.stringify(body) }),
+    send<{ ok: boolean; replayed: boolean; execution: { voucherNo: string; status: string } }>(
+      `/api/recurring/templates/${id}/execute`, 'POST', { scheduledDate },
+    ),
+  runDue: (body: Body) => send<{ ok: boolean; executedCount: number; failedCount: number }>('/api/recurring/run-due', 'POST', body),
 };

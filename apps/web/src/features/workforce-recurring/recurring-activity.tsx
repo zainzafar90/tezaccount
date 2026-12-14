@@ -12,7 +12,7 @@ import { PaginationBar } from '../../components/ui/pagination-bar';
 import { QueryErrorState } from '../../components/ui/query-error-state';
 import { Select } from '../../components/ui/select';
 import { useSessionQuery } from '../auth/auth.queries';
-import { PATTERN_KEYS, TPL_TYPE_KEYS } from './recurring-templates-table';
+import { PATTERN_KEYS, TPL_TYPE_KEYS } from './recurring-templates';
 import { workforceRecurringApi, type RecurringExecution, type RecurringOverviewDto } from './workforce-recurring.api';
 
 type Due = RecurringOverviewDto['missedQueue'][number];

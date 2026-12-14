@@ -215,14 +215,27 @@ describe('check-invariants', () => {
     assert.deepEqual(checkZodPatchDefaults('', { patchWidgetSchema: z.object({ version: z.number(), active: z.boolean().optional() }) }), []);
   });
 
-  test('client idempotency flags crypto.randomUUID() in .api.ts', () => {
-    const rel = 'apps/web/src/features/widgets/widgets.api.ts';
+  test('client idempotency flags crypto.randomUUID() in .api/.queries and direct headers', () => {
+    const api = 'apps/web/src/features/widgets/widgets.api.ts';
+    const q = 'apps/web/src/features/widgets/widgets.queries.ts';
+    const ui = 'apps/web/src/features/widgets/widget-drawer.tsx';
 
-    redGreen(
-      checkClientIdempotency,
-      { [rel]: "headers: { 'Idempotency-Key': crypto.randomUUID() }" },
-      { [rel]: "headers: { 'Idempotency-Key': idempotencyKey }" },
-    );
+    redGreen(checkClientIdempotency, { [api]: "headers: { 'Idempotency-Key': crypto.randomUUID() }" }, { [api]: "headers: { 'Idempotency-Key': idempotencyKey }" });
+    redGreen(checkClientIdempotency, { [q]: 'const id = crypto.randomUUID();' }, { [q]: "headers: idempotencyHeaders(idempotencyKey)" });
+
+    for (const bad of [
+      "headers: { 'Idempotency-Key': crypto.randomUUID() }",
+      "headers: { [`Idempotency-Key`]: crypto.randomUUID() }",
+      "headers['Idempotency-Key'] = crypto.randomUUID();",
+      "headers.set('Idempotency-Key', crypto.randomUUID());",
+      "new Headers([['Idempotency-Key', crypto.randomUUID()]]);",
+      "headers: idempotencyHeaders(crypto.randomUUID())",
+      "mutate({ idempotencyKey: crypto.randomUUID() });",
+    ]) {
+      assert.notDeepEqual(checkClientIdempotency(fixture({ [ui]: bad })), [], `must flag: ${bad}`);
+    }
+
+    assert.deepEqual(checkClientIdempotency(fixture({ [ui]: "headers: { 'Idempotency-Key': (retry.current ??= crypto.randomUUID()) }" })), []);
   });
 
   test('journal posting idempotency flags service without runIdempotentTx', () => {

@@ -9,15 +9,9 @@ import { TableContainer } from '../../components/ui/table-container';
 import { DocumentPrintButton } from '../settings/document-print-button';
 import { useJournalDetail } from './accounting.queries';
 
-export interface JournalDetailDrawerProps {
-  journalId: string | null;
-  currencyPrefix: string;
-  onClose: () => void;
-}
-
 const FOOT_CELL = 'h-12 w-36 whitespace-nowrap px-4 py-2 text-end font-mono-num last:pe-6';
 
-export function JournalDetailDrawer({ journalId, currencyPrefix, onClose }: JournalDetailDrawerProps) {
+export function JournalDetailDrawer({ journalId, currencyPrefix, onClose }: { journalId: string | null; currencyPrefix: string; onClose: () => void }) {
   const { t } = useTranslation(['accounting', 'common']);
   const dateFormat = useDateFormat();
   const query = useJournalDetail(journalId);
@@ -62,12 +56,8 @@ export function JournalDetailDrawer({ journalId, currencyPrefix, onClose }: Jour
                     </TableCell>
                     <TableCell>{line.divisionName}</TableCell>
                     <TableCell className="max-w-64 truncate" title={line.description}>{line.description}</TableCell>
-                    <TableCell isNumeric className="w-36 text-ui-fg-base">
-                      {line.debit > 0 ? formatDisplayCurrency(line.debit, currencyPrefix) : '—'}
-                    </TableCell>
-                    <TableCell isNumeric className="w-36 text-ui-fg-base">
-                      {line.credit > 0 ? formatDisplayCurrency(line.credit, currencyPrefix) : '—'}
-                    </TableCell>
+                    <TableCell isNumeric className="w-36 text-ui-fg-base">{line.debit > 0 ? formatDisplayCurrency(line.debit, currencyPrefix) : '—'}</TableCell>
+                    <TableCell isNumeric className="w-36 text-ui-fg-base">{line.credit > 0 ? formatDisplayCurrency(line.credit, currencyPrefix) : '—'}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

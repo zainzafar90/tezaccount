@@ -7,7 +7,7 @@ import {
 } from '@tezaccount/shared';
 import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
-import { messagePrice } from './messaging.queries';
+import { messagePrice } from './platform.queries';
 
 export interface PreferencesProps {
   preferences: MessagingPreferences;

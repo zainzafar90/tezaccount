@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { useReportLabels } from './report-labels';
-import type { ReportEngineItem } from './reports.types';
+import type { ReportEngineItem } from './reports.api';
 
 export interface ReportEngineRowProps {
   engine: ReportEngineItem;
@@ -52,18 +52,13 @@ export function ReportEngineRow({ engine, favouriteSet, onRunEngine, onToggleSta
           return (
             <div key={preset} className="inline-flex h-7 items-center rounded-md bg-ui-bg-component shadow-borders-base">
               <button
-                type="button"
-                onClick={() => onToggleStar(reportKey)}
-                aria-label={t('engineRow.toggleFavourite', { preset: presetLabel })}
+                type="button" onClick={() => onToggleStar(reportKey)} aria-label={t('engineRow.toggleFavourite', { preset: presetLabel })}
                 className={`${CHIP_BUTTON} ps-2 pe-1 text-ui-fg-muted hover:text-amber-500`}
               >
                 <Star className={isStarred ? 'size-3 fill-amber-400 text-amber-500' : 'size-3'} />
               </button>
               <button
-                type="button"
-                disabled={!engine.entitled}
-                title={engine.entitled ? undefined : requires}
-                onClick={() => onRunEngine(engine, preset)}
+                type="button" disabled={!engine.entitled} title={engine.entitled ? undefined : requires} onClick={() => onRunEngine(engine, preset)}
                 className={`${CHIP_BUTTON} ps-1 pe-2 text-xs text-ui-fg-subtle hover:text-ui-fg-base disabled:cursor-not-allowed disabled:text-ui-fg-disabled`}
               >
                 {presetLabel}

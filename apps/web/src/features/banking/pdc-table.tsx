@@ -1,13 +1,17 @@
 import { Ban, CheckCircle2, Printer, Send, Undo2, XCircle } from 'lucide-react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { toast } from 'sonner';
+import { apiErrorMessage } from '../../app/api-error-message';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { Badge, StatusDot, type BadgeColor } from '../../components/ui/badge';
+import { Button } from '../../components/ui/button';
+import { DatePicker } from '../../components/ui/date-picker';
 import { DateText } from '../../components/ui/date-text';
 import { RowActionMenu } from '../../components/ui/row-action-menu';
-import {
-  Table, TableActionsCell, TableActionsHeaderCell, TableBody, TableCell, TableEmptyRow, TableHead, TableHeaderCell, TableRow,
-} from '../../components/ui/table';
-import { TableContainer } from '../../components/ui/table-container';
+import { SheetDialog } from '../../components/ui/sheet-dialog';
+import { BankTable, type BankColumn } from './bank-activity-table';
+import { useBankingMutations } from './banking.queries';
 import type { PdcDto } from './banking.types';
 
 export type PdcTransitionEvent = 'PRESENT' | 'BOUNCE' | 'STOP' | 'VOID';
@@ -55,53 +59,120 @@ export function PdcTable({ rows, currencyPrefix, canPrint, busy, statusLabel, on
     ];
   }
 
+  const columns: Array<BankColumn<PdcDto>> = [
+    {
+      header: t('banking:drawer.chequeNumber'),
+      width: 'w-40',
+      className: 'font-mono-num font-medium text-ui-fg-base',
+      cell: (p) => <div className="max-w-28 truncate" title={p.chequeNumber}>{p.chequeNumber}</div>,
+    },
+    {
+      header: t('common:fields.type'),
+      width: 'w-28',
+      cell: (p) => (
+        <Badge color={p.direction === 'PDCR' ? 'emerald' : 'amber'}>
+          {p.direction === 'PDCR' ? t('banking:pdc.received') : t('banking:pdc.issued')}
+        </Badge>
+      ),
+    },
+    {
+      header: t('banking:pdc.party'),
+      width: 'max-w-0 min-w-40',
+      className: 'text-ui-fg-base',
+      cell: (p) => <div className="truncate" title={p.partyName}>{p.partyName}</div>,
+    },
+    {
+      header: t('banking:drawer.issuingBank'),
+      width: 'w-36',
+      cell: (p) => <div className="max-w-28 truncate" title={p.issuingBankName}>{p.issuingBankName}</div>,
+    },
+    { header: t('banking:drawer.chequeDate'), width: 'w-32', className: 'font-mono-num whitespace-nowrap', cell: (p) => <DateText value={p.chequeDate} /> },
+    { header: t('banking:pdc.depositDate'), width: 'w-32', className: 'font-mono-num whitespace-nowrap', cell: (p) => <DateText value={p.depositDate} /> },
+    {
+      header: t('common:fields.amount'),
+      width: 'w-40',
+      align: 'end',
+      className: 'font-medium text-ui-fg-base',
+      cell: (p) => formatDisplayCurrency(p.amount, currencyPrefix),
+    },
+    {
+      header: t('common:fields.status'),
+      width: 'w-32',
+      cell: (p) => <StatusDot color={PDC_STATUS_COLORS[p.status] ?? 'zinc'}>{statusLabel(p.status)}</StatusDot>,
+    },
+  ];
+
   return (
-    <TableContainer flush>
-      <Table>
-        <TableHead>
-          <tr>
-            <TableHeaderCell className="w-40">{t('banking:drawer.chequeNumber')}</TableHeaderCell>
-            <TableHeaderCell className="w-28">{t('common:fields.type')}</TableHeaderCell>
-            <TableHeaderCell className="max-w-0 min-w-40">{t('banking:pdc.party')}</TableHeaderCell>
-            <TableHeaderCell className="w-36">{t('banking:drawer.issuingBank')}</TableHeaderCell>
-            <TableHeaderCell className="w-32">{t('banking:drawer.chequeDate')}</TableHeaderCell>
-            <TableHeaderCell className="w-32">{t('banking:pdc.depositDate')}</TableHeaderCell>
-            <TableHeaderCell align="end" className="w-40">{t('common:fields.amount')}</TableHeaderCell>
-            <TableHeaderCell className="w-32">{t('common:fields.status')}</TableHeaderCell>
-            <TableActionsHeaderCell />
-          </tr>
-        </TableHead>
-        <TableBody>
-          {rows.length === 0 && <TableEmptyRow colSpan={9}>{t('banking:pdc.empty')}</TableEmptyRow>}
-          {rows.map((pdc) => (
-            <TableRow key={pdc.id}>
-              <TableCell className="w-40 font-mono-num font-medium text-ui-fg-base">
-                <div className="max-w-28 truncate" title={pdc.chequeNumber}>{pdc.chequeNumber}</div>
-              </TableCell>
-              <TableCell className="w-28">
-                <Badge color={pdc.direction === 'PDCR' ? 'emerald' : 'amber'}>
-                  {pdc.direction === 'PDCR' ? t('banking:pdc.received') : t('banking:pdc.issued')}
-                </Badge>
-              </TableCell>
-              <TableCell className="max-w-0 min-w-40 text-ui-fg-base">
-                <div className="truncate" title={pdc.partyName}>{pdc.partyName}</div>
-              </TableCell>
-              <TableCell className="w-36">
-                <div className="max-w-28 truncate" title={pdc.issuingBankName}>{pdc.issuingBankName}</div>
-              </TableCell>
-              <TableCell className="w-32 font-mono-num whitespace-nowrap"><DateText value={pdc.chequeDate} /></TableCell>
-              <TableCell className="w-32 font-mono-num whitespace-nowrap"><DateText value={pdc.depositDate} /></TableCell>
-              <TableCell isNumeric className="w-40 font-medium text-ui-fg-base">{formatDisplayCurrency(pdc.amount, currencyPrefix)}</TableCell>
-              <TableCell className="w-32">
-                <StatusDot color={PDC_STATUS_COLORS[pdc.status] ?? 'zinc'}>{statusLabel(pdc.status)}</StatusDot>
-              </TableCell>
-              <TableActionsCell>
-                <RowActionMenu groups={rowActions(pdc)} />
-              </TableActionsCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </TableContainer>
+    <BankTable
+      rows={rows}
+      columns={columns}
+      empty={t('banking:pdc.empty')}
+      actions={(pdc) => <RowActionMenu groups={rowActions(pdc)} />}
+    />
+  );
+}
+
+interface ClearProps {
+  cheque: PdcDto;
+  today: string;
+  currencyPrefix: string;
+  onClose: () => void;
+}
+
+export function PdcClearDialog({ cheque, today, currencyPrefix, onClose }: ClearProps) {
+  const { t } = useTranslation(['banking', 'common']);
+  const [date, setDate] = useState(today);
+  const [error, setError] = useState('');
+  const submitting = useRef(false);
+  const { transitionPdc } = useBankingMutations();
+  const valid = date >= cheque.chequeDate && date <= today;
+
+  async function clear() {
+    if (!valid || submitting.current) {
+      return;
+    }
+
+    submitting.current = true;
+    setError('');
+
+    try {
+      const result = await transitionPdc.mutateAsync({
+        pdcId: cheque.id,
+        payload: { event: 'CLEAR', actionDate: date, allocationMode: 'pro_rata' },
+      });
+
+      toast.success(t('banking:pdc.clearedPosted', { voucherNo: result.pdc.settlementVoucherNo }));
+      onClose();
+    } catch (cause) {
+      submitting.current = false;
+      setError(apiErrorMessage(cause));
+    }
+  }
+
+  function cancel() {
+    if (!submitting.current) {
+      onClose();
+    }
+  }
+
+  return (
+    <SheetDialog isOpen size="md" title={t('banking:pdc.clearPost')} onClose={cancel}>
+      <div className="space-y-4 text-sm">
+        <p className="break-words">{cheque.partyName} · {cheque.issuingBankName} · {cheque.chequeNumber}</p>
+        <p className="font-mono-num text-lg font-semibold">{formatDisplayCurrency(cheque.amount, currencyPrefix)}</p>
+        {cheque.chequeDate > today && <p role="alert">{t('banking:pdc.future', { date: cheque.chequeDate })}</p>}
+        <DatePicker required label={t('banking:pdc.clearDate')} value={date} min={cheque.chequeDate} max={today}
+          disabled={transitionPdc.isPending} onChange={value => {
+            setDate(value);
+            setError('');
+          }}
+        />
+        {error && <p role="alert" className="text-rose-700 dark:text-rose-300">{error}</p>}
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button variant="outline" disabled={transitionPdc.isPending} onClick={cancel}>{t('common:actions.cancel')}</Button>
+          <Button disabled={!valid || transitionPdc.isPending} onClick={() => void clear()}>{t('banking:pdc.clearPost')}</Button>
+        </div>
+      </div>
+    </SheetDialog>
   );
 }

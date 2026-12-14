@@ -1,14 +1,14 @@
-import { useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { useRef, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Search, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useDebouncedValue } from '../../app/use-debounced-value';
 import { fetchMastersSearch, useMastersSearch, type SearchProductHit } from '../masters/masters-search.api';
-import { PosHandheldResults } from './pos-handheld-results';
-import { parsePosSearchQuery, type PosCatalogKeyboardHandle } from './pos-keyboard-utils';
+import { isPlainEnter, parsePosSearchQuery, type PosCatalogKeyboardHandle } from './pos-keyboard-utils';
 import { cachedPosProductLists, searchCachedProducts } from './pos-offline-catalog';
 import { pickHandheldHit } from './pos-product-search';
-import type { PendingSearchHandle } from './use-pos-pending-search';
+import { PosHandheldResults } from './pos-search-results';
+import { useEpochSearchDraft, type PendingSearchHandle } from './use-pos-pending-search';
 
 export interface PosHandheldViewProps {
   cartQtyById: ReadonlyMap<string, number>; currencyPrefix: string;
@@ -25,20 +25,9 @@ export function PosHandheldView(props: PosHandheldViewProps) {
   const { cartQtyById, currencyPrefix, searchInputRef, catalogNavRef, saleEpoch, isOffline, pendingSearch, cart, onReserveSeq, onAdd } = props;
   const { t } = useTranslation('pos');
   const qc = useQueryClient();
-  const [typed, setTyped] = useState({ epoch: saleEpoch, text: '' });
-  const inputGenRef = useRef(0);
+  const { search, searchRef, inputGenRef, setSearchValue } = useEpochSearchDraft(saleEpoch);
   const activeSubmittedGenRef = useRef(-1);
   const activeSubmittedTokenRef = useRef<number | null>(null);
-  const searchEpochRef = useRef(saleEpoch);
-  const searchRef = useRef('');
-
-  if (searchEpochRef.current !== saleEpoch) {
-    searchEpochRef.current = saleEpoch;
-    searchRef.current = '';
-    inputGenRef.current += 1;
-  }
-
-  const search = typed.epoch === saleEpoch ? typed.text : '';
   const parsed = parsePosSearchQuery(search);
   const debouncedTerm = useDebouncedValue(parsed.term, 150);
   const isSearching = parsed.term.length > 0;
@@ -57,10 +46,7 @@ export function PosHandheldView(props: PosHandheldViewProps) {
   }
 
   function setSearch(text: string) {
-    inputGenRef.current += 1;
-    searchEpochRef.current = saleEpoch;
-    searchRef.current = text;
-    setTyped({ epoch: saleEpoch, text });
+    setSearchValue(text, true);
   }
 
   function cancelActiveSubmission() {
@@ -157,7 +143,7 @@ export function PosHandheldView(props: PosHandheldViewProps) {
       return;
     }
 
-    if (event.key === 'Enter' && !event.shiftKey && !event.metaKey && !event.ctrlKey && !event.altKey) {
+    if (isPlainEnter(event)) {
       event.preventDefault();
       void submitSearch();
     }

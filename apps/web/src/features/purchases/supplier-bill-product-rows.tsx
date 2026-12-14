@@ -1,3 +1,4 @@
+import type { Dispatch, SetStateAction } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../../components/ui/button';
@@ -7,18 +8,15 @@ import { Input } from '../../components/ui/input';
 import { useLineEntryKeys } from '../../components/ui/line-entry-keys';
 import { TableContainer } from '../../components/ui/table-container';
 import type { PurchasesOverviewDto } from './purchases.types';
-import type { BillProdRow } from './supplier-bill-types';
-import { isBillProdRowComplete } from './supplier-bill-row-validation';
+import { emptyBillProdRow, isBillProdRowComplete, type BillProdRow } from './supplier-bill-rows';
 
 export interface SupplierBillProductRowsProps {
   products: PurchasesOverviewDto['products'];
-  billCurrency?: string;
+  billCurrency: string;
   prodRows: BillProdRow[];
   showTax: boolean;
+  setProdRows: Dispatch<SetStateAction<BillProdRow[]>>;
   onCreateProduct: (idx: number, query: string) => void;
-  onAddProd: () => void;
-  onUpdateProd: (idx: number, patch: Partial<BillProdRow>) => void;
-  onRemoveProd: (idx: number) => void;
 }
 
 const HEAD = 'h-10 px-2 text-start';
@@ -26,11 +24,16 @@ const HEAD_NUM = 'h-10 px-2 text-end';
 const CELL = 'px-2 py-2';
 
 export function SupplierBillProductRows({
-  products, billCurrency, prodRows, showTax, onCreateProduct, onAddProd, onUpdateProd, onRemoveProd,
+  products, billCurrency, prodRows, showTax, setProdRows, onCreateProduct,
 }: SupplierBillProductRowsProps) {
   const { t } = useTranslation(['purchases', 'common']);
+  const onAddProd = () => setProdRows((p) => [...p, emptyBillProdRow(`p-${Date.now()}`)]);
   const lineKeys = useLineEntryKeys(prodRows.length, onAddProd);
   const options = products.map((p) => ({ value: p.id, label: `${p.code} · ${p.name}`, keywords: `${p.code} ${p.name}` }));
+
+  function onUpdateProd(idx: number, patch: Partial<BillProdRow>) {
+    setProdRows((p) => p.map((r, i) => (i === idx ? { ...r, ...patch } : r)));
+  }
 
   function handlePick(idx: number, row: BillProdRow, productId: string) {
     const chosen = products.find((p) => p.id === productId);
@@ -116,7 +119,7 @@ export function SupplierBillProductRows({
                   </div>
                 </td>
                 <td data-line-actions="" className="w-px py-2 ps-2 pe-4 text-end">
-                  <IconButton variant="transparent" size="xs" aria-label={t('lines.removeProduct', { n: idx + 1 })} onClick={() => onRemoveProd(idx)}>
+                  <IconButton variant="transparent" size="xs" aria-label={t('lines.removeProduct', { n: idx + 1 })} onClick={() => setProdRows((p) => p.filter((_, i) => i !== idx))}>
                     <Trash2 />
                   </IconButton>
                 </td>

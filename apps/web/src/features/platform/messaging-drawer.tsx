@@ -7,7 +7,7 @@ import { SheetDialog } from '../../components/ui/sheet-dialog';
 import { MessageAdmin } from './message-admin';
 import { CreditActivity, MessageWalletPanel } from './message-wallet';
 import { MessagingRoute, MessagingTemplates } from './messaging-routing';
-import { useMessageCenter, useMessageUpdate } from './messaging.queries';
+import { useMessageCenter, useMessageUpdate } from './platform.queries';
 
 type Tab = 'routing' | 'templates' | 'credits' | 'history' | 'admin';
 

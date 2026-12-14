@@ -422,14 +422,38 @@ export function checkZodPatchDefaults(root = DEFAULT_ROOT, schemas = loadSharedS
   return findPatchDefaultLeaks(schemas);
 }
 
+const DIRECT_UUID_IDEM = new RegExp(
+  [
+    "(?:\\[\\s*)?['\"`]Idempotency-Key['\"`](?:\\s*\\])?\\s*:\\s*\\(?\\s*crypto\\.randomUUID\\s*\\(",
+    "\\[\\s*['\"`]Idempotency-Key['\"`]\\s*\\]\\s*=\\s*\\(?\\s*crypto\\.randomUUID\\s*\\(",
+    "\\.set\\s*\\(\\s*['\"`]Idempotency-Key['\"`]\\s*,\\s*\\(?\\s*crypto\\.randomUUID\\s*\\(",
+    "\\[\\s*['\"`]Idempotency-Key['\"`]\\s*,\\s*\\(?\\s*crypto\\.randomUUID\\s*\\(",
+    "\\bidempotencyHeaders\\s*\\(\\s*\\(?\\s*crypto\\.randomUUID\\s*\\(",
+    "\\bidempotencyKey\\s*:\\s*\\(?\\s*crypto\\.randomUUID\\s*\\(",
+  ].join('|'),
+  'gi',
+);
+
 export function checkClientIdempotency(root = DEFAULT_ROOT) {
   const errors = [];
 
-  for (const rel of sourceFiles(root, 'apps/web/src', f => f.endsWith('.api.ts'))) {
+  for (const rel of sourceFiles(root, 'apps/web/src', f => f.endsWith('.ts') || f.endsWith('.tsx'))) {
+    if (rel === 'apps/web/src/app/idempotent-mutation.ts') {
+      continue;
+    }
+
     const content = read(root, rel);
 
-    for (const m of content.matchAll(/crypto\.randomUUID\(/g)) {
-      errors.push(`${rel}:${lineOf(content, m.index)}: crypto.randomUUID() in transport (caller must own the Idempotency-Key)`);
+    if (rel.endsWith('.api.ts') || rel.endsWith('.queries.ts')) {
+      for (const m of content.matchAll(/crypto\.randomUUID\(/g)) {
+        errors.push(`${rel}:${lineOf(content, m.index)}: crypto.randomUUID() in transport/query module (use useIdempotentMutation or caller key)`);
+      }
+
+      continue;
+    }
+
+    for (const m of content.matchAll(DIRECT_UUID_IDEM)) {
+      errors.push(`${rel}:${lineOf(content, m.index)}: fresh crypto.randomUUID() in Idempotency-Key (must persist across retries)`);
     }
   }
 

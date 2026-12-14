@@ -1,8 +1,48 @@
 import type { ParseKeys } from 'i18next';
-import { salesListQuery, type SalesListParams } from './sales-register-params';
-import type { StatementLineItemDto } from '@tezaccount/shared';
+import type { ListRanges, StatementLineItemDto } from '@tezaccount/shared';
 import { requestJson } from '../../app/http-client';
 import { partyDirectoryQuery, type DirectoryContact, type DirectoryParams } from '../masters/party-directory.api';
+
+export interface SalesListParams extends ListRanges {
+  q?: string;
+  limit?: number;
+  offset?: number;
+  customerId?: string;
+  customerIds?: string[];
+  dateFrom?: string;
+  dateTo?: string;
+  documentStatus?: string;
+  sortBy?: string;
+  sortDir?: 'asc' | 'desc';
+}
+
+export function salesListQuery(params?: SalesListParams) {
+  const query = new URLSearchParams();
+
+  for (const [key, value] of Object.entries(params ?? {})) {
+    if (value === undefined || value === false || (key === 'offset' && !value)) {
+      continue;
+    }
+
+    if ((key === 'statusFilter' || key === 'paymentMode' || key === 'documentStatus') && value === 'all') {
+      continue;
+    }
+
+    const text = value === true ? '1' : String(value).trim();
+
+    if (text) {
+      query.set(key, text);
+    }
+  }
+
+  if (params?.sortBy) {
+    query.set('sortDir', params.sortDir ?? 'desc');
+  }
+
+  const serialized = query.toString();
+
+  return serialized ? '?' + serialized : '';
+}
 
 export interface SalesReceiptsQueryParams extends SalesListParams {
   paymentMode?: string;

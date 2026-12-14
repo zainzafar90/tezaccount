@@ -1,5 +1,5 @@
 import type { DocumentDraftRef } from '@tezaccount/shared';
-import { salesListQuery, type SalesListParams } from './sales-register-params';
+import { salesListQuery, type SalesListParams } from './sales-activity.api';
 import { requestJson } from '../../app/http-client';
 
 export interface SalesRegisterInvoiceRow {

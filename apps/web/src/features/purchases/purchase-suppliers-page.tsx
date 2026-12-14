@@ -1,21 +1,28 @@
 import { useReviewMode } from '../../app/review-mode';
 import { useEffect, useState } from 'react';
-import { Plus } from 'lucide-react';
+import { Banknote, FileText, Pencil, Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import type { NavActionValue, NavigateFn } from '../../app/nav-items';
 import { Button } from '../../components/ui/button';
 import { Container, ContainerHeader, ContainerSection } from '../../components/ui/container';
-import { PartyFilters, useDirectoryFilters, useDirectoryPagePending } from '../masters/directory-filters';
+import { Money } from '../../components/ui/money';
+import { PartyContact, PartyFilters, useDirectoryFilters, useDirectoryPagePending } from '../masters/directory-filters';
 import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { PaginationBar } from '../../components/ui/pagination-bar';
 import { QueryErrorState } from '../../components/ui/query-error-state';
+import { RowActionMenu } from '../../components/ui/row-action-menu';
+import { SortableHeader } from '../../components/ui/sortable-header';
+import { StatusBadge } from '../../components/ui/status-badge';
+import {
+  Table, TableActionsCell, TableActionsHeaderCell, TableBody, TableCell, TableEmptyRow, TableHead, TableRow,
+} from '../../components/ui/table';
+import { TableContainer } from '../../components/ui/table-container';
 import { PartyMasterDrawer, type PartyEditorTarget } from '../masters/party-master-drawer';
 import { useMasterCardPrint } from '../masters/use-master-card-print';
 import { useSupplierDirectory } from '../masters/party-directory.api';
-import { PurchaseSuppliersTable } from './purchase-suppliers-table';
-import { usePurchasesOverview } from './purchases.queries';
+import { usePurchasesOverview } from './purchases.api';
 import { SupplierPaymentDrawer } from './supplier-payment-drawer';
 import { SupplierStatementModal } from './supplier-statement-modal';
 
@@ -27,12 +34,10 @@ export interface PurchaseSuppliersPageProps {
   onConsumeAction?: () => void;
 }
 
+const HEADER = 'h-10 px-4 first:ps-6';
+
 export function PurchaseSuppliersPage({
-  onNavigate,
-  initialSupplierId,
-  initialAction,
-  actionSeq,
-  onConsumeAction,
+  onNavigate, initialSupplierId, initialAction, actionSeq, onConsumeAction,
 }: PurchaseSuppliersPageProps) {
   const { currencyPrefix } = useLocale();
   const review = useReviewMode();
@@ -61,13 +66,7 @@ export function PurchaseSuppliersPage({
   }, [initialAction, actionSeq, onConsumeAction]);
 
   if (directory.isError && !directory.data) {
-    return (
-      <QueryErrorState
-        title={t('suppliers.loadFailed')}
-        error={directory.error}
-        onRetry={() => void directory.refetch()}
-      />
-    );
+    return <QueryErrorState title={t('suppliers.loadFailed')} error={directory.error} onRetry={() => void directory.refetch()} />;
   }
 
   if (directory.isPending && !directory.data) {
@@ -75,6 +74,7 @@ export function PurchaseSuppliersPage({
   }
 
   const { suppliers, totalSuppliers, totalPayables, showBalance } = directory.data;
+  const span = showBalance ? 6 : 5;
 
   return (
     <div className="space-y-4">
@@ -99,17 +99,63 @@ export function PurchaseSuppliersPage({
         <ContainerSection>
           <PartyFilters filters={filters} placeholder={t('suppliers.searchPlaceholder')} balance={showBalance} />
         </ContainerSection>
-        <PurchaseSuppliersTable
-          suppliers={suppliers}
-          showBalance={showBalance}
-          sort={sort}
-          pending={pending}
-          review={review}
-          cardAction={(id, code) => cards.action('suppliers', id, code)}
-          onEdit={(id) => setEditor({ mode: 'edit', id })}
-          onStatement={setStatementId}
-          onPay={setPaySupplierId}
-        />
+        <TableContainer flush>
+          <Table>
+            <TableHead>
+              <tr>
+                <SortableHeader {...sort} className={HEADER + ' w-32'} label={t('suppliers.columns.accountNo')} sortKey="code" />
+                <SortableHeader {...sort} className={HEADER + ' min-w-64'} label={t('common:fields.supplier')} sortKey="name" />
+                <SortableHeader {...sort} className={HEADER + ' w-60'} label={t('common:fields.phone')} sortKey="phone" />
+                {showBalance && <SortableHeader {...sort} className={HEADER + ' w-44'} label={t('suppliers.columns.payableBalance')} sortKey="balance" align="end" />}
+                <SortableHeader {...sort} className={HEADER + ' w-32'} label={t('common:fields.status')} sortKey="status" />
+                <TableActionsHeaderCell />
+              </tr>
+            </TableHead>
+            <TableBody aria-busy={pending}>
+              {pending && <TableEmptyRow colSpan={span}><span role="status">{t('suppliers.loading')}</span></TableEmptyRow>}
+              {!pending && suppliers.length === 0 && <TableEmptyRow colSpan={span}>{t('suppliers.empty')}</TableEmptyRow>}
+              {!pending && suppliers.map((s) => (
+                <TableRow key={s.id}>
+                  <TableCell className="font-mono-num text-ui-fg-muted">{s.accountNumber}</TableCell>
+                  <TableCell>
+                    <button
+                      type="button"
+                      onClick={() => setStatementId(s.id)}
+                      className="max-w-64 cursor-pointer truncate font-medium text-ui-fg-base hover:text-ui-fg-interactive hover:underline"
+                      title={s.businessName}
+                    >
+                      {s.businessName}
+                    </button>
+                    <p className="text-xs text-ui-fg-muted">
+                      {t('suppliers.terms', { days: s.termDays, warranty: s.defaultSupplierWarrantyDays ?? 0 })}
+                    </p>
+                  </TableCell>
+                  <TableCell>
+                    <div className="w-52 [&_p]:truncate"><PartyContact party={s} /></div>
+                  </TableCell>
+                  {showBalance && (
+                    <TableCell isNumeric>
+                      <Money amount={s.balanceDue} prefix={currencyPrefix} mode="signed" />
+                    </TableCell>
+                  )}
+                  <TableCell><StatusBadge status={s.status} /></TableCell>
+                  <TableActionsCell>
+                    <RowActionMenu
+                      groups={[
+                        [
+                          { label: t('actions.statement'), icon: <FileText />, onClick: () => setStatementId(s.id) },
+                          cards.action('suppliers', s.id, s.accountNumber),
+                          { label: t('actions.pay'), icon: <Banknote />, disabled: review, onClick: () => setPaySupplierId(s.id) },
+                        ],
+                        [{ label: t('common:actions.edit'), icon: <Pencil />, disabled: review, onClick: () => setEditor({ mode: 'edit', id: s.id }) }],
+                      ]}
+                    />
+                  </TableActionsCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </TableContainer>
         <PaginationBar flush page={list.page} pageSize={list.pageSize} total={totalSuppliers} onPageChange={list.setPage} />
       </Container>
       {cards.preview}

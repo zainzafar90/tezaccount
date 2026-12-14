@@ -1,16 +1,25 @@
-import { useReviewMode } from '../../app/review-mode';
 import { useState, type FormEvent } from 'react';
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, ChevronsUpDown, Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '../../app/api-error-message';
+import { requestJson } from '../../app/http-client';
+import { useReviewMode } from '../../app/review-mode';
 import { BrandMark } from '../../components/ui/brand-mark';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
-import { useOnboardOrgMutation } from '../auth/auth.queries';
-import { useSwitchOrganizationMutation, useUserOrganizationsQuery } from './organizations.api';
+import { resetSessionScopedCache, useOnboardOrgMutation } from '../auth/auth.queries';
+
+interface AccessibleOrganizationDto {
+  id: string;
+  name: string;
+  baseCurrency: string;
+  roleName: string;
+  isActive: boolean;
+}
 
 export interface OrganizationSwitcherProps {
   orgName: string;
@@ -25,8 +34,20 @@ export function OrganizationSwitcher({ orgName, subtitle, compact = false, iconO
   const { t } = useTranslation(['nav', 'common']);
   const [createOpen, setCreateOpen] = useState(false);
   const [newName, setNewName] = useState('');
-  const orgsQuery = useUserOrganizationsQuery();
-  const switchMut = useSwitchOrganizationMutation();
+  const qc = useQueryClient();
+  const orgsQuery = useQuery({
+    queryKey: ['session-organizations'] as const,
+    queryFn: () => requestJson<{ organizations: AccessibleOrganizationDto[] }>('/api/session/organizations'),
+    staleTime: 60_000,
+  });
+  const switchMut = useMutation({
+    mutationFn: (organizationId: string) => requestJson<{ ok: boolean }>('/api/session/active-organization', {
+      method: 'POST', body: JSON.stringify({ organizationId }),
+    }),
+    onSuccess: () => {
+      resetSessionScopedCache(qc);
+    },
+  });
   const onboardMut = useOnboardOrgMutation();
 
   const orgs = orgsQuery.data?.organizations ?? [];
@@ -66,23 +87,14 @@ export function OrganizationSwitcher({ orgName, subtitle, compact = false, iconO
         <MenuButton className="flex w-full cursor-pointer items-center gap-2 rounded-md p-1 text-start outline-none transition-colors hover:bg-ui-bg-subtle-hover focus-visible:shadow-borders-focus data-open:bg-ui-bg-subtle-hover">
           {!compact && <BrandMark className="size-7 shrink-0 rounded-md shadow-borders-base" />}
           <div className={`min-w-0 flex-1 transition-opacity duration-150 motion-reduce:transition-none ${iconOnly ? 'opacity-0' : ''}`}>
-            <p className="truncate text-sm font-medium text-ui-fg-base" title={orgName}>
-              {orgName}
-            </p>
-            {subtitle && (
-              <p className="truncate text-xs text-ui-fg-muted">{subtitle}</p>
-            )}
+            <p className="truncate text-sm font-medium text-ui-fg-base" title={orgName}>{orgName}</p>
+            {subtitle && <p className="truncate text-xs text-ui-fg-muted">{subtitle}</p>}
           </div>
           <ChevronsUpDown className="size-3.5 shrink-0 text-ui-fg-muted" />
         </MenuButton>
 
-        <MenuItems
-          anchor="bottom start"
-          className="z-50 mt-1 w-64 rounded-lg bg-ui-bg-base p-1 shadow-elevation-flyout focus:outline-none"
-        >
-          <p className="px-2 py-1.5 text-xs font-medium text-ui-fg-muted">
-            {t('orgs.heading')}
-          </p>
+        <MenuItems anchor="bottom start" className="z-50 mt-1 w-64 rounded-lg bg-ui-bg-base p-1 shadow-elevation-flyout focus:outline-none">
+          <p className="px-2 py-1.5 text-xs font-medium text-ui-fg-muted">{t('orgs.heading')}</p>
           {orgs.map((org) => (
             <MenuItem key={org.id}>
               <button
@@ -117,17 +129,9 @@ export function OrganizationSwitcher({ orgName, subtitle, compact = false, iconO
 
       <SheetDialog isOpen={!review && createOpen} onClose={() => setCreateOpen(false)} title={t('orgs.modalTitle')} size="md">
         <form onSubmit={(e) => void handleCreateOrg(e)} className="space-y-4">
-          <Input
-            label={t('orgs.nameLabel')}
-            placeholder={t('orgs.namePlaceholder')}
-            value={newName}
-            required
-            onChange={(e) => setNewName(e.target.value)}
-          />
+          <Input label={t('orgs.nameLabel')} placeholder={t('orgs.namePlaceholder')} value={newName} required onChange={(e) => setNewName(e.target.value)} />
           <div className="flex justify-end gap-2">
-            <Button type="button" size="sm" variant="outline" onClick={() => setCreateOpen(false)}>
-              {t('common:actions.cancel')}
-            </Button>
+            <Button type="button" size="sm" variant="outline" onClick={() => setCreateOpen(false)}>{t('common:actions.cancel')}</Button>
             <Button type="submit" size="sm" variant="primary" disabled={onboardMut.isPending}>
               {onboardMut.isPending ? t('common:states.saving') : t('orgs.createSubmit')}
             </Button>

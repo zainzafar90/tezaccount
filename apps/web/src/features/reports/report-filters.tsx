@@ -1,4 +1,3 @@
-import { MemberReportFilters } from './member-report-filters';
 import { createCatalogLookup, reportFilters } from '@tezaccount/shared';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '../../app/locale-context';
@@ -10,10 +9,9 @@ import { useWarehousesOverview } from '../inventory/warehouses.queries';
 import { useMastersOverview } from '../masters/masters.queries';
 import { useWorkforceOverview } from '../workforce-recurring/workforce-recurring.queries';
 import { AuditFilters } from '../governance/audit-filters';
-import { BankFilters } from './bank-filters';
-import { ReportDocumentTypeFilter } from './report-document-type-filter';
+import { BankFilters, MemberReportFilters, ReportDocumentTypeFilter } from './report-record-filters';
 import { ReportDateRange } from './report-date-range';
-import { ReportMasterFields, ReportMultiSelect } from './report-master-fields';
+import { ReportCheckbox, ReportMasterFields, ReportMultiSelect } from './report-master-fields';
 import type { RunReportPayload } from './reports.api';
 
 type Values = Partial<RunReportPayload>;
@@ -89,13 +87,7 @@ export function ReportFilters({ fields, values, invalidRange, onChange }: Filter
       {fields.nominal && <NominalFilters values={values} onChange={onChange} />}
       {fields.assets && <AssetFilters values={values} onChange={onChange} />}
       {fields.includeOpening && values.fromDate && (
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox" checked={Boolean(values.includeOpening)} className="size-4 accent-emerald-600"
-            onChange={e => onChange({ includeOpening: e.target.checked })}
-          />
-          {t('runner.includeOpening')}
-        </label>
+        <ReportCheckbox label={t('runner.includeOpening')} checked={Boolean(values.includeOpening)} onChange={includeOpening => onChange({ includeOpening })} />
       )}
       {fields.assemblyMovement && (
         <Select

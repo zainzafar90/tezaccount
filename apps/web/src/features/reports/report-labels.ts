@@ -1,7 +1,7 @@
 import type { ParseKeys } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { REPORT_ENGINES, resolveReportVariant } from '@tezaccount/shared';
-import type { ReportEngineItem } from './reports.types';
+import type { ReportEngineItem } from './reports.api';
 
 type ReportsKey = ParseKeys<'reports'>;
 

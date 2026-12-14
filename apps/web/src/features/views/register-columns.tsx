@@ -8,25 +8,13 @@ import { SortableHeader, type SortDir } from '../../components/ui/sortable-heade
 import { Switch } from '../../components/ui/switch';
 import { useRegisterFields, type RegisterField } from './register-fields';
 import { useViewPreference } from './use-view-preference';
-import {
-  MAX_COLUMN_WIDTH, MAX_VIEW_NAME, MIN_COLUMN_WIDTH, readColumns, type ColumnSetting, type ColumnSettings, type Register,
-} from './view-preferences';
+import { MAX_COLUMN_WIDTH, MAX_VIEW_NAME, MIN_COLUMN_WIDTH, readColumns, type ColumnSetting, type ColumnSettings, type Register } from './view-preferences';
 
-interface SortProps {
-  sortBy?: string;
-  sortDir?: SortDir;
-  onSort?: (key: string) => void;
-  hideCost?: boolean;
-}
+interface SortProps { sortBy?: string; sortDir?: SortDir; onSort?: (key: string) => void; hideCost?: boolean }
 
 interface EditorProps {
-  fields: RegisterField[];
-  visible: number;
-  saved: ColumnSettings;
-  onSave: (next: ColumnSettings) => boolean;
-  disabled: boolean;
-  scope: string;
-  raw: string | null;
+  fields: RegisterField[]; visible: number; saved: ColumnSettings; onSave: (next: ColumnSettings) => boolean;
+  disabled: boolean; scope: string; raw: string | null;
 }
 
 function ColumnEditor({ fields, visible, saved, onSave, disabled, scope, raw }: EditorProps) {

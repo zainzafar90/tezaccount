@@ -10,10 +10,15 @@ import { usePostingForm } from '../../components/ui/use-posting-form';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
-import type { FxOverviewDto } from './fx.api';
-import { useMonthEndPreview } from './fx-party.api';
-import { FxReviewValues, hasFxDelta } from './fx-review-values';
-import { useFxExposures, useFxMutations } from './fx.queries';
+import type { FxOverviewDto, FxExposuresDto } from './fx.api';
+import { FxReviewValues, hasFxDelta } from './fx-party-decisions';
+import { useFxExposures, useFxMutations, useMonthEndPreview } from './fx.queries';
+
+const EXPOSURE_BADGE: Record<FxExposuresDto['exposures'][number]['kind'], { color: 'emerald' | 'sky' | 'amber'; label?: string }> = {
+  bank_account: { color: 'emerald' },
+  lc_liability: { color: 'sky', label: 'LC' },
+  ap_control: { color: 'amber', label: 'AP' },
+};
 
 export function FxMonthEndDrawer({ data, onClose }: { data: FxOverviewDto; onClose: () => void }) {
   const { t } = useTranslation('fx');
@@ -32,22 +37,12 @@ export function FxMonthEndDrawer({ data, onClose }: { data: FxOverviewDto; onClo
   const busy = preview.isPending || runMonthEndRevaluation.isPending;
   const uniqueCurrencies = [...new Set(exposures.map((e) => e.currencyCode))];
 
-  function latestSavedRateFor(ccy: string): string {
-    const found = data.rates.find((r) => r.currencyCode === ccy && r.effectiveDate <= revaluationDate);
-
-    return found ? String(found.rateToBase) : '';
-  }
-
   async function handleSubmit() {
-    const closingRates: Record<string, string> = {};
-
-    for (const ccy of uniqueCurrencies) {
+    const closingRates = Object.fromEntries(uniqueCurrencies.flatMap((ccy) => {
       const val = (rateOverrides[ccy] ?? '').trim();
 
-      if (val) {
-        closingRates[ccy] = val;
-      }
-    }
+      return val ? [[ccy, val]] : [];
+    }));
 
     if (busy) {
       return;
@@ -61,9 +56,7 @@ export function FxMonthEndDrawer({ data, onClose }: { data: FxOverviewDto; onClo
         return;
       }
 
-      await runMonthEndRevaluation.mutateAsync({
-        payload: { ...preview.variables, fingerprint: preview.data.fingerprint }, key,
-      });
+      await runMonthEndRevaluation.mutateAsync({ payload: { ...preview.variables, fingerprint: preview.data.fingerprint }, key });
       toast.success(t('party.posted'));
       onClose();
     } catch (error) {
@@ -89,68 +82,38 @@ export function FxMonthEndDrawer({ data, onClose }: { data: FxOverviewDto; onClo
           <fieldset className="space-y-4" disabled={busy}>
             <div className="grid grid-cols-2 gap-3">
               <Input
-                type="date" disabled={busy}
-                label={t('party.date')}
-                value={revaluationDate}
+                type="date" disabled={busy} label={t('party.date')} value={revaluationDate} required
                 onChange={(e) => {
                   setRevaluationDate(e.target.value);
                   setReversalDate(e.target.value ? addDaysIso(e.target.value, 1) : '');
                 }}
-                required
               />
-              <Input
-                type="date" disabled={busy}
-                label={t('party.reversal')}
-                value={reversalDate}
-                onChange={(e) => setReversalDate(e.target.value)}
-                required
-              />
+              <Input type="date" disabled={busy} label={t('party.reversal')} value={reversalDate} required onChange={(e) => setReversalDate(e.target.value)} />
             </div>
 
             <div className="space-y-2">
               <p className="text-sm font-medium text-ui-fg-base">{t('party.open')}</p>
-              {exposuresQuery.isPending && (
-                <p className="text-xs text-ui-fg-muted">{t('party.scanning')}</p>
-              )}
+              {exposuresQuery.isPending && <p className="text-xs text-ui-fg-muted">{t('party.scanning')}</p>}
               {exposuresQuery.isError && <p role="alert">{apiErrorMessage(exposuresQuery.error)}</p>}
               {exposuresQuery.isSuccess && exposures.length === 0 && (
-                <p className="rounded-lg border border-ui-border-base bg-ui-bg-subtle p-3 text-xs text-ui-fg-muted">
-                  {t('party.empty')}
-                </p>
+                <p className="rounded-lg border border-ui-border-base bg-ui-bg-subtle p-3 text-xs text-ui-fg-muted">{t('party.empty')}</p>
               )}
               {!exposuresQuery.isPending && exposures.length > 0 && (
                 <div className="divide-y divide-ui-border-base rounded-lg border border-ui-border-base text-xs">
-                  {exposures.map((exp) => {
-                    let badgeColor: 'emerald' | 'sky' | 'amber' = 'amber';
-                    let badgeLabel = 'AP';
-
-                    if (exp.kind === 'bank_account') {
-                      badgeColor = 'emerald';
-                      badgeLabel = t('party.bank');
-                    } else if (exp.kind === 'lc_liability') {
-                      badgeColor = 'sky';
-                      badgeLabel = 'LC';
-                    }
-
-                    return (
-                      <div key={`${exp.kind}-${exp.accountCode}-${exp.partyId ?? 'acct'}-${exp.currencyCode}`} className="flex items-center justify-between gap-3 px-3 py-2">
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5">
-                            <Badge color={badgeColor}>{badgeLabel}</Badge>
-                            <span className="truncate font-semibold text-ui-fg-base">
-                              {exp.partyName ? `${exp.partyName} (${exp.accountCode})` : `${exp.accountCode} ${exp.accountName}`}
-                            </span>
-                          </div>
-                        </div>
-                        <div className="shrink-0 text-end font-mono-num">
-                          <p className="font-semibold text-ui-fg-base">
-                            {formatDisplayCurrency(exp.foreignBalance, exp.currencyCode)}
-                          </p>
-                          <p className="text-xs text-ui-fg-muted">{t('party.book')} {formatDisplayCurrency(exp.historicalBase, currencyPrefix)}</p>
-                        </div>
+                  {exposures.map((exp) => (
+                    <div key={`${exp.kind}-${exp.accountCode}-${exp.partyId ?? 'acct'}-${exp.currencyCode}`} className="flex items-center justify-between gap-3 px-3 py-2">
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        <Badge color={EXPOSURE_BADGE[exp.kind].color}>{EXPOSURE_BADGE[exp.kind].label ?? t('party.bank')}</Badge>
+                        <span className="truncate font-semibold text-ui-fg-base">
+                          {exp.partyName ? `${exp.partyName} (${exp.accountCode})` : `${exp.accountCode} ${exp.accountName}`}
+                        </span>
                       </div>
-                    );
-                  })}
+                      <div className="shrink-0 text-end font-mono-num">
+                        <p className="font-semibold text-ui-fg-base">{formatDisplayCurrency(exp.foreignBalance, exp.currencyCode)}</p>
+                        <p className="text-xs text-ui-fg-muted">{t('party.book')} {formatDisplayCurrency(exp.historicalBase, currencyPrefix)}</p>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               )}
             </div>
@@ -158,16 +121,13 @@ export function FxMonthEndDrawer({ data, onClose }: { data: FxOverviewDto; onClo
             {uniqueCurrencies.length > 0 && (
               <div className="grid grid-cols-2 gap-3">
                 {uniqueCurrencies.map((ccy) => {
-                  const savedHint = latestSavedRateFor(ccy);
+                  const saved = data.rates.find((r) => r.currencyCode === ccy && r.effectiveDate <= revaluationDate);
 
                   return (
                     <Input
-                      key={ccy}
-                      label={t('party.monthRate', { code: ccy, base: data.baseCurrency })}
-                      isMono
-                      placeholder={savedHint ? t('party.latest', { rate: savedHint }) : t('party.auto')}
-                      value={rateOverrides[ccy] ?? ''}
-                      onChange={(e) => setRateOverrides((prev) => ({ ...prev, [ccy]: e.target.value }))}
+                      key={ccy} label={t('party.monthRate', { code: ccy, base: data.baseCurrency })} isMono
+                      placeholder={saved ? t('party.latest', { rate: String(saved.rateToBase) }) : t('party.auto')}
+                      value={rateOverrides[ccy] ?? ''} onChange={(e) => setRateOverrides((prev) => ({ ...prev, [ccy]: e.target.value }))}
                     />
                   );
                 })}
@@ -179,9 +139,7 @@ export function FxMonthEndDrawer({ data, onClose }: { data: FxOverviewDto; onClo
         )}
         <div className="flex flex-wrap justify-end gap-2 pt-2">
           <Button type="button" variant="outline" onClick={onClose} disabled={busy}>{t('party.cancel')}</Button>
-          {preview.data && (
-            <Button type="button" variant="outline" onClick={() => preview.reset()} disabled={busy}>{t('party.edit')}</Button>
-          )}
+          {preview.data && <Button type="button" variant="outline" onClick={() => preview.reset()} disabled={busy}>{t('party.edit')}</Button>}
           <Button {...postButtonProps} variant="primary" disabled={busy || !exposures.length || (preview.data && !hasFxDelta(preview.data))}>
             {preview.data ? t('party.post') : t('party.preview')}
           </Button>

@@ -10,9 +10,8 @@ import { ContainerSection } from '../../components/ui/container';
 import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
-import { Table, TableBody, TableCell, TableEmptyRow, TableHead, TableHeaderCell, TableRow } from '../../components/ui/table';
-import { TableContainer } from '../../components/ui/table-container';
 import { apiErrorMessage } from '../../app/api-error-message';
+import { BankTable } from './bank-activity-table';
 
 interface ChequeBookDto {
   id: string;
@@ -86,41 +85,44 @@ export function ChequeBooksPanel({ bankAccounts }: ChequeBooksPanelProps) {
         </Button>
       </ContainerSection>
 
-      <TableContainer flush>
-        <Table>
-          <TableHead>
-            <tr>
-              <TableHeaderCell className="max-w-0 min-w-56">{t('banking:books.bank')}</TableHeaderCell>
-              <TableHeaderCell className="w-40">{t('banking:books.bookNo')}</TableHeaderCell>
-              <TableHeaderCell className="w-56">{t('banking:books.leafRange')}</TableHeaderCell>
-              <TableHeaderCell align="end" className="w-36">{t('banking:books.nextLeaf')}</TableHeaderCell>
-              <TableHeaderCell className="w-36">{t('banking:books.remaining')}</TableHeaderCell>
-            </tr>
-          </TableHead>
-          <TableBody>
-            {books.length === 0 && <TableEmptyRow colSpan={5}>{t('banking:books.empty')}</TableEmptyRow>}
-            {books.map((b) => (
-              <TableRow key={b.id}>
-                <TableCell className="max-w-0 min-w-56 font-medium text-ui-fg-base">
-                  <div className="truncate" title={b.bankName}>
-                    <span className="font-mono-num text-ui-fg-muted">{b.bankCode}</span> {b.bankName}
-                  </div>
-                </TableCell>
-                <TableCell className="w-40 font-mono-num">
-                  <div className="max-w-28 truncate" title={b.bookNumber}>{b.bookNumber}</div>
-                </TableCell>
-                <TableCell className="w-56 font-mono-num whitespace-nowrap">{b.prefix}{b.startNumber} – {b.prefix}{b.endNumber}</TableCell>
-                <TableCell isNumeric className="w-36">{b.prefix}{b.nextNumber}</TableCell>
-                <TableCell className="w-36">
-                  <StatusDot color={b.remainingLeaves <= b.lowLeafAlert ? 'amber' : 'emerald'}>
-                    {t('banking:books.leaves', { count: b.remainingLeaves })}
-                  </StatusDot>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </TableContainer>
+      <BankTable
+        rows={books}
+        empty={t('banking:books.empty')}
+        columns={[
+          {
+            header: t('banking:books.bank'),
+            width: 'max-w-0 min-w-56',
+            className: 'font-medium text-ui-fg-base',
+            cell: (b) => (
+              <div className="truncate" title={b.bankName}>
+                <span className="font-mono-num text-ui-fg-muted">{b.bankCode}</span> {b.bankName}
+              </div>
+            ),
+          },
+          {
+            header: t('banking:books.bookNo'),
+            width: 'w-40',
+            className: 'font-mono-num',
+            cell: (b) => <div className="max-w-28 truncate" title={b.bookNumber}>{b.bookNumber}</div>,
+          },
+          {
+            header: t('banking:books.leafRange'),
+            width: 'w-56',
+            className: 'font-mono-num whitespace-nowrap',
+            cell: (b) => `${b.prefix}${b.startNumber} – ${b.prefix}${b.endNumber}`,
+          },
+          { header: t('banking:books.nextLeaf'), width: 'w-36', align: 'end', cell: (b) => `${b.prefix}${b.nextNumber}` },
+          {
+            header: t('banking:books.remaining'),
+            width: 'w-36',
+            cell: (b) => (
+              <StatusDot color={b.remainingLeaves <= b.lowLeafAlert ? 'amber' : 'emerald'}>
+                {t('banking:books.leaves', { count: b.remainingLeaves })}
+              </StatusDot>
+            ),
+          },
+        ]}
+      />
 
       <SheetDialog isOpen={open} onClose={() => setOpen(false)} title={t('banking:books.dialogTitle')} size="md">
         <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3">

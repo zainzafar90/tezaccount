@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import { apiErrorMessage } from '../../app/api-error-message';
 import { beginWorkflow } from '../../app/workflow-events';
 import { MAX_SALES_LINE_QTY, type SalesDraftLine } from './sales-lines/sales-line-draft.reducer';
-import type { PostedInvoice } from './invoice-post-save';
+import type { PostedInvoice } from './new-sales-invoice-parts';
 import { buildInvoiceLines, checkInvoicePost, type ReceiptDraft } from './invoice-post-payload';
 import { toPriceListOverride } from './sales-preview.api';
 import { useCreateFullInvoiceMutation } from './sales-register.queries';

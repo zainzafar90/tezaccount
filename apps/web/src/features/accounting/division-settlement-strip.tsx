@@ -5,11 +5,7 @@ import { Badge } from '../../components/ui/badge';
 import { Container, ContainerHeader } from '../../components/ui/container';
 import type { BusinessUnitSummary } from '../khata/khata.types';
 
-export interface DivisionSettlementStripProps {
-  businessUnits: BusinessUnitSummary[];
-}
-
-export function DivisionSettlementStrip({ businessUnits }: DivisionSettlementStripProps) {
+export function DivisionSettlementStrip({ businessUnits }: { businessUnits: BusinessUnitSummary[] }) {
   const { t } = useTranslation('accounting');
   const { currencyPrefix } = useLocale();
 
@@ -33,30 +29,17 @@ export function DivisionSettlementStrip({ businessUnits }: DivisionSettlementStr
               </Badge>
             </div>
             <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2.5 text-xs">
-              <div>
-                <dt className="text-ui-fg-subtle">{t('settlement.cashCollected')}</dt>
-                <dd className="mt-0.5 font-mono-num text-sm font-medium text-emerald-600 dark:text-emerald-400">
-                  {formatDisplayCurrency(unit.cashCollected, currencyPrefix)}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-ui-fg-subtle">{t('settlement.openReceivables')}</dt>
-                <dd className="mt-0.5 font-mono-num text-sm font-medium text-ui-fg-base">
-                  {formatDisplayCurrency(unit.openReceivable, currencyPrefix)}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-ui-fg-subtle">{t('settlement.grossProfit')}</dt>
-                <dd className="mt-0.5 font-mono-num text-sm font-medium text-ui-fg-base">
-                  {formatDisplayCurrency(unit.grossProfit, currencyPrefix)}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-ui-fg-subtle">{t('settlement.sharedTillOwes')}</dt>
-                <dd className="mt-0.5 font-mono-num text-sm font-medium text-amber-600 dark:text-amber-400">
-                  {formatDisplayCurrency(unit.interUnitDue, currencyPrefix)}
-                </dd>
-              </div>
+              {[
+                { label: t('settlement.cashCollected'), value: unit.cashCollected, tone: 'text-emerald-600 dark:text-emerald-400' },
+                { label: t('settlement.openReceivables'), value: unit.openReceivable, tone: 'text-ui-fg-base' },
+                { label: t('settlement.grossProfit'), value: unit.grossProfit, tone: 'text-ui-fg-base' },
+                { label: t('settlement.sharedTillOwes'), value: unit.interUnitDue, tone: 'text-amber-600 dark:text-amber-400' },
+              ].map((stat) => (
+                <div key={stat.label}>
+                  <dt className="text-ui-fg-subtle">{stat.label}</dt>
+                  <dd className={`mt-0.5 font-mono-num text-sm font-medium ${stat.tone}`}>{formatDisplayCurrency(stat.value, currencyPrefix)}</dd>
+                </div>
+              ))}
             </dl>
           </div>
         ))}

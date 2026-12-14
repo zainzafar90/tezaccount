@@ -12,15 +12,10 @@ export interface PaginatedCachedProducts {
   total: number;
 }
 
-export function cachedPosProductLists(
-  qc: QueryClient,
-  branchId: string | null = getActiveBranchId()
-): SearchProductHit[][] {
-  const branchKey = branchId ?? '';
-
+export function cachedPosProductLists(qc: QueryClient, branchId: string | null = getActiveBranchId()): SearchProductHit[][] {
   return qc
     .getQueryCache()
-    .findAll({ queryKey: ['masters-search', 'products', branchKey] })
+    .findAll({ queryKey: ['masters-search', 'products', branchId ?? ''] })
     .sort((a, b) => b.state.dataUpdatedAt - a.state.dataUpdatedAt)
     .map((query) => (query.state.data as MastersSearchResponse<SearchProductHit> | undefined)?.items ?? []);
 }
@@ -33,10 +28,7 @@ export function isExactProductCode(p: SearchProductHit, needle: string): boolean
   return p.code.toLowerCase() === needle || (p.sku ?? '').toLowerCase() === needle || (p.barcode ?? '').toLowerCase() === needle;
 }
 
-export function expandCategorySubtree(
-  selectedIds: readonly string[],
-  categories: readonly CategoryTreeNode[]
-): string[] {
+export function expandCategorySubtree(selectedIds: readonly string[], categories: readonly CategoryTreeNode[]): string[] {
   if (selectedIds.length === 0) {
     return [];
   }
@@ -57,13 +49,7 @@ export function expandCategorySubtree(
   const expanded = new Set<string>(selectedIds);
   const queue = [...expanded];
 
-  while (queue.length > 0) {
-    const current = queue.shift();
-
-    if (!current) {
-      continue;
-    }
-
+  for (let current = queue.shift(); current !== undefined; current = queue.shift()) {
     for (const childId of childrenByParent.get(current) ?? []) {
       if (!expanded.has(childId)) {
         expanded.add(childId);
@@ -85,32 +71,20 @@ export function collectEligibleCached(lists: SearchProductHit[][] | undefined, c
   const out: SearchProductHit[] = [];
 
   for (const prod of lists.flat()) {
-    if (seen.has(prod.id)) {
-      continue;
+    const isAllowed = !allowed || (Boolean(prod.categoryId) && allowed.has(prod.categoryId ?? ''));
+
+    if (!seen.has(prod.id) && isPosSellableProduct(prod) && isAllowed) {
+      out.push(prod);
     }
 
     seen.add(prod.id);
-
-    if (!isPosSellableProduct(prod)) {
-      continue;
-    }
-
-    if (allowed && (!prod.categoryId || !allowed.has(prod.categoryId))) {
-      continue;
-    }
-
-    out.push(prod);
   }
 
   return out;
 }
 
 export function paginateCachedProducts(
-  lists: SearchProductHit[][],
-  term: string,
-  limit: number,
-  offset = 0,
-  categoryIds: string[] = []
+  lists: SearchProductHit[][], term: string, limit: number, offset = 0, categoryIds: string[] = []
 ): PaginatedCachedProducts {
   const needle = term.trim().toLowerCase();
   const eligible = collectEligibleCached(lists, categoryIds);
@@ -139,11 +113,7 @@ export function paginateCachedProducts(
 }
 
 export function paginateCachedCatalogPage(
-  lists: SearchProductHit[][],
-  term: string,
-  pageSize: number,
-  page: number,
-  categoryIds: string[] = []
+  lists: SearchProductHit[][], term: string, pageSize: number, page: number, categoryIds: string[] = []
 ): PaginatedCachedProducts & { activePage: number } {
   const all = paginateCachedProducts(lists, term, Number.MAX_SAFE_INTEGER, 0, categoryIds);
   const maxPage = Math.max(0, Math.ceil(all.total / pageSize) - 1);
@@ -153,11 +123,6 @@ export function paginateCachedCatalogPage(
   return { items: all.items.slice(start, start + pageSize), total: all.total, activePage };
 }
 
-export function searchCachedProducts(
-  lists: SearchProductHit[][],
-  term: string,
-  limit: number,
-  categoryIds: string[] = []
-): SearchProductHit[] {
+export function searchCachedProducts(lists: SearchProductHit[][], term: string, limit: number, categoryIds: string[] = []): SearchProductHit[] {
   return paginateCachedProducts(lists, term, limit, 0, categoryIds).items;
 }

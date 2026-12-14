@@ -5,7 +5,7 @@ import { assignProductBrandSchema } from '@tezaccount/shared';
 import { apiErrorMessage } from '../../app/api-error-message';
 import { Button } from '../../components/ui/button';
 import { Select } from '../../components/ui/select';
-import { useBrandMutation, type ProductBrand } from './product-brands.queries';
+import { useBrandMutation, type ProductBrand } from './masters.queries';
 
 export function BrandAssignment({ brands }: { brands: ProductBrand[] }) {
   const { t } = useTranslation('masters');
@@ -62,10 +62,7 @@ export function BrandAssignment({ brands }: { brands: ProductBrand[] }) {
       </div>
       <p className="text-xs leading-5 text-ui-fg-subtle">{t('brands.help')}</p>
       <input
-        aria-label={t('brands.import')}
-        type="file"
-        disabled={busy}
-        accept=".xlsx"
+        aria-label={t('brands.import')} type="file" disabled={busy} accept=".xlsx"
         className="block w-full text-sm file:me-2 file:rounded file:bg-ui-tag-neutral-bg file:px-2 file:py-1"
         onChange={event => {
           const file = event.target.files?.[0];
@@ -80,19 +77,12 @@ export function BrandAssignment({ brands }: { brands: ProductBrand[] }) {
       <label className="block text-sm font-medium">
         {t('brands.codes')}
         <textarea
-          value={text}
-          disabled={busy}
-          onChange={event => setText(event.target.value)}
-          rows={3}
+          value={text} disabled={busy} onChange={event => setText(event.target.value)} rows={3}
           className="mt-1 block w-full rounded-lg border border-ui-border-strong bg-transparent p-2 font-mono"
         />
       </label>
       <Select
-        value={selected}
-        onChange={setSelected}
-        disabled={busy}
-        label={t('brands.destination')}
-        placeholder={t('brands.choose')}
+        value={selected} onChange={setSelected} disabled={busy} label={t('brands.destination')} placeholder={t('brands.choose')}
         options={[
           ...brands.filter(b => b.active).map(b => ({ label: b.name, value: b.id })),
           { label: t('brands.remove'), value: 'remove' },

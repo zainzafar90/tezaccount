@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ChangeEvent } from 'react';
 import { Archive, ArchiveRestore, Pencil, Star } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Badge } from '../../components/ui/badge';
@@ -7,11 +7,15 @@ import { Input } from '../../components/ui/input';
 import { RowActionMenu } from '../../components/ui/row-action-menu';
 import { StatusBadge } from '../../components/ui/status-badge';
 import { TableActionsCell, TableCell, TableRow } from '../../components/ui/table';
-import type { BranchDto, BranchUpdateInput } from './branches.api';
+import type { BranchDto, BranchUpdateInput } from './settings.api';
 
 export const BRANCH_COLUMN_COUNT = 6;
 
-export interface BranchRowProps {
+function draftOf(branch: BranchDto) {
+  return { name: branch.name, phone: branch.phone ?? '', address: branch.address ?? '' };
+}
+
+interface BranchRowProps {
   branch: BranchDto;
   isBusy: boolean;
   onUpdate: (payload: BranchUpdateInput) => Promise<boolean>;
@@ -20,20 +24,20 @@ export interface BranchRowProps {
 export function BranchRow({ branch, isBusy, onUpdate }: BranchRowProps) {
   const { t } = useTranslation(['settings', 'common']);
   const [isEditing, setIsEditing] = useState(false);
-  const [name, setName] = useState(branch.name);
-  const [phone, setPhone] = useState(branch.phone ?? '');
-  const [address, setAddress] = useState(branch.address ?? '');
+  const [draft, setDraft] = useState(() => draftOf(branch));
   const isActive = branch.status === 'active';
 
+  function bind(key: keyof typeof draft) {
+    return { value: draft[key], onChange: (e: ChangeEvent<HTMLInputElement>) => setDraft({ ...draft, [key]: e.target.value }) };
+  }
+
   function startEdit() {
-    setName(branch.name);
-    setPhone(branch.phone ?? '');
-    setAddress(branch.address ?? '');
+    setDraft(draftOf(branch));
     setIsEditing(true);
   }
 
   async function save() {
-    if (await onUpdate({ name: name.trim(), phone: phone.trim(), address: address.trim() })) {
+    if (await onUpdate({ name: draft.name.trim(), phone: draft.phone.trim(), address: draft.address.trim() })) {
       setIsEditing(false);
     }
   }
@@ -43,13 +47,13 @@ export function BranchRow({ branch, isBusy, onUpdate }: BranchRowProps) {
       <tr className="bg-ui-bg-subtle">
         <td colSpan={BRANCH_COLUMN_COUNT} className="space-y-3 px-4 py-3 whitespace-normal sm:px-6">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <Input label={t('branches.name')} value={name} onChange={(e) => setName(e.target.value)} />
-            <Input label={t('branches.phone')} value={phone} onChange={(e) => setPhone(e.target.value)} />
-            <Input label={t('branches.address')} value={address} onChange={(e) => setAddress(e.target.value)} />
+            <Input label={t('branches.name')} {...bind('name')} />
+            <Input label={t('branches.phone')} {...bind('phone')} />
+            <Input label={t('branches.address')} {...bind('address')} />
           </div>
           <div className="flex justify-end gap-2">
             <Button size="sm" variant="ghost" onClick={() => setIsEditing(false)}>{t('common:actions.cancel')}</Button>
-            <Button size="sm" variant="primary" disabled={name.trim().length < 2 || isBusy} onClick={() => void save()}>
+            <Button size="sm" variant="primary" disabled={draft.name.trim().length < 2 || isBusy} onClick={() => void save()}>
               {t('branches.save')}
             </Button>
           </div>

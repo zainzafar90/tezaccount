@@ -1,5 +1,15 @@
-import { onHandAt, type StockLocationRow } from './stock-transfer-math';
-import type { TransferLine } from './stock-transfer-line';
+export interface StockLocationRow {
+  productId: string;
+  warehouseId: string;
+  qty: number;
+}
+
+export interface TransferLine {
+  key: string;
+  productId: string;
+  qty: string;
+  serialNumber?: string;
+}
 
 export type TransferAttempt = {
   transferDate: string;
@@ -21,12 +31,26 @@ export interface TransferDraft {
   notes: string;
 }
 
-export function exceedsCombinedStock(
-  lines: readonly TransferLine[],
-  rows: StockLocationRow[],
-  fromId: string,
-  attempts: TransferAttempts
-): boolean {
+export function onHandAt(rows: StockLocationRow[], productId: string, warehouseId: string): number {
+  const row = rows.find((r) => r.productId === productId && r.warehouseId === warehouseId);
+
+  return row?.qty ?? 0;
+}
+
+export function previewTransfer(fromBefore: number, toBefore: number, qty: number) {
+  const moved = Number.isFinite(qty) && qty > 0 ? qty : 0;
+  const round = (n: number) => Number(n.toFixed(4));
+
+  return {
+    fromBefore,
+    fromAfter: round(fromBefore - moved),
+    toBefore,
+    toAfter: round(toBefore + moved),
+    exceedsAvailable: moved > fromBefore,
+  };
+}
+
+export function exceedsCombinedStock(lines: readonly TransferLine[], rows: StockLocationRow[], fromId: string, attempts: TransferAttempts): boolean {
   const wanted = new Map<string, number>();
 
   for (const line of lines) {

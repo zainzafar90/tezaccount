@@ -11,12 +11,20 @@ import { BankAccountsGrid } from './bank-accounts-grid';
 import { BankActivityTable } from './bank-activity-table';
 import { BankReconciliationPanel } from './bank-reconciliation-panel';
 import { BankingActionDrawer } from './banking-action-drawer';
-import type { BankingDrawerMode } from './banking-entry-form';
 import { BankingPageHeader } from './banking-page-header';
 import { BankingPdcPanel } from './banking-pdc-panel';
 import { VALID_VIEWS, VIEW_TYPE_FILTER, type BankingViewMode } from './banking-view-config';
 import { ChequeBooksPanel } from './cheque-books-panel';
 import { useBankActivity, useBankingOverview } from './banking.queries';
+import type { BankingDrawerMode } from './banking.types';
+
+const PRIMARY_DRAWER_MODE: Partial<Record<BankingViewMode, BankingDrawerMode>> = {
+  payments: 'expense',
+  receipts: 'receipt',
+  transfers: 'transfer',
+  contra: 'contra',
+  cheques: 'pdc',
+};
 
 export interface BankingPageProps {
   initialAction?: NavActionValue;
@@ -83,19 +91,12 @@ export function BankingPage({
     : allRows;
 
   function handlePrimaryAction() {
-    if (view === 'payments') {
-      setDrawerMode('expense');
-    } else if (view === 'receipts') {
-      setDrawerMode('receipt');
-    } else if (view === 'transfers') {
-      setDrawerMode('transfer');
-    } else if (view === 'contra') {
-      setDrawerMode('contra');
-    } else if (view === 'cheques') {
-      setDrawerMode('pdc');
+    const mode = PRIMARY_DRAWER_MODE[view];
+
+    if (mode) {
+      setDrawerMode(mode);
     } else {
-      setEditingBank(null);
-      setAccountDrawerOpen(true);
+      openNewBank();
     }
   }
 

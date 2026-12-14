@@ -1,7 +1,6 @@
 import { Printer } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '../../components/ui/button';
 import type { RowAction } from '../../components/ui/row-action-menu';
 import { VoucherPdfModal } from '../../components/ui/voucher-pdf-modal';
 import { hasSessionPermission } from '../auth/auth.api';
@@ -29,21 +28,6 @@ export function useMasterCardPrint() {
     return { label: t('printCard'), icon: <Printer />, onClick: () => setCard({ entity, id, code }) };
   }
 
-  function button(entity: ApiEntity, id: string, code: string) {
-    if (!canPrint(entity)) {
-      return null;
-    }
-
-    return (
-      <Button size="xs" variant="ghost" aria-label={t('printCard') + ' ' + code}
-        className="-ms-2.5 whitespace-nowrap"
-        onClick={() => setCard({ entity, id, code })}>
-        <Printer className="size-3.5 text-emerald-700 dark:text-emerald-400" />
-        {t('printCard')}
-      </Button>
-    );
-  }
-
   const preview = card && (
     <VoucherPdfModal
       isOpen
@@ -55,5 +39,5 @@ export function useMasterCardPrint() {
     />
   );
 
-  return { action, button, preview };
+  return { action, preview };
 }

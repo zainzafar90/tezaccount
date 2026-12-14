@@ -71,3 +71,19 @@ export function ReportMultiSelect({ label, value, ...props }: Props) {
     </div>
   );
 }
+
+interface CheckboxProps {
+  label: string;
+  checked: boolean;
+  className?: string;
+  onChange: (checked: boolean) => void;
+}
+
+export function ReportCheckbox({ label, checked, className = 'flex items-center gap-2 text-sm', onChange }: CheckboxProps) {
+  return (
+    <label className={className}>
+      <input type="checkbox" checked={checked} className="size-4 accent-emerald-600" onChange={e => onChange(e.target.checked)} />
+      {label}
+    </label>
+  );
+}

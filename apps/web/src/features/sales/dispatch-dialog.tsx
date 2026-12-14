@@ -8,8 +8,7 @@ import { Select } from '../../components/ui/select';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
 import { DocumentDraftPanel } from '../drafts/document-draft-panel';
 import { useDocumentDraft } from '../drafts/use-document-draft';
-import type { SalesOrderRegister } from './sales.api';
-import type { useSalesPipelineMutations } from './sales.queries';
+import type { SalesOrderRegister, useSalesPipelineMutations } from './sales.api';
 
 interface Props {
   order: SalesOrderRegister['orders'][number];

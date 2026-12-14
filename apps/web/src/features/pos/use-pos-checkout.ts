@@ -8,12 +8,9 @@ import { apiErrorMessage } from '../../app/api-error-message';
 import { invalidateLedgerQueries } from '../../app/query-keys';
 import { beginWorkflow } from '../../app/workflow-events';
 import { postPosCheckout, type PosReceiptDto } from './pos.api';
-import type { PosCartLine } from './pos-cart-types';
+import type { PosCartLine, PosLineDraft } from './pos-cart-lines';
 import { newSaleDraft, reuseOrCreateClientOfflineId, savePosCart, type PosCheckoutDraft, type SubmittedPosSale } from './pos-cart-storage';
-import type { PosLineDraft } from './pos-rapid-drafts';
-import {
-  buildPosCheckoutPayload, freezeSubmittedSale, isDefinitivePosClientError, offlineEnqueueErrorKey,
-} from './pos-checkout-payload';
+import { buildPosCheckoutPayload, freezeSubmittedSale, isDefinitivePosClientError, offlineEnqueueErrorKey } from './pos-checkout-payload';
 import { validateNewPosCheckoutDraft } from './pos-checkout-validation';
 import type { QueuedPosOrder } from './pos-offline-queue';
 

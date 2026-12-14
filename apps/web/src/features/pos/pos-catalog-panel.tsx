@@ -12,7 +12,7 @@ import { useCategoryOptions } from '../masters/masters.queries';
 import { PosCatalogGrid } from './pos-catalog-grid';
 import { cachedPosProductLists, expandCategorySubtree, paginateCachedCatalogPage } from './pos-offline-catalog';
 import { runPendingPosScan, useEpochSearchDraft, type PendingSearchHandle } from './use-pos-pending-search';
-import { measureGridColumns, parsePosSearchQuery, stepGridIndex, type GridNavDirection, type PosCatalogKeyboardHandle } from './pos-keyboard-utils';
+import { isPlainEnter, measureGridColumns, parsePosSearchQuery, stepGridIndex, type GridNavDirection, type PosCatalogKeyboardHandle } from './pos-keyboard-utils';
 
 export interface PosCatalogPanelProps {
   cartQtyById: ReadonlyMap<string, number>; currencyPrefix: string; isOffline?: boolean;
@@ -153,7 +153,7 @@ export function PosCatalogPanel({
       return;
     }
 
-    if (event.key === 'Enter' && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+    if (isPlainEnter(event)) {
       event.preventDefault();
       void submitSearchAdd();
     }

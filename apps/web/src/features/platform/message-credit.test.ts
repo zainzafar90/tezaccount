@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   defaultMessagingPreferences, deliveryRoute, messagingPreferencesSchema, quoteMessageUsage, type MessageWallet,
 } from '@tezaccount/shared';
-import { messagePrice } from './messaging.queries';
+import { messagePrice } from './platform.queries';
 
 const wallet: MessageWallet = {
   termsVersion: 1, balance: 5, postpaidUsed: 2, postpaidHeld: 3, held: 1, low: false, suggestedPack: null,

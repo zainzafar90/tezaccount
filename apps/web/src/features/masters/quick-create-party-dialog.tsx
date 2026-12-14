@@ -82,12 +82,7 @@ export function QuickCreatePartyDialog({ open, ...rest }: QuickCreatePartyDialog
   const { t } = useTranslation('masters');
 
   return (
-    <SheetDialog
-      isOpen={open}
-      size="md"
-      title={rest.kind === 'customer' ? t('quickCreate.addCustomer') : t('quickCreate.addSupplier')}
-      onClose={rest.onClose}
-    >
+    <SheetDialog isOpen={open} size="md" title={rest.kind === 'customer' ? t('quickCreate.addCustomer') : t('quickCreate.addSupplier')} onClose={rest.onClose}>
       {open && <PartyForm {...rest} />}
     </SheetDialog>
   );

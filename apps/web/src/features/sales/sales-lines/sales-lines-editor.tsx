@@ -137,25 +137,13 @@ export function SalesLinesEditor({
 
               return (
                 <SalesLineRow
-                  key={line.key}
-                  index={idx}
-                  isLastRow={idx === lines.length - 1}
-                  kind={kind}
-                  line={line}
-                  product={selectedProducts.get(line.productId)}
-                  fallbackOption={fallbackProductOptions?.get(line.productId)}
-                  businessUnits={businessUnits}
-                  currencyPrefix={currencyPrefix}
+                  key={line.key} index={idx} isLastRow={idx === lines.length - 1} line={line}
+                  product={selectedProducts.get(line.productId)} fallbackOption={fallbackProductOptions?.get(line.productId)}
                   previewLine={validIdx !== undefined ? preview?.lines[validIdx] : undefined}
                   fallbackTotal={persistedDocument?.lineTotalsByKey.get(line.key) ?? (canEstimate ? totals.lineTotals[idx] : undefined)}
-                  showAdvancedCols={showAdvancedCols}
-                  warnOnOversale={warnOnOversale}
-                  canViewCost={canViewCost}
-                  canRemove={!readOnly && lines.length > 1}
-                  readOnly={readOnly}
-                  customerId={customerId}
-                  showDiscount={showDiscount}
-                  showTax={showTax}
+                  canRemove={!readOnly && lines.length > 1} onAdvanceNextRow={() => handleAdvanceNextRow(idx)}
+                  {...{ kind, businessUnits, currencyPrefix, showAdvancedCols, warnOnOversale, canViewCost, readOnly, customerId, showDiscount, showTax }}
+                  {...{ onCreateProduct, onSelectProduct, onUpdateLine, onRemoveLine }}
                   registerProductInput={(el) => {
                     if (el) {
                       productRefs.current.set(idx, el);
@@ -163,11 +151,6 @@ export function SalesLinesEditor({
                       productRefs.current.delete(idx);
                     }
                   }}
-                  onAdvanceNextRow={() => handleAdvanceNextRow(idx)}
-                  onCreateProduct={onCreateProduct}
-                  onSelectProduct={onSelectProduct}
-                  onUpdateLine={onUpdateLine}
-                  onRemoveLine={onRemoveLine}
                 />
               );
             })}

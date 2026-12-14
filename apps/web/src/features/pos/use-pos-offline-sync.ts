@@ -6,10 +6,9 @@ import { apiErrorMessage } from '../../app/api-error-message';
 import { invalidateLedgerQueries } from '../../app/query-keys';
 import { reportQueue } from '../../app/workflow-events';
 import type { PosReceiptDto } from './pos.api';
-import { adoptLegacyPosOrder, discardLegacyPosOrder, listLegacyPosOrders } from './pos-offline-legacy';
 import {
-  createPosOfflineQueue, orderRevisionFingerprint, posOrderLockName, withCrossTabReviewLock,
-  type QueuedPosOrder,
+  adoptLegacyPosOrder, createPosOfflineQueue, discardLegacyPosOrder, listLegacyPosOrders, orderRevisionFingerprint,
+  posOrderLockName, withCrossTabReviewLock, type QueuedPosOrder,
 } from './pos-offline-queue';
 import { runLockedOrderReview } from './pos-queue-confirm';
 import { hasCurrentPosSession, syncPendingQueuedOrders, type PosSyncResult } from './pos-queue-review';

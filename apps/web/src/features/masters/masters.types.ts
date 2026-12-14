@@ -1,6 +1,8 @@
 import type { WarrantyCapPolicy } from '@tezaccount/shared';
 
-export interface CustomerMasterDto {
+export type MasterEntityTab = 'customers' | 'suppliers' | 'products' | 'units';
+
+interface PartyMasterBase {
   customFields?: string[];
   id: string;
   accountNumber: string;
@@ -9,38 +11,28 @@ export interface CustomerMasterDto {
   email: string | null;
   phone: string | null;
   mobile: string | null;
-  billingAddress: string | null;
   termDays: number;
-  creditLimitMinor: string;
-  creditLimit: number;
-  defaultDiscountPct: number;
   ntn?: string | null;
   stn?: string | null;
   isTaxFiler: boolean;
-  liveKhataToken: string | null;
-  linkedSupplierId: string | null;
-  priceListId?: string | null;
   status: string;
 }
 
-export interface SupplierMasterDto {
-  customFields?: string[];
-  id: string;
-  accountNumber: string;
-  businessName: string;
-  contactName: string | null;
-  email: string | null;
-  phone: string | null;
-  mobile: string | null;
+export interface CustomerMasterDto extends PartyMasterBase {
+  billingAddress: string | null;
+  creditLimitMinor: string;
+  creditLimit: number;
+  defaultDiscountPct: number;
+  liveKhataToken: string | null;
+  linkedSupplierId: string | null;
+  priceListId?: string | null;
+}
+
+export interface SupplierMasterDto extends PartyMasterBase {
   billingAddress?: string | null;
-  termDays: number;
   defaultWhtRateCode: string | null;
   defaultSupplierWarrantyDays: number | null;
-  ntn?: string | null;
-  stn?: string | null;
-  isTaxFiler: boolean;
   linkedCustomerId: string | null;
-  status: string;
 }
 
 export interface ProductMasterDto {

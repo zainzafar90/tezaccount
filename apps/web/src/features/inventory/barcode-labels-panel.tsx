@@ -1,22 +1,69 @@
 import type { ReactNode } from 'react';
+import type { BarcodeTemplate } from '@tezaccount/shared';
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { useUrlPagedList } from '../../app/use-url-paged-list';
+import { useUrlParam } from '../../app/url-state';
+import { Button } from '../../components/ui/button';
 import { Container, ContainerSection } from '../../components/ui/container';
 import { ListSearchInput } from '../../components/ui/list-search-input';
 import { PaginationBar } from '../../components/ui/pagination-bar';
+import { QueryErrorState } from '../../components/ui/query-error-state';
+import { Select } from '../../components/ui/select';
+import { hasSessionPermission } from '../auth/auth.api';
+import { useSessionQuery } from '../auth/auth.queries';
+import { useSmartSettings } from '../settings/smart-settings.queries';
+import { BarcodeTemplateEditor } from './barcode-template-editor';
 import { useLabelsPage } from './warehouses.queries';
 
-export interface BarcodeLabelsPanelProps {
-  header: ReactNode;
-  picker: ReactNode;
-  currencyPrefix: string;
+interface PickerProps {
+  templates: BarcodeTemplate[];
+  selected: string;
+  canEdit: boolean;
+  onSelect: (value: string) => void;
 }
 
 const LABELS_PAGE_SIZE = 24;
 
-export function BarcodeLabelsPanel({ header, picker, currencyPrefix }: BarcodeLabelsPanelProps) {
+function BarcodeTemplatePicker({ templates, selected, canEdit, onSelect }: PickerProps) {
   const { t } = useTranslation('inventory');
+  const [editor, setEditor] = useUrlParam('barcodeEditor', '');
+  const existing = templates.find(row => row.id === selected);
+  const options = [
+    { value: '', label: t('barcodeTemplate.standard') },
+    ...templates.map(row => ({ value: row.id, label: row.name })),
+  ];
+
+  return (
+    <ContainerSection className="space-y-2">
+      <div className="flex flex-wrap items-end gap-2">
+        <div className="min-w-0 grow basis-64">
+          <Select label={t('barcodeTemplate.choose')} value={selected} options={options} onChange={onSelect} />
+        </div>
+        {canEdit && existing && <Button size="sm" onClick={() => setEditor('edit')}>{t('barcodeTemplate.edit')}</Button>}
+        {canEdit && templates.length < 20 && <Button size="sm" onClick={() => setEditor('1')}>{t('barcodeTemplate.new')}</Button>}
+      </div>
+      {selected && !existing && <p role="alert" className="text-sm text-ui-fg-error">{t('barcodeTemplate.missing')}</p>}
+      <p className="text-sm text-ui-fg-subtle">{t('barcodeTemplate.scope')}</p>
+      {canEdit && (editor === '1' || editor === 'edit') && (
+        <BarcodeTemplateEditor templates={templates} editingId={editor === 'edit' ? selected : undefined} onClose={id => {
+          setEditor('');
+
+          if (id !== undefined) {
+            onSelect(id);
+          }
+        }} />
+      )}
+    </ContainerSection>
+  );
+}
+
+export function BarcodeLabelsPanel({ header, currencyPrefix }: { header: ReactNode; currencyPrefix: string }) {
+  const { t } = useTranslation('inventory');
+  const [barcodeTemplate, setBarcodeTemplate] = useUrlParam('barcodeTemplate', '');
+  const settings = useSmartSettings();
+  const session = useSessionQuery().data;
+  const canEdit = hasSessionPermission(session, 'org_profile', 'modify') && hasSessionPermission(session, 'barcode_labels', 'view');
   const list = useUrlPagedList('l', LABELS_PAGE_SIZE);
   const query = useLabelsPage(list.params);
   const labels = query.data?.labels ?? [];
@@ -25,7 +72,15 @@ export function BarcodeLabelsPanel({ header, picker, currencyPrefix }: BarcodeLa
   return (
     <Container>
       {header}
-      {picker}
+      {settings.data && (
+        <BarcodeTemplatePicker templates={settings.data.preferences.barcodeTemplates ?? []}selected={barcodeTemplate}
+          onSelect={setBarcodeTemplate} canEdit={canEdit && !settings.isPlaceholderData} />
+      )}
+      {settings.isError && (
+        <ContainerSection>
+          <QueryErrorState title={t('barcodeTemplate.loadFailed')} error={settings.error} onRetry={() => void settings.refetch()} />
+        </ContainerSection>
+      )}
       <ContainerSection className="flex flex-wrap items-center justify-between gap-2">
         <ListSearchInput value={list.search} onChange={list.setSearch} />
         {query.data && (

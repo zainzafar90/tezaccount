@@ -1,10 +1,11 @@
+import { ArrowRight, Eye, FileCheck2, FileText, Pencil, Printer, RotateCcw, Scale, XCircle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { NavigateFn } from '../../app/nav-items';
 import { DocumentReviewButton } from '../governance/document-review';
 import { Badge } from '../../components/ui/badge';
 import { DateText } from '../../components/ui/date-text';
 import { Money } from '../../components/ui/money';
-import { RowActionMenu } from '../../components/ui/row-action-menu';
+import { RowActionMenu, type RowActionGroup } from '../../components/ui/row-action-menu';
 import { SortableHeader, type SortDir } from '../../components/ui/sortable-header';
 import { StatusBadge } from '../../components/ui/status-badge';
 import {
@@ -12,7 +13,6 @@ import {
 } from '../../components/ui/table';
 import { TableContainer } from '../../components/ui/table-container';
 import { useQuotationBillingAccess } from './quotation-billing-dialog';
-import { quotationRowActions } from './quotation-row-actions';
 import type { QuotationListRow } from './quotations.api';
 
 export interface QuotationsTableProps {
@@ -41,6 +41,27 @@ export function QuotationsTable({
 
   function openQuote(row: QuotationListRow) {
     onNavigate('sales-quotation-workbench', { quoteId: row.id });
+  }
+
+  function rowActions(row: QuotationListRow): RowActionGroup[] {
+    const editable = row.status === 'in_progress';
+    const open = editable || row.status === 'accepted';
+    const invoiceId = row.status === 'invoiced' && row.convertedInvoiceId ? row.convertedInvoiceId : null;
+
+    return [
+      [
+        { label: editable ? t('common:actions.edit') : t('quotations.actions.view'), icon: editable ? <Pencil /> : <Eye />, onClick: () => openQuote(row) },
+        { label: t('common:actions.print'), icon: <Printer />, onClick: () => onPrintQuote(row.id) },
+        invoiceId !== null && { label: t('quotations.actions.printInvoice'), icon: <FileText />, onClick: () => onPrintInvoice(invoiceId) },
+      ],
+      [
+        open && { label: t('quotations.actions.approveToInvoice'), icon: <FileCheck2 />, disabled: busy, onClick: () => onApprove(row) },
+        open && { label: t('pipeline.convertToOrder'), icon: <ArrowRight className="rtl:rotate-180" />, disabled: busy, onClick: () => onAction(row, 'convert') },
+        open && canRequest && { label: t('billing.title'), icon: <Scale />, onClick: () => onBilling(row) },
+        row.status === 'rejected' && { label: t('quotations.actions.reopen'), icon: <RotateCcw />, disabled: busy, onClick: () => onAction(row, 'reopen') },
+      ],
+      [editable && { label: t('quotations.actions.reject'), icon: <XCircle />, danger: true, disabled: busy, onClick: () => onAction(row, 'reject') }],
+    ];
   }
 
   return (
@@ -92,20 +113,7 @@ export function QuotationsTable({
                 <div className="mt-1 empty:hidden"><DocumentReviewButton id={row.id} status={row.status} type="SQ" /></div>
               </TableCell>
               <TableActionsCell>
-                <RowActionMenu
-                  groups={quotationRowActions(row, {
-                    busy,
-                    canRequestBilling: canRequest,
-                    onOpen: () => openQuote(row),
-                    onPrint: () => onPrintQuote(row.id),
-                    onPrintInvoice,
-                    onApprove: () => onApprove(row),
-                    onConvert: () => onAction(row, 'convert'),
-                    onBilling: () => onBilling(row),
-                    onReject: () => onAction(row, 'reject'),
-                    onReopen: () => onAction(row, 'reopen'),
-                  }, t)}
-                />
+                <RowActionMenu groups={rowActions(row)} />
               </TableActionsCell>
             </TableRow>
           ))}

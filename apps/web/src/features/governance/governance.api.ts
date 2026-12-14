@@ -35,7 +35,6 @@ export interface GovernanceTaskDto {
   assigneeName: string;
   dueDate: string | null;
   status: 'open' | 'in_progress' | 'done';
-  createdAt?: string;
 }
 
 export interface GovernanceApprovalDto {
@@ -61,13 +60,19 @@ export interface AuditLogRowDto {
 
 export interface GovernanceOverviewDto {
   today: string;
-  permissionScopeCount: number;
   permissionCatalog: Array<{ group: string; resourceKey: string; label: string; actions: string[] }>;
   roles: GovernanceRoleDto[];
   members: GovernanceMemberDto[];
-  approvals: GovernanceApprovalDto[];
-  tasks: GovernanceTaskDto[];
-  auditLogs: AuditLogRowDto[];
+}
+
+export interface AuditLogFilters {
+  entityType?: string;
+  eventType?: string;
+  auditUserId?: string;
+  fromDate?: string;
+  toDate?: string;
+  limit?: number;
+  offset?: number;
 }
 
 export interface TasksWorkspaceDto {
@@ -85,104 +90,26 @@ export function fetchTasksWorkspace(signal?: AbortSignal): Promise<TasksWorkspac
   return requestJson<TasksWorkspaceDto>('/api/governance/tasks', { signal });
 }
 
-export function fetchAuditLogs(filters: {
-  entityType?: string;
-  eventType?: string;
-  auditUserId?: string;
-  fromDate?: string;
-  toDate?: string;
-  limit?: number;
-  offset?: number;
-}): Promise<{ total: number; rows: AuditLogRowDto[] }> {
+export function fetchAuditLogs(filters: AuditLogFilters): Promise<{ total: number; rows: AuditLogRowDto[] }> {
   const qs = new URLSearchParams();
+  const { limit, offset, ...text } = filters;
 
-  if (filters.limit !== undefined) {
-    qs.set('limit', String(filters.limit));
-    qs.set('offset', String(filters.offset ?? 0));
+  if (limit !== undefined) {
+    qs.set('limit', String(limit));
+    qs.set('offset', String(offset ?? 0));
   }
 
-  if (filters.entityType) {
-    qs.set('entityType', filters.entityType);
-  }
-
-  if (filters.eventType) {
-    qs.set('eventType', filters.eventType);
-  }
-
-  if (filters.auditUserId) {
-    qs.set('auditUserId', filters.auditUserId);
-  }
-
-  if (filters.fromDate) {
-    qs.set('fromDate', filters.fromDate);
-  }
-
-  if (filters.toDate) {
-    qs.set('toDate', filters.toDate);
+  for (const [key, value] of Object.entries(text)) {
+    if (value) {
+      qs.set(key, value);
+    }
   }
 
   const suffix = qs.toString() ? `?${qs.toString()}` : '';
 
-  return requestJson<{ total: number; rows: AuditLogRowDto[] }>(`/api/governance/audit-logs${suffix}`);
+  return requestJson(`/api/governance/audit-logs${suffix}`);
 }
 
-export function postRole(payload: { name: string; description?: string }) {
-  return requestJson<{ ok: boolean }>('/api/governance/roles', { method: 'POST', body: JSON.stringify(payload) });
-}
-
-export function patchRole(roleId: string, payload: { name: string; description?: string | null }) {
-  return requestJson<{ ok: boolean }>(`/api/governance/roles/${roleId}`, {
-    method: 'PATCH',
-    body: JSON.stringify(payload),
-  });
-}
-
-export function deleteRoleApi(roleId: string) {
-  return requestJson<{ ok: boolean }>(`/api/governance/roles/${roleId}`, { method: 'DELETE' });
-}
-
-export function putRolePermissions(
-  roleId: string,
-  permissions: Array<{ permissionGroup: string; resourceKey: string; actions: string[] }>
-) {
-  return requestJson<{ ok: boolean; updatedScopes: number }>(`/api/governance/roles/${roleId}/permissions`, {
-    method: 'PUT',
-    body: JSON.stringify({ permissions }),
-  });
-}
-
-export function postMember(payload: Record<string, unknown>) {
-  return requestJson<{ ok: boolean; member?: { temporaryPassword?: string | null } }>('/api/governance/members', {
-    method: 'POST',
-    body: JSON.stringify(payload),
-  });
-}
-
-export function patchMemberPolicy(userId: string, payload: Record<string, unknown>) {
-  return requestJson<{ ok: boolean }>(`/api/governance/members/${userId}/policy`, {
-    method: 'PATCH',
-    body: JSON.stringify(payload),
-  });
-}
-
-export function postApprovalDecision(approvalId: string, decision: 'approved' | 'rejected', notes?: string) {
-  return requestJson<{ ok: boolean }>(`/api/governance/approvals/${approvalId}/decide`, {
-    method: 'POST',
-    body: JSON.stringify({ decision, notes: notes || undefined }),
-  });
-}
-
-export function postTask(payload: { title: string; description?: string; assigneeId?: string; dueDate?: string }) {
-  return requestJson<{ ok: boolean }>('/api/governance/tasks', { method: 'POST', body: JSON.stringify(payload) });
-}
-
-export function patchTask(taskId: string, payload: Record<string, unknown>) {
-  return requestJson<{ ok: boolean }>(`/api/governance/tasks/${taskId}`, {
-    method: 'PATCH',
-    body: JSON.stringify(payload),
-  });
-}
-
-export function deleteTaskApi(taskId: string) {
-  return requestJson<{ ok: boolean }>(`/api/governance/tasks/${taskId}`, { method: 'DELETE' });
+export function sendGovernance<T = { ok: boolean }>(method: 'POST' | 'PATCH' | 'PUT' | 'DELETE', path: string, body?: unknown): Promise<T> {
+  return requestJson<T>(`/api/governance/${path}`, { method, body: body === undefined ? undefined : JSON.stringify(body) });
 }

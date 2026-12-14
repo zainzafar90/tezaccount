@@ -16,12 +16,7 @@ export interface PosCheckoutPayload {
   discountValue?: number;
   notes?: string;
   clientOfflineId: string;
-  lines: Array<{
-    productId: string;
-    qty: number;
-    unitPriceMajor?: string;
-    taxRatePct: number;
-  }>;
+  lines: Array<{ productId: string; qty: number; unitPriceMajor?: string; taxRatePct: number }>;
 }
 
 export interface PosReceiptDto {
@@ -43,12 +38,7 @@ export interface PosReceiptDto {
   balanceDue?: number;
   tendered: number;
   change: number;
-  items: Array<{
-    productName: string;
-    qty: number;
-    lineTotal: number;
-    claimExpiresAt: string | null;
-  }>;
+  items: Array<{ productName: string; qty: number; lineTotal: number; claimExpiresAt: string | null }>;
 }
 
 export interface PosCustomerPricesResponse {
@@ -64,12 +54,7 @@ export interface PosCustomerPricesResponse {
   }>;
 }
 
-async function fetchRatePage(
-  customerId: string,
-  productIds: string[],
-  priceListOverride?: string | null,
-  signal?: AbortSignal
-): Promise<PosCustomerPricesResponse> {
+async function fetchRatePage(customerId: string, productIds: string[], priceListOverride?: string | null, signal?: AbortSignal): Promise<PosCustomerPricesResponse> {
   const qs = new URLSearchParams();
 
   if (productIds.length > 0) {
@@ -84,16 +69,11 @@ async function fetchRatePage(
 
   const suffix = qs.toString() ? `?${qs.toString()}` : '';
 
-  return requestJson<PosCustomerPricesResponse>(`/api/pos/customer-prices/${encodeURIComponent(customerId || 'walk-in')}${suffix}`, {
-    signal,
-  });
+  return requestJson<PosCustomerPricesResponse>(`/api/pos/customer-prices/${encodeURIComponent(customerId || 'walk-in')}${suffix}`, { signal });
 }
 
 export async function fetchPosCustomerPrices(
-  customerId: string,
-  productIds: string[],
-  priceListOverride?: string | null,
-  signal?: AbortSignal
+  customerId: string, productIds: string[], priceListOverride?: string | null, signal?: AbortSignal
 ): Promise<PosCustomerPricesResponse> {
   const pages: PosCustomerPricesResponse[] = [];
 
@@ -111,12 +91,10 @@ export async function fetchPosCustomerPrices(
   return { ...first, prices };
 }
 
-export function postPosCheckout(
-  payload: PosCheckoutPayload,
-  branchId?: string | null,
-  summaryTotal?: number
-): Promise<{ ok: boolean; replayed: boolean; receipt: PosReceiptDto }> {
-  return requestJson<{ ok: boolean; replayed: boolean; receipt: PosReceiptDto }>('/api/pos/checkout', {
+type PosCheckoutResponse = { ok: boolean; replayed: boolean; receipt: PosReceiptDto };
+
+export function postPosCheckout(payload: PosCheckoutPayload, branchId?: string | null, summaryTotal?: number): Promise<PosCheckoutResponse> {
+  return requestJson<PosCheckoutResponse>('/api/pos/checkout', {
     method: 'POST',
     branchId,
     headers: {

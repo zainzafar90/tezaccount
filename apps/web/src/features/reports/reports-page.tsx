@@ -12,11 +12,9 @@ import { useSmartSettings, useToggleFavouriteReportMutation } from '../settings/
 import { ReportEngineRow } from './report-engine-row';
 import { useReportLabels } from './report-labels';
 import { ReportRunnerDrawer } from './report-runner-drawer';
-import { ReportsCategoryFilter } from './reports-category-filter';
 import { ReportsFavouritesGrid } from './reports-favourites-grid';
-import { ReportsToolbar } from './reports-toolbar';
-import { useReportsCatalog } from './reports.api';
-import type { ReportEngineItem } from './reports.types';
+import { ReportsCategoryFilter, ReportsToolbar } from './reports-toolbar';
+import { useReportsCatalog, type ReportEngineItem } from './reports.api';
 import { apiErrorMessage } from '../../app/api-error-message';
 
 export interface ReportsPageProps {

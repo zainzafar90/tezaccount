@@ -2,14 +2,10 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { useTranslation } from 'react-i18next';
 import { invalidateLedgerQueries, queryKeys } from '../../app/query-keys';
 import { refreshInvoicePreviewOnConflict } from '../sales/sales-preview.api';
-import { postCombinedInvoice, postWarrantyClaim } from './khata.api';
 import {
-  fetchKhataCustomerDetail,
-  fetchKhataOverview,
-  fetchPartyTimeline,
-  type KhataOverviewParams,
-  type PartyTimelineParams,
-} from './khata-read.api';
+  fetchKhataCustomerDetail, fetchKhataOverview, fetchPartyTimeline, postCombinedInvoice, postWarrantyClaim,
+  type KhataOverviewParams, type PartyTimelineParams,
+} from './khata.api';
 import { apiErrorMessage } from '../../app/api-error-message';
 
 export function useKhataOverview(enabled = true, params?: KhataOverviewParams) {

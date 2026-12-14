@@ -1,25 +1,55 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { minorToDecimalString, toMinor, type SavedDocumentDraft } from '@tezaccount/shared';
+import { minorToDecimalString, toMinor, type DocumentDraftRef, type SavedDocumentDraft } from '@tezaccount/shared';
 import { useDocumentDraft } from '../drafts/use-document-draft';
 import { apiErrorMessage } from '../../app/api-error-message';
+import { invalidateLedgerQueries } from '../../app/query-keys';
 import { useActiveBankAccounts } from '../accounting/accounts.queries';
+import { postReceivePdc, postTranchePayment } from './khata.api';
 import { useKhataOverview } from './khata.queries';
 import {
   buildReceivePlan, describeFullBalance, oldestFirst, parseMinorOrZero, resolveReceiptRoute, resolveSplitMode,
   invalidInvoicePicks, selectableBankAccounts, sumOpenMinor, type SplitMode,
 } from './receive-payment-plan';
-import { isReceiveReady } from './receive-payment-ready';
-import { buildReceiveRequest, type ReceiveFormValues, type ReceiveRequest } from './receive-payment-request';
+import { buildReceiveRequest, isReceiveReady, type ReceiveFormValues, type ReceiveRequest } from './receive-payment-request';
 import { createPostingSession } from './receive-payment-session';
-import { useReceivePaymentMutation } from './receive-payment.queries';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMPTY: ReceiveFormValues = {
   customerId: '', paymentDate: '', amount: '', wht: '', method: 'cash', bankCode: '', chequeNo: '', chequeBank: '',
   chequeDate: '', notes: '', splitMode: 'pro_rata',
 };
+
+interface ReceiveResult {
+  route: ReceiveRequest['route'];
+  reference: string;
+}
+
+async function postReceive(request: ReceiveRequest, idempotencyKey: string, draft?: DocumentDraftRef): Promise<ReceiveResult> {
+  if (request.route === 'pdc') {
+    const res = await postReceivePdc({ ...request.body, draft }, idempotencyKey);
+
+    return { route: 'pdc', reference: res.pdc.chequeNumber };
+  }
+
+  const res = await postTranchePayment({ ...request.body, idempotencyKey, draft });
+
+  return { route: 'tranche', reference: res.voucherNo };
+}
+
+function useReceivePaymentMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (input: { request: ReceiveRequest; idempotencyKey: string; draft?: DocumentDraftRef }) =>
+      postReceive(input.request, input.idempotencyKey, input.draft),
+    onSuccess: () => {
+      void invalidateLedgerQueries(queryClient);
+    },
+  });
+}
 
 export function useReceivePayment(params: { partyId?: string; invoiceId?: string; onClose: () => void }) {
   const { t } = useTranslation(['ledger', 'common']);
@@ -163,3 +193,5 @@ export function useReceivePayment(params: { partyId?: string; invoiceId?: string
     patch, selectCustomer, changePaymentDate, fillFullBalance, handlePick, handlePost, startOver, retryLoad,
   };
 }
+
+export type ReceivePaymentState = ReturnType<typeof useReceivePayment>;

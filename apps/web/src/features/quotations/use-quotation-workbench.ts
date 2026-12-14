@@ -17,9 +17,7 @@ export function useQuotationWorkbench(onNavigate: NavigateFn, quoteId?: string, 
   const { t } = useTranslation('sales');
   const qc = useQueryClient();
   const [createdQuoteId, setCreatedQuoteId] = useState<string | null>(null);
-  const [sub, setSub] = useState<{ busy: boolean; create: boolean; approve: boolean; action: 'save' | 'approve' | null }>({
-    busy: false, create: false, approve: false, action: null,
-  });
+  const [sub, setSub] = useState<{ busy: boolean; create: boolean; approve: boolean; action: 'save' | 'approve' | null }>({ busy: false, create: false, approve: false, action: null });
   const fields = useQuotationDraftFields(initialDocType);
   const { requestApproval, docType, customerId, selectedCustomer, selectedProducts, docDate, dueDate, reference, salespersonId, notes, lines, rcp } = fields;
   const hydratedRef = useRef<string | null>(null);
@@ -177,8 +175,10 @@ export function useQuotationWorkbench(onNavigate: NavigateFn, quoteId?: string, 
         }
 
         const paidNow = rcp.open && Number(rcp.amount) > 0 ? rcp.amount.trim() : '';
+        const idempotencyKey = crypto.randomUUID();
+        const inlineReceipt = paidNow ? { amountMajor: paidNow, paymentMode: rcp.mode, bankAccountCode: activeBank } : undefined;
 
-        return { quoteId: saved.id, version: saved.version, payload: { expectedVersion: saved.version, invoiceDate: todayPktIsoDate(), idempotencyKey: crypto.randomUUID(), inlineReceipt: paidNow ? { amountMajor: paidNow, paymentMode: rcp.mode, bankAccountCode: activeBank } : undefined } };
+        return { quoteId: saved.id, version: saved.version, payload: { expectedVersion: saved.version, invoiceDate: todayPktIsoDate(), idempotencyKey, inlineReceipt } };
       }, (vars) => approveMut.mutateAsync(vars));
 
       if (approved) {

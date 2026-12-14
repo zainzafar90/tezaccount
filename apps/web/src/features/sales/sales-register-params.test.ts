@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { SalesReceiptsQueryParams } from './sales-activity.api';
+import { salesListQuery, type SalesReceiptsQueryParams } from './sales-activity.api';
 import type { SalesRegisterParams } from './sales-register.api';
-import { salesListQuery } from './sales-register-params';
 
 describe('Sales register query strings', () => {
   it('serializes exact bounds, document references, customer selection and the sort direction', () => {

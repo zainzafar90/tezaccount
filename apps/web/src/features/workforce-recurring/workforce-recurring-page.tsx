@@ -2,24 +2,19 @@ import { useState } from 'react';
 import { Briefcase, Plus, Repeat } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { ParseKeys } from 'i18next';
-import { toast } from 'sonner';
+import { useUrlParam } from '../../app/url-state';
 import { ActionMenu } from '../../components/ui/action-menu';
 import { Button } from '../../components/ui/button';
 import { Container, ContainerHeader, ContainerSection } from '../../components/ui/container';
 import { PageSkeleton } from '../../components/ui/page-skeleton';
-import { RecurringDrawer } from './recurring-drawer';
-import { useUrlParam } from '../../app/url-state';
 import { QueryErrorState } from '../../components/ui/query-error-state';
 import { hasSessionPermission } from '../auth/auth.api';
 import { useSessionQuery } from '../auth/auth.queries';
-import { RecurringEntries } from './recurring-entries';
-import { SalespersonsTable } from './salespersons-table';
-import { WorkforceTabs, WORKFORCE_TAB_KEYS } from './workforce-tabs';
-import { WorkforceDrawer, type WorkforceDrawerKind } from './workforce-drawer';
-import { useRecurringOverview, useWorkforceOverview, useWorkforceRecurringMutations } from './workforce-recurring.queries';
-import { WorkforceTargetsPanel } from './workforce-targets-panel';
-import { apiErrorMessage } from '../../app/api-error-message';
-import { CommissionPayoutsCard } from './commission-payouts-card';
+import { RecurringDrawer } from './recurring-templates';
+import { PillTabs, RecurringEntries } from './recurring-entries';
+import { SalespersonsTable, WorkforceDrawer, type WorkforceDrawerKind } from './workforce-employees';
+import { useRecurringOverview, useWorkforceOverview } from './workforce-recurring.queries';
+import { CommissionPayoutsCard, WorkforceTargetsPanel } from './workforce-targets-panel';
 
 export type WorkforceTab = 'employees' | 'targets' | 'recurring';
 
@@ -30,16 +25,9 @@ export interface WorkforceRecurringPageProps {
 
 type WorkforceKey = ParseKeys<'workforce'>;
 
-const TAB_TITLES: Record<WorkforceTab, WorkforceKey> = {
-  employees: 'tabs.employees',
-  targets: 'tabs.targets',
-  recurring: 'tabs.recurring',
-};
-const PRIMARY_LABELS: Record<WorkforceTab, WorkforceKey> = {
-  employees: 'primary.employees',
-  targets: 'primary.targets',
-  recurring: 'primary.recurring',
-};
+const WORKFORCE_TAB_KEYS: readonly WorkforceTab[] = ['employees', 'targets', 'recurring'];
+const TAB_TITLES: Record<WorkforceTab, WorkforceKey> = { employees: 'tabs.employees', targets: 'tabs.targets', recurring: 'tabs.recurring' };
+const PRIMARY_LABELS: Record<WorkforceTab, WorkforceKey> = { employees: 'primary.employees', targets: 'primary.targets', recurring: 'primary.recurring' };
 
 export function WorkforceRecurringPage({ initialTab = 'employees' }: WorkforceRecurringPageProps) {
   const { t } = useTranslation(['workforce', 'common']);
@@ -57,7 +45,6 @@ export function WorkforceRecurringPage({ initialTab = 'employees' }: WorkforceRe
   const tab = tabs.find(key => key === selected) ?? tabs[0] ?? initialTab;
   const wfQuery = useWorkforceOverview(show.employees || show.targets);
   const recQuery = useRecurringOverview(show.recurring);
-  const { payCommission } = useWorkforceRecurringMutations();
   const wf = wfQuery.data;
   const rec = recQuery.data;
   const active = tab === 'recurring' ? recQuery : wfQuery;
@@ -77,20 +64,6 @@ export function WorkforceRecurringPage({ initialTab = 'employees' }: WorkforceRe
 
   if (!active.data) {
     return <PageSkeleton variant="table" label={t('loading')} />;
-  }
-
-  async function handlePayCommission(id: string) {
-    if (!wf) {
-      return;
-    }
-
-    try {
-      const res = await payCommission.mutateAsync({ id, body: { paidDate: wf.today } });
-
-      toast.success(t('toast.commissionPaid', { voucherNo: res.payout.voucherNo }));
-    } catch (error) {
-      toast.error(apiErrorMessage(error));
-    }
   }
 
   function handlePrimaryAction() {
@@ -145,11 +118,8 @@ export function WorkforceRecurringPage({ initialTab = 'employees' }: WorkforceRe
           )}
         />
         <ContainerSection>
-          <WorkforceTabs
-            tabs={tabs} active={tab}
-            labels={{ employees: t('tabNav.employees'), targets: t('tabNav.targets'), recurring: t('tabNav.recurring') }}
-            onChange={setTab}
-          />
+          <PillTabs tabs={tabs} active={tab} onChange={setTab}
+            labels={{ employees: t('tabNav.employees'), targets: t('tabNav.targets'), recurring: t('tabNav.recurring') }} />
         </ContainerSection>
         {tab === 'employees' && wf && show.employees && <SalespersonsTable employees={wf.employees} />}
         {tab === 'targets' && wf && show.targets && <WorkforceTargetsPanel targets={wf.targets} />}
@@ -158,7 +128,7 @@ export function WorkforceRecurringPage({ initialTab = 'employees' }: WorkforceRe
         )}
       </Container>
       {tab === 'targets' && wf && show.targets && wf.payouts.length > 0 && (
-        <CommissionPayoutsCard payouts={wf.payouts} onPayCommission={(id) => void handlePayCommission(id)} />
+        <CommissionPayoutsCard payouts={wf.payouts} today={wf.today} />
       )}
       {wf && <WorkforceDrawer kind={wfKind} data={wf} onClose={() => setWfKind(null)} />}
       {rec && create.recurring && <RecurringDrawer isOpen={recurOpen} data={rec} onClose={() => setRecurOpen(false)} />}

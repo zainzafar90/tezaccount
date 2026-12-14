@@ -2,8 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, describe, expect, it } from 'vitest';
 import { changeAppLocale } from '../../i18n';
 import type { DashboardOverviewResponse } from './dashboard.api';
-import { DashboardAttentionRow } from './dashboard-attention-row';
-import { DashboardSummaryCards } from './dashboard-summary-cards';
+import { DashboardAttentionRow, DashboardSummaryCards } from './dashboard-top-section';
 
 const kpis = {
   cashInHand: 84500,

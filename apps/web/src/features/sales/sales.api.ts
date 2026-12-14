@@ -1,7 +1,12 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { DocumentDraftRef } from '@tezaccount/shared';
+import type { ParseKeys } from 'i18next';
+import { useTranslation } from 'react-i18next';
+import { apiErrorMessage } from '../../app/api-error-message';
 import { requestJson } from '../../app/http-client';
-import { idempotencyHeaders } from '../../app/idempotent-mutation';
-import { salesListQuery, type SalesListParams } from './sales-register-params';
+import { idempotencyHeaders, useIdempotentMutation } from '../../app/idempotent-mutation';
+import { invalidateLedgerQueries, queryKeys } from '../../app/query-keys';
+import { salesListQuery, type SalesListParams } from './sales-activity.api';
 
 export interface SalesDocLine {
   id: string;
@@ -105,4 +110,27 @@ export function convertOrderToInvoiceApi(
 
 export function createSalesCreditApi(payload: Record<string, unknown>) {
   return requestJson('/api/sales/credits', { method: 'POST', body: JSON.stringify(payload) });
+}
+
+export function useSalesPipelineMutations(onDone: (msg: string) => void, onErr: (msg: string) => void) {
+  const { t } = useTranslation('sales');
+  const qc = useQueryClient();
+  const handlers = (key: ParseKeys<'sales'>) => ({
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.salesPipeline });
+      invalidateLedgerQueries(qc);
+      onDone(t(key));
+    },
+    onError: (e: Error) => onErr(apiErrorMessage(e)),
+  });
+
+  return {
+    createDoc: useMutation({ mutationFn: createSalesPipelineDocApi, ...handlers('pipeline.toast.docSaved') }),
+    convertQuote: useMutation({ mutationFn: convertQuoteToOrderApi, ...handlers('pipeline.toast.quoteConverted') }),
+    dispatchOrder: useMutation({ mutationFn: dispatchSalesOrderApi, ...handlers('pipeline.toast.dispatchIssued') }),
+    invoiceOrder: useIdempotentMutation({
+      idempotencyScope: 'sales:invoice-order', mutationFn: convertOrderToInvoiceApi, ...handlers('pipeline.toast.orderInvoiced'),
+    }),
+    createCredit: useMutation({ mutationFn: createSalesCreditApi, ...handlers('pipeline.toast.creditPosted') }),
+  };
 }

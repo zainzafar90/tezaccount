@@ -3,8 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 import * as mastersSearchApi from '../masters/masters-search.api';
 import type { SearchProductHit } from '../masters/masters-search.api';
 import { offlineEnqueueErrorKey } from './pos-checkout-payload';
-import { cachedPosProductLists, expandCategorySubtree, paginateCachedCatalogPage } from './pos-offline-catalog';
-import { pickHandheldHit, resolvePosSearchHit, searchCachedProducts } from './pos-product-search';
+import { cachedPosProductLists, expandCategorySubtree, paginateCachedCatalogPage, searchCachedProducts } from './pos-offline-catalog';
+import { pickHandheldHit, resolvePosSearchHit } from './pos-product-search';
 
 function makeProduct(id: string, code: string, name: string, extra: Partial<SearchProductHit> = {}): SearchProductHit {
   return {
