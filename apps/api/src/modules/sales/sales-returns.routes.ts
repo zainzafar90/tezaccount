@@ -1,8 +1,9 @@
-import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
+import { OpenAPIHono, z } from '@hono/zod-openapi';
 import type { TezAccountDb } from '@tezaccount/db';
 import { ForbiddenError } from '../../infra/errors.js';
 import { hasActorPermission, type ApiEnv } from '../../infra/tenant-context.js';
 import { listReturnableInvoiceLines } from './returnable-lines.query.js';
+import { apiRoute } from '../../infra/route-helpers.js';
 
 const returnableLinesQuerySchema = z.object({
   customerId: z.string().uuid().optional(),
@@ -17,14 +18,9 @@ export function createSalesReturnsRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
   router.openapi(
-    createRoute({
-      method: 'get',
-      path: '/api/sales/returnable-lines',
-      tags: ['Sales & Tranches'],
-      request: { query: returnableLinesQuerySchema },
-      responses: {
-        200: { description: 'Returnable and claimable sales invoice lines sorted by open balance priority' },
-      },
+    apiRoute({
+      method: 'get', path: '/api/sales/returnable-lines', tag: 'Sales & Tranches',
+      summary: 'Returnable and claimable sales invoice lines sorted by open balance priority', query: returnableLinesQuerySchema,
     }),
     async (c) => {
       const actor = { permissions: c.get('permissions'), isOrgAdmin: c.get('isOrgAdmin') };

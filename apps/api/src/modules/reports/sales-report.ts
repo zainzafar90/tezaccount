@@ -1,13 +1,11 @@
 import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
-import { salesPerformance } from './sales-performance.js';
-import { groupDetailRows } from './report-groups.js';
+import { productSalesSummary, salesPerformance } from './product-sales-summary.js';
+import { groupDetailRows, groupRows, reportResult, reportTable, sumMinor } from './report-table.js';
 import { type TezAccountTx } from '@tezaccount/db';
 import { minorToNumber, toMinor } from '@tezaccount/shared';
 import type { ReportExecutionResult, ReportRunRequest } from './report-types.js';
-import { productSalesSummary } from './product-sales-summary.js';
-import { groupRows, reportTable, sumMinor } from './report-table.js';
 import { querySalesRegisterTx, querySalesLinesTx } from './sales-register.query.js';
-import { documentSummary, outstandingDocuments } from './document-summary.js';
+import { documentSummary, outstandingDocuments } from './document-links-report.js';
 
 function direction(doc: { docType: string }) {
   return doc.docType === 'SC' ? -1n : 1n;
@@ -49,41 +47,26 @@ export async function runSalesReport(tx: TezAccountTx, req: ReportRunRequest, va
       ], rows, { customers: rows.length, total });
     }
 
-    const rows = filtered.map((i) => {
-      const sign = direction(i);
+    const rows = filtered.map((i) => ({
+      date: i.invoiceDate, docType: i.docType, number: i.invoiceNumber, customer: i.customer,
+      subtotal: money(i.subtotalMinor * direction(i)), tax: money(i.taxMinor * direction(i)),
+      total: money(i.totalMinor * direction(i)), balance: money(i.balanceDueMinor * direction(i)), status: i.status,
+    }));
 
-      return {
-        date: i.invoiceDate, docType: i.docType, number: i.invoiceNumber,
-        customer: i.customer,
-        subtotal: money(i.subtotalMinor * sign), tax: money(i.taxMinor * sign),
-        total: money(i.totalMinor * sign), balance: money(i.balanceDueMinor * sign), status: i.status,
-      };
-    });
-
-    return groupDetailRows(req, {
-      engineId: req.engineId, title: 'Sales & Credit Notes Register',
-      presetName: req.presetName ?? 'Sale Invoices/Credits (By Date)', basis: req.basis,
-      generatedAt: new Date().toISOString(), emptyReason: rows.length === 0 ? 'empty_period' : 'ok',
-      columns: [
-        { key: 'date', label: 'Date', type: 'string' }, { key: 'docType', label: 'Type', type: 'string' },
-        { key: 'number', label: 'Invoice #', type: 'string' }, { key: 'customer', label: 'Customer', type: 'string' },
-        { key: 'subtotal', label: 'Subtotal', type: 'number' }, { key: 'tax', label: 'Tax', type: 'number' },
-        { key: 'total', label: 'Total', type: 'number' }, { key: 'balance', label: 'Open Balance', type: 'number' },
-        { key: 'status', label: 'Status', type: 'string' },
-      ],
-      rows,
-      totals: { count: rows.length, total },
-    }, filtered, i => ({ key: i.customerId, label: i.account, amount: i.totalMinor * direction(i), scale: baseDigits }));
+    return groupDetailRows(req, reportResult(req, {
+      title: 'Sales & Credit Notes Register', presetName: req.presetName ?? 'Sale Invoices/Credits (By Date)',
+    }, [
+      { key: 'date', label: 'Date', type: 'string' }, { key: 'docType', label: 'Type', type: 'string' },
+      { key: 'number', label: 'Invoice #', type: 'string' }, { key: 'customer', label: 'Customer', type: 'string' },
+      { key: 'subtotal', label: 'Subtotal', type: 'number' }, { key: 'tax', label: 'Tax', type: 'number' },
+      { key: 'total', label: 'Total', type: 'number' }, { key: 'balance', label: 'Open Balance', type: 'number' },
+      { key: 'status', label: 'Status', type: 'string' },
+    ], rows, { count: rows.length, total }), filtered, i => ({ key: i.customerId, label: i.account, amount: i.totalMinor * direction(i), scale: baseDigits }));
   }
 
-  const lines = (await querySalesLinesTx(tx, req)).map(l => {
-    const sign = direction(l);
-
-    return {
-      ...l, qty: toMinor(l.qty, 4) * sign, tax: l.tax * sign,
-      discount: l.discount * sign, total: l.total * sign,
-    };
-  });
+  const lines = (await querySalesLinesTx(tx, req)).map(l => ({
+    ...l, qty: toMinor(l.qty, 4) * direction(l), tax: l.tax * direction(l), discount: l.discount * direction(l), total: l.total * direction(l),
+  }));
 
   if (['sales_products', 'sales_categories', 'sales_batches', 'sales_customer_history'].includes(variant)) {
     return productSalesSummary(tx, req, variant, lines, baseDigits);

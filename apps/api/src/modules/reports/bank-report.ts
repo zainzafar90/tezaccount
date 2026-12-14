@@ -7,8 +7,7 @@ import {
 import { CURRENCY_BY_CODE, minorToNumber } from '@tezaccount/shared';
 import { loadHiddenEntryIdsTx } from '../banking/bank-hidden-entries.helper.js';
 import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
-import { runPdcReport } from './pdc-report.js';
-import { groupedBankActivity } from './grouped-bank-activity.js';
+import { groupedBankActivity, runPdcReport } from './grouped-bank-activity.js';
 import { groupRows, reportPeriod, reportTable, sumMinor } from './report-table.js';
 import type { ReportExecutionResult, ReportRunRequest } from './report-types.js';
 

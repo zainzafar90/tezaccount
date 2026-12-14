@@ -1,4 +1,4 @@
-import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
+import { OpenAPIHono } from '@hono/zod-openapi';
 import { withTenantTx, type TezAccountDb } from '@tezaccount/db';
 import {
   PURCHASE_REGISTER_OPTIONS,
@@ -19,6 +19,7 @@ import { getPurchasesOverview } from './purchases.query.js';
 import { createSupplierBill } from './supplier-bill.service.js';
 import { createSupplierCredit } from './supplier-credit.service.js';
 import { recordSupplierPayment } from './supplier-payment.service.js';
+import { actorOf, apiRoute, writeActorOf } from '../../infra/route-helpers.js';
 
 export function createPurchasesRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
@@ -48,20 +49,12 @@ export function createPurchasesRoutes(db: TezAccountDb) {
   router.post('/api/purchases/credits', requirePermission('supplier_credits', 'add'));
 
   router.openapi(
-    createRoute({
-      method: 'get', path: '/api/purchases/suppliers', tags: ['Purchases & Payables'],
-      responses: { 200: { description: 'Paged Suppliers with visible ledger balances' } },
-    }),
+    apiRoute({ method: 'get', path: '/api/purchases/suppliers', tag: 'Purchases & Payables', summary: 'Paged Suppliers with visible ledger balances' }),
     async (c) => c.json(await listPurchaseSuppliers(db, c.get('organizationId'), c.var, parseListPageQuery(c.req.query())))
   );
 
   router.openapi(
-    createRoute({
-      method: 'get',
-      path: '/api/purchases/overview',
-      tags: ['Purchases & Payables'],
-      responses: { 200: { description: 'Suppliers, POs, Supplier Bills, and Supplier Payments' } },
-    }),
+    apiRoute({ method: 'get', path: '/api/purchases/overview', tag: 'Purchases & Payables', summary: 'Suppliers, POs, Supplier Bills, and Supplier Payments' }),
     async (c) => {
       const page = parseListPageQuery(c.req.query());
       const filter = c.req.query(page.tab === 'bills' ? 'billType' : 'purchaseStatus');
@@ -70,46 +63,30 @@ export function createPurchasesRoutes(db: TezAccountDb) {
         throw new DomainError('Invalid purchase register filter', 400, 'INVALID_PURCHASE_FILTER');
       }
 
-      const data = await getPurchasesOverview(db, c.get('organizationId'), {
-        actorId: c.get('actorId'),
-        actorRole: c.get('actorRole'),
-        isOrgAdmin: c.get('isOrgAdmin'),
-        hideCostAndMargin: c.get('hideCostAndMargin'),
-        permissions: c.get('permissions'),
-      }, page.isActive ? { ...page, filter, registerOnly: c.req.query('registerOnly') === '1' } : undefined);
+      const data = await getPurchasesOverview(db, c.get('organizationId'), actorOf(c), page.isActive ? { ...page, filter, registerOnly: c.req.query('registerOnly') === '1' } : undefined);
 
       return c.json(data);
     }
   );
 
   router.openapi(
-    createRoute({
-      method: 'post',
-      path: '/api/purchases/orders',
-      tags: ['Purchases & Payables'],
-      request: { body: { content: { 'application/json': { schema: createPurchaseOrderSchema } } } },
-      responses: { 201: { description: 'Created Purchase Order' } },
+    apiRoute({
+      method: 'post', path: '/api/purchases/orders', tag: 'Purchases & Payables', summary: 'Created Purchase Order', status: 201,
+      body: createPurchaseOrderSchema,
     }),
     async (c) => {
       const body = c.req.valid('json');
-      const { purchaseOrder, replayed } = await createPurchaseOrder(db, {
-        ...body,
-        organizationId: c.get('organizationId'),
-        actorId: c.get('actorId'),
-        idempotencyKey: c.req.header('Idempotency-Key'),
-      });
+      const { purchaseOrder, replayed } = await createPurchaseOrder(db, { ...body, ...writeActorOf(c) });
 
       return c.json({ ok: true, purchaseOrder, replayed }, 201);
     }
   );
 
   router.openapi(
-    createRoute({
-      method: 'post',
-      path: '/api/purchases/bills',
-      tags: ['Purchases & Payables'],
-      request: { body: { content: { 'application/json': { schema: createSupplierBillSchema.and(documentDraftPostingSchema) } } } },
-      responses: { 201: { description: 'Posted Supplier Bill with dual-clock stock lots and FIFO layers' } },
+    apiRoute({
+      method: 'post', path: '/api/purchases/bills', tag: 'Purchases & Payables',
+      summary: 'Posted Supplier Bill with dual-clock stock lots and FIFO layers', status: 201,
+      body: createSupplierBillSchema.and(documentDraftPostingSchema),
     }),
     async (c) => {
       const body = c.req.valid('json');
@@ -131,54 +108,33 @@ export function createPurchasesRoutes(db: TezAccountDb) {
         assertActorPermission(c.get('permissions'), c.get('isOrgAdmin'), 'asset_register', 'add');
       }
 
-      const { bill, replayed } = await createSupplierBill(db, {
-        ...body,
-        organizationId: c.get('organizationId'),
-        actorId: c.get('actorId'),
-        idempotencyKey: c.req.header('Idempotency-Key'),
-      });
+      const { bill, replayed } = await createSupplierBill(db, { ...body, ...writeActorOf(c) });
 
       return c.json({ ok: true, bill, replayed }, 201);
     }
   );
 
   router.openapi(
-    createRoute({
-      method: 'post',
-      path: '/api/purchases/payments',
-      tags: ['Purchases & Payables'],
-      request: { body: { content: { 'application/json': { schema: recordSupplierPaymentSchema.and(documentDraftPostingSchema) } } } },
-      responses: { 201: { description: 'Posted Supplier Payment (VP/VPW)' } },
+    apiRoute({
+      method: 'post', path: '/api/purchases/payments', tag: 'Purchases & Payables', summary: 'Posted Supplier Payment (VP/VPW)', status: 201,
+      body: recordSupplierPaymentSchema.and(documentDraftPostingSchema),
     }),
     async (c) => {
       const body = c.req.valid('json');
-      const { payment, replayed } = await recordSupplierPayment(db, {
-        ...body,
-        organizationId: c.get('organizationId'),
-        actorId: c.get('actorId'),
-        idempotencyKey: c.req.header('Idempotency-Key'),
-      });
+      const { payment, replayed } = await recordSupplierPayment(db, { ...body, ...writeActorOf(c) });
 
       return c.json({ ok: true, payment, replayed }, 201);
     }
   );
 
   router.openapi(
-    createRoute({
-      method: 'post',
-      path: '/api/purchases/credits',
-      tags: ['Purchases & Payables'],
-      request: { body: { content: { 'application/json': { schema: createSupplierCreditSchema } } } },
-      responses: { 201: { description: 'Posted Supplier Credit / Purchase Return (VC)' } },
+    apiRoute({
+      method: 'post', path: '/api/purchases/credits', tag: 'Purchases & Payables', summary: 'Posted Supplier Credit / Purchase Return (VC)',
+      status: 201, body: createSupplierCreditSchema,
     }),
     async (c) => {
       const body = c.req.valid('json');
-      const { credit, replayed } = await createSupplierCredit(db, {
-        ...body,
-        organizationId: c.get('organizationId'),
-        actorId: c.get('actorId'),
-        idempotencyKey: c.req.header('Idempotency-Key'),
-      });
+      const { credit, replayed } = await createSupplierCredit(db, { ...body, ...writeActorOf(c) });
 
       return c.json({ ok: true, credit, replayed }, 201);
     }

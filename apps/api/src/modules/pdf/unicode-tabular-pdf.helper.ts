@@ -3,7 +3,7 @@ import type { ReportPaper } from '@tezaccount/shared';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { SheetColumn } from '../reports/ooxml-xlsx.js';
-import { cleanPdfUnicodeText, toVisualPieces } from './pdf-bidi-text.helper.js';
+import { cleanPdfUnicodeText, hasArabicScript, toVisualPieces } from './pdf-bidi-text.helper.js';
 import { renderPdfBuffer, type PdfDoc } from './pdf-core.helper.js';
 
 const FONT_DIR = fileURLToPath(new URL('../../../assets/fonts/', import.meta.url));
@@ -38,7 +38,7 @@ interface TextBox {
   align: 'left' | 'right';
 }
 
-export function assertArabicFontsBundled(): void {
+function assertArabicFontsBundled(): void {
   const missing = Object.values(ARABIC_FONTS).filter((path) => !existsSync(path));
 
   if (missing.length > 0) {
@@ -68,6 +68,29 @@ export function drawText(doc: PdfDoc, raw: string, box: TextBox): void {
     x += (natural[i] ?? 0) * scale;
   });
   doc.restore();
+}
+
+export function wrapPdfText(doc: PdfDoc, value: string, width: number, size: number) {
+  const text = cleanPdfUnicodeText(value);
+
+  doc.font(hasArabicScript(text) ? 'naskh' : 'Helvetica').fontSize(size);
+  const lines: string[] = [];
+  let line = '';
+
+  for (const word of text.split(/\s+/)) {
+    const candidate = line ? line + ' ' + word : word;
+
+    if (line && doc.widthOfString(candidate) > width) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = candidate;
+    }
+  }
+
+  lines.push(line);
+
+  return lines;
 }
 
 async function yieldToEventLoop(doc: PdfDoc): Promise<void> {

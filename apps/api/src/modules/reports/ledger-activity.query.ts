@@ -2,10 +2,12 @@ import { buildTrialBalanceFromTotals, type SqlTbAccountMeta } from '../ledger/le
 import { and, eq, inArray, isNotNull, or, sql } from 'drizzle-orm';
 import { CASH_BASIS_VOUCHER_TYPES, forEachSettledCashLine } from '@tezaccount/accounting-core';
 import { accounts, journalEntries as entry, journalLines as line, type TezAccountTx } from '@tezaccount/db';
+import { minorToNumber } from '@tezaccount/shared';
+import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
 import { buildCashSettlementLinksTx } from '../ledger/cash-basis-links.js';
 import { matchesSelection } from './report-selection.js';
-import { groupRows, reportPeriod } from './report-table.js';
-import type { ReportRunRequest } from './report-types.js';
+import { groupRows, reportPeriod, reportResult } from './report-table.js';
+import type { ReportExecutionResult, ReportRunRequest } from './report-types.js';
 
 type Account = Pick<SqlTbAccountMeta, 'id' | 'name' | 'code' | 'isBankOrCash'>;
 
@@ -103,4 +105,52 @@ export async function cashTrialBalance(tx: TezAccountTx, req: ReportRunRequest, 
   }
 
   return { ...buildTrialBalanceFromTotals(acctRows, totals, !canViewBanks), basis: 'cash' as const };
+}
+
+export async function buildLedgerActivityReport(
+  tx: TezAccountTx, req: ReportRunRequest, variant: string, canViewBanks: boolean
+): Promise<ReportExecutionResult> {
+  const { baseDigits } = await resolveOrgBaseCurrencyTx(tx, req.organizationId);
+  const filteredLines = await ledgerActivityLines(tx, req, canViewBanks);
+  const money = (minor: bigint) => minorToNumber(minor, baseDigits);
+  const dateColumn = { key: 'date', label: req.basis === 'cash' ? 'Voucher Date' : 'Date', type: 'string' as const };
+
+  if (variant === 'journal_day_book') {
+    const rows = groupRows(filteredLines, l => l.journalEntryId).map(group => {
+      const je = group[0];
+
+      return {
+        date: je.entryDate ?? '', voucher: je.voucherNo ?? '', type: je.voucherType ?? '', reference: je.reference ?? '',
+        memo: je.memo ?? '', lines: group.length, totalDebit: money(group.reduce((sum, l) => sum + l.debitBaseMinor, 0n)),
+        totalCredit: money(group.reduce((sum, l) => sum + l.creditBaseMinor, 0n)),
+        status: je.status ?? '', currency: je.currency, rate: je.rate, reversal: je.reversal ? 'Yes' : 'No',
+        createdAt: je.createdAt.toISOString(), postedAt: je.postedAt?.toISOString() ?? null,
+      };
+    });
+
+    return reportResult(req, { title: 'Journal Day Book (Voucher Summary)', presetName: req.presetName ?? 'Journal Day Book' }, [
+      dateColumn, { key: 'voucher', label: 'Voucher #', type: 'string' }, { key: 'type', label: 'Type', type: 'string' },
+      { key: 'reference', label: 'Reference', type: 'string' }, { key: 'memo', label: 'Memo', type: 'string' },
+      { key: 'lines', label: 'Lines', type: 'number' }, { key: 'totalDebit', label: 'Total Debit', type: 'number' },
+      { key: 'totalCredit', label: 'Total Credit', type: 'number' }, { key: 'status', label: 'Status', type: 'string' },
+      { key: 'currency', label: 'Currency' }, { key: 'rate', label: 'Exchange Rate' },
+      { key: 'reversal', label: 'Reversal' }, { key: 'createdAt', label: 'Created (UTC)' }, { key: 'postedAt', label: 'Posted (UTC)' },
+    ], rows, { vouchers: rows.length });
+  }
+
+  const rows = filteredLines.map(l => ({
+    date: l.entryDate, voucher: l.voucherNo, code: l.code, account: l.account, description: l.description ?? l.memo ?? '',
+    debit: money(l.debitBaseMinor), credit: money(l.creditBaseMinor),
+  }));
+  const empty = rows.length === 0;
+
+  return reportResult(req, {
+    title: 'General Ledger — Nominal Activities', presetName: req.presetName ?? 'Nominal Activities',
+    nextStepHint: empty ? 'Widen the date filter or post a voucher to populate ledger activity.' : undefined,
+    hintCode: empty ? 'ledger_activity' : undefined,
+  }, [
+    dateColumn, { key: 'voucher', label: 'Voucher', type: 'string' }, { key: 'code', label: 'Code', type: 'string' },
+    { key: 'account', label: 'Account', type: 'string' }, { key: 'description', label: 'Description', type: 'string' },
+    { key: 'debit', label: 'Debit', type: 'number' }, { key: 'credit', label: 'Credit', type: 'number' },
+  ], rows, { lines: rows.length });
 }

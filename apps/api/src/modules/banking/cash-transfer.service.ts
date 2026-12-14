@@ -17,6 +17,7 @@ import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { resolveMoneyMinor } from '../tranches/tranche-plan.js';
+import { assertPositiveTransfer, fxRealizedLines } from './bank-transfer-lines.js';
 
 export { postCashVoucher } from './cash-voucher.service.js';
 
@@ -76,9 +77,7 @@ export async function postBankTransfer(
         if (fromCcy === baseCurrency && toCcy === baseCurrency) {
           baseAmountMinor = resolveMoneyMinor(payload.amountMinor, payload.amountMajor, 'transfer', baseDigits);
 
-          if (baseAmountMinor <= 0n) {
-            throw new DomainError('Transfer amount must be positive', 400, 'INVALID_AMOUNT');
-          }
+          assertPositiveTransfer(baseAmountMinor);
 
           lines = [
             { accountCode: toAcct.code, description: `${voucherNo} transfer in from ${fromAcct.code}`, debitBaseMinor: baseAmountMinor, creditBaseMinor: 0n, businessUnitId: payload.businessUnitId, cashSettledAt: settledIso },
@@ -88,9 +87,7 @@ export async function postBankTransfer(
           const fx = await resolveEffectiveExchangeRateTx(tx, { organizationId, currencyCode: toCcy, asOfDate: payload.transferDate, explicitRate: payload.exchangeRate });
           const txnMinor = resolveMoneyMinor(payload.amountMinor, payload.amountMajor, 'transfer', fx.foreignDigits);
 
-          if (txnMinor <= 0n) {
-            throw new DomainError('Transfer amount must be positive', 400, 'INVALID_AMOUNT');
-          }
+          assertPositiveTransfer(txnMinor);
 
           baseAmountMinor = convertTxnToBaseMinor(txnMinor, fx.rateStr, fx.foreignDigits, baseDigits);
           const inflow = await planForeignBankInflowTx(tx, {
@@ -109,18 +106,12 @@ export async function postBankTransfer(
             { accountCode: fromAcct.code, description: `${voucherNo} transfer to ${toAcct.code}`, currencyCode: baseCurrency, debitBaseMinor: 0n, creditBaseMinor: baseAmountMinor, businessUnitId: payload.businessUnitId, cashSettledAt: settledIso },
           ];
 
-          if (inflow.realizedFxDiffMinor > 0n) {
-            lines.push({ accountCode: NOMINAL_CODES.FX_REALIZED_GAIN, description: `${voucherNo} FX overdraft repayment gain`, currencyCode: baseCurrency, debitBaseMinor: 0n, creditBaseMinor: inflow.realizedFxDiffMinor, businessUnitId: payload.businessUnitId, cashSettledAt: settledIso });
-          } else if (inflow.realizedFxDiffMinor < 0n) {
-            lines.push({ accountCode: NOMINAL_CODES.FX_REALIZED_LOSS, description: `${voucherNo} FX overdraft repayment loss`, currencyCode: baseCurrency, debitBaseMinor: -inflow.realizedFxDiffMinor, creditBaseMinor: 0n, businessUnitId: payload.businessUnitId, cashSettledAt: settledIso });
-          }
+          lines.push(...fxRealizedLines({ diffMinor: inflow.realizedFxDiffMinor, label: `${voucherNo} FX overdraft repayment`, baseCurrency, businessUnitId: payload.businessUnitId, settledIso }));
         } else if (fromCcy !== baseCurrency && toCcy === baseCurrency) {
           const fx = await resolveEffectiveExchangeRateTx(tx, { organizationId, currencyCode: fromCcy, asOfDate: payload.transferDate, explicitRate: payload.exchangeRate });
           const txnMinor = resolveMoneyMinor(payload.amountMinor, payload.amountMajor, 'transfer', fx.foreignDigits);
 
-          if (txnMinor <= 0n) {
-            throw new DomainError('Transfer amount must be positive', 400, 'INVALID_AMOUNT');
-          }
+          assertPositiveTransfer(txnMinor);
 
           const outflow = await resolveForeignBankOutflowTx(tx, {
             organizationId,
@@ -141,18 +132,12 @@ export async function postBankTransfer(
             { accountCode: fromAcct.code, description: `${voucherNo} convert out ${fromCcy}`, currencyCode: fromCcy, exchangeRate: outflow.rateStr, debitTxnMinor: 0n, creditTxnMinor: txnMinor, debitBaseMinor: 0n, creditBaseMinor: outflow.relievedBaseMinor, businessUnitId: payload.businessUnitId, cashSettledAt: settledIso },
           ];
 
-          if (fxDiff > 0n) {
-            lines.push({ accountCode: NOMINAL_CODES.FX_REALIZED_GAIN, description: `${voucherNo} FX conversion gain`, currencyCode: baseCurrency, debitBaseMinor: 0n, creditBaseMinor: fxDiff, businessUnitId: payload.businessUnitId, cashSettledAt: settledIso });
-          } else if (fxDiff < 0n) {
-            lines.push({ accountCode: NOMINAL_CODES.FX_REALIZED_LOSS, description: `${voucherNo} FX conversion loss`, currencyCode: baseCurrency, debitBaseMinor: -fxDiff, creditBaseMinor: 0n, businessUnitId: payload.businessUnitId, cashSettledAt: settledIso });
-          }
+          lines.push(...fxRealizedLines({ diffMinor: fxDiff, label: `${voucherNo} FX conversion`, baseCurrency, businessUnitId: payload.businessUnitId, settledIso }));
         } else if (fromCcy === toCcy) {
           const digits = CURRENCY_BY_CODE.get(fromCcy)?.minorDigits ?? 2;
           const txnMinor = resolveMoneyMinor(payload.amountMinor, payload.amountMajor, 'transfer', digits);
 
-          if (txnMinor <= 0n) {
-            throw new DomainError('Transfer amount must be positive', 400, 'INVALID_AMOUNT');
-          }
+          assertPositiveTransfer(txnMinor);
 
           const outflow = await resolveForeignBankOutflowTx(tx, {
             organizationId,
@@ -182,11 +167,7 @@ export async function postBankTransfer(
             { accountCode: fromAcct.code, description: `${voucherNo} transfer out (${fromCcy})`, currencyCode: fromCcy, exchangeRate: outflow.rateStr, debitTxnMinor: 0n, creditTxnMinor: txnMinor, debitBaseMinor: 0n, creditBaseMinor: baseAmountMinor, businessUnitId: payload.businessUnitId, cashSettledAt: settledIso },
           ];
 
-          if (inflow.realizedFxDiffMinor > 0n) {
-            lines.push({ accountCode: NOMINAL_CODES.FX_REALIZED_GAIN, description: `${voucherNo} FX overdraft repayment gain`, currencyCode: baseCurrency, debitBaseMinor: 0n, creditBaseMinor: inflow.realizedFxDiffMinor, businessUnitId: payload.businessUnitId, cashSettledAt: settledIso });
-          } else if (inflow.realizedFxDiffMinor < 0n) {
-            lines.push({ accountCode: NOMINAL_CODES.FX_REALIZED_LOSS, description: `${voucherNo} FX overdraft repayment loss`, currencyCode: baseCurrency, debitBaseMinor: -inflow.realizedFxDiffMinor, creditBaseMinor: 0n, businessUnitId: payload.businessUnitId, cashSettledAt: settledIso });
-          }
+          lines.push(...fxRealizedLines({ diffMinor: inflow.realizedFxDiffMinor, label: `${voucherNo} FX overdraft repayment`, baseCurrency, businessUnitId: payload.businessUnitId, settledIso }));
         } else {
           throw new DomainError(`Direct transfer between ${fromCcy} and ${toCcy} banks is unsupported; route via ${baseCurrency}`, 400, 'CROSS_FOREIGN_TRANSFER_UNSUPPORTED');
         }

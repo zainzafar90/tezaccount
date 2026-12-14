@@ -1,8 +1,9 @@
-import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
+import { OpenAPIHono, z } from '@hono/zod-openapi';
 import type { TezAccountDb } from '@tezaccount/db';
 import { dashboardPeriodSchema } from '@tezaccount/shared';
 import type { ApiEnv } from '../../infra/tenant-context.js';
 import { getExecutiveDashboard } from './dashboard.query.js';
+import { apiRoute } from '../../infra/route-helpers.js';
 
 const dashboardQuery = z.object({
   role: z.enum(['executive', 'sales', 'treasury', 'inventory']).default('executive'),
@@ -15,22 +16,13 @@ export function createDashboardRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
   router.openapi(
-    createRoute({
-      method: 'get',
-      path: '/api/dashboard/overview',
-      tags: ['Dashboard'],
-      request: { query: dashboardQuery },
-      responses: { 200: { description: 'Live Executive & Role KPI Dashboard with aging rings and cashflow' } },
+    apiRoute({
+      method: 'get', path: '/api/dashboard/overview', tag: 'Dashboard', summary: 'Live Executive & Role KPI Dashboard with aging rings and cashflow',
+      query: dashboardQuery,
     }),
     async (c) => {
       const { role, period, months, branchId } = c.req.valid('query');
-      const data = await getExecutiveDashboard(db, c.get('organizationId'), role, period, months, {
-        actorId: c.get('actorId'),
-        actorRole: c.get('actorRole'),
-        isOrgAdmin: c.get('isOrgAdmin'),
-        hideCostAndMargin: c.get('hideCostAndMargin'),
-        permissions: c.get('permissions'),
-      }, branchId);
+      const data = await getExecutiveDashboard(db, c.get('organizationId'), role, period, months, c.var, branchId);
 
       return c.json(data);
     }

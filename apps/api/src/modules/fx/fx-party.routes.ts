@@ -1,5 +1,5 @@
 import type { Context } from 'hono';
-import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
+import { OpenAPIHono, z } from '@hono/zod-openapi';
 import { withTenantTx, type TezAccountDb } from '@tezaccount/db';
 import {
   fxPartyDecisionSchema, fxPartyPolicySchema, fxPartySelectionSchema, fxPartySubmissionSchema, fxPartyTypeSchema,
@@ -11,6 +11,7 @@ import { canActorViewBankDetails, isCostHiddenForActorTx } from '../pdf/pdf-acce
 import { saveFxPartyPolicy } from './fx-party-policy.js';
 import { getFxPartyDesk } from './fx-party.query.js';
 import { decidePartyFx, previewFx, submitPartyFx } from './fx-party.service.js';
+import { apiRoute } from '../../infra/route-helpers.js';
 
 async function checkFxAccess(db: TezAccountDb, c: Context<ApiEnv>, action: 'view' | 'add' | 'approve') {
   const { actorRole, actorId, isOrgAdmin, organizationId, permissions, hideCostAndMargin } = c.var;
@@ -40,14 +41,9 @@ function writer(c: Context<ApiEnv>) {
 
 export function createFxPartyRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
-  const tags = ['Multi-Currency & FX'];
   const query = z.object({ partyType: fxPartyTypeSchema, asOfDate: isoDateSchema });
 
-  router.openapi(createRoute({
-    method: 'get', path: '/api/fx/party', tags,
-    request: { query },
-    responses: { 200: { description: 'Party balances and approvals in this Branch' } },
-  }), async c => {
+  router.openapi(apiRoute({ method: 'get', path: '/api/fx/party', tag: 'Multi-Currency & FX', summary: 'Party balances and approvals in this Branch', query }), async c => {
     await checkFxAccess(db, c, 'view');
 
     const { actorId, organizationId, isOrgAdmin, actorRole, permissions } = c.var;
@@ -65,11 +61,7 @@ export function createFxPartyRoutes(db: TezAccountDb) {
     }));
   });
 
-  router.openapi(createRoute({
-    method: 'patch', path: '/api/fx/party/policy', tags,
-    request: { body: { content: { 'application/json': { schema: fxPartyPolicySchema } } } },
-    responses: { 200: { description: 'Update one party revaluation policy' } },
-  }), async c => {
+  router.openapi(apiRoute({ method: 'patch', path: '/api/fx/party/policy', tag: 'Multi-Currency & FX', summary: 'Update one party revaluation policy', body: fxPartyPolicySchema }), async c => {
     if (!c.get('isOrgAdmin')) {
       throw new ForbiddenError('Only an Organization administrator can change this policy');
     }
@@ -77,40 +69,33 @@ export function createFxPartyRoutes(db: TezAccountDb) {
     return c.json(await saveFxPartyPolicy(db, c.get('organizationId'), c.get('actorId'), c.req.valid('json')));
   });
 
-  router.openapi(createRoute({
-    method: 'post', path: '/api/fx/party/preview', tags,
-    request: { body: { content: { 'application/json': { schema: fxPartySelectionSchema } } } },
-    responses: { 200: { description: 'Exact preview of selected balances' } },
-  }), async c => {
+  router.openapi(apiRoute({ method: 'post', path: '/api/fx/party/preview', tag: 'Multi-Currency & FX', summary: 'Exact preview of selected balances', body: fxPartySelectionSchema }), async c => {
     await checkFxAccess(db, c, 'view');
 
     return c.json(await previewFx(db, c.get('organizationId'), c.req.valid('json')));
   });
 
-  router.openapi(createRoute({
-    method: 'post', path: '/api/fx/month-end-preview', tags,
-    request: { body: { content: { 'application/json': { schema: runMonthEndRevaluationSchema } } } },
-    responses: { 200: { description: 'Exact preview of month-end entries' } },
+  router.openapi(apiRoute({
+    method: 'post', path: '/api/fx/month-end-preview', tag: 'Multi-Currency & FX', summary: 'Exact preview of month-end entries',
+    body: runMonthEndRevaluationSchema,
   }), async c => {
     await checkFxAccess(db, c, 'add');
 
     return c.json(await previewFx(db, c.get('organizationId'), c.req.valid('json'), canActorViewBankDetails(c.var)));
   });
 
-  router.openapi(createRoute({
-    method: 'post', path: '/api/fx/party/submit', tags,
-    request: { body: { content: { 'application/json': { schema: fxPartySubmissionSchema } } } },
-    responses: { 201: { description: 'Post or request an independent decision' } },
+  router.openapi(apiRoute({
+    method: 'post', path: '/api/fx/party/submit', tag: 'Multi-Currency & FX', summary: 'Post or request an independent decision', status: 201,
+    body: fxPartySubmissionSchema,
   }), async c => {
     await checkFxAccess(db, c, 'add');
 
     return c.json(await submitPartyFx(db, writer(c), c.req.valid('json')), 201);
   });
 
-  router.openapi(createRoute({
-    method: 'post', path: '/api/fx/party/decide', tags,
-    request: { body: { content: { 'application/json': { schema: fxPartyDecisionSchema } } } },
-    responses: { 201: { description: 'Approve and post or reject with a reason' } },
+  router.openapi(apiRoute({
+    method: 'post', path: '/api/fx/party/decide', tag: 'Multi-Currency & FX', summary: 'Approve and post or reject with a reason', status: 201,
+    body: fxPartyDecisionSchema,
   }), async c => {
     await checkFxAccess(db, c, 'approve');
 

@@ -1,12 +1,9 @@
-import { and, eq, inArray, notInArray, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import {
   computeProfitAndLoss, computeTrialBalance, type LedgerAccount,
   type ProfitAndLossReport, type TrialBalanceReport,
 } from '@tezaccount/accounting-core';
-import {
-  claims, invoiceUnitSlices, journalEntries, journalLines,
-  salesInvoices, salesOrders, type TezAccountTx,
-} from '@tezaccount/db';
+import { journalEntries, journalLines, type TezAccountTx } from '@tezaccount/db';
 import { minorToNumber, type AccountCategory } from '@tezaccount/shared';
 import { assembleJournalEntries } from '../ledger/accounting-rows.helper.js';
 import { maskJournalEntriesForCost } from '../ledger/cost-mask.helper.js';
@@ -33,7 +30,7 @@ export interface DashboardCashFlowPoint {
   net: number;
 }
 
-export async function queryMonthlyBankCashflowSqlTx(
+async function queryMonthlyBankCashflowSqlTx(
   tx: TezAccountTx,
   params: { organizationId: string; todayIso: string; monthsCount: number; activeBankIds: string[]; branchId?: string }
 ): Promise<DashboardCashFlowPoint[]> {
@@ -180,24 +177,4 @@ export async function loadDashboardLedgerTx(
   });
 
   return { tb, periodPnl, cashFlowSeries, pnlSeries };
-}
-
-export async function queryDashboardUnitReceivablesSqlTx(tx: TezAccountTx, organizationId: string): Promise<Map<string, bigint>> {
-  const rows = await tx
-    .select({ businessUnitId: invoiceUnitSlices.businessUnitId, remaining: sql<string>`COALESCE(SUM(${invoiceUnitSlices.remainingAmountMinor}), 0)::text` })
-    .from(invoiceUnitSlices)
-    .innerJoin(salesInvoices, eq(invoiceUnitSlices.documentId, salesInvoices.id))
-    .where(and(eq(invoiceUnitSlices.organizationId, organizationId), eq(invoiceUnitSlices.documentType, 'SI'), eq(salesInvoices.organizationId, organizationId), eq(salesInvoices.docType, 'SI'), inArray(salesInvoices.status, ['approved', 'partially_paid', 'paid'])))
-    .groupBy(invoiceUnitSlices.businessUnitId);
-
-  return new Map(rows.map((r) => [r.businessUnitId, BigInt(r.remaining)]));
-}
-
-export async function queryDashboardCountsSqlTx(tx: TezAccountTx, organizationId: string, branchId?: string) {
-  const [[orderRow], [claimRow]] = await Promise.all([
-    tx.select({ cnt: sql<number>`COUNT(*)::int` }).from(salesOrders).where(and(eq(salesOrders.organizationId, organizationId), notInArray(salesOrders.status, ['completed', 'cancelled', 'rejected', 'review_rejected', 'customer_declined', 'pending_approval']), branchId ? eq(salesOrders.branchId, branchId) : undefined)),
-    tx.select({ cnt: sql<number>`COUNT(*)::int` }).from(claims).where(and(eq(claims.organizationId, organizationId), notInArray(claims.claimStatus, ['settled', 'rejected']))),
-  ]);
-
-  return { openOrdersCount: orderRow?.cnt ?? 0, openClaimsCount: claimRow?.cnt ?? 0 };
 }

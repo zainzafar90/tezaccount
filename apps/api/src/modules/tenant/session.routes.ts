@@ -1,4 +1,4 @@
-import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
+import { OpenAPIHono } from '@hono/zod-openapi';
 import { and, eq } from 'drizzle-orm';
 import { organizations, users, type TezAccountDb } from '@tezaccount/db';
 import { onboardOrganizationSchema } from '@tezaccount/shared';
@@ -8,6 +8,7 @@ import type { ApiEnv, AuthenticatedContext } from '../../infra/tenant-context.js
 import { onboardUserOrganization } from './onboarding.service.js';
 import { outsideReview } from './session-organization-access.js';
 import { resolveActiveMembershipTx } from './session-membership.helper.js';
+import { apiRoute } from '../../infra/route-helpers.js';
 
 export interface SessionRoutesOptions {
   auth: TezAccountAuth | null;
@@ -19,10 +20,8 @@ export function createSessionRoutes(options: SessionRoutesOptions) {
   const router = new OpenAPIHono<ApiEnv>();
 
   router.openapi(
-    createRoute({
-      method: 'get',
-      path: '/api/session',
-      tags: ['Session'],
+    apiRoute({
+      method: 'get', path: '/api/session', tag: 'Session', summary: 'Current authenticated user and active organization',
       responses: {
         200: { description: 'Current authenticated user and active organization' },
         401: { description: 'Unauthenticated' },
@@ -153,11 +152,9 @@ export function createSessionRoutes(options: SessionRoutesOptions) {
   );
 
   router.openapi(
-    createRoute({
-      method: 'post',
-      path: '/api/onboarding/organization',
-      tags: ['Session'],
-      request: { body: { content: { 'application/json': { schema: onboardOrganizationSchema } } } },
+    apiRoute({
+      method: 'post', path: '/api/onboarding/organization', tag: 'Session', summary: 'Bootstrapped organization and linked owner',
+      body: onboardOrganizationSchema,
       responses: {
         201: { description: 'Bootstrapped organization and linked owner' },
         401: { description: 'Unauthenticated' },

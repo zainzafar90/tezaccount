@@ -10,6 +10,10 @@ import {
 import { toMinor } from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 
+export async function lockPriceListsTx(tx: TezAccountTx, organizationId: string) {
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`price_lists:${organizationId}`}))`);
+}
+
 export {
   serializeRatesMap,
   getPriceListRatesById,

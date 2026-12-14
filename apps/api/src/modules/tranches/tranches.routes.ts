@@ -1,4 +1,4 @@
-import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
+import { OpenAPIHono } from '@hono/zod-openapi';
 import type { TezAccountDb } from '@tezaccount/db';
 import {
   allocateReceiptAdvanceSchema,
@@ -10,8 +10,7 @@ import { requirePermission, requireRoles, type ApiEnv } from '../../infra/tenant
 import { offsetSalesCreditNote } from './credit-offset.service.js';
 import { allocateReceiptAdvance } from './receipt-advance-allocate.service.js';
 import { recordTranchePayment } from './tranche-payment.service.js';
-
-const idParam = z.object({ id: z.string().uuid() });
+import { apiRoute, idParamSchema, writeActorOf } from '../../infra/route-helpers.js';
 
 export function createTranchesRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
@@ -21,73 +20,41 @@ export function createTranchesRoutes(db: TezAccountDb) {
   router.post('/api/sales/credits/:id/offset', requireRoles('owner', 'manager', 'clerk'), requirePermission('sales_credits', 'modify'));
 
   router.openapi(
-    createRoute({
-      method: 'post',
-      path: '/api/sales/tranches',
-      tags: ['Sales & Tranches'],
-      request: { body: { content: { 'application/json': { schema: recordTranchePaymentSchema.and(documentDraftPostingSchema) } } } },
-      responses: { 201: { description: 'Recorded receipt and posted division allocations' } },
+    apiRoute({
+      method: 'post', path: '/api/sales/tranches', tag: 'Sales & Tranches', summary: 'Recorded receipt and posted division allocations', status: 201,
+      body: recordTranchePaymentSchema.and(documentDraftPostingSchema),
     }),
     async (c) => {
       const body = c.req.valid('json');
-      const { receipt, voucherNo, replayed } = await recordTranchePayment(db, {
-        ...body,
-        organizationId: c.get('organizationId'),
-        actorId: c.get('actorId'),
-        idempotencyKey: c.req.header('Idempotency-Key'),
-      });
+      const { receipt, voucherNo, replayed } = await recordTranchePayment(db, { ...body, ...writeActorOf(c) });
 
       return c.json({ ok: true, voucherNo, receiptId: receipt.id, replayed }, 201);
     }
   );
 
   router.openapi(
-    createRoute({
-      method: 'post',
-      path: '/api/sales/receipts/{id}/allocate',
-      tags: ['Sales & Tranches'],
-      request: {
-        params: idParam,
-        body: { content: { 'application/json': { schema: allocateReceiptAdvanceSchema } } },
-      },
-      responses: { 201: { description: 'Applied unallocated receipt advance to open invoices' } },
+    apiRoute({
+      method: 'post', path: '/api/sales/receipts/{id}/allocate', tag: 'Sales & Tranches',
+      summary: 'Applied unallocated receipt advance to open invoices', status: 201, params: idParamSchema, body: allocateReceiptAdvanceSchema,
     }),
     async (c) => {
       const { id } = c.req.valid('param');
       const body = c.req.valid('json');
-      const data = await allocateReceiptAdvance(db, {
-        ...body,
-        receiptId: id,
-        organizationId: c.get('organizationId'),
-        actorId: c.get('actorId'),
-        idempotencyKey: c.req.header('Idempotency-Key'),
-      });
+      const data = await allocateReceiptAdvance(db, { ...body, receiptId: id, ...writeActorOf(c) });
 
       return c.json({ ok: true, ...data }, 201);
     }
   );
 
   router.openapi(
-    createRoute({
-      method: 'post',
-      path: '/api/sales/credits/{id}/offset',
-      tags: ['Sales & Tranches'],
-      request: {
-        params: idParam,
-        body: { content: { 'application/json': { schema: offsetSalesCreditSchema } } },
-      },
-      responses: { 201: { description: 'Applied remaining credit note balance to an open invoice' } },
+    apiRoute({
+      method: 'post', path: '/api/sales/credits/{id}/offset', tag: 'Sales & Tranches',
+      summary: 'Applied remaining credit note balance to an open invoice', status: 201, params: idParamSchema, body: offsetSalesCreditSchema,
     }),
     async (c) => {
       const { id } = c.req.valid('param');
       const body = c.req.valid('json');
-      const data = await offsetSalesCreditNote(db, {
-        ...body,
-        creditId: id,
-        organizationId: c.get('organizationId'),
-        actorId: c.get('actorId'),
-        idempotencyKey: c.req.header('Idempotency-Key'),
-      });
+      const data = await offsetSalesCreditNote(db, { ...body, creditId: id, ...writeActorOf(c) });
 
       return c.json({ ok: true, ...data }, 201);
     }

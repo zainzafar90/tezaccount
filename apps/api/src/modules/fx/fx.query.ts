@@ -11,7 +11,7 @@ import {
 } from '@tezaccount/db';
 import { CURRENCIES_148, CURRENCY_BY_CODE, minorToNumber } from '@tezaccount/shared';
 import { todayIsoDate } from '../../infra/tenant-context.js';
-import { queryMaskedAccountBalancesMapTx } from '../ledger/accounts.query.js';
+import { queryMaskedAccountBalancesMapTx } from '../ledger/account-balances.query.js';
 import { canActorViewBankDetails, isCostHiddenForActorTx, type CostActorContext } from '../pdf/pdf-access.helper.js';
 
 export async function getFxOverview(db: TezAccountDb, organizationId: string, actor?: CostActorContext) {

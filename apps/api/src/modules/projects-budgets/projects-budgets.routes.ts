@@ -1,11 +1,10 @@
-import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
+import { OpenAPIHono } from '@hono/zod-openapi';
 import type { TezAccountDb } from '@tezaccount/db';
 import { createBudgetSchema, createProjectSchema, updateProjectStatusSchema } from '@tezaccount/shared';
 import { requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { createBudget, createProject, updateProjectStatus } from './project-budget.service.js';
 import { getProjectsBudgetsOverview } from './projects-budgets.query.js';
-
-const idParam = z.object({ id: z.string().uuid() });
+import { apiRoute, idParamSchema } from '../../infra/route-helpers.js';
 
 export function createProjectsBudgetsRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
@@ -14,12 +13,7 @@ export function createProjectsBudgetsRoutes(db: TezAccountDb) {
   router.patch('/api/projects-budgets/*', requireRoles('owner', 'manager'));
 
   router.openapi(
-    createRoute({
-      method: 'get',
-      path: '/api/projects-budgets/overview',
-      tags: ['Projects & Budgets'],
-      responses: { 200: { description: 'Projects P&L and fiscal budget variance reports' } },
-    }),
+    apiRoute({ method: 'get', path: '/api/projects-budgets/overview', tag: 'Projects & Budgets', summary: 'Projects P&L and fiscal budget variance reports' }),
     async (c) =>
       c.json(
         await getProjectsBudgetsOverview(db, c.get('organizationId'), {
@@ -32,12 +26,9 @@ export function createProjectsBudgetsRoutes(db: TezAccountDb) {
   );
 
   router.openapi(
-    createRoute({
-      method: 'post',
-      path: '/api/projects-budgets/projects',
-      tags: ['Projects & Budgets'],
-      request: { body: { content: { 'application/json': { schema: createProjectSchema } } } },
-      responses: { 201: { description: 'Created tracked project' } },
+    apiRoute({
+      method: 'post', path: '/api/projects-budgets/projects', tag: 'Projects & Budgets', summary: 'Created tracked project', status: 201,
+      body: createProjectSchema,
     }),
     async (c) => {
       const res = await createProject(db, {
@@ -51,12 +42,9 @@ export function createProjectsBudgetsRoutes(db: TezAccountDb) {
   );
 
   router.openapi(
-    createRoute({
-      method: 'patch',
-      path: '/api/projects-budgets/projects/{id}/status',
-      tags: ['Projects & Budgets'],
-      request: { params: idParam, body: { content: { 'application/json': { schema: updateProjectStatusSchema } } } },
-      responses: { 200: { description: 'Updated project lifecycle status' } },
+    apiRoute({
+      method: 'patch', path: '/api/projects-budgets/projects/{id}/status', tag: 'Projects & Budgets', summary: 'Updated project lifecycle status',
+      params: idParamSchema, body: updateProjectStatusSchema,
     }),
     async (c) => {
       const res = await updateProjectStatus(db, {
@@ -71,12 +59,9 @@ export function createProjectsBudgetsRoutes(db: TezAccountDb) {
   );
 
   router.openapi(
-    createRoute({
-      method: 'post',
-      path: '/api/projects-budgets/budgets',
-      tags: ['Projects & Budgets'],
-      request: { body: { content: { 'application/json': { schema: createBudgetSchema } } } },
-      responses: { 201: { description: 'Created fiscal or project budget' } },
+    apiRoute({
+      method: 'post', path: '/api/projects-budgets/budgets', tag: 'Projects & Budgets', summary: 'Created fiscal or project budget', status: 201,
+      body: createBudgetSchema,
     }),
     async (c) => {
       const res = await createBudget(db, {

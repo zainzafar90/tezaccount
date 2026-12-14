@@ -1,15 +1,15 @@
-import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
+import { OpenAPIHono, z } from '@hono/zod-openapi';
 import { withTenantTx, type TezAccountDb } from '@tezaccount/db';
 import { DOCUMENT_DRAFT_RESOURCES, type DocumentDraftKind, documentDraftKindSchema, saveDocumentDraftSchema } from '@tezaccount/shared';
 import { DomainError, ForbiddenError } from '../../infra/errors.js';
 import { assertPermissionOrRole, type ApiEnv } from '../../infra/tenant-context.js';
 import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
 import { getDocumentDraft, listDocumentDrafts, removeDocumentDraftTx, saveDocumentDraft } from './document-draft.service.js';
+import { apiRoute } from '../../infra/route-helpers.js';
 
 const params = z.object({ kind: documentDraftKindSchema });
 const item = params.extend({ id: z.string().uuid() });
 const path = '/api/drafts/{kind}';
-const tags = ['Drafts'];
 
 async function authorize(db: TezAccountDb, actor: ApiEnv['Variables'], kind: DocumentDraftKind) {
   const resource = DOCUMENT_DRAFT_RESOURCES[kind];
@@ -34,10 +34,9 @@ async function authorize(db: TezAccountDb, actor: ApiEnv['Variables'], kind: Doc
 export function createDocumentDraftRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
-  router.openapi(createRoute({
-    method: 'get', path, tags,
-    request: { params, query: z.object({ offset: z.coerce.number().int().nonnegative().default(0) }) },
-    responses: { 200: { description: 'Saved drafts and templates for the current user' } },
+  router.openapi(apiRoute({
+    method: 'get', path, tag: 'Drafts', summary: 'Saved drafts and templates for the current user', params,
+    query: z.object({ offset: z.coerce.number().int().nonnegative().default(0) }),
   }), async c => {
     const { kind } = c.req.valid('param');
 
@@ -46,10 +45,7 @@ export function createDocumentDraftRoutes(db: TezAccountDb) {
     return c.json(await listDocumentDrafts(db, c.var, kind, c.req.valid('query').offset));
   });
 
-  router.openapi(createRoute({
-    method: 'get', path: path + '/{id}', tags, request: { params: item },
-    responses: { 200: { description: 'Resume a saved draft or copy a template' } },
-  }), async c => {
+  router.openapi(apiRoute({ method: 'get', path: path + '/{id}', tag: 'Drafts', summary: 'Resume a saved draft or copy a template', params: item }), async c => {
     const { kind, id } = c.req.valid('param');
 
     await authorize(db, c.var, kind);
@@ -58,11 +54,7 @@ export function createDocumentDraftRoutes(db: TezAccountDb) {
     return c.json(await getDocumentDraft(db, c.var, kind, id));
   });
 
-  router.openapi(createRoute({
-    method: 'post', path, tags,
-    request: { params, body: { content: { 'application/json': { schema: saveDocumentDraftSchema } } } },
-    responses: { 200: { description: 'Save unposted work' } },
-  }), async c => {
+  router.openapi(apiRoute({ method: 'post', path, tag: 'Drafts', summary: 'Save unposted work', params, body: saveDocumentDraftSchema }), async c => {
     const { kind } = c.req.valid('param');
     const input = c.req.valid('json');
 
@@ -75,10 +67,9 @@ export function createDocumentDraftRoutes(db: TezAccountDb) {
     return c.json(await saveDocumentDraft(db, c.var, input));
   });
 
-  router.openapi(createRoute({
-    method: 'delete', path: path + '/{id}', tags,
-    request: { params: item, query: z.object({ revision: z.coerce.number().int().positive() }) },
-    responses: { 200: { description: 'Delete one saved revision' } },
+  router.openapi(apiRoute({
+    method: 'delete', path: path + '/{id}', tag: 'Drafts', summary: 'Delete one saved revision', params: item,
+    query: z.object({ revision: z.coerce.number().int().positive() }),
   }), async c => {
     const { kind, id } = c.req.valid('param');
     const { revision } = c.req.valid('query');

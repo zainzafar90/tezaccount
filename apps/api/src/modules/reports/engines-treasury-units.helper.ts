@@ -1,16 +1,11 @@
 import { asc, desc, eq } from 'drizzle-orm';
 import {
-  businessUnits,
-  interUnitClearingEntries,
-  invoiceUnitSlices,
-  receiptUnitAllocations,
-  salesInvoices,
-  salesReceipts,
-  type TezAccountTx,
+  businessUnits, interUnitClearingEntries, invoiceUnitSlices, receiptUnitAllocations, salesInvoices, salesReceipts, type TezAccountTx,
 } from '@tezaccount/db';
 import { generatedValueField, minorToNumber, type GeneratedValueCode } from '@tezaccount/shared';
 import { isCostDerivedClearing } from '../ledger/cost-mask.helper.js';
 import { computeDivisionCashCollectedMap } from '../tranches/division-cash.helper.js';
+import { reportResult } from './report-table.js';
 import type { ReportExecutionResult, ReportRunRequest } from './report-types.js';
 
 export async function runBusinessUnitSettlementReportTx(
@@ -36,32 +31,15 @@ export async function runBusinessUnitSettlementReportTx(
       ? { [column]: unitNameById.get(unitId) ?? 'Division' }
       : { [column]: 'Shop Cashbox', [generatedValueField(column)]: shopCashbox });
     const rows = clearingRows.map((c) => ({
-      date: c.entryDate,
-      reason: c.reason,
-      ...divisionCells('fromDivision', c.fromUnitId),
-      ...divisionCells('toDivision', c.toUnitId),
-      amount: minorToNumber(c.amountMinor),
-      notes: c.notes ?? '',
+      date: c.entryDate, reason: c.reason, ...divisionCells('fromDivision', c.fromUnitId),
+      ...divisionCells('toDivision', c.toUnitId), amount: minorToNumber(c.amountMinor), notes: c.notes ?? '',
     }));
 
-    return {
-      engineId: req.engineId,
-      title: 'Inter-Division Clearing Ledger',
-      presetName: req.presetName ?? 'Inter-Division Clearing Ledger',
-      basis: req.basis,
-      generatedAt: new Date().toISOString(),
-      emptyReason: rows.length === 0 ? 'empty_period' : 'ok',
-      columns: [
-        { key: 'date', label: 'Date', type: 'string' },
-        { key: 'reason', label: 'Reason', type: 'string' },
-        { key: 'fromDivision', label: 'From Division', type: 'string' },
-        { key: 'toDivision', label: 'To Division', type: 'string' },
-        { key: 'amount', label: 'Amount', type: 'number' },
-        { key: 'notes', label: 'Notes', type: 'string' },
-      ],
-      rows,
-      totals: { entries: rows.length },
-    };
+    return reportResult(req, { title: 'Inter-Division Clearing Ledger' }, [
+      { key: 'date', label: 'Date', type: 'string' }, { key: 'reason', label: 'Reason', type: 'string' },
+      { key: 'fromDivision', label: 'From Division', type: 'string' }, { key: 'toDivision', label: 'To Division', type: 'string' },
+      { key: 'amount', label: 'Amount', type: 'number' }, { key: 'notes', label: 'Notes', type: 'string' },
+    ], rows, { entries: rows.length });
   }
 
   const activeInvIds = new Set(invRows.filter((i) => i.docType === 'SI' && i.status !== 'voided' && i.status !== 'draft').map((i) => i.id));
@@ -72,9 +50,7 @@ export async function runBusinessUnitSettlementReportTx(
     const clearingOut = clearingRows.filter((c) => c.fromUnitId === u.id).reduce((a, c) => a + c.amountMinor, 0n);
 
     return {
-      code: u.code,
-      division: u.name,
-      billed: minorToNumber(slices.reduce((a, s) => a + s.originalAmountMinor, 0n)),
+      code: u.code, division: u.name, billed: minorToNumber(slices.reduce((a, s) => a + s.originalAmountMinor, 0n)),
       collected: minorToNumber(cashByUnit.get(u.id) ?? 0n),
       credited: minorToNumber(slices.reduce((a, s) => a + s.creditedAmountMinor, 0n)),
       openAr: minorToNumber(slices.reduce((a, s) => a + s.remainingAmountMinor, 0n)),
@@ -82,23 +58,13 @@ export async function runBusinessUnitSettlementReportTx(
     };
   });
 
-  return {
-    engineId: req.engineId,
-    title: 'Business Unit Settlement & Division Cash',
-    presetName: req.presetName ?? 'Division Cashbox & Tranche Settlement',
-    basis: req.basis,
-    generatedAt: new Date().toISOString(),
+  return reportResult(req, {
+    title: 'Business Unit Settlement & Division Cash', presetName: req.presetName ?? 'Division Cashbox & Tranche Settlement',
     emptyReason: rows.length === 0 ? 'missing_prerequisite' : 'ok',
-    columns: [
-      { key: 'code', label: 'Code', type: 'string' },
-      { key: 'division', label: 'Division', type: 'string' },
-      { key: 'billed', label: 'Billed', type: 'number' },
-      { key: 'collected', label: 'Collected', type: 'number' },
-      { key: 'credited', label: 'Credited', type: 'number' },
-      { key: 'openAr', label: 'Open AR', type: 'number' },
-      { key: 'clearingDue', label: 'Inter-Unit Due', type: 'number' },
-    ],
-    rows,
-    totals: { divisions: rows.length },
-  };
+  }, [
+    { key: 'code', label: 'Code', type: 'string' }, { key: 'division', label: 'Division', type: 'string' },
+    { key: 'billed', label: 'Billed', type: 'number' }, { key: 'collected', label: 'Collected', type: 'number' },
+    { key: 'credited', label: 'Credited', type: 'number' }, { key: 'openAr', label: 'Open AR', type: 'number' },
+    { key: 'clearingDue', label: 'Inter-Unit Due', type: 'number' },
+  ], rows, { divisions: rows.length });
 }

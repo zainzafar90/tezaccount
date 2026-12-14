@@ -24,7 +24,7 @@ export function lastDayOfYearMonth(ym: string): string {
   return dt.toISOString().slice(0, 10);
 }
 
-export function nextYearMonth(ym: string): string {
+function nextYearMonth(ym: string): string {
   const year = Number(ym.slice(0, 4));
   const month = Number(ym.slice(5, 7));
   const dt = new Date(Date.UTC(year, month, 1));
@@ -32,7 +32,7 @@ export function nextYearMonth(ym: string): string {
   return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}`;
 }
 
-export function prevYearMonth(ym: string): string {
+function prevYearMonth(ym: string): string {
   const year = Number(ym.slice(0, 4));
   const month = Number(ym.slice(5, 7));
   const dt = new Date(Date.UTC(year, month - 2, 1));

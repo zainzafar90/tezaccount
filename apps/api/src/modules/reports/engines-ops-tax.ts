@@ -1,20 +1,13 @@
-import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
-import { reconstructHistoricalLayersTx } from './historical-stock.helper.js';
-import { reportPeriod } from './report-table.js';
-import { importReport } from './import-report.js';
-import { resolveSupplierRmaStatus } from '../claims/supplier-rma-status.js';
 import { and, count, desc, eq, lte } from 'drizzle-orm';
 import { evaluateLotDualClockRisk } from '@tezaccount/accounting-core';
-import {
-  claims,
-  products,
-  stockLots,
-  suppliers,
-  warehouses,
-  type TezAccountTx,
-} from '@tezaccount/db';
+import { claims, products, stockLots, suppliers, warehouses, type TezAccountTx } from '@tezaccount/db';
 import { generatedValueField, minorToNumber, toMinor, resolveReportVariant, type GeneratedValueCode } from '@tezaccount/shared';
 import { todayIsoDate } from '../../infra/tenant-context.js';
+import { resolveSupplierRmaStatus } from '../claims/supplier-rma-status.js';
+import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
+import { reconstructHistoricalLayersTx } from './historical-stock.helper.js';
+import { importReport } from './import-report.js';
+import { reportPeriod, reportResult } from './report-table.js';
 import { runInventoryVariantTx } from './inventory-report.helper.js';
 import type { ReportExecutionResult, ReportRunRequest } from './report-types.js';
 
@@ -55,21 +48,16 @@ export async function runOpsAndTaxEngine(
       amount: minorToNumber(c.approvedAmountMinor, baseDigits), cost: minorToNumber(c.carryingCostMinor, baseDigits),
     }));
 
-    return {
-      engineId: req.engineId,
+    return reportResult(req, {
       title: variant === 'open_rma' ? 'Open Supplier RMA Recovery' : 'Customer Warranty Claims Register',
       presetName: req.presetName ?? 'Customer Warranty Claims Register',
-      basis: req.basis, generatedAt: new Date().toISOString(), emptyReason: rows.length === 0 ? 'empty_period' : 'ok',
-      columns: [
-        { key: 'claimNo', label: 'Claim #', type: 'string' }, { key: 'date', label: 'Date', type: 'string' },
-        { key: 'product', label: 'Product', type: 'string' }, { key: 'supplier', label: 'Supplier', type: 'string' },
-        { key: 'qty', label: 'Qty', type: 'number' }, { key: 'resolution', label: 'Resolution', type: 'string' },
-        { key: 'status', label: 'Status', type: 'string' }, { key: 'amount', label: 'Approved', type: 'number' },
-        { key: 'cost', label: 'Carrying Cost', type: 'number' },
-      ],
-      rows,
-      totals: { claims: rows.length },
-    };
+    }, [
+      { key: 'claimNo', label: 'Claim #', type: 'string' }, { key: 'date', label: 'Date', type: 'string' },
+      { key: 'product', label: 'Product', type: 'string' }, { key: 'supplier', label: 'Supplier', type: 'string' },
+      { key: 'qty', label: 'Qty', type: 'number' }, { key: 'resolution', label: 'Resolution', type: 'string' },
+      { key: 'status', label: 'Status', type: 'string' }, { key: 'amount', label: 'Approved', type: 'number' },
+      { key: 'cost', label: 'Carrying Cost', type: 'number' },
+    ], rows, { claims: rows.length });
   }
 
   const lots = await tx.select({
@@ -99,49 +87,21 @@ export async function runOpsAndTaxEngine(
   }));
   const isQuarantine = variant === 'quarantine_stock';
   const isFefoOnly = variant === 'fefo_expiry';
+  const expiry = (l: typeof lotRows[number]) => (isFefoOnly ? l.shelfExpiryDate : l.supplierWarrantyUntil) ?? '9999-12-31';
   const rows = lotRows
-    .filter((l) => {
-      if (l.qty <= 0) {
-        return false;
-      }
-
-      const whType = l.warehouseType;
-
-      if (isQuarantine) {
-        return whType === 'quarantine_claim';
-      }
-
-      if (whType === 'quarantine_claim') {
-        return false;
-      }
-
-      return isFefoOnly ? l.shelfExpiryDate !== null : true;
-    })
-    .sort((a, b) => {
-      const keyA = isFefoOnly ? (a.shelfExpiryDate ?? '9999-12-31') : (a.supplierWarrantyUntil ?? '9999-12-31');
-      const keyB = isFefoOnly ? (b.shelfExpiryDate ?? '9999-12-31') : (b.supplierWarrantyUntil ?? '9999-12-31');
-
-      return keyA.localeCompare(keyB);
-    })
-    .map((l) => {
-      const risk = evaluateLotDualClockRisk(asOfDate, {
-        qtyRemaining: l.qty,
-        warehouseType: l.warehouseType,
-        shelfExpiryDate: l.shelfExpiryDate,
-        supplierWarrantyUntil: l.supplierWarrantyUntil,
-      });
-
-      return {
-        lotCode: l.lotCode,
-        product: l.name,
-        warehouse: l.warehouse,
-        qty: l.qty,
-        supplierWarrantyUntil: l.supplierWarrantyUntil ?? '-',
-        shelfExpiry: l.shelfExpiryDate ?? '-',
-        risk: risk.severity,
-        openClaims: claimsByLot.get(l.id) ?? 0,
-      };
-    });
+    .filter((l) => l.qty > 0 && (isQuarantine
+      ? l.warehouseType === 'quarantine_claim'
+      : l.warehouseType !== 'quarantine_claim' && (!isFefoOnly || l.shelfExpiryDate !== null)))
+    .sort((a, b) => expiry(a).localeCompare(expiry(b)))
+    .map((l) => ({
+      lotCode: l.lotCode, product: l.name, warehouse: l.warehouse, qty: l.qty,
+      supplierWarrantyUntil: l.supplierWarrantyUntil ?? '-', shelfExpiry: l.shelfExpiryDate ?? '-',
+      risk: evaluateLotDualClockRisk(asOfDate, {
+        qtyRemaining: l.qty, warehouseType: l.warehouseType,
+        shelfExpiryDate: l.shelfExpiryDate, supplierWarrantyUntil: l.supplierWarrantyUntil,
+      }).severity,
+      openClaims: claimsByLot.get(l.id) ?? 0,
+    }));
   let lotTitle = 'Dual-Clock Shelf-Warranty & RMA Report';
 
   if (isQuarantine) {
@@ -150,18 +110,10 @@ export async function runOpsAndTaxEngine(
     lotTitle = 'Physical Shelf-Life FEFO Alerts';
   }
 
-  return {
-    engineId: req.engineId,
-    title: lotTitle,
-    presetName: req.presetName ?? 'Expiring Supplier Shelf-Warranty Stock',
-    basis: req.basis, generatedAt: new Date().toISOString(), emptyReason: rows.length === 0 ? 'empty_period' : 'ok',
-    columns: [
-      { key: 'lotCode', label: 'Lot / Stamp', type: 'string' }, { key: 'product', label: 'Product', type: 'string' },
-      { key: 'warehouse', label: 'Warehouse', type: 'string' }, { key: 'qty', label: 'Qty On Hand', type: 'number' },
-      { key: 'supplierWarrantyUntil', label: 'Supplier Warranty', type: 'string' }, { key: 'shelfExpiry', label: 'Shelf Expiry', type: 'string' },
-      { key: 'risk', label: 'Risk Tier', type: 'string' }, { key: 'openClaims', label: 'Claims', type: 'number' },
-    ],
-    rows,
-    totals: { lots: rows.length, claims: rows.reduce((sum, row) => sum + row.openClaims, 0) },
-  };
+  return reportResult(req, { title: lotTitle, presetName: req.presetName ?? 'Expiring Supplier Shelf-Warranty Stock' }, [
+    { key: 'lotCode', label: 'Lot / Stamp', type: 'string' }, { key: 'product', label: 'Product', type: 'string' },
+    { key: 'warehouse', label: 'Warehouse', type: 'string' }, { key: 'qty', label: 'Qty On Hand', type: 'number' },
+    { key: 'supplierWarrantyUntil', label: 'Supplier Warranty', type: 'string' }, { key: 'shelfExpiry', label: 'Shelf Expiry', type: 'string' },
+    { key: 'risk', label: 'Risk Tier', type: 'string' }, { key: 'openClaims', label: 'Claims', type: 'number' },
+  ], rows, { lots: rows.length, claims: rows.reduce((sum, row) => sum + row.openClaims, 0) });
 }

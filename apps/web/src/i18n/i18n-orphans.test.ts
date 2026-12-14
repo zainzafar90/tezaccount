@@ -4,15 +4,9 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
-  ACCOUNTING_BASES, ANALYTICAL_MEASURES, PAYMENT_MODES,
-  RBAC_PERMISSION_CATALOG, TRADE_KINDS, TRADE_SORTS,
-  REPORT_CATALOGS, REPORT_ENGINES, REPORT_HINT_CODES, REPORT_PRINT_PRESETS,
-  reportPaperSchema, reportValueCatalogKeys,
-  runReportSchema,
-  slugifyColumnLabel,
-  TRANCHE_ALLOCATION_MODES,
-  updateOrgPlanSchema,
-  WARRANTY_CAP_POLICIES,
+  ACCOUNTING_BASES, ANALYTICAL_MEASURES, PAYMENT_MODES, RBAC_PERMISSION_CATALOG, TRADE_KINDS, TRADE_SORTS,
+  REPORT_CATALOGS, REPORT_ENGINES, REPORT_HINT_CODES, REPORT_PRINT_PRESETS, reportPaperSchema,
+  reportValueCatalogKeys, runReportSchema, slugifyColumnLabel, TRANCHE_ALLOCATION_MODES, updateOrgPlanSchema, WARRANTY_CAP_POLICIES,
 } from '@tezaccount/shared';
 import { BANKING_TABS, VALID_VIEWS } from '../features/banking/banking-view-config';
 import { MASTER_TABS } from '../features/masters/masters-directory-rows';
@@ -46,15 +40,25 @@ function apiReportSource(): string {
 }
 
 function producedColumnSlugs(source: string): string[] {
-  const labels = [...source.matchAll(/label: '([^']+)'/g)];
+  const labels = [
+    ...[...source.matchAll(/label:\s*(?:[^,\n}]*\?\s*'([^']+)'\s*:\s*'([^']+)'|'([^']+)')/g)].flatMap((m) => [m[1], m[2], m[3]]),
+    ...[...source.matchAll(/const groupHeaders = \{([\s\S]*?)\};/g)].flatMap((m) => [...(m[1] ?? '').matchAll(/'([^']+)'/g)].map((x) => x[1])),
+  ];
 
-  return labels.map((match) => slugifyColumnLabel(match[1] ?? ''));
+  return labels.filter((v): v is string => Boolean(v)).map(slugifyColumnLabel);
 }
 
 function producedTotalKeys(source: string): string[] {
-  return [...source.matchAll(/(?:\btotals\s*[:=]|\breportTable\(req,[^;]*?\],\s*\w+,)\s*\{([^{}]*)\}/g)].flatMap((match) =>
-    [...(match[1] ?? '').matchAll(/(?:^|[,{]|\s)(\w+)\s*(?::|,|$)/g)].map((key) => key[1] ?? '')
-  );
+  const blocks = [
+    ...source.matchAll(/\btotals\s*[:=]\s*\{([^{}]*)\}/g),
+    ...source.matchAll(/\b(?:reportTable|reportResult)\(req,[^;]*?\],\s*[^,;]+,\s*\{([^{}]*)\}\s*\)/g),
+  ];
+
+  return blocks.flatMap((m) => {
+    const body = (m[1] ?? '').replace(/\([^()]*\)/g, '()');
+
+    return [...body.matchAll(/(?:^|[,{])\s*(\w+)\s*(?=:|\s*(?:,|$))/g)].map((k) => k[1] ?? '');
+  });
 }
 
 const withTails = (values: Iterable<string>, ...tails: string[]) => [...values].flatMap((v) => tails.map((tail) => `${v}${tail}`));
@@ -113,28 +117,20 @@ const DYNAMIC_KEY_PRODUCERS: Record<string, readonly string[]> = {
 function leafKeys(tree: Tree, prefix = ''): string[] {
   return Object.entries(tree).flatMap(([key, value]) => {
     const path = prefix ? `${prefix}.${key}` : key;
-
     return typeof value === 'string' ? [path] : leafKeys(value, path);
   });
 }
 
 function splitNamespace(value: string): [string, string] | null {
   const index = value.indexOf(':');
-
-  if (index > 0 && NAMESPACES.includes(value.slice(0, index))) {
-    return [value.slice(0, index), value.slice(index + 1)];
-  }
-
-  return null;
+  return index > 0 && NAMESPACES.includes(value.slice(0, index)) ? [value.slice(0, index), value.slice(index + 1)] : null;
 }
 
 function fileScope(file: string, text: string): string[] {
   if (file.startsWith(SHARED_REPORT_I18N)) {
     return ['reports'];
   }
-
   const named = NAMESPACES.filter((ns) => text.includes(`'${ns}'`) || (ns === 'nav' && text.includes('NavKey')));
-
   return named.length > 0 ? named : NAMESPACES;
 }
 

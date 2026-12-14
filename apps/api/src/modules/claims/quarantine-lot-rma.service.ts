@@ -8,15 +8,12 @@ import { DomainError, NotFoundError, StateConflictError } from '../../infra/erro
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
-import { postJournalInTx } from '../ledger/journal-writer.js';
 import { assertDateNotLockedTx } from '../ledger/lock-date.helper.js';
-import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { loadCreditLotUnitsTx } from '../sales/credit-lot-units.js';
-import { recordRmaCreditTx, recordQuarantineUsageTx } from './rma-credit-document.js';
 import { toScaledQty } from './claim-validation.js';
+import { postQuarantineRmaSettlementTx } from './quarantine-rma-posting.js';
 import {
-  createReplacementStockLotTx, formatScaledQty, relieveQuarantineLotTx,
-  resolveEffectiveSupplierTx, resolveQuarantineBranchAndWarehouseTx, resolveRmaDebitAccount,
+  formatScaledQty, relieveQuarantineLotTx, resolveEffectiveSupplierTx, resolveQuarantineBranchAndWarehouseTx,
 } from './quarantine-settlement.helper.js';
 
 export interface SettleQuarantineLotCommand extends SettleQuarantineLotInput {
@@ -118,51 +115,22 @@ export async function settleQuarantineLot(db: TezAccountDb, input: SettleQuarant
           tx, input.organizationId, lotMeta.warehouseId, defaults.branchId, defaults.mainWarehouseId
         );
         const voucherNo = await nextDocumentNumberTx(tx, input.organizationId, branchId, 'CLM', input.settledDate);
-        const debitAccount = resolveRmaDebitAccount(input.outcome);
         const qtyBaseStr = formatScaledQty(relieved.relievedQtyScaled);
-        const journal = relieved.relievedCostMinor > 0n
-          ? await postJournalInTx(tx, {
-              organizationId: input.organizationId, branchId, actorId: input.actorId, voucherType: 'CLM', voucherNo,
-              entryDate: input.settledDate, reference: lotMeta.lotCode,
-              memo: input.notes
-                ? `Quarantine settlement ${input.outcome} (${lotMeta.lotCode}): ${input.notes}`
-                : `Quarantine settlement ${input.outcome} (${lotMeta.lotCode})`,
-              lines: [
-                {
-                  accountCode: debitAccount, description: `${voucherNo} quarantine ${input.outcome}`,
-                  debitBaseMinor: relieved.relievedCostMinor, creditBaseMinor: 0n, businessUnitId,
-                  partyType: effectiveSupplierId ? 'supplier' : undefined, partyId: effectiveSupplierId ?? undefined, productId: product.id,
-                },
-                {
-                  accountCode: NOMINAL_CODES.QUARANTINE_STOCK, description: `${voucherNo} clear quarantine stock`,
-                  debitBaseMinor: 0n, creditBaseMinor: relieved.relievedCostMinor, businessUnitId, productId: product.id,
-                },
-              ],
-            })
-          : null;
-
-        const creditId = input.outcome === 'supplier_credit' && effectiveSupplierId && journal
-          ? await recordRmaCreditTx(tx, {
-              organizationId: input.organizationId, branchId, supplierId: effectiveSupplierId, settledDate: input.settledDate,
-              reference: lotMeta.lotCode, journalId: journal.id, totalMinor: relieved.relievedCostMinor, relieved,
-            })
-          : undefined;
-
-        if (!creditId) {
-          await recordQuarantineUsageTx(tx, {
-            organizationId: input.organizationId, settledDate: input.settledDate, journalId: journal?.id, relieved,
-          });
-        }
-
-        if (input.outcome === 'supplier_replacement') {
-          await createReplacementStockLotTx(tx, {
-            originalSerial: relieved.qLot.serialNumber, replacementSerial: input.replacementSerial,
-            organizationId: input.organizationId, productId: product.id, standardWarehouseId, supplierId: effectiveSupplierId,
-            lotCode: `RMA-REPL-${voucherNo}`, settledDate: input.settledDate,
-            freshWarrantyDays: product.defaultSupplierWarrantyDays ?? 90, sourceDocId: journal?.id ?? lotMeta.id,
-            qtyBase: qtyBaseStr, qtyScaled: relieved.relievedQtyScaled, totalCostMinor: relieved.relievedCostMinor,
-          });
-        }
+        const { journal, creditId } = await postQuarantineRmaSettlementTx(tx, {
+          organizationId: input.organizationId, actorId: input.actorId, branchId, standardWarehouseId,
+          settledDate: input.settledDate, outcome: input.outcome, supplierId: effectiveSupplierId, businessUnitId,
+          product, relieved, totalCostMinor: relieved.relievedCostMinor, voucherNo, reference: lotMeta.lotCode,
+          memo: input.notes
+            ? `Quarantine settlement ${input.outcome} (${lotMeta.lotCode}): ${input.notes}`
+            : `Quarantine settlement ${input.outcome} (${lotMeta.lotCode})`,
+          debitDescription: `${voucherNo} quarantine ${input.outcome}`,
+          clearDescription: `${voucherNo} clear quarantine stock`,
+          replacementSerial: input.replacementSerial,
+          replacement: {
+            lotCode: `RMA-REPL-${voucherNo}`, qtyBase: qtyBaseStr, qtyScaled: relieved.relievedQtyScaled,
+            sourceDocId: (journalId) => journalId ?? lotMeta.id,
+          },
+        });
 
         await tx.insert(auditLogs).values({
           organizationId: input.organizationId, actorId: input.actorId, eventType: 'post',

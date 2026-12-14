@@ -1,15 +1,5 @@
-import { and, asc, eq, gt, inArray } from 'drizzle-orm';
-import {
-  auditLogs,
-  businessUnits,
-  customers,
-  invoiceUnitSlices,
-  salesInvoices,
-  supplierBills,
-  suppliers,
-  withTenantTx,
-  type TezAccountDb,
-} from '@tezaccount/db';
+import { and, eq } from 'drizzle-orm';
+import { auditLogs, businessUnits, customers, suppliers, withTenantTx, type TezAccountDb } from '@tezaccount/db';
 import { AccountingValidationError } from '@tezaccount/accounting-core';
 import type { PostContraPaymentInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
@@ -25,7 +15,7 @@ import {
   buildContraJournalLines,
   computeContraClearingPairs,
 } from './contra-helpers.js';
-import { groupSlicesByDocument } from './pdc-settlement-ap.js';
+import { lockContraOpenDocumentsTx, lockContraSlicesTx } from './contra-open-documents.js';
 
 export async function postContraPayment(
   db: TezAccountDb,
@@ -75,45 +65,9 @@ export async function postContraPayment(
         }
 
         const unitById = new Map(unitRows.map((u) => [u.id, u]));
-        const openInvoices = payload.invoiceId
-          ? await tx
-              .select()
-              .from(salesInvoices)
-              .where(and(eq(salesInvoices.id, payload.invoiceId), eq(salesInvoices.customerId, customer.id)))
-              .for('update')
-          : await tx
-              .select()
-              .from(salesInvoices)
-              .where(and(eq(salesInvoices.customerId, customer.id), gt(salesInvoices.balanceDueMinor, 0n)))
-              .orderBy(asc(salesInvoices.invoiceDate), asc(salesInvoices.id))
-              .for('update');
-        const openBills = payload.billId
-          ? await tx
-              .select()
-              .from(supplierBills)
-              .where(and(eq(supplierBills.id, payload.billId), eq(supplierBills.supplierId, supplier.id)))
-              .for('update')
-          : await tx
-              .select()
-              .from(supplierBills)
-              .where(
-                and(
-                  eq(supplierBills.supplierId, supplier.id),
-                  eq(supplierBills.docType, 'VI'),
-                  eq(supplierBills.currencyCode, baseCurrency),
-                  gt(supplierBills.balanceDueMinor, 0n)
-                )
-              )
-              .orderBy(asc(supplierBills.billDate), asc(supplierBills.id))
-              .for('update');
-
-        if (openBills.some((b) => b.currencyCode.toUpperCase() !== baseCurrency)) {
-          throw new DomainError(
-            `Cross-currency contra payments are not supported; only ${baseCurrency} bills can be offset`,
-            400,
-            'CROSS_CURRENCY_CONTRA_FORBIDDEN'
-          );
-        }
+        const { openInvoices, openBills } = await lockContraOpenDocumentsTx(tx, {
+          customerId: customer.id, supplierId: supplier.id, invoiceId: payload.invoiceId, billId: payload.billId, baseCurrency,
+        });
 
         const openAr = openInvoices.reduce((sum, i) => sum + i.balanceDueMinor, 0n);
         const openAp = openBills.reduce((sum, b) => sum + b.balanceDueMinor, 0n);
@@ -126,20 +80,7 @@ export async function postContraPayment(
           );
         }
 
-        const siSlices = await tx
-          .select()
-          .from(invoiceUnitSlices)
-          .where(and(eq(invoiceUnitSlices.documentType, 'SI'), inArray(invoiceUnitSlices.documentId, openInvoices.map((i) => i.id))))
-          .orderBy(asc(invoiceUnitSlices.id))
-          .for('update');
-        const viSlices = await tx
-          .select()
-          .from(invoiceUnitSlices)
-          .where(and(eq(invoiceUnitSlices.documentType, 'VI'), inArray(invoiceUnitSlices.documentId, openBills.map((b) => b.id))))
-          .orderBy(asc(invoiceUnitSlices.id))
-          .for('update');
-        const siSliceMap = groupSlicesByDocument(siSlices);
-        const viSliceMap = groupSlicesByDocument(viSlices);
+        const { siSliceMap, viSliceMap } = await lockContraSlicesTx(tx, openInvoices, openBills);
 
         const arPlan = await buildTranchePlan(tx, payload.contraDate, {
           targetInvoices: openInvoices,

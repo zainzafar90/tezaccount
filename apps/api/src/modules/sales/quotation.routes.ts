@@ -1,6 +1,6 @@
 import { quotationBillingRoutes } from './quotation-billing.routes.js';
 import { invoiceActor } from './invoice-guard.helper.js';
-import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
+import { OpenAPIHono, z } from '@hono/zod-openapi';
 import type { TezAccountDb } from '@tezaccount/db';
 import { approveQuotationSchema, isoDateSchema, updateQuotationSchema, validListRanges } from '@tezaccount/shared';
 import { assertActorPermission, assertPermissionOrRole, requirePermission, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
@@ -11,8 +11,8 @@ import { approveQuotationToInvoice } from './quotation-approve.service.js';
 import { getSalesQuotationDetail } from './quotation-detail.query.js';
 import { transitionSalesQuotationStatus, updateSalesQuotation } from './quotation-edit.service.js';
 import { listSalesQuotations } from './quotation-list.query.js';
+import { apiRoute, idParamSchema } from '../../infra/route-helpers.js';
 
-const docIdParam = z.object({ id: z.string().uuid() });
 const listQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(500).optional(),
   offset: z.coerce.number().int().min(0).max(1_000_000).optional(),
@@ -56,13 +56,7 @@ export function createQuotationRoutes(db: TezAccountDb) {
   router.post('/api/sales/quotes/*', requireRoles('owner', 'manager', 'clerk'));
 
   router.openapi(
-    createRoute({
-      method: 'get',
-      path: '/api/sales/quotes',
-      tags: ['Sales & Tranches'],
-      request: { query: listQuerySchema },
-      responses: { 200: { description: 'Paginated sales quotations register' } },
-    }),
+    apiRoute({ method: 'get', path: '/api/sales/quotes', tag: 'Sales & Tranches', summary: 'Paginated sales quotations register', query: listQuerySchema }),
     async (c) => {
       assertActorPermission(c.get('permissions'), c.get('isOrgAdmin'), 'sales_quotations', 'view');
       const query = c.req.valid('query');
@@ -73,12 +67,9 @@ export function createQuotationRoutes(db: TezAccountDb) {
   );
 
   router.openapi(
-    createRoute({
-      method: 'get',
-      path: '/api/sales/quotes/{id}',
-      tags: ['Sales & Tranches'],
-      request: { params: docIdParam },
-      responses: { 200: { description: 'Sales quotation detail with customer credit & line items' } },
+    apiRoute({
+      method: 'get', path: '/api/sales/quotes/{id}', tag: 'Sales & Tranches', summary: 'Sales quotation detail with customer credit & line items',
+      params: idParamSchema,
     }),
     async (c) => {
       assertActorPermission(c.get('permissions'), c.get('isOrgAdmin'), 'sales_quotations', 'view');
@@ -88,12 +79,9 @@ export function createQuotationRoutes(db: TezAccountDb) {
   );
 
   router.openapi(
-    createRoute({
-      method: 'get',
-      path: '/api/sales/quotes/{id}/pdf',
-      tags: ['Documents & PDF'],
-      request: { params: docIdParam, query: quotePdfQuery },
-      responses: { 200: { description: 'Backend vector PDF for Sales Quotation' } },
+    apiRoute({
+      method: 'get', path: '/api/sales/quotes/{id}/pdf', tag: 'Documents & PDF', summary: 'Backend vector PDF for Sales Quotation',
+      params: idParamSchema, query: quotePdfQuery,
     }),
     async (c) => {
       assertActorPermission(c.get('permissions'), c.get('isOrgAdmin'), 'sales_quotations', 'print');
@@ -110,12 +98,9 @@ export function createQuotationRoutes(db: TezAccountDb) {
   );
 
   router.openapi(
-    createRoute({
-      method: 'patch',
-      path: '/api/sales/quotes/{id}',
-      tags: ['Sales & Tranches'],
-      request: { params: docIdParam, body: { content: { 'application/json': { schema: updateQuotationSchema } } } },
-      responses: { 200: { description: 'Updated in-progress quotation' } },
+    apiRoute({
+      method: 'patch', path: '/api/sales/quotes/{id}', tag: 'Sales & Tranches', summary: 'Updated in-progress quotation', params: idParamSchema,
+      body: updateQuotationSchema,
     }),
     async (c) => {
       assertActorPermission(c.get('permissions'), c.get('isOrgAdmin'), 'sales_quotations', 'modify');
@@ -129,12 +114,9 @@ export function createQuotationRoutes(db: TezAccountDb) {
 
   router.post('/api/sales/quotes/:id/approve', requirePermission('sales_quotations', 'approve'));
   router.openapi(
-    createRoute({
-      method: 'post',
-      path: '/api/sales/quotes/{id}/approve',
-      tags: ['Sales & Tranches'],
-      request: { params: docIdParam, body: { content: { 'application/json': { schema: approveQuotationSchema } } } },
-      responses: { 201: { description: 'Approved quotation directly to posted sales invoice' } },
+    apiRoute({
+      method: 'post', path: '/api/sales/quotes/{id}/approve', tag: 'Sales & Tranches', summary: 'Approved quotation directly to posted sales invoice',
+      status: 201, params: idParamSchema, body: approveQuotationSchema,
     }),
     async (c) => {
       assertActorPermission(c.get('permissions'), c.get('isOrgAdmin'), 'sales_invoices', 'add');
@@ -159,13 +141,7 @@ export function createQuotationRoutes(db: TezAccountDb) {
   );
 
   router.openapi(
-    createRoute({
-      method: 'post',
-      path: '/api/sales/quotes/{id}/reject',
-      tags: ['Sales & Tranches'],
-      request: { params: docIdParam },
-      responses: { 200: { description: 'Rejected quotation' } },
-    }),
+    apiRoute({ method: 'post', path: '/api/sales/quotes/{id}/reject', tag: 'Sales & Tranches', summary: 'Rejected quotation', params: idParamSchema }),
     async (c) => {
       assertActorPermission(c.get('permissions'), c.get('isOrgAdmin'), 'sales_quotations', 'modify');
       const data = await transitionSalesQuotationStatus(db, {
@@ -180,13 +156,7 @@ export function createQuotationRoutes(db: TezAccountDb) {
   );
 
   router.openapi(
-    createRoute({
-      method: 'post',
-      path: '/api/sales/quotes/{id}/reopen',
-      tags: ['Sales & Tranches'],
-      request: { params: docIdParam },
-      responses: { 200: { description: 'Reopened rejected quotation' } },
-    }),
+    apiRoute({ method: 'post', path: '/api/sales/quotes/{id}/reopen', tag: 'Sales & Tranches', summary: 'Reopened rejected quotation', params: idParamSchema }),
     async (c) => {
       assertActorPermission(c.get('permissions'), c.get('isOrgAdmin'), 'sales_quotations', 'modify');
       const data = await transitionSalesQuotationStatus(db, {

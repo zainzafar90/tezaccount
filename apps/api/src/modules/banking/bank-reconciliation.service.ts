@@ -2,20 +2,15 @@ import { and, asc, desc, eq, inArray, lte } from 'drizzle-orm';
 import {
   accounts, auditLogs, bankReconciliations, journalEntries, journalLines, withTenantTx, type TezAccountDb,
 } from '@tezaccount/db';
-import { CURRENCY_BY_CODE, minorToNumber, toMinor, type CreateBankReconciliationInput } from '@tezaccount/shared';
+import { minorToNumber, type CreateBankReconciliationInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { todayIsoDate } from '../../infra/tenant-context.js';
 import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
 import { BANK_VOUCHER_LABELS } from './bank-activity.query.js';
-
-function parseSignedMinor(raw: string, digits = 2): bigint {
-  const trimmed = raw.trim();
-  const isNeg = trimmed.startsWith('-');
-  const abs = toMinor(isNeg ? trimmed.slice(1) : trimmed, digits);
-
-  return isNeg ? -abs : abs;
-}
+import {
+  mapReconciliationHistory, parseSignedMinor, resolveBankCurrency, sumBankLineNet,
+} from './bank-reconciliation-math.js';
 
 export async function getBankReconciliationWorkspace(
   db: TezAccountDb,
@@ -51,9 +46,7 @@ export async function getBankReconciliationWorkspace(
         throw new NotFoundError('Bank or cash account not found');
       }
 
-      const acctCcy = acct.currencyCode.toUpperCase();
-      const isForeign = acctCcy !== baseCurrency;
-      const digits = CURRENCY_BY_CODE.get(acctCcy)?.minorDigits ?? 2;
+      const { acctCcy, isForeign, digits } = resolveBankCurrency(acct.currencyCode, baseCurrency);
       const reconciledSet = new Set(priorRecs.flatMap((r) => r.reconciledLineIds ?? []));
       let bookMinor = 0n;
       let clearedPriorMinor = 0n;
@@ -89,17 +82,7 @@ export async function getBankReconciliationWorkspace(
         bookBalance: minorToNumber(bookMinor, digits),
         priorReconciledBalance: minorToNumber(clearedPriorMinor, digits),
         unreconciledLines,
-        history: priorRecs.map((r) => ({
-          id: r.id,
-          statementDate: r.statementDate,
-          currencyCode: r.currencyCode,
-          statementMinor: (isForeign ? r.statementBalanceTxnMinor : r.statementBalanceMinor).toString(),
-          differenceMinor: (isForeign ? r.differenceTxnMinor : r.differenceMinor).toString(),
-          statementBalance: minorToNumber(isForeign ? r.statementBalanceTxnMinor : r.statementBalanceMinor, digits),
-          bookBalance: minorToNumber(isForeign ? r.bookBalanceTxnMinor : r.bookBalanceMinor, digits),
-          difference: minorToNumber(isForeign ? r.differenceTxnMinor : r.differenceMinor, digits),
-          matchedCount: r.reconciledLineIds.length,
-        })),
+        history: priorRecs.map((r) => mapReconciliationHistory(r, isForeign, digits)),
       };
     },
     { isolationLevel: 'repeatable read', accessMode: 'read only' }
@@ -125,9 +108,7 @@ export async function saveBankReconciliation(
           throw new NotFoundError('Bank or cash account not found');
         }
 
-        const acctCcy = acct.currencyCode.toUpperCase();
-        const isForeign = acctCcy !== baseCurrency;
-        const digits = CURRENCY_BY_CODE.get(acctCcy)?.minorDigits ?? 2;
+        const { acctCcy, isForeign, digits } = resolveBankCurrency(acct.currencyCode, baseCurrency);
         const [priorRecs, postedLines] = await Promise.all([
           tx.select().from(bankReconciliations)
             .where(and(eq(bankReconciliations.bankAccountId, payload.bankAccountId), eq(bankReconciliations.organizationId, organizationId)))
@@ -162,19 +143,9 @@ export async function saveBankReconciliation(
         }
 
         const bookBalanceBaseMinor = postedLines.reduce((s, l) => s + l.debitBaseMinor - l.creditBaseMinor, 0n);
-        const bookBalanceTxnMinor = eligibleLines.reduce((s, l) => s + (isForeign ? l.debitTxnMinor - l.creditTxnMinor : l.debitBaseMinor - l.creditBaseMinor), 0n);
-        const priorTxnMinor = eligibleLines
-          .filter((l) => alreadyCleared.has(l.id))
-          .reduce((s, l) => s + (isForeign ? l.debitTxnMinor - l.creditTxnMinor : l.debitBaseMinor - l.creditBaseMinor), 0n);
-        const newlyMatchedTxnMinor = uniqueSelected.reduce((s, id) => {
-          const row = lineById.get(id);
-
-          if (!row) {
-            return s;
-          }
-
-          return s + (isForeign ? row.debitTxnMinor - row.creditTxnMinor : row.debitBaseMinor - row.creditBaseMinor);
-        }, 0n);
+        const bookBalanceTxnMinor = sumBankLineNet(eligibleLines, isForeign);
+        const priorTxnMinor = sumBankLineNet(eligibleLines.filter((l) => alreadyCleared.has(l.id)), isForeign);
+        const newlyMatchedTxnMinor = sumBankLineNet(uniqueSelected.flatMap((id) => lineById.get(id) ?? []), isForeign);
 
         if ((payload.statementBalanceMajor.split('.')[1]?.length ?? 0) > digits) {
           throw new DomainError('Statement balance exceeds currency precision', 400, 'INVALID_STATEMENT_PRECISION');

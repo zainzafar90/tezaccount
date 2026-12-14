@@ -20,6 +20,15 @@ export function formatVoucherStatus(status: string): string {
   return STATUS_LABEL_MAP[status.toLowerCase()] ?? status.replace(/_/g, ' ').replace(/\b\w/g, (m) => m.toUpperCase());
 }
 
+export function rowsIf<T>(condition: unknown, ...rows: T[]): T[] {
+  return condition ? rows : [];
+}
+
+export function partyLines(party: { name: string; accountNumber: string; phone?: string | null }, ...extra: Array<string | null | undefined>): string[] {
+  return [safeText(party.name, party.accountNumber), `Account #: ${party.accountNumber}`, party.phone ? `Phone: ${party.phone}` : '', ...extra]
+    .filter((line): line is string => Boolean(line));
+}
+
 export function drawA4Letterhead(doc: PdfDoc, org: OrgLetterhead, docTitle: string, docNumber: string, subtitle?: string): number {
   const left = A4_MARGIN;
   const top = A4_MARGIN;

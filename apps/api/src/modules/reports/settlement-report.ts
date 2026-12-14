@@ -1,17 +1,84 @@
-import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
-import { groupDetailRows } from './report-groups.js';
-import { masterFieldFilter } from './master-field-filter.js';
 import { and, desc, eq, gt, inArray, sql } from 'drizzle-orm';
 import {
-  customers, receiptUnitAllocations as a, salesInvoices, salesReceipts,
-  supplierBills, supplierPayments, suppliers, type TezAccountTx,
+  customers, receiptUnitAllocations as a, salesInvoices, salesReceipts, supplierBills, supplierPayments, suppliers, type TezAccountTx,
 } from '@tezaccount/db';
 import { minorToNumber } from '@tezaccount/shared';
 import { listNumberRange } from '../../infra/list-range.helper.js';
-import { groupRows, reportPeriod, reportTable, sumMinor } from './report-table.js';
-import type { ReportRunRequest } from './report-types.js';
-import { recoveryComparative } from './recovery-comparative.js';
+import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
+import { comparativePeriods, comparisonColumns, comparisonDates } from './finance-profit.js';
+import { masterFieldFilter } from './master-field-filter.js';
 import { invoiceRecoveryReport } from './product-attribution-report.js';
+import { groupDetailRows, groupRows, reportPeriod, reportTable, sumMinor } from './report-table.js';
+import type { ReportRunRequest } from './report-types.js';
+import { salesWhere } from './sales-register.query.js';
+
+const customerFields = { id: customers.id, account: customers.accountNumber, party: customers.businessName };
+
+async function periodActivity(tx: TezAccountTx, req: ReportRunRequest) {
+  const { organizationId, customerIds, partyId } = req;
+  const tenant = eq(customers.organizationId, organizationId);
+  const sales = await tx.select({
+    ...customerFields,
+    netSales: sql`sum(case when ${salesInvoices.docType} = 'SC' then -${salesInvoices.totalMinor} else ${salesInvoices.totalMinor} end)`.mapWith(BigInt),
+  }).from(salesInvoices).innerJoin(customers, and(tenant, eq(customers.id, salesInvoices.customerId)))
+    .where(salesWhere(req)).groupBy(customers.id);
+  const recovery = await tx.select({
+    ...customerFields, cash: sql`sum(${salesReceipts.cashAmountMinor})`.mapWith(BigInt),
+    wht: sql`sum(${salesReceipts.whtAmountMinor})`.mapWith(BigInt), settled: sql`sum(${salesReceipts.totalSettledMinor})`.mapWith(BigInt),
+  }).from(salesReceipts).innerJoin(customers, and(tenant, eq(customers.id, salesReceipts.customerId)))
+    .where(and(
+      eq(salesReceipts.organizationId, organizationId), eq(salesReceipts.status, 'posted'), reportPeriod(salesReceipts.receiptDate, req),
+      masterFieldFilter(customers.customFields, req), partyId ? eq(salesReceipts.customerId, partyId) : undefined,
+      customerIds ? inArray(salesReceipts.customerId, customerIds) : undefined
+    )).groupBy(customers.id);
+  const activity = new Map(sales.map(row => [row.id, { ...row, cash: 0n, wht: 0n, settled: 0n }]));
+
+  for (const row of recovery) {
+    activity.set(row.id, { ...row, netSales: activity.get(row.id)?.netSales ?? 0n });
+  }
+
+  return activity;
+}
+
+const measures = [
+  { key: 'netSales', label: 'Net Sales' }, { key: 'comparisonSales', label: 'Comparison Net Sales' },
+  { key: 'salesChange', label: 'Net Sales Change' }, { key: 'cash', label: 'Cash Amount' },
+  { key: 'wht', label: 'WHT' }, { key: 'settled', label: 'Settled' },
+  { key: 'comparisonCash', label: 'Comparison Cash' }, { key: 'comparisonWht', label: 'Comparison WHT' },
+  { key: 'comparisonSettled', label: 'Comparison Settled' }, { key: 'settledChange', label: 'Settled Change' },
+] as const;
+
+async function recoveryComparative(tx: TezAccountTx, req: ReportRunRequest, digits: number) {
+  const periods = comparativePeriods(req);
+  const dates = comparisonDates(periods);
+  const current = await periodActivity(tx, { ...req, ...periods });
+  const comparison = await periodActivity(tx, { ...req, fromDate: periods.compareFromDate, toDate: periods.compareToDate });
+  const parties = new Map([...comparison, ...current]);
+  const zero = { netSales: 0n, cash: 0n, wht: 0n, settled: 0n };
+  const rows = [...parties.values()].sort((left, right) => left.account.localeCompare(right.account)).map(({ id, account, party }) => {
+    const present = current.get(id) ?? zero;
+    const prior = comparison.get(id) ?? zero;
+
+    return {
+      account, party, netSales: present.netSales, comparisonSales: prior.netSales, salesChange: present.netSales - prior.netSales,
+      cash: present.cash, wht: present.wht, settled: present.settled, comparisonCash: prior.cash, comparisonWht: prior.wht,
+      comparisonSettled: prior.settled, settledChange: present.settled - prior.settled,
+    };
+  });
+  const sum = (key: typeof measures[number]['key']) => sumMinor(rows, row => row[key], digits);
+  const totals = {
+    ...periods, netSales: sum('netSales'), comparisonSales: sum('comparisonSales'), salesChange: sum('salesChange'),
+    cash: sum('cash'), wht: sum('wht'), settled: sum('settled'), comparisonCash: sum('comparisonCash'),
+    comparisonWht: sum('comparisonWht'), comparisonSettled: sum('comparisonSettled'), settledChange: sum('settledChange'),
+  };
+
+  return reportTable(req, [
+    { key: 'account', label: 'Account #' }, { key: 'party', label: 'Customer' },
+    ...measures.map(column => ({ ...column, type: 'number' as const })), ...comparisonColumns,
+  ], rows.map(row => ({
+    ...dates, account: row.account, party: row.party, ...Object.fromEntries(measures.map(({ key }) => [key, minorToNumber(row[key], digits)])),
+  })), totals);
+}
 
 export async function runSettlementReport(tx: TezAccountTx, req: ReportRunRequest, variant: string) {
   const { baseDigits } = await resolveOrgBaseCurrencyTx(tx, req.organizationId);

@@ -2,8 +2,8 @@ import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
 import { and, eq } from 'drizzle-orm';
 import { assemblyJobs as job, journalEntries as entry, products, type TezAccountTx } from '@tezaccount/db';
 import { minorStringToBigInt, minorToNumber, toMinor } from '@tezaccount/shared';
-import { reportProductFilterTx } from './report-product-filter.js';
-import { operationJournals } from './operation-journals.js';
+import { reportProductFilterTx } from './report-selection.js';
+import { operationJournals } from './asset-report.js';
 import { groupRows, reportPeriod, reportTable, sumMinor } from './report-table.js';
 import type { ReportRunRequest } from './report-types.js';
 

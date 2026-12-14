@@ -86,3 +86,7 @@ export function hashPdfCacheKey(scope: string, orgId: string, payload: unknown):
 
   return `${scope}:${orgId}:${digest}`;
 }
+
+export function getOrRenderScopedPdf(scope: string, orgId: string, payload: unknown, render: () => Promise<Buffer>): Promise<Buffer> {
+  return getOrRenderCachedPdf(hashPdfCacheKey(scope, orgId, payload), render);
+}

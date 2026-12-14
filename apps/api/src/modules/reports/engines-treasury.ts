@@ -1,14 +1,6 @@
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte } from 'drizzle-orm';
-import {
-  computeBudgetVariance,
-  type LedgerAccount,
-} from '@tezaccount/accounting-core';
-import {
-  accounts,
-  budgets,
-  projects,
-  type TezAccountTx,
-} from '@tezaccount/db';
+import { computeBudgetVariance, type LedgerAccount } from '@tezaccount/accounting-core';
+import { accounts, budgets, projects, type TezAccountTx } from '@tezaccount/db';
 import { minorToNumber, resolveReportVariant, type AccountCategory } from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
@@ -16,7 +8,7 @@ import { deriveProfitAndLossFromTb, queryAccrualTrialBalanceSqlTx } from '../led
 import { cashTrialBalance } from './ledger-activity.query.js';
 import { runBankReport } from './bank-report.js';
 import { runBusinessUnitSettlementReportTx } from './engines-treasury-units.helper.js';
-import { reportTable } from './report-table.js';
+import { reportResult, reportTable } from './report-table.js';
 import type { ReportExecutionResult, ReportRunRequest } from './report-types.js';
 
 export async function runTreasuryAndBudgetEngine(
@@ -54,19 +46,10 @@ export async function runTreasuryAndBudgetEngine(
   }
 
   if (!selected.length) {
-    return {
-      engineId: req.engineId,
-      title: 'Budget vs Actual Variance',
-      presetName: req.presetName ?? 'Budget Income Statement',
-      basis: req.basis,
-      generatedAt: new Date().toISOString(),
-      emptyReason: 'missing_prerequisite',
-      nextStepHint: 'Create a fiscal budget in Projects & Budgets before running Budget Variance.',
-      hintCode: 'budget_setup',
-      columns: [{ key: 'account', label: 'Account', type: 'string' }],
-      rows: [],
-      totals: {},
-    };
+    return reportResult(req, {
+      title: 'Budget vs Actual Variance', presetName: req.presetName ?? 'Budget Income Statement', emptyReason: 'missing_prerequisite',
+      nextStepHint: 'Create a fiscal budget in Projects & Budgets before running Budget Variance.', hintCode: 'budget_setup',
+    }, [{ key: 'account', label: 'Account', type: 'string' }], [], {});
   }
 
   const seen = new Set<string>();
@@ -148,7 +131,6 @@ export async function runTreasuryAndBudgetEngine(
   }
 
   const totals = { netBudget: amount(netBudget), netActual: amount(netActual) };
-
   const report = reportTable(req, [
     ...byProject ? [{ key: 'project', label: 'Project' }] : [],
     ...legacy ? [] : [

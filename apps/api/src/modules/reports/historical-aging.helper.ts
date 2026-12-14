@@ -6,6 +6,10 @@ import {
 } from '@tezaccount/db';
 import { tryFastCurrentOpenDocsTx, type HistoricalOpenDoc } from './historical-fastpath.helper.js';
 
+function addTo(map: Map<string, bigint>, key: string, amount: bigint) {
+  map.set(key, (map.get(key) ?? 0n) + amount);
+}
+
 export async function loadHistoricalOpenDocsTx(
   tx: TezAccountTx,
   orgId: string,
@@ -36,16 +40,10 @@ export async function loadHistoricalOpenDocsTx(
 
     return !vDate || vDate <= asOfDate;
   };
-  const activeCnIds = new Set(
-    jeRows
-      .filter((j) => j.voucherType === 'CN' && j.entryDate <= asOfDate && !isVoidedAsOf(j.status, j.reversedByEntryId))
-      .map((j) => j.id)
-  );
-  const activeScOffsetJeIds = new Set(
-    jeRows
-      .filter((j) => j.sourceEntityType === 'sales_credit_offset' && j.entryDate <= asOfDate && !isVoidedAsOf(j.status, j.reversedByEntryId))
-      .map((j) => j.id)
-  );
+  const activeJeIds = (match: (j: typeof jeRows[number]) => boolean) => new Set(jeRows
+    .filter((j) => match(j) && j.entryDate <= asOfDate && !isVoidedAsOf(j.status, j.reversedByEntryId)).map((j) => j.id));
+  const activeCnIds = activeJeIds((j) => j.voucherType === 'CN');
+  const activeScOffsetJeIds = activeJeIds((j) => j.sourceEntityType === 'sales_credit_offset');
 
   if (partyType === 'customer') {
     const [invRows, rcpRows, claimRows, creditPosts] = await Promise.all([
@@ -60,11 +58,8 @@ export async function loadHistoricalOpenDocsTx(
         .where(and(eq(auditLogs.organizationId, orgId), eq(auditLogs.entityType, 'sales_credit'), eq(auditLogs.eventType, 'post'))),
     ]);
 
-    const activeSrIds = new Set(
-      rcpRows
-        .filter((r) => r.receiptDate <= asOfDate && !isVoidedAsOf(r.status, r.voidedByJournalId))
-        .map((r) => r.id)
-    );
+    const activeSrIds = new Set(rcpRows
+      .filter((r) => r.receiptDate <= asOfDate && !isVoidedAsOf(r.status, r.voidedByJournalId)).map((r) => r.id));
     const paidByInv = new Map<string, bigint>();
     const postBySc = new Map(creditPosts.map(p => [p.id, p]));
     const scIdByOffsetJe = new Map(jeRows.filter(j => j.sourceEntityType === 'sales_credit_offset').map(j => [j.id, j.sourceEntityId]));
@@ -76,18 +71,18 @@ export async function loadHistoricalOpenDocsTx(
         const allocDate = atIdx >= 0 ? a.allocationMode.slice(atIdx + 1) : null;
 
         if (!allocDate || allocDate <= asOfDate) {
-          paidByInv.set(a.documentId, (paidByInv.get(a.documentId) ?? 0n) + a.allocatedAmountMinor);
+          addTo(paidByInv, a.documentId, a.allocatedAmountMinor);
         }
       } else if ((a.settlementType === 'CN_AR' && activeCnIds.has(a.settlementId)) ||
         (a.settlementType === 'SC_OFFSET' && activeScOffsetJeIds.has(a.settlementId))) {
-        paidByInv.set(a.documentId, (paidByInv.get(a.documentId) ?? 0n) + a.allocatedAmountMinor);
+        addTo(paidByInv, a.documentId, a.allocatedAmountMinor);
       }
 
       /* Lifetime consumption includes later offsets and refunds. */
       const scId = a.settlementType === 'RSR_SC' ? a.documentId : scIdByOffsetJe.get(a.settlementId);
 
       if (scId) {
-        otherUsesBySc.set(scId, (otherUsesBySc.get(scId) ?? 0n) + a.allocatedAmountMinor);
+        addTo(otherUsesBySc, scId, a.allocatedAmountMinor);
       }
     }
 
@@ -103,7 +98,7 @@ export async function loadHistoricalOpenDocsTx(
         const sourceId = post?.invoiceId ?? invoiceByRef.get(`${sc.branchId ?? ''}::${sc.customerId}::${sc.reference}`);
 
         if (sourceId && sourcePortion > 0n) {
-          paidByInv.set(sourceId, (paidByInv.get(sourceId) ?? 0n) + sourcePortion);
+          addTo(paidByInv, sourceId, sourcePortion);
         }
       }
     }
@@ -118,7 +113,7 @@ export async function loadHistoricalOpenDocsTx(
       const applied = claim.approvedAmountMinor - (claim.cashRefundMinor ?? 0n) - (claim.customerCreditLeftoverMinor ?? 0n);
 
       if (applied > 0n) {
-        paidByInv.set(sourceInvoiceId, (paidByInv.get(sourceInvoiceId) ?? 0n) + applied);
+        addTo(paidByInv, sourceInvoiceId, applied);
       }
     }
 
@@ -127,11 +122,8 @@ export async function loadHistoricalOpenDocsTx(
     for (const inv of invRows) {
       const recognitionDate = inv.origin === 'opening_balance' && inv.journalEntryId ? (jeDateById.get(inv.journalEntryId) ?? inv.invoiceDate) : inv.invoiceDate;
 
-      if (inv.docType !== 'SI' || recognitionDate > asOfDate || inv.status === 'draft' || inv.status === 'pending_approval') {
-        continue;
-      }
-
-      if (isVoidedAsOf(inv.status, inv.voidedByJournalId)) {
+      if (inv.docType !== 'SI' || recognitionDate > asOfDate || ['draft', 'pending_approval'].includes(inv.status)
+        || isVoidedAsOf(inv.status, inv.voidedByJournalId)) {
         continue;
       }
 
@@ -150,16 +142,10 @@ export async function loadHistoricalOpenDocsTx(
     tx.select().from(supplierBills).where(eq(supplierBills.organizationId, orgId)),
     tx.select().from(supplierPayments).where(eq(supplierPayments.organizationId, orgId)),
   ]);
-  const activeVpIds = new Set(
-    payRows
-      .filter((p) => p.paymentDate <= asOfDate && !isVoidedAsOf(p.status, p.voidedByJournalId))
-      .map((p) => p.id)
-  );
-  const activeVcIds = new Set(
-    billRows
-      .filter((b) => b.docType === 'VC' && b.billDate <= asOfDate && !isVoidedAsOf(b.status, b.voidedByJournalId))
-      .map((b) => b.id)
-  );
+  const activeVpIds = new Set(payRows
+    .filter((p) => p.paymentDate <= asOfDate && !isVoidedAsOf(p.status, p.voidedByJournalId)).map((p) => p.id));
+  const activeVcIds = new Set(billRows
+    .filter((b) => b.docType === 'VC' && b.billDate <= asOfDate && !isVoidedAsOf(b.status, b.voidedByJournalId)).map((b) => b.id));
   const settledByBill = new Map<string, bigint>();
 
   for (const a of allocRows) {
@@ -168,7 +154,7 @@ export async function loadHistoricalOpenDocsTx(
       (a.settlementType === 'VC' && activeVcIds.has(a.settlementId)) ||
       (a.settlementType === 'CN_AP' && activeCnIds.has(a.settlementId))
     ) {
-      settledByBill.set(a.documentId, (settledByBill.get(a.documentId) ?? 0n) + a.allocatedAmountMinor);
+      addTo(settledByBill, a.documentId, a.allocatedAmountMinor);
     }
   }
 
@@ -177,11 +163,8 @@ export async function loadHistoricalOpenDocsTx(
   for (const bill of billRows) {
     const recognitionDate = bill.origin === 'opening_balance' && bill.journalEntryId ? (jeDateById.get(bill.journalEntryId) ?? bill.billDate) : bill.billDate;
 
-    if (bill.docType !== 'VI' || recognitionDate > asOfDate || bill.status === 'draft' || bill.status === 'pending_approval') {
-      continue;
-    }
-
-    if (isVoidedAsOf(bill.status, bill.voidedByJournalId)) {
+    if (bill.docType !== 'VI' || recognitionDate > asOfDate || ['draft', 'pending_approval'].includes(bill.status)
+      || isVoidedAsOf(bill.status, bill.voidedByJournalId)) {
       continue;
     }
 
