@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 import { branches, warehouses, type TezAccountTx } from '@tezaccount/db';
 import { DomainError, NotFoundError } from './errors.js';
 import { currentRequestBranchId } from './request-branch.js';
@@ -14,8 +14,16 @@ export async function resolveTenantDefaultsTx(
   organizationId: string,
   requestBranchId = currentRequestBranchId()
 ): Promise<TenantDefaults> {
-  const branchRows = await tx.select().from(branches).where(eq(branches.organizationId, organizationId));
-  const whRows = await tx.select().from(warehouses).where(eq(warehouses.organizationId, organizationId));
+  const branchRows = await tx
+    .select()
+    .from(branches)
+    .where(eq(branches.organizationId, organizationId))
+    .orderBy(asc(branches.createdAt), asc(branches.id));
+  const whRows = await tx
+    .select()
+    .from(warehouses)
+    .where(eq(warehouses.organizationId, organizationId))
+    .orderBy(asc(warehouses.createdAt), asc(warehouses.id));
 
   const requestBranch = requestBranchId ? branchRows.find((row) => row.id === requestBranchId) : undefined;
 
@@ -24,10 +32,18 @@ export async function resolveTenantDefaultsTx(
   }
 
   const branch = requestBranch ?? branchRows.find((row) => row.isDefault) ?? branchRows[0];
-  const orgMainWh = whRows.find((row) => row.isDefault) ?? whRows.find((row) => row.warehouseType === 'standard');
-  const branchWhs = requestBranch ? whRows.filter((row) => row.branchId === requestBranch.id && row.status === 'active') : [];
+  const activeWhs = whRows.filter((row) => row.status === 'active');
+  const orgMainWh =
+    activeWhs.find((row) => row.isDefault && row.warehouseType === 'standard')
+    ?? whRows.find((row) => row.isDefault)
+    ?? activeWhs.find((row) => row.warehouseType === 'standard')
+    ?? whRows.find((row) => row.warehouseType === 'standard');
+  const branchWhs = requestBranch ? activeWhs.filter((row) => row.branchId === requestBranch.id) : [];
   const preferredId = requestBranch?.posDefaultsJson?.defaultWarehouseId;
-  const ownStandard = branchWhs.find((row) => row.id === preferredId) ?? branchWhs.find((row) => row.warehouseType === 'standard');
+  const ownStandard =
+    branchWhs.find((row) => row.id === preferredId && row.warehouseType === 'standard')
+    ?? branchWhs.find((row) => row.isDefault && row.warehouseType === 'standard')
+    ?? branchWhs.find((row) => row.warehouseType === 'standard');
   const ownClaim = branchWhs.find((row) => row.warehouseType === 'quarantine_claim');
   const isolated = Boolean(requestBranch && !requestBranch.isDefault);
 
@@ -36,7 +52,11 @@ export async function resolveTenantDefaultsTx(
   }
 
   const mainWh = ownStandard ?? orgMainWh;
-  const quarantineWh = ownClaim ?? whRows.find((row) => row.warehouseType === 'quarantine_claim') ?? mainWh;
+  const quarantineWh =
+    ownClaim
+    ?? activeWhs.find((row) => row.warehouseType === 'quarantine_claim')
+    ?? whRows.find((row) => row.warehouseType === 'quarantine_claim')
+    ?? mainWh;
 
   if (!branch || !mainWh || !quarantineWh) {
     throw new DomainError(`Tenant ${organizationId} is missing default branch or warehouses`, 400, 'TENANT_INCOMPLETE');
