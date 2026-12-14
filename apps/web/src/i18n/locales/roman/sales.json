@@ -87,8 +87,10 @@
   },
   "lines": {
     "title": "Products aur Services",
+    "soleDivisionHint": "Division: {{division}}",
     "showAdvanced": "Batch aur Division",
     "hideAdvanced": "Batch / Division chhupayein",
+    "hideBatchOnly": "Batch / Lot chhupayein",
     "addLine": "Line Shamil Karein",
     "columns": {
       "batchLot": "Batch / lot",
@@ -186,6 +188,7 @@
     "subtitle_other": "{{total}} documents · Baqaya {{unpaid}}",
     "batchInvoices": "Batch Invoices",
     "returnClaim": "Return / Claim",
+    "payAction": "Wasooli",
     "recordReceipt": "Receipt Darj Karein",
     "createNew": "Naya Banayein",
     "menu": {

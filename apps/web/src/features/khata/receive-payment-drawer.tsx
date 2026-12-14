@@ -74,42 +74,51 @@ function ReceivePaymentForm({ partyId, invoiceId, onClose }: Omit<ReceivePayment
   }
 
   return (
-    <form onSubmit={(e) => e.preventDefault()} onKeyDown={handleKeyDown} className="space-y-4">
-      <DocumentDraftPanel
-        state={state.drafts} payload={{ kind: 'receipt', values: state.effective, picks: state.picks }}
-        disabled={state.pending || state.mutation.isPending || !state.today} onRestore={state.restore}
-      />
-      <fieldset disabled={state.pending || state.mutation.isPending} className="min-w-0 space-y-5 border-0 p-0">
-        <div className="space-y-1.5">
-          <AsyncEntityCombobox<SearchPartyHit>
-            label={t('common:fields.customer')}
-            entityType="customers"
-            value={state.values.customerId}
-            fallbackOption={
-              state.customer
-                ? { value: state.customer.id, label: state.customer.businessName, description: state.customer.accountNumber }
-                : undefined
-            }
-            placeholder={t('receive.customerPlaceholder')}
-            mapOption={toPartyOption}
-            onSelect={state.selectCustomer}
-          />
+    <form onSubmit={(e) => e.preventDefault()} onKeyDown={handleKeyDown} className="flex min-h-0 flex-1 flex-col">
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pe-1">
+        <DocumentDraftPanel
+          state={state.drafts}
+          payload={{
+            kind: 'receipt',
+            values: state.effective,
+            picks: state.picks,
+            manualSplits: state.effective.splitMode === 'manual' ? state.manualSplits : undefined,
+            manualInvoiceId: state.effective.splitMode === 'manual' ? (state.manualInvoice?.id ?? '') : undefined,
+          }}
+          disabled={state.pending || state.mutation.isPending || !state.today} onRestore={state.restore}
+        />
+        <fieldset disabled={state.pending || state.mutation.isPending} className="min-w-0 space-y-5 border-0 p-0">
+          <div className="space-y-1.5">
+            <AsyncEntityCombobox<SearchPartyHit>
+              label={t('common:fields.customer')}
+              entityType="customers"
+              value={state.values.customerId}
+              fallbackOption={
+                state.customer
+                  ? { value: state.customer.id, label: state.customer.businessName, description: state.customer.accountNumber }
+                  : undefined
+              }
+              placeholder={t('receive.customerPlaceholder')}
+              mapOption={toPartyOption}
+              onSelect={state.selectCustomer}
+            />
 
-          {state.customer && (
-            <p className="font-mono-num text-sm text-ui-fg-subtle">
-              {t('receive.balance', { amount: formatDisplayCurrency(state.customer.openReceivable, currencyPrefix) })}
-            </p>
-          )}
-        </div>
+            {state.customer && (
+              <p className="font-mono-num text-sm text-ui-fg-subtle">
+                {t('receive.balance', { amount: formatDisplayCurrency(state.customer.openReceivable, currencyPrefix) })}
+              </p>
+            )}
+          </div>
 
-        <ReceivePaymentAmount state={state} />
-        <ReceivePaymentMethod state={state} />
-        <ReceivePaymentAllocation state={state} />
-      </fieldset>
+          <ReceivePaymentAmount state={state} />
+          <ReceivePaymentMethod state={state} />
+          <ReceivePaymentAllocation state={state} />
+        </fieldset>
 
-      {state.pending && <ReceivePaymentRetryNotice onStartOver={state.startOver} />}
+        {state.pending && <ReceivePaymentRetryNotice onStartOver={state.startOver} />}
+      </div>
 
-      <div className="flex flex-col-reverse gap-2 border-t border-ui-border-base pt-4 sm:flex-row sm:justify-end">
+      <div className="mt-4 flex shrink-0 flex-col-reverse gap-2 border-t border-ui-border-base bg-ui-bg-base pt-4 sm:flex-row sm:justify-end">
         <Button type="button" variant="outline" onClick={onClose}>{t('common:actions.cancel')}</Button>
         <Button type="button" variant="primary" disabled={!state.ready && !state.pending} onClick={() => void state.handlePost()}>
           {state.mutation.isPending ? t('common:states.posting') : t('receive.submit')}
@@ -123,7 +132,7 @@ export function ReceivePaymentDrawer({ partyId, invoiceId, open, onClose }: Rece
   const { t } = useTranslation('ledger');
 
   return (
-    <SheetDialog isOpen={open} title={t('gotPayment')} size="lg" onClose={onClose}>
+    <SheetDialog isOpen={open} title={t('gotPayment')} size="lg" layout="fill" onClose={onClose}>
       <ReceivePaymentForm partyId={partyId} invoiceId={invoiceId} onClose={onClose} />
     </SheetDialog>
   );

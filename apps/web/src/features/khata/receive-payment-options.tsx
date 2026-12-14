@@ -8,8 +8,8 @@ import { Button } from '../../components/ui/button';
 import { DateText, useDateFormat } from '../../components/ui/date-text';
 import { FIELD_CLASSES } from '../../components/ui/field-styles';
 import { Input } from '../../components/ui/input';
-import { Select } from '../../components/ui/select';
-import { sumOpenMinor, type SplitMode } from './receive-payment-plan';
+import { ReceivePaymentDivisionSplit } from './receive-payment-division-split';
+import { sumOpenMinor } from './receive-payment-plan';
 import type { ReceivePaymentState } from './use-receive-payment';
 
 const NOTE = 'rounded-lg border px-3 py-2 text-sm';
@@ -59,21 +59,9 @@ function ReceivePaymentMoreOptions({ state }: { state: ReceivePaymentState }) {
         <p className="text-sm text-ui-fg-subtle">{t('receive.chequeOldest')}</p>
       ) : (
         <>
-          <ReceivePaymentBills state={state} />
+          {values.splitMode !== 'manual' && <ReceivePaymentBills state={state} />}
           <Input label={t('receive.wht')} inputMode="decimal" isMono value={values.wht} onChange={(e) => patch({ wht: e.target.value })} />
         </>
-      )}
-
-      {state.unitCount > 1 && (
-        <Select
-          label={t('receive.split')}
-          value={values.splitMode}
-          options={[
-            { value: 'pro_rata', label: t('receive.splitProportional') },
-            { value: 'priority_waterfall', label: t('receive.splitPriority') },
-          ]}
-          onChange={(splitMode) => patch({ splitMode: splitMode as SplitMode })}
-        />
       )}
 
       <Input label={t('receive.notes')} value={values.notes} maxLength={500} onChange={(e) => patch({ notes: e.target.value })} />
@@ -97,11 +85,15 @@ function ReceivePaymentSummary({ state }: { state: ReceivePaymentState }) {
     );
   }
 
+  let summaryText = state.hasPicks ? t('receive.pickedBills') : t('receive.oldestFirst');
+
+  if (state.effective.splitMode === 'manual' && state.manualInvoice) {
+    summaryText = t('receive.manualBillSummary', { number: state.manualInvoice.invoiceNumber });
+  }
+
   return (
     <div className="space-y-2">
-      <p className="text-sm text-ui-fg-subtle">
-        {state.hasPicks ? t('receive.pickedBills') : t('receive.oldestFirst')}
-      </p>
+      <p className="text-sm text-ui-fg-subtle">{summaryText}</p>
 
       {plan.divisions.length > 1 && (
         <p className="font-mono-num text-sm font-medium text-ui-fg-base">{divisionLine}</p>
@@ -133,6 +125,7 @@ export function ReceivePaymentAllocation({ state }: { state: ReceivePaymentState
   return (
     <div className="space-y-3 rounded-lg bg-ui-bg-subtle p-4 shadow-borders-base">
       <ReceivePaymentSummary state={state} />
+      <ReceivePaymentDivisionSplit state={state} />
 
       {(state.hasPicks || state.stalePicks) && (
         <div className="flex flex-wrap items-center gap-2 text-sm">

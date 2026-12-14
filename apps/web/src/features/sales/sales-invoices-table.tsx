@@ -3,6 +3,7 @@ import type { ParseKeys } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { useReviewMode } from '../../app/review-mode';
 import { Badge } from '../../components/ui/badge';
+import { Button } from '../../components/ui/button';
 import { cn } from '../../components/ui/cn';
 import { DateText } from '../../components/ui/date-text';
 import { Money } from '../../components/ui/money';
@@ -94,7 +95,7 @@ function RowActions({ inv, showVoidBadge, props }: { inv: SalesRegisterInvoiceRo
   const { t } = useTranslation(['sales', 'common']);
   const isInvoice = inv.docType === 'SI';
   const canVoid = !review && isInvoice && inv.status === 'approved' && inv.paid === 0 && inv.credited === 0;
-  const canRecordReceipt = !review && isInvoice && inv.status !== 'voided' && inv.balanceDue > 0;
+  const canRecordReceipt = !review && isInvoice && inv.status !== 'voided' && inv.status !== 'draft' && inv.balanceDue > 0;
   const canIssueCredit = !review && isInvoice && inv.status !== 'voided' && inv.status !== 'draft';
   const canOffsetCredit = !review && inv.docType === 'SC' && inv.status !== 'voided' && inv.total - inv.credited > 0.005;
   const groups: RowActionGroup[] = [
@@ -120,9 +121,14 @@ function RowActions({ inv, showVoidBadge, props }: { inv: SalesRegisterInvoiceRo
   ];
 
   return (
-    <TableActionsCell>
+    <TableActionsCell className="w-auto whitespace-nowrap">
       <div className="inline-flex items-center justify-end gap-1.5">
         {showVoidBadge && <StatusBadge status="voided" />}
+        {canRecordReceipt && (
+          <Button type="button" size="xs" variant="outline" onClick={() => props.onRecordReceipt(inv.customerId, inv.id)}>
+            {t('invoices.payAction')}
+          </Button>
+        )}
         <RowActionMenu groups={groups} />
       </div>
     </TableActionsCell>
@@ -139,7 +145,7 @@ export function SalesInvoicesTable(props: SalesInvoicesTableProps) {
       <TableHead>
         <tr>
           {columns.headers}
-          <TableActionsHeaderCell />
+          <TableActionsHeaderCell className="w-auto" />
         </tr>
       </TableHead>
       <TableBody>
