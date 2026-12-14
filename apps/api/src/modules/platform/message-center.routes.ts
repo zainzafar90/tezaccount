@@ -1,4 +1,4 @@
-import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
+import { OpenAPIHono, z } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import type { TezAccountDb } from '@tezaccount/db';
 import {
@@ -11,8 +11,8 @@ import { getMessageCenter, messageHistory } from './message-center.query.js';
 import { saveMessagePreferences, saveMessageTerms } from './message-center.service.js';
 import { postBillingEntry } from './message-credit.service.js';
 import { verifyBillingAdminToken } from './saas-plans.service.js';
+import { apiRoute, writeActorOf } from '../../infra/route-helpers.js';
 
-const tags = ['Platform & SaaS'];
 const query = z.strictObject({
   channel: z.enum(messageChannels),
   offset: z.coerce.number().int().min(0).max(1_000_000).default(0),
@@ -28,7 +28,7 @@ function actor(c: Context<ApiEnv>, billing = false) {
     throw new ForbiddenError('Verified billing administration required');
   }
 
-  return { organizationId: c.get('organizationId'), actorId: c.get('actorId'), idempotencyKey: c.req.header('Idempotency-Key') };
+  return writeActorOf(c);
 }
 
 export function createMessageCenterRoutes(db: TezAccountDb) {
@@ -37,18 +37,13 @@ export function createMessageCenterRoutes(db: TezAccountDb) {
   router.use('/api/platform/messaging/*', requireRoles('owner'), requireOrgAdmin());
   router.get(path, requireRoles('owner'), requireOrgAdmin());
 
-  router.openapi(createRoute({
-    method: 'get', path, tags, responses: { 200: { description: 'Messaging preferences and credits' } },
-  }), async c => {
+  router.openapi(apiRoute({ method: 'get', path, tag: 'Platform & SaaS', summary: 'Messaging preferences and credits' }), async c => {
     c.header('Cache-Control', 'no-store');
 
     return c.json(await getMessageCenter(db, c.get('organizationId'), canManagePackages(c)));
   });
 
-  router.openapi(createRoute({
-    method: 'get', path: '/api/platform/messaging/history', tags,
-    request: { query }, responses: { 200: { description: 'Confirmed message credit activity' } },
-  }), async c => {
+  router.openapi(apiRoute({ method: 'get', path: '/api/platform/messaging/history', tag: 'Platform & SaaS', summary: 'Confirmed message credit activity', query }), async c => {
     const { channel, offset } = c.req.valid('query');
 
     c.header('Cache-Control', 'no-store');
@@ -56,22 +51,19 @@ export function createMessageCenterRoutes(db: TezAccountDb) {
     return c.json(await messageHistory(db, c.get('organizationId'), channel, offset));
   });
 
-  router.openapi(createRoute({
-    method: 'post', path: '/api/platform/messaging/preferences', tags,
-    request: { body: { required: true, content: { 'application/json': { schema: saveMessagingPreferencesSchema } } } },
-    responses: { 200: { description: 'Saved preferences' } },
+  router.openapi(apiRoute({
+    method: 'post', path: '/api/platform/messaging/preferences', tag: 'Platform & SaaS', summary: 'Saved preferences',
+    body: saveMessagingPreferencesSchema, bodyRequired: true,
   }), async c => c.json(await saveMessagePreferences(db, actor(c), c.req.valid('json'))));
 
-  router.openapi(createRoute({
-    method: 'post', path: '/api/platform/messaging/terms', tags,
-    request: { body: { required: true, content: { 'application/json': { schema: saveMessageTermsSchema } } } },
-    responses: { 200: { description: 'Recorded package terms' } },
+  router.openapi(apiRoute({
+    method: 'post', path: '/api/platform/messaging/terms', tag: 'Platform & SaaS', summary: 'Recorded package terms', body: saveMessageTermsSchema,
+    bodyRequired: true,
   }), async c => c.json(await saveMessageTerms(db, actor(c, true), c.req.valid('json'))));
 
-  router.openapi(createRoute({
-    method: 'post', path: '/api/platform/messaging/entries', tags,
-    request: { body: { required: true, content: { 'application/json': { schema: messageBillingSchema } } } },
-    responses: { 200: { description: 'Reconciled external evidence' } },
+  router.openapi(apiRoute({
+    method: 'post', path: '/api/platform/messaging/entries', tag: 'Platform & SaaS', summary: 'Reconciled external evidence',
+    body: messageBillingSchema, bodyRequired: true,
   }), async c => c.json(await postBillingEntry(db, actor(c, true), c.req.valid('json'))));
 
   return router;

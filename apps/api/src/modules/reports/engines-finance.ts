@@ -6,12 +6,11 @@ import { minorToNumber, resolveReportVariant } from '@tezaccount/shared';
 import { DomainError } from '../../infra/errors.js';
 import { assertOrgBranchTx } from '../../infra/request-branch.js';
 import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
-import { cashTrialBalance } from './ledger-activity.query.js';
+import { buildLedgerActivityReport, cashTrialBalance } from './ledger-activity.query.js';
 import { deriveProfitAndLossFromTb, queryAccrualTrialBalanceSqlTx } from '../ledger/ledger-sql-aggregate.helper.js';
-import { buildLedgerActivityReport } from './engines-ledger-activity.helper.js';
 import { openingWindow, periodicBalanceSheet, periodicTrialBalance, sixColumnTrialBalance } from './finance-balances.js';
 import { comparativePeriods, comparativeProfit, profitStatement } from './finance-profit.js';
-import { reportTable } from './report-table.js';
+import { reportResult, reportTable } from './report-table.js';
 import type { ReportExecutionResult, ReportRunRequest } from './report-types.js';
 
 export async function runFinancialStatementsEngine(
@@ -104,32 +103,17 @@ export async function runFinancialStatementsEngine(
 
   if (variant === 'profit_and_loss') {
     const rows = pnl.lines.map((r) => ({
-      section: r.category === 'income' ? 'Income' : 'Expense',
-      code: r.accountCode,
-      account: r.accountName,
-      amount: amount(r.amountMinor),
+      section: r.category === 'income' ? 'Income' : 'Expense', code: r.accountCode, account: r.accountName, amount: amount(r.amountMinor),
     }));
 
-    return {
-      engineId: req.engineId,
-      title: `Profit & Loss (${req.basis})`,
-      presetName: preset,
-      basis: req.basis,
-      generatedAt: new Date().toISOString(),
-      emptyReason: rows.length === 0 ? 'empty_period' : 'ok',
-      columns: [
-        { key: 'section', label: 'Section', type: 'string' },
-        { key: 'code', label: 'Code', type: 'string' },
-        { key: 'account', label: 'Account', type: 'string' },
-        { key: 'amount', label: 'Amount', type: 'number' },
-      ],
-      rows,
-      totals: {
-        revenue: amount(pnl.revenueMinor),
-        expenses: amount(pnl.costOfSalesMinor + pnl.operatingExpensesMinor),
-        netProfit: amount(pnl.netProfitMinor),
-      },
-    };
+    return reportResult(req, { title: `Profit & Loss (${req.basis})`, presetName: preset }, [
+      { key: 'section', label: 'Section', type: 'string' }, { key: 'code', label: 'Code', type: 'string' },
+      { key: 'account', label: 'Account', type: 'string' }, { key: 'amount', label: 'Amount', type: 'number' },
+    ], rows, {
+      revenue: amount(pnl.revenueMinor),
+      expenses: amount(pnl.costOfSalesMinor + pnl.operatingExpensesMinor),
+      netProfit: amount(pnl.netProfitMinor),
+    });
   }
 
   if (variant === 'balance_sheet') {
@@ -144,56 +128,31 @@ export async function runFinancialStatementsEngine(
     const liabEqTotal =
       tb.rows.filter((r) => r.category === 'liability' || r.category === 'equity').reduce((a, r) => a + r.netCreditMinor - r.netDebitMinor, 0n) +
       pnl.netProfitMinor;
+    const meta = { title: `Balance Sheet (${req.basis})`, presetName: preset, emptyReason: bsRows.length ? 'ok' as const : 'empty_period' as const };
 
-    return {
-      engineId: req.engineId,
-      title: `Balance Sheet (${req.basis})`,
-      presetName: preset,
-      basis: req.basis,
-      generatedAt: new Date().toISOString(),
-      emptyReason: bsRows.length === 0 ? 'empty_period' : 'ok',
-      columns: [
-        { key: 'group', label: 'Group', type: 'string' },
-        { key: 'code', label: 'Code', type: 'string' },
-        { key: 'account', label: 'Account', type: 'string' },
-        ...window.columns, { key: 'balance', label: 'Balance', type: 'number' },
-      ],
-      rows: [
-        ...bsRows,
-        { group: 'EQUITY', code: 'CY-PNL', account: 'Current Period Net Profit / (Loss)',
-          ...window.values('CY-PNL', pnl.netProfitMinor), balance: amount(pnl.netProfitMinor) },
-      ],
-      totals: { assets: amount(assetsTotal), liabilitiesAndEquity: amount(liabEqTotal), balanced: assetsTotal === liabEqTotal ? 'Yes' : 'No' },
-    };
+    return reportResult(req, meta, [
+      { key: 'group', label: 'Group', type: 'string' }, { key: 'code', label: 'Code', type: 'string' },
+      { key: 'account', label: 'Account', type: 'string' }, ...window.columns, { key: 'balance', label: 'Balance', type: 'number' },
+    ], [
+      ...bsRows,
+      { group: 'EQUITY', code: 'CY-PNL', account: 'Current Period Net Profit / (Loss)',
+        ...window.values('CY-PNL', pnl.netProfitMinor), balance: amount(pnl.netProfitMinor) },
+    ], { assets: amount(assetsTotal), liabilitiesAndEquity: amount(liabEqTotal), balanced: assetsTotal === liabEqTotal ? 'Yes' : 'No' });
   }
 
   const rows = tb.rows.map((r) => ({
-    code: r.accountCode,
-    account: r.accountName,
-    category: r.category, ...window.values(r.accountCode, r.netDebitMinor - r.netCreditMinor),
-    debit: amount(r.netDebitMinor),
-    credit: amount(r.netCreditMinor),
+    code: r.accountCode, account: r.accountName, category: r.category,
+    ...window.values(r.accountCode, r.netDebitMinor - r.netCreditMinor),
+    debit: amount(r.netDebitMinor), credit: amount(r.netCreditMinor),
   }));
 
-  return {
-    engineId: req.engineId,
-    title: `Trial Balance (${req.basis})`,
-    presetName: preset,
-    basis: req.basis,
-    generatedAt: new Date().toISOString(),
-    emptyReason: rows.length === 0 ? 'empty_period' : 'ok',
-    columns: [
-      { key: 'code', label: 'Code', type: 'string' },
-      { key: 'account', label: 'Account', type: 'string' },
-      { key: 'category', label: 'Category', type: 'string' }, ...window.columns,
-      { key: 'debit', label: 'Debit', type: 'number' },
-      { key: 'credit', label: 'Credit', type: 'number' },
-    ],
-    rows,
-    totals: {
-      debit: amount(tb.totalClosingDebitMinor),
-      credit: amount(tb.totalClosingCreditMinor),
-      balanced: tb.isBalanced ? 'Balanced' : 'Unbalanced',
-    },
-  };
+  return reportResult(req, { title: `Trial Balance (${req.basis})`, presetName: preset }, [
+    { key: 'code', label: 'Code', type: 'string' }, { key: 'account', label: 'Account', type: 'string' },
+    { key: 'category', label: 'Category', type: 'string' }, ...window.columns,
+    { key: 'debit', label: 'Debit', type: 'number' }, { key: 'credit', label: 'Credit', type: 'number' },
+  ], rows, {
+    debit: amount(tb.totalClosingDebitMinor),
+    credit: amount(tb.totalClosingCreditMinor),
+    balanced: tb.isBalanced ? 'Balanced' : 'Unbalanced',
+  });
 }

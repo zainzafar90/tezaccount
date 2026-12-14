@@ -65,7 +65,7 @@ export function formatMoney(amount: number, currency = 'PKR'): string {
   return amount < 0 ? `-${prefix}${abs}` : `${prefix}${abs}`;
 }
 
-export function sanitizeFilename(raw: string): string {
+function sanitizeFilename(raw: string): string {
   return raw.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80) || 'document';
 }
 
@@ -81,9 +81,13 @@ export function buildPdfHeaders(filenameBase: string, download: boolean): Record
   };
 }
 
+export function sendPdf(bytes: Buffer, filenameBase: string, download = false, cacheControl = 'private, no-store'): Response {
+  return new Response(new Uint8Array(bytes), { status: 200, headers: { ...buildPdfHeaders(filenameBase, download), 'Cache-Control': cacheControl } });
+}
+
 export function renderPdfBuffer(
   options: PDFKit.PDFDocumentOptions,
-  draw: (doc: PdfDoc) => void | Promise<void>
+  draw: (doc: PdfDoc) => unknown
 ): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ compress: true, ...options });
@@ -121,85 +125,4 @@ export function measureThermalHeight(drawMeasure: (doc: PdfDoc) => number): numb
   const needed = Math.ceil(drawMeasure(probe)) + 16;
 
   return Math.min(MAX_THERMAL_H, Math.max(180, needed));
-}
-
-export function drawThermalTwoCol(
-  doc: PdfDoc,
-  m: number,
-  w: number,
-  leftText: string,
-  rightText: string,
-  opts?: { bold?: boolean; leftFont?: string; rightFont?: string; size?: number }
-): void {
-  const size = opts?.size ?? 7.5;
-  const leftW = w * 0.54;
-  const rightW = w - leftW;
-  const leftFont = opts?.leftFont ?? (opts?.bold ? 'Helvetica-Bold' : 'Helvetica');
-  const rightFont = opts?.rightFont ?? (opts?.bold ? 'Courier-Bold' : 'Courier');
-  const lt = safeText(leftText);
-  const rt = safeText(rightText);
-
-  doc.font(leftFont).fontSize(size);
-  const lh = doc.heightOfString(lt, { width: leftW });
-
-  doc.font(rightFont).fontSize(size);
-  const rh = doc.heightOfString(rt, { width: rightW });
-  const rowH = Math.max(lh, rh);
-
-  if (doc.y + rowH > doc.page.height - 12) {
-    doc.addPage({ size: [THERMAL_80MM_W, doc.page.height], margin: 0 });
-    doc.y = 10;
-  }
-
-  const yNow = doc.y;
-
-  doc.font(leftFont).fontSize(size).fillColor('#18181b').text(lt, m, yNow, { width: leftW });
-  doc.font(rightFont).fontSize(size).fillColor('#09090b').text(rt, m + leftW, yNow, { width: rightW, align: 'right' });
-  doc.y = yNow + rowH + 2;
-}
-
-export function renderThermalVoucher(
-  org: OrgLetterhead,
-  title: string,
-  voucherNo: string,
-  date: string,
-  partyName: string,
-  rows: Array<[string, string]>,
-  footerNote: string
-): Promise<Buffer> {
-  const m = 10;
-  const w = THERMAL_80MM_W - m * 2;
-  const drawBody = (doc: PdfDoc): number => {
-    const sep = () => {
-      doc.moveTo(m, doc.y + 3).lineTo(m + w, doc.y + 3).dash(2, { space: 2 }).strokeColor('#71717a').stroke().undash();
-      doc.y += 7;
-    };
-
-    doc.fillColor('#09090b').font('Helvetica-Bold').fontSize(10).text(safeText(org.name, 'TezAccount'), m, 10, { width: w, align: 'center' });
-
-    if (org.phone) {
-      doc.font('Helvetica').fontSize(7.5).fillColor('#52525b').text(safeText(org.phone), m, doc.y + 1, { width: w, align: 'center' });
-    }
-
-    sep();
-    doc.font('Helvetica-Bold').fontSize(8.5).fillColor('#09090b').text(safeText(title), m, doc.y, { width: w, align: 'center' });
-    doc.font('Courier').fontSize(7.5).fillColor('#18181b').text(safeText(`Voucher: ${voucherNo} | Date: ${date}`), m, doc.y + 2, { width: w });
-    doc.text(safeText(`Party: ${partyName}`), m, doc.y + 1, { width: w });
-    sep();
-
-    for (const [k, v] of rows) {
-      drawThermalTwoCol(doc, m, w, k, v);
-    }
-
-    sep();
-    doc.font('Helvetica').fontSize(7).fillColor('#52525b').text(safeText(footerNote), m, doc.y + 2, { width: w, align: 'center' });
-
-    return doc.y;
-  };
-
-  const height = measureThermalHeight(drawBody);
-
-  return renderPdfBuffer({ size: [THERMAL_80MM_W, height], margin: 0 }, (doc) => {
-    drawBody(doc);
-  });
 }

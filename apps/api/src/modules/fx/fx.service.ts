@@ -1,15 +1,6 @@
-import { and, asc, eq, inArray, lte } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import { computeFxRevaluationDeltaMinor } from '@tezaccount/accounting-core';
-import {
-  accounts,
-  auditLogs,
-  fxRevaluations,
-  journalEntries,
-  journalLines,
-  organizations,
-  withTenantTx,
-  type TezAccountDb,
-} from '@tezaccount/db';
+import { accounts, auditLogs, fxRevaluations, organizations, withTenantTx, type TezAccountDb } from '@tezaccount/db';
 import { CURRENCY_BY_CODE, normalizeExchangeRateString, type PostFxRevaluationInput } from '@tezaccount/shared';
 import { DomainError, ForbiddenError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
@@ -17,6 +8,7 @@ import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
+import { queryHistoricalBaseMinorTx } from './fx-posting.js';
 import { resolveSignedForeignMinor } from './fx-rate.service.js';
 
 export { upsertExchangeRate } from './fx-rate.service.js';
@@ -92,28 +84,9 @@ export async function postFxRevaluation(
         const baseDigits = CURRENCY_BY_CODE.get(baseCurrency)?.minorDigits ?? 2;
         const foreignBalanceMinor = resolveSignedForeignMinor(payload, foreignDigits, acct.category);
 
-        const lineFilters = [eq(journalLines.accountId, acct.id)];
-
-        if (payload.businessUnitId) {
-          lineFilters.push(eq(journalLines.businessUnitId, payload.businessUnitId));
-        }
-
-        const [entryRows, lineRows] = await Promise.all([
-          tx
-            .select({ id: journalEntries.id })
-            .from(journalEntries)
-            .where(
-              and(
-                inArray(journalEntries.status, ['posted', 'reversed']),
-                lte(journalEntries.entryDate, payload.revaluationDate)
-              )
-            ),
-          tx.select().from(journalLines).where(and(...lineFilters)),
-        ]);
-        const activeIds = new Set(entryRows.map((e) => e.id));
-        const historicalBaseMinor = lineRows
-          .filter((l) => activeIds.has(l.journalEntryId))
-          .reduce((sum, l) => sum + l.debitBaseMinor - l.creditBaseMinor, 0n);
+        const historicalBaseMinor = await queryHistoricalBaseMinorTx(tx, {
+          accountId: acct.id, businessUnitId: payload.businessUnitId, asOfDate: payload.revaluationDate,
+        });
 
         const { revaluedBaseMinor, gainLossMinor } = computeFxRevaluationDeltaMinor({
           foreignBalanceMinor,

@@ -2,12 +2,11 @@ import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import { withTenantTx, type TezAccountDb } from '@tezaccount/db';
 import { documentTemplateSchema } from '@tezaccount/shared';
 import { requireAnyPermission, requirePermission, type ApiEnv } from '../../infra/tenant-context.js';
-import { journalPrintTx } from './journal-pdf.query.js';
 import { dispatchPrintTx } from './dispatch-pdf.query.js';
 import { renderDocumentPdf } from './document-pdf.renderer.js';
-import { assetPrintTx, landedCostPrintTx, lcPrintTx } from './operations-pdf.query.js';
+import { assetPrintTx, journalPrintTx, landedCostPrintTx, lcPrintTx } from './operations-pdf.query.js';
 import { purchaseOrderPrintTx, salesOrderPrintTx } from './order-pdf.query.js';
-import { buildPdfHeaders } from './pdf-core.helper.js';
+import { sendPdf } from './pdf-core.helper.js';
 import { loadPrintSettingsTx } from './pdf-letterhead.query.js';
 
 const request = {
@@ -51,9 +50,8 @@ export function createDocumentPdfRoutes(db: TezAccountDb) {
 
         return { org, document, paper: requested ?? (paper === 'mini80mm' ? paper : 'a4') };
       }, { isolationLevel: 'repeatable read', accessMode: 'read only' });
-      const bytes = await renderDocumentPdf(org, document, paper);
 
-      return new Response(new Uint8Array(bytes), { headers: buildPdfHeaders(document.number, false) });
+      return sendPdf(await renderDocumentPdf(org, document, paper), document.number);
     });
   }
 

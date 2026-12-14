@@ -1,7 +1,7 @@
 import { quotationOverbilling } from './quotation-overbilling.js';
 import { quotationResponse } from '../governance/document-review.js';
-import { reportProductFilterTx } from './report-product-filter.js';
-import { groupDetailRows } from './report-groups.js';
+import { reportProductFilterTx } from './report-selection.js';
+import { groupDetailRows, groupRows, reportPeriod, reportTable, sumMinor } from './report-table.js';
 import { masterFieldFilter } from './master-field-filter.js';
 import { and, desc, eq, inArray, lte, sql } from 'drizzle-orm';
 import {
@@ -11,7 +11,6 @@ import {
 import { CURRENCY_BY_CODE, documentReviewTypes, reportFilters, toMinor } from '@tezaccount/shared';
 import { listNumberRange } from '../../infra/list-range.helper.js';
 import { todayIsoDate } from '../../infra/tenant-context.js';
-import { groupRows, reportPeriod, reportTable, sumMinor } from './report-table.js';
 import type { ReportRunRequest } from './report-types.js';
 
 async function loadOrderLines(tx: TezAccountTx, req: ReportRunRequest, type: string, variant: string, ageDate?: string) {

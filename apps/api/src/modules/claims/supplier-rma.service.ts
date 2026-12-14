@@ -11,17 +11,13 @@ import type { ClaimStatus, SettleSupplierRmaInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError, StateConflictError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
-import { postJournalInTx } from '../ledger/journal-writer.js';
 import { assertDateNotLockedTx } from '../ledger/lock-date.helper.js';
-import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
-import { recordRmaCreditTx, recordQuarantineUsageTx } from './rma-credit-document.js';
 import { toScaledQty } from './claim-validation.js';
+import { postQuarantineRmaSettlementTx } from './quarantine-rma-posting.js';
 import {
-  createReplacementStockLotTx,
   relieveQuarantineLotTx,
   resolveEffectiveSupplierTx,
   resolveQuarantineBranchAndWarehouseTx,
-  resolveRmaDebitAccount,
 } from './quarantine-settlement.helper.js';
 
 export interface SettleRmaCommand extends SettleSupplierRmaInput {
@@ -105,70 +101,32 @@ export async function settleSupplierRma(db: TezAccountDb, input: SettleRmaComman
           defaults.branchId,
           defaults.mainWarehouseId
         );
-        const debitAccount = resolveRmaDebitAccount(input.outcome);
-        const journal = totalCostMinor > 0n
-          ? await postJournalInTx(tx, {
-              organizationId: input.organizationId,
-              branchId,
-              actorId: input.actorId,
-              voucherType: 'CLM',
-              entryDate: input.settledDate,
-              reference: claim.claimNumber,
-              memo: input.notes
-                ? `Supplier RMA ${input.outcome} for ${claim.claimNumber}: ${input.notes}`
-                : `Supplier RMA ${input.outcome} for ${claim.claimNumber}`,
-              lines: [
-                {
-                  accountCode: debitAccount,
-                  description: `${claim.claimNumber} RMA ${input.outcome}`,
-                  debitBaseMinor: totalCostMinor,
-                  creditBaseMinor: 0n,
-                  businessUnitId: claim.businessUnitId,
-                  partyType: effectiveSupplierId ? 'supplier' : undefined,
-                  partyId: effectiveSupplierId ?? undefined,
-                  productId: product.id,
-                },
-                {
-                  accountCode: NOMINAL_CODES.QUARANTINE_STOCK,
-                  description: `${claim.claimNumber} clear quarantine stock`,
-                  debitBaseMinor: 0n,
-                  creditBaseMinor: totalCostMinor,
-                  businessUnitId: claim.businessUnitId,
-                  productId: product.id,
-                },
-              ],
-            })
-          : null;
-
-        const creditId = input.outcome === 'supplier_credit' && effectiveSupplierId && journal
-          ? await recordRmaCreditTx(tx, {
-              organizationId: input.organizationId, branchId, supplierId: effectiveSupplierId, settledDate: input.settledDate,
-              reference: claim.claimNumber, journalId: journal.id, totalMinor: totalCostMinor, relieved,
-            })
-          : undefined;
-
-        if (!creditId) {
-          await recordQuarantineUsageTx(tx, {
-            organizationId: input.organizationId, settledDate: input.settledDate, journalId: journal?.id, relieved,
-          });
-        }
-
-        if (input.outcome === 'supplier_replacement') {
-          await createReplacementStockLotTx(tx, {
-            originalSerial: relieved.qLot.serialNumber, replacementSerial: input.replacementSerial,
-            organizationId: input.organizationId,
-            productId: product.id,
-            standardWarehouseId,
-            supplierId: effectiveSupplierId,
+        const { journal, creditId } = await postQuarantineRmaSettlementTx(tx, {
+          organizationId: input.organizationId,
+          actorId: input.actorId,
+          branchId,
+          standardWarehouseId,
+          settledDate: input.settledDate,
+          outcome: input.outcome,
+          supplierId: effectiveSupplierId,
+          businessUnitId: claim.businessUnitId,
+          product,
+          relieved,
+          totalCostMinor,
+          reference: claim.claimNumber,
+          memo: input.notes
+            ? `Supplier RMA ${input.outcome} for ${claim.claimNumber}: ${input.notes}`
+            : `Supplier RMA ${input.outcome} for ${claim.claimNumber}`,
+          debitDescription: `${claim.claimNumber} RMA ${input.outcome}`,
+          clearDescription: `${claim.claimNumber} clear quarantine stock`,
+          replacementSerial: input.replacementSerial,
+          replacement: {
             lotCode: `RMA-REPL-${claim.claimNumber}`,
-            settledDate: input.settledDate,
-            freshWarrantyDays: product.defaultSupplierWarrantyDays ?? 90,
-            sourceDocId: claim.id,
             qtyBase: claim.qtyBase,
             qtyScaled,
-            totalCostMinor,
-          });
-        }
+            sourceDocId: () => claim.id,
+          },
+        });
 
         const rmaNote = input.notes?.trim();
         let nextNotes = claim.notes;

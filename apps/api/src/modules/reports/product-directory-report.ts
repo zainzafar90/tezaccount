@@ -2,7 +2,7 @@ import { masterFieldFilter } from './master-field-filter.js';
 import { and, eq, sql } from 'drizzle-orm';
 import { categories, products, productUoms, uoms, type TezAccountTx } from '@tezaccount/db';
 import { minorToNumber } from '@tezaccount/shared';
-import { reportProductFilterTx } from './report-product-filter.js';
+import { reportProductFilterTx } from './report-selection.js';
 import { reportTable } from './report-table.js';
 import type { ReportRunRequest } from './report-types.js';
 

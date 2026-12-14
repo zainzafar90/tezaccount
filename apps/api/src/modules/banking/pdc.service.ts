@@ -1,23 +1,15 @@
 import { and, eq } from 'drizzle-orm';
 import { pdcMachine, transition } from '@tezaccount/accounting-core';
-import {
-  accounts,
-  auditLogs,
-  customers,
-  postDatedCheques,
-  suppliers,
-  withTenantTx,
-  type TezAccountDb,
-} from '@tezaccount/db';
+import { auditLogs, postDatedCheques, withTenantTx, type TezAccountDb } from '@tezaccount/db';
 import type { CreatePdcInput, PdcStatus, DocumentDraftRef, TransitionPdcInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError, StateConflictError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { assertPermissionOrRole, todayIsoDate, type ActorRole } from '../../infra/tenant-context.js';
-import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
 import { assertDateNotLockedTx } from '../ledger/lock-date.helper.js';
 import { resolveMoneyMinor } from '../tranches/tranche-plan.js';
 import { consumeDocumentDraftTx, draftFingerprint, draftPostingKey } from '../drafts/document-draft.service.js';
 import { settleClearedPdcInTx } from './pdc-settlement.js';
+import { assertPdcPartyExistsTx, resolvePdcBankAccountTx } from './pdc-validation.js';
 
 export async function createPdc(
   db: TezAccountDb,
@@ -44,44 +36,10 @@ export async function createPdc(
           throw new DomainError('Cheque amount must be positive', 400, 'INVALID_AMOUNT');
         }
 
-        const [[bankAcct], { baseCurrency }] = await Promise.all([
-          tx.select().from(accounts)
-            .where(and(eq(accounts.organizationId, organizationId), eq(accounts.code, payload.bankAccountCode)))
-            .limit(1),
-          resolveOrgBaseCurrencyTx(tx, organizationId),
-        ]);
-
-        if (!bankAcct || !bankAcct.isBankOrCash || bankAcct.status !== 'active' || !bankAcct.allowPaymentReceipt) {
-          throw new DomainError(`Invalid bank account ${payload.bankAccountCode}`, 400, 'INVALID_BANK_NOMINAL');
-        }
-
-        if (bankAcct.currencyCode.toUpperCase() !== baseCurrency) {
-          throw new DomainError(`Post-dated cheques require a ${baseCurrency} bank account`, 400, 'FOREIGN_BANK_PDC_UNSUPPORTED');
-        }
-
+        const bankAcct = await resolvePdcBankAccountTx(tx, organizationId, payload.bankAccountCode);
         const partyType = payload.direction === 'PDCR' ? 'customer' : 'supplier';
 
-        if (partyType === 'customer') {
-          const [cust] = await tx
-            .select({ id: customers.id })
-            .from(customers)
-            .where(and(eq(customers.id, payload.partyId), eq(customers.organizationId, organizationId)))
-            .limit(1);
-
-          if (!cust) {
-            throw new NotFoundError('Customer not found');
-          }
-        } else {
-          const [sup] = await tx
-            .select({ id: suppliers.id })
-            .from(suppliers)
-            .where(and(eq(suppliers.id, payload.partyId), eq(suppliers.organizationId, organizationId)))
-            .limit(1);
-
-          if (!sup) {
-            throw new NotFoundError('Supplier not found');
-          }
-        }
+        await assertPdcPartyExistsTx(tx, organizationId, partyType, payload.partyId);
 
         /* Off-ledger until cleared */
         const [pdc] = await tx

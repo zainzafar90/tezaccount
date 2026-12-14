@@ -1,4 +1,4 @@
-import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
+import { OpenAPIHono, z } from '@hono/zod-openapi';
 import { withTenantTx, type TezAccountDb } from '@tezaccount/db';
 import { createBankReconciliationSchema, isoDateSchema } from '@tezaccount/shared';
 import { ForbiddenError } from '../../infra/errors.js';
@@ -6,6 +6,7 @@ import { assertPermissionOrRole, requirePermission, requireRoles, type ApiEnv } 
 import { isCostHiddenForActorTx, type CostActorContext } from '../pdf/pdf-access.helper.js';
 import { getBankAccountLedger, getRecentBankActivity } from './bank-activity.query.js';
 import { getBankReconciliationWorkspace, saveBankReconciliation } from './bank-reconciliation.service.js';
+import { apiRoute, idParamSchema } from '../../infra/route-helpers.js';
 
 async function assertReconciliationCostAccess(db: TezAccountDb, orgId: string, actor: CostActorContext) {
   const hideCost = await withTenantTx(
@@ -19,8 +20,6 @@ async function assertReconciliationCostAccess(db: TezAccountDb, orgId: string, a
     throw new ForbiddenError('Bank reconciliation is restricted by role or member cost policy');
   }
 }
-
-const accountParamSchema = z.object({ id: z.string().uuid() });
 const ledgerQuerySchema = z.object({
   fromDate: isoDateSchema.optional(),
   toDate: isoDateSchema.optional(),
@@ -37,12 +36,7 @@ export function createBankReconciliationRoutes(db: TezAccountDb) {
   router.post('/api/banking/reconciliations', requireRoles('owner', 'manager'), requirePermission('bank_reconciliation', 'add'));
 
   router.openapi(
-    createRoute({
-      method: 'get',
-      path: '/api/banking/activity',
-      tags: ['Banking & PDC'],
-      responses: { 200: { description: 'Recent bank and cash account transactions' } },
-    }),
+    apiRoute({ method: 'get', path: '/api/banking/activity', tag: 'Banking & PDC', summary: 'Recent bank and cash account transactions' }),
     async (c) => {
       assertPermissionOrRole(c.get('permissions'), c.get('isOrgAdmin'), c.get('actorRole'), 'bank_accounts', 'view', 'owner', 'manager', 'clerk');
 
@@ -54,12 +48,9 @@ export function createBankReconciliationRoutes(db: TezAccountDb) {
   );
 
   router.openapi(
-    createRoute({
-      method: 'get',
-      path: '/api/banking/accounts/{id}/ledger',
-      tags: ['Banking & PDC'],
-      request: { params: accountParamSchema, query: ledgerQuerySchema },
-      responses: { 200: { description: 'Chronological bank or cash account statement' } },
+    apiRoute({
+      method: 'get', path: '/api/banking/accounts/{id}/ledger', tag: 'Banking & PDC', summary: 'Chronological bank or cash account statement',
+      params: idParamSchema, query: ledgerQuerySchema,
     }),
     async (c) => {
       assertPermissionOrRole(c.get('permissions'), c.get('isOrgAdmin'), c.get('actorRole'), 'bank_accounts', 'view', 'owner', 'manager', 'clerk');
@@ -82,12 +73,9 @@ export function createBankReconciliationRoutes(db: TezAccountDb) {
   );
 
   router.openapi(
-    createRoute({
-      method: 'get',
-      path: '/api/banking/accounts/{id}/reconciliation',
-      tags: ['Banking & PDC'],
-      request: { params: accountParamSchema, query: reconcileQuerySchema },
-      responses: { 200: { description: 'Bank statement reconciliation workspace' } },
+    apiRoute({
+      method: 'get', path: '/api/banking/accounts/{id}/reconciliation', tag: 'Banking & PDC', summary: 'Bank statement reconciliation workspace',
+      params: idParamSchema, query: reconcileQuerySchema,
     }),
     async (c) => {
       assertPermissionOrRole(c.get('permissions'), c.get('isOrgAdmin'), c.get('actorRole'), 'bank_reconciliation', 'view', 'owner', 'manager');
@@ -109,12 +97,9 @@ export function createBankReconciliationRoutes(db: TezAccountDb) {
   );
 
   router.openapi(
-    createRoute({
-      method: 'post',
-      path: '/api/banking/reconciliations',
-      tags: ['Banking & PDC'],
-      request: { body: { content: { 'application/json': { schema: createBankReconciliationSchema } } } },
-      responses: { 201: { description: 'Saved bank statement reconciliation' } },
+    apiRoute({
+      method: 'post', path: '/api/banking/reconciliations', tag: 'Banking & PDC', summary: 'Saved bank statement reconciliation', status: 201,
+      body: createBankReconciliationSchema,
     }),
     async (c) => {
       const orgId = c.get('organizationId');

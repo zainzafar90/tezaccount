@@ -1,19 +1,15 @@
-import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
+import { OpenAPIHono } from '@hono/zod-openapi';
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import { addDaysIso } from '@tezaccount/accounting-core';
 import { branches, withTenantTx, type TezAccountDb } from '@tezaccount/db';
 import { todayIsoDate, type ApiEnv } from '../../infra/tenant-context.js';
+import { apiRoute } from '../../infra/route-helpers.js';
 
 export function createShellSummaryRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
   router.openapi(
-    createRoute({
-      method: 'get',
-      path: '/api/shell/summary',
-      tags: ['Session'],
-      responses: { 200: { description: 'Tiny counts for the app shell sidebar badges' } },
-    }),
+    apiRoute({ method: 'get', path: '/api/shell/summary', tag: 'Session', summary: 'Tiny counts for the app shell sidebar badges' }),
     async (c) => {
       const organizationId = c.get('organizationId');
       const cutoff30 = addDaysIso(todayIsoDate(), 30);

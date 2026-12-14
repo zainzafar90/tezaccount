@@ -1,6 +1,7 @@
 import {
   CASH_BASIS_VOUCHER_TYPES, forEachSettledCashLine, type CashBasisSettlementLink,
-  type JournalEntryRecord, type JournalLineInput, type StatementFilterOptions,
+  type JournalEntryRecord, type JournalLineInput, type ProfitAndLossReport, type StatementFilterOptions,
+  type TrialBalanceReport,
 } from '@tezaccount/accounting-core';
 import type { journalEntries, journalLines } from '@tezaccount/db';
 import { minorToNumber, type JournalStatus, type VoucherType } from '@tezaccount/shared';
@@ -97,4 +98,32 @@ export function buildNominalActivityRows(params: StatementFilterOptions & {
       credit: minorToNumber(line.creditBaseMinor),
     }));
   });
+}
+
+export function serializeTrialBalance(tb: TrialBalanceReport) {
+  return {
+    isBalanced: tb.isBalanced,
+    totalGrossDebit: minorToNumber(tb.totalGrossDebitMinor),
+    totalGrossCredit: minorToNumber(tb.totalGrossCreditMinor),
+    totalClosingDebit: minorToNumber(tb.totalClosingDebitMinor),
+    totalClosingCredit: minorToNumber(tb.totalClosingCreditMinor),
+    rows: tb.rows.map((row) => ({
+      accountCode: row.accountCode, accountName: row.accountName, category: row.category,
+      grossDebit: minorToNumber(row.grossDebitMinor), grossCredit: minorToNumber(row.grossCreditMinor),
+      netDebit: minorToNumber(row.netDebitMinor), netCredit: minorToNumber(row.netCreditMinor),
+    })),
+  };
+}
+
+export function serializeProfitAndLoss(pnl: ProfitAndLossReport, hideCost: boolean) {
+  return {
+    revenue: minorToNumber(pnl.revenueMinor),
+    costOfSales: hideCost ? 0 : minorToNumber(pnl.costOfSalesMinor),
+    grossProfit: hideCost ? 0 : minorToNumber(pnl.grossProfitMinor),
+    operatingExpenses: hideCost ? 0 : minorToNumber(pnl.operatingExpensesMinor),
+    netProfit: hideCost ? 0 : minorToNumber(pnl.netProfitMinor),
+    lines: hideCost
+      ? []
+      : pnl.lines.map((line) => ({ accountCode: line.accountCode, accountName: line.accountName, category: line.category, amount: minorToNumber(line.amountMinor) })),
+  };
 }

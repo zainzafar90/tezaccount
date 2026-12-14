@@ -1,4 +1,4 @@
-import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
+import { OpenAPIHono } from '@hono/zod-openapi';
 import type { TezAccountDb } from '@tezaccount/db';
 import { stockAdjustmentSchema } from '@tezaccount/shared';
 import { parseListPageQuery, resolvePage } from '../../infra/pagination.helper.js';
@@ -6,8 +6,7 @@ import { assertActorPermission, requireRoles, todayIsoDate, type ApiEnv } from '
 import { getProductCostInsight } from './product-cost-insight.query.js';
 import { getShelfWarrantyBoard } from './shelf-warranty.query.js';
 import { recordStockAdjustment } from './stock-adjustment.service.js';
-
-const prodIdParam = z.object({ id: z.string().uuid() });
+import { actorOf, apiRoute, idParamSchema, writeActorOf } from '../../infra/route-helpers.js';
 
 export function createInventoryRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
@@ -15,37 +14,25 @@ export function createInventoryRoutes(db: TezAccountDb) {
   router.post('/api/inventory/adjustments', requireRoles('owner', 'manager'));
 
   router.openapi(
-    createRoute({
-      method: 'get',
-      path: '/api/inventory/products/{id}/cost-insight',
-      tags: ['Inventory & Shelf-Warranty'],
-      request: { params: prodIdParam },
+    apiRoute({
+      method: 'get', path: '/api/inventory/products/{id}/cost-insight', tag: 'Inventory & Shelf-Warranty',
+      summary: 'Latest supplier bill rate and stock-on-hand weighted average cost', params: idParamSchema,
       responses: {
         200: { description: 'Latest supplier bill rate and stock-on-hand weighted average cost' },
         403: { description: 'Cost visibility restricted for actor role' },
       },
     }),
     async (c) => {
-      const insight = await getProductCostInsight(db, c.get('organizationId'), c.req.valid('param').id, {
-        actorId: c.get('actorId'),
-        actorRole: c.get('actorRole'),
-        isOrgAdmin: c.get('isOrgAdmin'),
-        hideCostAndMargin: c.get('hideCostAndMargin'),
-        permissions: c.get('permissions'),
-      });
+      const insight = await getProductCostInsight(db, c.get('organizationId'), c.req.valid('param').id, actorOf(c));
 
       return c.json(insight);
     }
   );
 
   router.openapi(
-    createRoute({
-      method: 'get',
-      path: '/api/inventory/shelf-warranty',
-      tags: ['Inventory & Shelf-Warranty'],
-      responses: {
-        200: { description: 'Active stock lots ranked by supplier shelf-warranty & physical expiry urgency' },
-      },
+    apiRoute({
+      method: 'get', path: '/api/inventory/shelf-warranty', tag: 'Inventory & Shelf-Warranty',
+      summary: 'Active stock lots ranked by supplier shelf-warranty & physical expiry urgency',
     }),
     async (c) => {
       const page = parseListPageQuery(c.req.query());
@@ -61,13 +48,9 @@ export function createInventoryRoutes(db: TezAccountDb) {
   );
 
   router.openapi(
-    createRoute({
-      method: 'post',
-      path: '/api/inventory/adjustments',
-      tags: ['Inventory & Shelf-Warranty'],
-      request: {
-        body: { content: { 'application/json': { schema: stockAdjustmentSchema } } },
-      },
+    apiRoute({
+      method: 'post', path: '/api/inventory/adjustments', tag: 'Inventory & Shelf-Warranty', summary: 'Posted stock adjustment with FIFO cost layers',
+      body: stockAdjustmentSchema,
       responses: {
         201: { description: 'Posted stock adjustment with FIFO cost layers' },
         400: { description: 'Validation error' },
@@ -83,12 +66,7 @@ export function createInventoryRoutes(db: TezAccountDb) {
         body.direction === 'in' ? 'stock_adjust_in' : 'stock_adjust_out',
         'add'
       );
-      const res = await recordStockAdjustment(db, {
-        ...body,
-        organizationId: c.get('organizationId'),
-        actorId: c.get('actorId'),
-        idempotencyKey: c.req.header('Idempotency-Key'),
-      });
+      const res = await recordStockAdjustment(db, { ...body, ...writeActorOf(c) });
 
       return c.json({ ok: true, voucherNo: res.voucherNo, totalCost: res.totalCost, splitCount: res.splitCount, replayed: res.replayed }, 201);
     }

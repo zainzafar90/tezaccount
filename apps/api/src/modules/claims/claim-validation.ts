@@ -33,7 +33,7 @@ export interface ValidatedClaimTarget {
   warrantyStatusAtClaim: 'valid' | 'supplier_expired' | 'expired_override';
 }
 
-export function resolveWarrantyStatusAtClaim(
+function resolveWarrantyStatusAtClaim(
   eligibility: ClaimEligibilityCheck
 ): 'valid' | 'supplier_expired' | 'expired_override' {
   if (!eligibility.customerWarrantyValid) {

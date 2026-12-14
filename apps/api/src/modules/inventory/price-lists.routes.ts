@@ -1,4 +1,4 @@
-import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
+import { OpenAPIHono, z } from '@hono/zod-openapi';
 import type { TezAccountDb } from '@tezaccount/db';
 import {
   assignPriceListCustomersSchema,
@@ -16,13 +16,13 @@ import {
   upsertPriceListRates,
 } from './price-lists.service.js';
 import { getPriceListCustomers, getPriceListExport, getPriceListOptions, getPriceListProducts, getPriceListsOverview } from './price-lists.query.js';
+import { apiRoute, idParamSchema } from '../../infra/route-helpers.js';
 
 const pageQuery = z.object({
   q: z.string().trim().max(120).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
   offset: z.coerce.number().int().min(0).max(1_000_000).default(0),
 });
-const idParam = z.object({ id: z.string().uuid() });
 const rateParam = z.object({ id: z.string().uuid(), productId: z.string().uuid() });
 
 export function createPriceListsRoutes(db: TezAccountDb) {
@@ -34,50 +34,37 @@ export function createPriceListsRoutes(db: TezAccountDb) {
   router.delete('/api/inventory/price-lists/*', requireRoles('owner', 'manager'));
 
   router.openapi(
-    createRoute({
-      method: 'get',
-      path: '/api/inventory/price-lists',
-      tags: ['Inventory'],
-      request: { query: pageQuery.extend({ selectedId: z.string().uuid().optional() }) },
-      responses: { 200: { description: 'Paged wholesale price lists with assignment and rate counts' } },
+    apiRoute({
+      method: 'get', path: '/api/inventory/price-lists', tag: 'Inventory', summary: 'Paged wholesale price lists with assignment and rate counts',
+      query: pageQuery.extend({ selectedId: z.string().uuid().optional() }),
     }),
     async (c) => c.json(await getPriceListsOverview(db, c.get('organizationId'), c.req.valid('query')))
   );
 
   router.openapi(
-    createRoute({
-      method: 'get', path: '/api/inventory/price-lists/options', tags: ['Inventory'],
-      responses: { 200: { description: 'Active Price Lists for tier selection' } },
-    }),
+    apiRoute({ method: 'get', path: '/api/inventory/price-lists/options', tag: 'Inventory', summary: 'Active Price Lists for tier selection' }),
     async (c) => c.json(await getPriceListOptions(db, c.get('organizationId')))
   );
 
   router.openapi(
-    createRoute({
-      method: 'get', path: '/api/inventory/price-lists/{id}/products', tags: ['Inventory'],
-      request: { params: idParam, query: pageQuery.extend({ customOnly: z.enum(['0', '1']).optional() }) },
-      responses: { 200: { description: 'Paged Products with custom rates from this Price List' } },
+    apiRoute({
+      method: 'get', path: '/api/inventory/price-lists/{id}/products', tag: 'Inventory',
+      summary: 'Paged Products with custom rates from this Price List', params: idParamSchema,
+      query: pageQuery.extend({ customOnly: z.enum(['0', '1']).optional() }),
     }),
     async (c) => c.json(await getPriceListProducts(db, c.get('organizationId'), c.req.valid('param').id, c.req.valid('query')))
   );
 
   router.openapi(
-    createRoute({
-      method: 'get', path: '/api/inventory/price-lists/{id}/customers', tags: ['Inventory'],
-      request: { params: idParam, query: pageQuery },
-      responses: { 200: { description: 'Paged Customers with their assignment to this Price List' } },
+    apiRoute({
+      method: 'get', path: '/api/inventory/price-lists/{id}/customers', tag: 'Inventory',
+      summary: 'Paged Customers with their assignment to this Price List', params: idParamSchema, query: pageQuery,
     }),
     async (c) => c.json(await getPriceListCustomers(db, c.get('organizationId'), c.req.valid('param').id, c.req.valid('query')))
   );
 
   router.openapi(
-    createRoute({
-      method: 'post',
-      path: '/api/inventory/price-lists',
-      tags: ['Inventory'],
-      request: { body: { content: { 'application/json': { schema: createPriceListSchema } } } },
-      responses: { 201: { description: 'Created price list' } },
-    }),
+    apiRoute({ method: 'post', path: '/api/inventory/price-lists', tag: 'Inventory', summary: 'Created price list', status: 201, body: createPriceListSchema }),
     async (c) => {
       const body = c.req.valid('json');
       const created = await createPriceList(db, {
@@ -91,12 +78,9 @@ export function createPriceListsRoutes(db: TezAccountDb) {
   );
 
   router.openapi(
-    createRoute({
-      method: 'patch',
-      path: '/api/inventory/price-lists/{id}',
-      tags: ['Inventory'],
-      request: { params: idParam, body: { content: { 'application/json': { schema: updatePriceListSchema } } } },
-      responses: { 200: { description: 'Updated price list metadata, default flag, or status' } },
+    apiRoute({
+      method: 'patch', path: '/api/inventory/price-lists/{id}', tag: 'Inventory', summary: 'Updated price list metadata, default flag, or status',
+      params: idParamSchema, body: updatePriceListSchema,
     }),
     async (c) => {
       const { id } = c.req.valid('param');
@@ -113,12 +97,9 @@ export function createPriceListsRoutes(db: TezAccountDb) {
   );
 
   router.openapi(
-    createRoute({
-      method: 'delete',
-      path: '/api/inventory/price-lists/{id}/rates/{productId}',
-      tags: ['Inventory'],
-      request: { params: rateParam },
-      responses: { 200: { description: 'Removed single custom SKU rate from price list' } },
+    apiRoute({
+      method: 'delete', path: '/api/inventory/price-lists/{id}/rates/{productId}', tag: 'Inventory',
+      summary: 'Removed single custom SKU rate from price list', params: rateParam,
     }),
     async (c) => {
       const { id, productId } = c.req.valid('param');
@@ -134,12 +115,9 @@ export function createPriceListsRoutes(db: TezAccountDb) {
   );
 
   router.openapi(
-    createRoute({
-      method: 'put',
-      path: '/api/inventory/price-lists/{id}/rates',
-      tags: ['Inventory'],
-      request: { params: idParam, body: { content: { 'application/json': { schema: upsertPriceListRatesSchema } } } },
-      responses: { 200: { description: 'Updated price list product rates' } },
+    apiRoute({
+      method: 'put', path: '/api/inventory/price-lists/{id}/rates', tag: 'Inventory', summary: 'Updated price list product rates',
+      params: idParamSchema, body: upsertPriceListRatesSchema,
     }),
     async (c) => {
       const { id } = c.req.valid('param');
@@ -156,12 +134,9 @@ export function createPriceListsRoutes(db: TezAccountDb) {
   );
 
   router.openapi(
-    createRoute({
-      method: 'put',
-      path: '/api/inventory/price-lists/{id}/customers',
-      tags: ['Inventory'],
-      request: { params: idParam, body: { content: { 'application/json': { schema: assignPriceListCustomersSchema } } } },
-      responses: { 200: { description: 'Updated price list customer assignments' } },
+    apiRoute({
+      method: 'put', path: '/api/inventory/price-lists/{id}/customers', tag: 'Inventory', summary: 'Updated price list customer assignments',
+      params: idParamSchema, body: assignPriceListCustomersSchema,
     }),
     async (c) => {
       const { id } = c.req.valid('param');
@@ -179,12 +154,9 @@ export function createPriceListsRoutes(db: TezAccountDb) {
   );
 
   router.openapi(
-    createRoute({
-      method: 'get',
-      path: '/api/inventory/price-lists/{id}/export.csv',
-      tags: ['Inventory'],
-      request: { params: idParam },
-      responses: { 200: { description: 'Export price list rates as formula-safe CSV' } },
+    apiRoute({
+      method: 'get', path: '/api/inventory/price-lists/{id}/export.csv', tag: 'Inventory', summary: 'Export price list rates as formula-safe CSV',
+      params: idParamSchema,
     }),
     async (c) => {
       const { id } = c.req.valid('param');

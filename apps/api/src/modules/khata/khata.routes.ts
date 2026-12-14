@@ -1,4 +1,4 @@
-import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
+import { OpenAPIHono, z } from '@hono/zod-openapi';
 import type { TezAccountDb } from '@tezaccount/db';
 import { isoDateSchema } from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
@@ -9,6 +9,7 @@ import { getKhataOverview } from './khata-overview.query.js';
 import { getKhataOverviewSlim } from './khata-paginated.query.js';
 import { getKhataPartyTimeline } from './khata-timeline.query.js';
 import { getPublicKhataByToken } from './public-khata.query.js';
+import { actorOf, apiRoute } from '../../infra/route-helpers.js';
 
 const KHATA_VIEW_RESOURCES = ['sales_invoices', 'tranche_receipts', 'combined_statements'] as const;
 const TIMELINE_QUERY_SCHEMA = z.object({
@@ -25,23 +26,13 @@ export function createKhataRoutes(db: TezAccountDb, adminDb: TezAccountDb) {
   router.get('/api/khata/overview', requireAnyPermission([...KHATA_VIEW_RESOURCES], 'view'));
 
   router.openapi(
-    createRoute({
-      method: 'get',
-      path: '/api/khata/overview',
-      tags: ['Customer Ledger & Multi-Division'],
-      responses: {
-        200: { description: 'Complete customer ledger, invoice, division, and shelf-warranty summary' },
-      },
+    apiRoute({
+      method: 'get', path: '/api/khata/overview', tag: 'Customer Ledger & Multi-Division',
+      summary: 'Complete customer ledger, invoice, division, and shelf-warranty summary',
     }),
     async (c) => {
       const page = parseListPageQuery(c.req.query());
-      const actor = {
-        actorId: c.get('actorId'),
-        actorRole: c.get('actorRole'),
-        isOrgAdmin: c.get('isOrgAdmin'),
-        hideCostAndMargin: c.get('hideCostAndMargin'),
-        permissions: c.get('permissions'),
-      };
+      const actor = actorOf(c);
       const overview = page.isActive
         ? await getKhataOverviewSlim(db, c.get('organizationId'), todayIsoDate(), { limit: page.limit ?? 50, offset: page.offset, q: page.q, slim: page.slim, customerId: page.customerId, showZero: c.req.query('showZero') === '1' }, actor)
         : await getKhataOverview(db, c.get('organizationId'), todayIsoDate(), actor);
@@ -57,13 +48,7 @@ export function createKhataRoutes(db: TezAccountDb, adminDb: TezAccountDb) {
       throw new DomainError('Invalid customer id', 400, 'INVALID_CUSTOMER_ID');
     }
 
-    const actor = {
-      actorId: c.get('actorId'),
-      actorRole: c.get('actorRole'),
-      isOrgAdmin: c.get('isOrgAdmin'),
-      hideCostAndMargin: c.get('hideCostAndMargin'),
-      permissions: c.get('permissions'),
-    };
+    const actor = actorOf(c);
 
     return c.json(await getKhataCustomerDetail(db, c.get('organizationId'), id, actor));
   });

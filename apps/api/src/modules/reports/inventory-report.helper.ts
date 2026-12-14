@@ -1,18 +1,11 @@
 import { matchesSelection } from './report-selection.js';
 import { and, eq } from 'drizzle-orm';
-import {
-  priceListItems,
-  priceLists,
-  products,
-  stockLots,
-  warehouses,
-  type TezAccountTx,
-} from '@tezaccount/db';
+import { priceListItems, priceLists, products, stockLots, warehouses, type TezAccountTx } from '@tezaccount/db';
 import { INVENTORY_MOVEMENTS, minorToNumber } from '@tezaccount/shared';
 import { carryingAmountLabel, inventoryValuationLayersTx, isCarryingAmount } from './inventory-valuation-layers.js';
 import { inventoryMovementsTx } from './inventory-movements.js';
 import { productDirectoryTx, reportProductsTx } from './product-directory-report.js';
-import { groupRows, reportTable } from './report-table.js';
+import { groupRows, reportResult, reportTable, sumMinor } from './report-table.js';
 import { runSerialReportTx } from './serial-report.js';
 import type { ReportExecutionResult, ReportRunRequest } from './report-types.js';
 
@@ -57,18 +50,12 @@ export async function runInventoryVariantTx(
       };
     });
 
-    return {
-      engineId: req.engineId, title: 'Wholesale Price Lists', presetName: req.presetName ?? 'Price List',
-      basis: req.basis, generatedAt: new Date().toISOString(), emptyReason: rows.length === 0 ? 'empty_period' : 'ok',
-      columns: [
-        { key: 'priceList', label: 'Price List', type: 'string' }, { key: 'sku', label: 'SKU', type: 'string' },
-        { key: 'product', label: 'Product', type: 'string' }, { key: 'basePrice', label: 'Standard Rate', type: 'number' },
-        { key: 'customPrice', label: 'Wholesale Rate', type: 'number' }, { key: 'overrideDiscounts', label: 'Override Disc.', type: 'string' },
-        { key: 'status', label: 'Status', type: 'string' },
-      ],
-      rows,
-      totals: { priceLists: lists.length, customRates: rows.length },
-    };
+    return reportResult(req, { title: 'Wholesale Price Lists', presetName: req.presetName ?? 'Price List' }, [
+      { key: 'priceList', label: 'Price List', type: 'string' }, { key: 'sku', label: 'SKU', type: 'string' },
+      { key: 'product', label: 'Product', type: 'string' }, { key: 'basePrice', label: 'Standard Rate', type: 'number' },
+      { key: 'customPrice', label: 'Wholesale Rate', type: 'number' }, { key: 'overrideDiscounts', label: 'Override Disc.', type: 'string' },
+      { key: 'status', label: 'Status', type: 'string' },
+    ], rows, { priceLists: lists.length, customRates: rows.length });
   }
 
   const whRows = await tx.select().from(warehouses).where(and(
@@ -95,7 +82,7 @@ export async function runInventoryVariantTx(
       return {
         ...(showSource && detail),
         sku: product?.code ?? '-', product: product?.name ?? '-', sellable: (total - held) / 10000,
-        quarantine: held / 10000, qty: total / 10000, value: minorToNumber(group.reduce((sum, l) => sum + l.valuationMinor, 0n)),
+        quarantine: held / 10000, qty: total / 10000, value: sumMinor(group, l => l.valuationMinor),
       };
     });
 
@@ -108,7 +95,7 @@ export async function runInventoryVariantTx(
       { key: 'qty', label: 'Total Qty', type: 'number' }, { key: 'value', label: 'Stock Value', type: 'number' },
     ], rows, {
       products: new Set(scoped.map(l => l.productId)).size,
-      totalValue: minorToNumber(scoped.reduce((sum, l) => sum + l.valuationMinor, 0n)),
+      totalValue: sumMinor(scoped, l => l.valuationMinor),
     });
   }
 
@@ -128,19 +115,14 @@ export async function runInventoryVariantTx(
         purchaseCost: minorToNumber(prod.purchaseCostMinor), salePrice: minorToNumber(prod.salePriceMinor),
       }));
 
-    return {
-      engineId: req.engineId,
+    return reportResult(req, {
       title: variant === 'out_of_stock' ? 'Out of Stock Products' : 'Low Stock Alert Report',
       presetName: req.presetName ?? (variant === 'out_of_stock' ? 'Out of Stock' : 'Low Stock'),
-      basis: req.basis, generatedAt: new Date().toISOString(), emptyReason: rows.length === 0 ? 'empty_period' : 'ok',
-      columns: [
-        { key: 'code', label: 'SKU', type: 'string' }, { key: 'product', label: 'Product', type: 'string' },
-        { key: 'qtyOnHand', label: 'Qty On Hand', type: 'number' }, { key: 'threshold', label: 'Reorder Level', type: 'number' },
-        { key: 'purchaseCost', label: 'Last Cost', type: 'number' }, { key: 'salePrice', label: 'Sale Price', type: 'number' },
-      ],
-      rows,
-      totals: { products: rows.length },
-    };
+    }, [
+      { key: 'code', label: 'SKU', type: 'string' }, { key: 'product', label: 'Product', type: 'string' },
+      { key: 'qtyOnHand', label: 'Qty On Hand', type: 'number' }, { key: 'threshold', label: 'Reorder Level', type: 'number' },
+      { key: 'purchaseCost', label: 'Last Cost', type: 'number' }, { key: 'salePrice', label: 'Sale Price', type: 'number' },
+    ], rows, { products: rows.length });
   }
 
   if (variant === 'stock_by_batch') {
@@ -159,19 +141,13 @@ export async function runInventoryVariantTx(
       };
     });
 
-    return {
-      engineId: req.engineId, title: 'Product Stock By Location & Batch', presetName: req.presetName ?? 'Product Stock (By Location / Batch)',
-      basis: req.basis, generatedAt: new Date().toISOString(), emptyReason: rows.length === 0 ? 'empty_period' : 'ok',
-      columns: [
-        { key: 'code', label: 'SKU', type: 'string' }, { key: 'product', label: 'Product', type: 'string' },
-        { key: 'warehouse', label: 'Warehouse', type: 'string' }, { key: 'lotCode', label: 'Batch / Lot', type: 'string' },
-        { key: 'receivedDate', label: 'Received', type: 'string' }, { key: 'supplierWarranty', label: 'Supplier Warr.', type: 'string' },
-        { key: 'shelfExpiry', label: 'Shelf Expiry', type: 'string' }, { key: 'qty', label: 'Qty', type: 'number' },
-        { key: 'valuation', label: 'Value', type: 'number' },
-      ],
-      rows,
-      totals: { batches: rows.length, totalValue: minorToNumber(outsideQuarantine.reduce((sum, l) => sum + l.valuationMinor, 0n)) },
-    };
+    return reportResult(req, { title: 'Product Stock By Location & Batch', presetName: req.presetName ?? 'Product Stock (By Location / Batch)' }, [
+      { key: 'code', label: 'SKU', type: 'string' }, { key: 'product', label: 'Product', type: 'string' },
+      { key: 'warehouse', label: 'Warehouse', type: 'string' }, { key: 'lotCode', label: 'Batch / Lot', type: 'string' },
+      { key: 'receivedDate', label: 'Received', type: 'string' }, { key: 'supplierWarranty', label: 'Supplier Warr.', type: 'string' },
+      { key: 'shelfExpiry', label: 'Shelf Expiry', type: 'string' }, { key: 'qty', label: 'Qty', type: 'number' },
+      { key: 'valuation', label: 'Value', type: 'number' },
+    ], rows, { batches: rows.length, totalValue: sumMinor(outsideQuarantine, l => l.valuationMinor) });
   }
 
   const rows = outsideQuarantine.map((l) => {
@@ -184,19 +160,13 @@ export async function runInventoryVariantTx(
     };
   });
 
-  return {
-    engineId: req.engineId,
-    title: `FIFO & Landed Stock Valuation (As of ${asOfDate})`,
-    titleParams: { asOf: asOfDate },
+  return reportResult(req, {
+    title: `FIFO & Landed Stock Valuation (As of ${asOfDate})`, titleParams: { asOf: asOfDate },
     presetName: req.presetName ?? 'Stock Valuation (By Location)',
-    basis: req.basis, generatedAt: new Date().toISOString(), emptyReason: rows.length === 0 ? 'empty_period' : 'ok',
-    columns: [
-      { key: 'code', label: 'SKU', type: 'string' }, { key: 'product', label: 'Product', type: 'string' },
-      { key: 'warehouse', label: 'Location', type: 'string' }, { key: 'source', label: 'Source', type: 'string' },
-      { key: 'date', label: 'Layer Date', type: 'string' }, { key: 'qty', label: 'Qty', type: 'number' },
-      { key: 'unitCost', label: 'Unit Cost', type: 'number' }, { key: 'valuation', label: 'Valuation', type: 'number' },
-    ],
-    rows,
-    totals: { layers: rows.length, totalValue: minorToNumber(outsideQuarantine.reduce((sum, l) => sum + l.valuationMinor, 0n)) },
-  };
+  }, [
+    { key: 'code', label: 'SKU', type: 'string' }, { key: 'product', label: 'Product', type: 'string' },
+    { key: 'warehouse', label: 'Location', type: 'string' }, { key: 'source', label: 'Source', type: 'string' },
+    { key: 'date', label: 'Layer Date', type: 'string' }, { key: 'qty', label: 'Qty', type: 'number' },
+    { key: 'unitCost', label: 'Unit Cost', type: 'number' }, { key: 'valuation', label: 'Valuation', type: 'number' },
+  ], rows, { layers: rows.length, totalValue: sumMinor(outsideQuarantine, l => l.valuationMinor) });
 }

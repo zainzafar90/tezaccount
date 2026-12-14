@@ -1,4 +1,4 @@
-import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
+import { OpenAPIHono, z } from '@hono/zod-openapi';
 import type { TezAccountDb } from '@tezaccount/db';
 import {
   configureIntegrationSchema,
@@ -22,6 +22,7 @@ import { createSmsLogRoutes } from './sms-log.routes.js';
 import { createShopifyOrderRoutes } from './shopify-orders.routes.js';
 import { runOctalDataImport } from './octal-importer.service.js';
 import { getPlatformOverview, toggleOrganizationAddon, updateOrganizationPlan } from './saas-plans.service.js';
+import { apiRoute, writeActorOf } from '../../infra/route-helpers.js';
 
 const tokenParam = z.object({ token: z.string().min(8).max(128) });
 const slugParam = z.object({ orgSlug: z.string().min(2).max(120) });
@@ -37,18 +38,12 @@ export function createPlatformRoutes(db: TezAccountDb, adminDb: TezAccountDb) {
   router.post('/api/platform/messages', requireRoles('owner', 'manager', 'clerk'));
 
   router.openapi(
-    createRoute({ method: 'get', path: '/api/platform/overview', tags: ['Platform & SaaS'], responses: { 200: { description: 'SaaS plans, addons, integrations, messages, imports, portal proofs' } } }),
+    apiRoute({ method: 'get', path: '/api/platform/overview', tag: 'Platform & SaaS', summary: 'SaaS plans, addons, integrations, messages, imports, portal proofs' }),
     async (c) => c.json(await getPlatformOverview(db, c.get('organizationId')))
   );
 
   router.openapi(
-    createRoute({
-      method: 'post',
-      path: '/api/platform/plan',
-      tags: ['Platform & SaaS'],
-      request: { body: { content: { 'application/json': { schema: updateOrgPlanSchema } } } },
-      responses: { 200: { description: 'Updated organization SaaS plan' } },
-    }),
+    apiRoute({ method: 'post', path: '/api/platform/plan', tag: 'Platform & SaaS', summary: 'Updated organization SaaS plan', body: updateOrgPlanSchema }),
     async (c) => {
       const data = await updateOrganizationPlan(adminDb, db, {
         ...c.req.valid('json'), organizationId: c.get('organizationId'),
@@ -60,13 +55,7 @@ export function createPlatformRoutes(db: TezAccountDb, adminDb: TezAccountDb) {
   );
 
   router.openapi(
-    createRoute({
-      method: 'post',
-      path: '/api/platform/addons',
-      tags: ['Platform & SaaS'],
-      request: { body: { content: { 'application/json': { schema: toggleOrgAddonSchema } } } },
-      responses: { 200: { description: 'Toggled SaaS add-on' } },
-    }),
+    apiRoute({ method: 'post', path: '/api/platform/addons', tag: 'Platform & SaaS', summary: 'Toggled SaaS add-on', body: toggleOrgAddonSchema }),
     async (c) => {
       const data = await toggleOrganizationAddon(db, {
         ...c.req.valid('json'), organizationId: c.get('organizationId'),
@@ -78,12 +67,7 @@ export function createPlatformRoutes(db: TezAccountDb, adminDb: TezAccountDb) {
   );
 
   router.openapi(
-    createRoute({
-      method: 'post', path: '/api/platform/integrations',
-      tags: ['Platform & SaaS'],
-      request: { body: { content: { 'application/json': { schema: configureIntegrationSchema } } } },
-      responses: { 200: { description: 'Configured integration provider' } },
-    }),
+    apiRoute({ method: 'post', path: '/api/platform/integrations', tag: 'Platform & SaaS', summary: 'Configured integration provider', body: configureIntegrationSchema }),
     async (c) => {
       const body = c.req.valid('json');
       const data = await configureIntegration(db, { ...body, organizationId: c.get('organizationId'), actorId: c.get('actorId') });
@@ -93,10 +77,9 @@ export function createPlatformRoutes(db: TezAccountDb, adminDb: TezAccountDb) {
   );
 
   router.openapi(
-    createRoute({
-      method: 'post', path: '/api/platform/messages', tags: ['Platform & SaaS'],
-      request: { body: { content: { 'application/json': { schema: queueOutboundMessageSchema } } } },
-      responses: { 409: { description: 'Outbound delivery is disabled' } },
+    apiRoute({
+      method: 'post', path: '/api/platform/messages', tag: 'Platform & SaaS', summary: 'Outbound delivery is disabled',
+      body: queueOutboundMessageSchema, responses: { 409: { description: 'Outbound delivery is disabled' } },
     }),
     async () => {
       throw new DomainError('Message delivery is disabled', 409, 'DELIVERY_DISABLED');
@@ -104,33 +87,22 @@ export function createPlatformRoutes(db: TezAccountDb, adminDb: TezAccountDb) {
   );
 
   router.openapi(
-    createRoute({
-      method: 'post',
-      path: '/api/platform/import',
-      tags: ['Platform & SaaS'],
-      request: { body: { content: { 'application/json': { schema: octalImportSchema } } } },
-      responses: { 201: { description: 'Validated or imported Octal CSV dataset' } },
+    apiRoute({
+      method: 'post', path: '/api/platform/import', tag: 'Platform & SaaS', summary: 'Validated or imported Octal CSV dataset', status: 201,
+      body: octalImportSchema,
     }),
     async (c) => {
       const body = c.req.valid('json');
-      const data = await runOctalDataImport(db, {
-        ...body,
-        organizationId: c.get('organizationId'),
-        actorId: c.get('actorId'),
-        idempotencyKey: c.req.header('Idempotency-Key'),
-      });
+      const data = await runOctalDataImport(db, { ...body, ...writeActorOf(c) });
 
       return c.json({ ok: true, import: data }, 201);
     }
   );
 
   router.openapi(
-    createRoute({
-      method: 'post',
-      path: '/api/public/khata/{token}/notify-payment',
-      tags: ['Public Portal'],
-      request: { params: tokenParam, body: { content: { 'application/json': { schema: portalPaymentNotifySchema } } } },
-      responses: { 201: { description: 'Submitted customer portal payment proof' } },
+    apiRoute({
+      method: 'post', path: '/api/public/khata/{token}/notify-payment', tag: 'Public Portal', summary: 'Submitted customer portal payment proof',
+      status: 201, params: tokenParam, body: portalPaymentNotifySchema,
     }),
     async (c) => {
       const { token } = c.req.valid('param');
@@ -142,12 +114,9 @@ export function createPlatformRoutes(db: TezAccountDb, adminDb: TezAccountDb) {
   );
 
   router.openapi(
-    createRoute({
-      method: 'get',
-      path: '/api/public/khata/{token}/export.csv',
-      tags: ['Public Portal'],
-      request: { params: tokenParam },
-      responses: { 200: { description: 'Download formula-safe CSV statement for public Khata customer' } },
+    apiRoute({
+      method: 'get', path: '/api/public/khata/{token}/export.csv', tag: 'Public Portal',
+      summary: 'Download formula-safe CSV statement for public Khata customer', params: tokenParam,
     }),
     async (c) => {
       const { token } = c.req.valid('param');
@@ -192,11 +161,9 @@ export function createPlatformRoutes(db: TezAccountDb, adminDb: TezAccountDb) {
   );
 
   router.openapi(
-    createRoute({
-      method: 'post', path: '/api/public/webhooks/shopify/{orgSlug}',
-      tags: ['Public Portal'],
-      request: { params: slugParam },
-      responses: { 201: { description: 'Ingested HMAC-verified Shopify order into Sales Orders' } },
+    apiRoute({
+      method: 'post', path: '/api/public/webhooks/shopify/{orgSlug}', tag: 'Public Portal',
+      summary: 'Ingested HMAC-verified Shopify order into Sales Orders', status: 201, params: slugParam,
     }),
     async (c) => {
       const { orgSlug } = c.req.valid('param');

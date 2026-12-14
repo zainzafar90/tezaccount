@@ -1,8 +1,9 @@
-import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
+import { OpenAPIHono, z } from '@hono/zod-openapi';
 import type { TezAccountDb } from '@tezaccount/db';
 import { isoDateSchema } from '@tezaccount/shared';
 import { assertActorPermission, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { querySmsLog } from './sms-log.query.js';
+import { apiRoute } from '../../infra/route-helpers.js';
 
 const query = z.object({
   recipient: z.string().trim().max(180).optional(),
@@ -19,10 +20,7 @@ export function createSmsLogRoutes(db: TezAccountDb) {
 
   router.get(path, requireRoles('owner', 'manager'));
   router.openapi(
-    createRoute({
-      method: 'get', path, tags: ['Platform & SaaS'], request: { query },
-      responses: { 200: { description: 'Filtered stored SMS outcomes' } },
-    }),
+    apiRoute({ method: 'get', path, tag: 'Platform & SaaS', summary: 'Filtered stored SMS outcomes', query }),
     async c => {
       assertActorPermission(c.get('permissions'), c.get('isOrgAdmin'), 'whatsapp_reminders', 'view');
       c.header('Cache-Control', 'no-store');

@@ -1,4 +1,4 @@
-import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
+import { OpenAPIHono } from '@hono/zod-openapi';
 import type { TezAccountDb } from '@tezaccount/db';
 import { logWarrantyClaimSchema, settleQuarantineLotSchema, settleSupplierRmaSchema } from '@tezaccount/shared';
 import { parseListPageQuery } from '../../infra/pagination.helper.js';
@@ -7,6 +7,7 @@ import { listWarrantyClaims } from './claims-list.query.js';
 import { settleQuarantineLot } from './quarantine-lot-rma.service.js';
 import { settleSupplierRma } from './supplier-rma.service.js';
 import { logWarrantyClaim } from './warranty-claim.service.js';
+import { apiRoute, writeActorOf } from '../../infra/route-helpers.js';
 
 const CLAIM_STATUS_FILTERS = new Set(['all', 'open', 'settled', 'rejected']);
 
@@ -19,14 +20,7 @@ export function createClaimsRoutes(db: TezAccountDb) {
   router.post('/api/claims/settle-quarantine-lot', requireRoles('owner', 'manager'), requirePermission('supplier_rma', 'approve'));
 
   router.openapi(
-    createRoute({
-      method: 'get',
-      path: '/api/claims',
-      tags: ['Warranty & Claims RMA'],
-      responses: {
-        200: { description: 'Tenant-scoped customer warranty claims register' },
-      },
-    }),
+    apiRoute({ method: 'get', path: '/api/claims', tag: 'Warranty & Claims RMA', summary: 'Tenant-scoped customer warranty claims register' }),
     async (c) => {
       const page = parseListPageQuery({
         limit: c.req.query('limit'),
@@ -50,13 +44,9 @@ export function createClaimsRoutes(db: TezAccountDb) {
   );
 
   router.openapi(
-    createRoute({
-      method: 'post',
-      path: '/api/claims',
-      tags: ['Warranty & Claims RMA'],
-      request: {
-        body: { content: { 'application/json': { schema: logWarrantyClaimSchema } } },
-      },
+    apiRoute({
+      method: 'post', path: '/api/claims', tag: 'Warranty & Claims RMA',
+      summary: 'Logged warranty claim with quarantine stock & Pro-Rata/Clearing adjustment', body: logWarrantyClaimSchema,
       responses: {
         201: { description: 'Logged warranty claim with quarantine stock & Pro-Rata/Clearing adjustment' },
         400: { description: 'Validation or expired warranty error' },
@@ -66,13 +56,7 @@ export function createClaimsRoutes(db: TezAccountDb) {
     }),
     async (c) => {
       const body = c.req.valid('json');
-      const { claim, eligibility, replayed } = await logWarrantyClaim(db, {
-        ...body,
-        organizationId: c.get('organizationId'),
-        actorId: c.get('actorId'),
-        actorCanOverrideWarranty: c.get('canOverrideWarranty'),
-        idempotencyKey: c.req.header('Idempotency-Key'),
-      });
+      const { claim, eligibility, replayed } = await logWarrantyClaim(db, { ...body, ...writeActorOf(c), actorCanOverrideWarranty: c.get('canOverrideWarranty') });
 
       return c.json(
         { ok: true, claimId: claim.id, claimNumber: claim.claimNumber, eligibilityStatus: eligibility.status, replayed },
@@ -82,13 +66,9 @@ export function createClaimsRoutes(db: TezAccountDb) {
   );
 
   router.openapi(
-    createRoute({
-      method: 'post',
-      path: '/api/claims/settle-rma',
-      tags: ['Warranty & Claims RMA'],
-      request: {
-        body: { content: { 'application/json': { schema: settleSupplierRmaSchema } } },
-      },
+    apiRoute({
+      method: 'post', path: '/api/claims/settle-rma', tag: 'Warranty & Claims RMA', summary: 'Settled Supplier RMA against Quarantine Claim Stock',
+      body: settleSupplierRmaSchema,
       responses: {
         200: { description: 'Settled Supplier RMA against Quarantine Claim Stock' },
         400: { description: 'Validation error' },
@@ -97,25 +77,16 @@ export function createClaimsRoutes(db: TezAccountDb) {
     }),
     async (c) => {
       const body = c.req.valid('json');
-      const result = await settleSupplierRma(db, {
-        ...body,
-        organizationId: c.get('organizationId'),
-        actorId: c.get('actorId'),
-        idempotencyKey: c.req.header('Idempotency-Key'),
-      });
+      const result = await settleSupplierRma(db, { ...body, ...writeActorOf(c) });
 
       return c.json({ ok: true, ...result });
     }
   );
 
   router.openapi(
-    createRoute({
-      method: 'post',
-      path: '/api/claims/settle-quarantine-lot',
-      tags: ['Warranty & Claims RMA'],
-      request: {
-        body: { content: { 'application/json': { schema: settleQuarantineLotSchema } } },
-      },
+    apiRoute({
+      method: 'post', path: '/api/claims/settle-quarantine-lot', tag: 'Warranty & Claims RMA',
+      summary: 'Settled standalone quarantine stock lot via supplier replacement, credit, or write-off', body: settleQuarantineLotSchema,
       responses: {
         200: { description: 'Settled standalone quarantine stock lot via supplier replacement, credit, or write-off' },
         400: { description: 'Validation error' },
@@ -124,12 +95,7 @@ export function createClaimsRoutes(db: TezAccountDb) {
     }),
     async (c) => {
       const body = c.req.valid('json');
-      const result = await settleQuarantineLot(db, {
-        ...body,
-        organizationId: c.get('organizationId'),
-        actorId: c.get('actorId'),
-        idempotencyKey: c.req.header('Idempotency-Key'),
-      });
+      const result = await settleQuarantineLot(db, { ...body, ...writeActorOf(c) });
 
       return c.json({ ok: true, ...result });
     }

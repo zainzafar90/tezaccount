@@ -7,8 +7,7 @@ import {
 } from '@tezaccount/db';
 import type { CreatePriceListInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
-import { lockPriceListsTx } from './price-lists-lock.js';
-import { replacePriceListCustomersTx, upsertPriceListItemsTx } from './price-lists-helpers.js';
+import { lockPriceListsTx, replacePriceListCustomersTx, upsertPriceListItemsTx } from './price-lists-helpers.js';
 
 export { lookupCustomerPriceOverridesTx, resolvePriceOverridesTx } from './price-lists-helpers.js';
 export { removePriceListRate, updatePriceList } from './price-lists-admin.service.js';

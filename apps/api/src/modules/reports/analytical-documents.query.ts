@@ -1,5 +1,4 @@
-import { matchesSelection } from './report-selection.js';
-import { reportProductFilterTx } from './report-product-filter.js';
+import { matchesSelection, reportProductFilterTx } from './report-selection.js';
 import { and, eq, inArray, notInArray, sql } from 'drizzle-orm';
 import {
   customers, journalEntries as journal, products, purchaseOrderLines as pl, purchaseOrders as po,

@@ -2,11 +2,10 @@ import { and, eq, gte, inArray, lte } from 'drizzle-orm';
 import { computeTargetAttainmentPct } from '@tezaccount/accounting-core';
 import { commissionPayouts, employees, journalEntries, salesOrders, salesTargets, type TezAccountTx } from '@tezaccount/db';
 import { minorToNumber } from '@tezaccount/shared';
-import { commissionChanges } from './commission-changes.js';
+import { commissionChanges, salespersonDocuments, type SellerDocument, signedTotal } from './salesperson.query.js';
 import { brandCommissionReport, commissionAttributionReport } from './product-attribution-report.js';
 import { groupRows, reportPeriod, reportTable, sumMinor } from './report-table.js';
 import type { ReportRunRequest } from './report-types.js';
-import { salespersonDocuments, signedTotal, type SellerDocument } from './salesperson.query.js';
 
 const seller = [{ key: 'code', label: 'Code' }, { key: 'salesperson', label: 'Salesperson' }];
 const net = { key: 'total', label: 'Net Sales', type: 'number' } as const;

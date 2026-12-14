@@ -1,17 +1,18 @@
 import { randomUUID } from 'node:crypto';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import {
   validateAndBuildJournalEntry,
   type JournalLineInput,
   type LockDatePolicy,
 } from '@tezaccount/accounting-core';
-import { accounts, businessUnits, journalEntries, journalLines, orgMemberPolicies, organizations, projects, type TezAccountTx } from '@tezaccount/db';
+import { accounts, journalEntries, journalLines, orgMemberPolicies, organizations, type TezAccountTx } from '@tezaccount/db';
 import { normalizeExchangeRateString, type LockDateMode, type VoucherType } from '@tezaccount/shared';
 import { DomainError } from '../../infra/errors.js';
 import { todayIsoDate } from '../../infra/tenant-context.js';
 import { assertAccountsAndCashGuardTx } from './cash-overdraft-guard.js';
 import { nextDocumentNumberTx } from './document-sequence.js';
 import { ensureDefaultCoaAccountsTx } from './ensure-extended-coa.js';
+import { assertJournalDimensionsTx } from './journal-dimensions.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -102,30 +103,7 @@ export async function postJournalInTx(
     todayIsoDate()
   );
 
-  const unitIds = [...new Set(validated.lines.map((line) => line.businessUnitId).filter(Boolean))] as string[];
-  const projectIds = [...new Set(validated.lines.map((line) => line.projectId).filter(Boolean))] as string[];
-
-  if (unitIds.length > 0) {
-    const validUnits = await tx
-      .select({ id: businessUnits.id })
-      .from(businessUnits)
-      .where(and(eq(businessUnits.organizationId, input.organizationId), inArray(businessUnits.id, unitIds)));
-
-    if (validUnits.length !== unitIds.length) {
-      throw new DomainError('Journal line references an unknown business unit', 400, 'INVALID_BUSINESS_UNIT');
-    }
-  }
-
-  if (projectIds.length > 0) {
-    const validProjects = await tx
-      .select({ id: projects.id })
-      .from(projects)
-      .where(and(eq(projects.organizationId, input.organizationId), inArray(projects.id, projectIds)));
-
-    if (validProjects.length !== projectIds.length) {
-      throw new DomainError('Journal line references an unknown project', 400, 'INVALID_PROJECT');
-    }
-  }
+  await assertJournalDimensionsTx(tx, input.organizationId, validated.lines);
 
   const neededCodes = [...new Set(validated.lines.map((line) => line.accountCode))];
   let accountIds = input.accountIdMap ?? (await getAccountIdMapTx(tx, input.organizationId));

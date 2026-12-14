@@ -1,4 +1,4 @@
-import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
+import { OpenAPIHono } from '@hono/zod-openapi';
 import type { TezAccountDb } from '@tezaccount/db';
 import {
   createAccountSchema,
@@ -15,8 +15,7 @@ import { getAccountingStatements } from './accounting.query.js';
 import { listChartOfAccounts } from './accounts.query.js';
 import { createAccount, updateAccount } from './accounts.service.js';
 import { postManualJournal, reverseJournalEntry } from './manual-journal.service.js';
-
-const journalIdParam = z.object({ id: z.string().uuid() });
+import { actorOf, apiRoute, idParamSchema, writeActorOf } from '../../infra/route-helpers.js';
 
 export function createAccountingRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
@@ -27,52 +26,30 @@ export function createAccountingRoutes(db: TezAccountDb) {
   router.patch('/api/accounting/*', requireRoles('owner', 'manager'));
 
   router.openapi(
-    createRoute({ method: 'get', path: '/api/accounting/accounts', tags: ['Accounting & Ledger'], responses: { 200: { description: 'Chart of Accounts with sections and live balances' } } }),
+    apiRoute({ method: 'get', path: '/api/accounting/accounts', tag: 'Accounting & Ledger', summary: 'Chart of Accounts with sections and live balances' }),
     async (c) =>
       c.json(
-        await listChartOfAccounts(db, c.get('organizationId'), {
-          actorId: c.get('actorId'),
-          actorRole: c.get('actorRole'),
-          isOrgAdmin: c.get('isOrgAdmin'),
-          hideCostAndMargin: c.get('hideCostAndMargin'),
-          permissions: c.get('permissions'),
-        })
+        await listChartOfAccounts(db, c.get('organizationId'), actorOf(c))
       )
   );
 
   router.openapi(
-    createRoute({
-      method: 'post',
-      path: '/api/accounting/accounts',
-      tags: ['Accounting & Ledger'],
-      request: { body: { required: true, content: { 'application/json': { schema: createAccountSchema } } } },
-      responses: { 201: { description: 'Created COA or Bank/Cash account with optional opening balance' } },
+    apiRoute({
+      method: 'post', path: '/api/accounting/accounts', tag: 'Accounting & Ledger',
+      summary: 'Created COA or Bank/Cash account with optional opening balance', status: 201, body: createAccountSchema, bodyRequired: true,
     }),
     async (c) => {
       const body = c.req.valid('json');
-      const data = await createAccount(db, {
-        ...body,
-        organizationId: c.get('organizationId'),
-        actorId: c.get('actorId'),
-        actorIsOrgAdmin: c.get('isOrgAdmin'),
-        actorPermissions: c.get('permissions'),
-        idempotencyKey: c.req.header('Idempotency-Key'),
-      });
+      const data = await createAccount(db, { ...body, ...writeActorOf(c), actorIsOrgAdmin: c.get('isOrgAdmin'), actorPermissions: c.get('permissions') });
 
       return c.json({ ok: true, ...data }, 201);
     }
   );
 
   router.openapi(
-    createRoute({
-      method: 'patch',
-      path: '/api/accounting/accounts/{id}',
-      tags: ['Accounting & Ledger'],
-      request: {
-        params: journalIdParam,
-        body: { required: true, content: { 'application/json': { schema: updateAccountSchema } } },
-      },
-      responses: { 200: { description: 'Updated COA or Bank/Cash account' } },
+    apiRoute({
+      method: 'patch', path: '/api/accounting/accounts/{id}', tag: 'Accounting & Ledger', summary: 'Updated COA or Bank/Cash account',
+      params: idParamSchema, body: updateAccountSchema, bodyRequired: true,
     }),
     async (c) => {
       const { id } = c.req.valid('param');
@@ -91,14 +68,9 @@ export function createAccountingRoutes(db: TezAccountDb) {
   );
 
   router.openapi(
-    createRoute({
-      method: 'get',
-      path: '/api/accounting/statements',
-      tags: ['Accounting & Ledger'],
-      request: { query: reportQuerySchema },
-      responses: {
-        200: { description: 'Balanced Trial Balance, P&L (Accrual or Cash), Nominal Activities & Clearings' },
-      },
+    apiRoute({
+      method: 'get', path: '/api/accounting/statements', tag: 'Accounting & Ledger',
+      summary: 'Balanced Trial Balance, P&L (Accrual or Cash), Nominal Activities & Clearings', query: reportQuerySchema,
     }),
     async (c) => {
       const q = c.req.valid('query');
@@ -109,13 +81,7 @@ export function createAccountingRoutes(db: TezAccountDb) {
         q.basis,
         q.businessUnitId || undefined,
         { fromDate: q.fromDate || undefined, toDate: q.toDate || undefined },
-        {
-          actorId: c.get('actorId'),
-          actorRole: c.get('actorRole'),
-          isOrgAdmin: c.get('isOrgAdmin'),
-          hideCostAndMargin: c.get('hideCostAndMargin'),
-          permissions: c.get('permissions'),
-        },
+        actorOf(c),
         { limit: nominalPage.limit, offset: nominalPage.offset }
       );
 
@@ -124,85 +90,45 @@ export function createAccountingRoutes(db: TezAccountDb) {
   );
 
   router.openapi(
-    createRoute({
-      method: 'get',
-      path: '/api/accounting/journals',
-      tags: ['Accounting & Ledger'],
-      responses: { 200: { description: 'Recent journal entries and active nominals' } },
-    }),
+    apiRoute({ method: 'get', path: '/api/accounting/journals', tag: 'Accounting & Ledger', summary: 'Recent journal entries and active nominals' }),
     async (c) => {
       const page = parseListPageQuery(c.req.query());
-      const data = await listJournalEntriesAndAccounts(db, c.get('organizationId'), {
-        actorId: c.get('actorId'),
-        actorRole: c.get('actorRole'),
-        isOrgAdmin: c.get('isOrgAdmin'),
-        hideCostAndMargin: c.get('hideCostAndMargin'),
-        permissions: c.get('permissions'),
-      }, { ...resolvePage(page), q: page.q, dateFrom: page.dateFrom, dateTo: page.dateTo });
+      const data = await listJournalEntriesAndAccounts(db, c.get('organizationId'), actorOf(c), { ...resolvePage(page), q: page.q, dateFrom: page.dateFrom, dateTo: page.dateTo });
 
       return c.json(data);
     }
   );
 
   router.openapi(
-    createRoute({
-      method: 'get',
-      path: '/api/accounting/journals/{id}',
-      tags: ['Accounting & Ledger'],
-      request: { params: journalIdParam },
-      responses: { 200: { description: 'Full journal entry detail with debit and credit lines' } },
+    apiRoute({
+      method: 'get', path: '/api/accounting/journals/{id}', tag: 'Accounting & Ledger',
+      summary: 'Full journal entry detail with debit and credit lines', params: idParamSchema,
     }),
-    async (c) => c.json(await getJournalEntryDetail(db, c.get('organizationId'), c.req.valid('param').id, {
-      actorId: c.get('actorId'),
-      actorRole: c.get('actorRole'),
-      isOrgAdmin: c.get('isOrgAdmin'),
-      hideCostAndMargin: c.get('hideCostAndMargin'),
-      permissions: c.get('permissions'),
-    }))
+    async (c) => c.json(await getJournalEntryDetail(db, c.get('organizationId'), c.req.valid('param').id, actorOf(c)))
   );
 
   router.openapi(
-    createRoute({
-      method: 'post',
-      path: '/api/accounting/journals',
-      tags: ['Accounting & Ledger'],
-      request: { body: { content: { 'application/json': { schema: createManualJournalSchema.and(documentDraftPostingSchema) } } } },
-      responses: { 201: { description: 'Posted balanced manual journal voucher (JN)' } },
+    apiRoute({
+      method: 'post', path: '/api/accounting/journals', tag: 'Accounting & Ledger', summary: 'Posted balanced manual journal voucher (JN)',
+      status: 201, body: createManualJournalSchema.and(documentDraftPostingSchema),
     }),
     async (c) => {
       const body = c.req.valid('json');
-      const { journal, replayed } = await postManualJournal(db, {
-        ...body,
-        organizationId: c.get('organizationId'),
-        actorId: c.get('actorId'),
-        idempotencyKey: c.req.header('Idempotency-Key'),
-      });
+      const { journal, replayed } = await postManualJournal(db, { ...body, ...writeActorOf(c) });
 
       return c.json({ ok: true, journal, replayed }, 201);
     }
   );
 
   router.openapi(
-    createRoute({
-      method: 'post',
-      path: '/api/accounting/journals/{id}/reverse',
-      tags: ['Accounting & Ledger'],
-      request: {
-        params: journalIdParam,
-        body: { content: { 'application/json': { schema: reverseJournalSchema } } },
-      },
-      responses: { 201: { description: 'Posted reversing entry and transitioned original to reversed' } },
+    apiRoute({
+      method: 'post', path: '/api/accounting/journals/{id}/reverse', tag: 'Accounting & Ledger',
+      summary: 'Posted reversing entry and transitioned original to reversed', status: 201, params: idParamSchema, body: reverseJournalSchema,
     }),
     async (c) => {
       const { id } = c.req.valid('param');
       const body = c.req.valid('json');
-      const { reversal, replayed } = await reverseJournalEntry(db, {
-        ...body,
-        journalId: id,
-        organizationId: c.get('organizationId'),
-        actorId: c.get('actorId'),
-        idempotencyKey: c.req.header('Idempotency-Key'),
-      });
+      const { reversal, replayed } = await reverseJournalEntry(db, { ...body, journalId: id, ...writeActorOf(c) });
 
       return c.json({ ok: true, reversal, replayed }, 201);
     }

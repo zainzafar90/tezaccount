@@ -2,7 +2,7 @@ import { and, eq, inArray, sql } from 'drizzle-orm';
 import { products, salesInvoiceLines as line, type TezAccountTx } from '@tezaccount/db';
 import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
 import { minorToNumber } from '@tezaccount/shared';
-import { reportProductFilterTx } from './report-product-filter.js';
+import { reportProductFilterTx } from './report-selection.js';
 import { queryTaxDocumentsTx } from '../tax/tax-documents.query.js';
 import { groupRows, reportTable, sumMinor } from './report-table.js';
 import type { ReportRunRequest } from './report-types.js';

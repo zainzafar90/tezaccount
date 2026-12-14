@@ -1,9 +1,8 @@
 import { importedStockMovements, stockHistoryCutoffTx } from '../inventory/imported-stock.js';
-import { selectedValues } from './report-selection.js';
+import { reportCategoryIdsTx, selectedValues } from './report-selection.js';
 import { masterFieldFilter } from './master-field-filter.js';
 import { sql } from 'drizzle-orm';
 import type { TezAccountTx } from '@tezaccount/db';
-import { reportCategoryIdsTx } from './report-product-filter.js';
 import type { ReportRunRequest } from './report-types.js';
 
 interface Movement extends Record<string, string | null> {
