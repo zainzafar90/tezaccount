@@ -1,5 +1,5 @@
 import { MAX_PROJECT_BUDGETS } from '@tezaccount/shared';
-import { ReportMultiSelect } from './report-multi-select';
+import { ReportMultiSelect } from './report-master-fields';
 import { useTranslation } from 'react-i18next';
 import { Select } from '../../components/ui/select';
 import { useProjectsBudgetsOverview } from '../projects-budgets/projects-budgets.queries';

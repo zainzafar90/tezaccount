@@ -116,10 +116,6 @@ export function trySetCartLineQty(cart: PosCartLine[], productId: string, qty: n
   };
 }
 
-export function setCartLineQty(cart: PosCartLine[], productId: string, qty: number): PosCartLine[] {
-  return trySetCartLineQty(cart, productId, qty).cart;
-}
-
 export function setCartLineCustomPrice(cart: PosCartLine[], productId: string, customUnitPrice: string): PosCartLine[] {
   const trimmed = customUnitPrice.trim();
   const normalized = trimmed ? (normalizeRapidRate(trimmed) ?? trimmed) : undefined;

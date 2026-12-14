@@ -67,10 +67,7 @@ function distributeProRata(
   }
 
   if (distributed !== amountToApply) {
-    throw new AccountingValidationError(
-      `Pro-Rata invariant violated: distributed ${distributed} !== ${amountToApply}`,
-      'PRO_RATA_INVARIANT'
-    );
+    throw new AccountingValidationError(`Pro-Rata invariant violated: distributed ${distributed} !== ${amountToApply}`, 'PRO_RATA_INVARIANT');
   }
 
   for (const item of computed) {
@@ -95,11 +92,7 @@ export function allocateTranche(
       mode,
       appliedMinor: 0n,
       unallocatedSurplusMinor: trancheAmountMinor,
-      allocations: slices.map((slice) => ({
-        businessUnitId: slice.businessUnitId,
-        allocatedMinor: 0n,
-        remainingAfterMinor: slice.remainingAmountMinor,
-      })),
+      allocations: slices.map((slice) => ({ businessUnitId: slice.businessUnitId, allocatedMinor: 0n, remainingAfterMinor: slice.remainingAmountMinor })),
       updatedSlices: slices.map((slice) => ({ ...slice })),
     };
   }
@@ -145,19 +138,15 @@ export function allocateTranche(
       const slice = slices.find((item) => item.businessUnitId === split.businessUnitId);
 
       if (!slice) {
-        throw new AccountingValidationError(
-          `Unknown businessUnitId in manual split: ${split.businessUnitId}`,
-          'UNKNOWN_MANUAL_UNIT'
-        );
+        throw new AccountingValidationError(`Unknown businessUnitId in manual split: ${split.businessUnitId}`, 'UNKNOWN_MANUAL_UNIT');
       }
 
       const nextForUnit = (allocMap.get(split.businessUnitId) ?? 0n) + split.amountMinor;
 
       if (nextForUnit > slice.remainingAmountMinor) {
-        throw new AccountingValidationError(
-          `Manual split (${nextForUnit}) exceeds remaining balance (${slice.remainingAmountMinor}) for unit ${split.businessUnitId}`,
-          'MANUAL_SPLIT_OVER_BALANCE'
-        );
+        const detail = `(${nextForUnit}) exceeds remaining balance (${slice.remainingAmountMinor}) for unit ${split.businessUnitId}`;
+
+        throw new AccountingValidationError(`Manual split ${detail}`, 'MANUAL_SPLIT_OVER_BALANCE');
       }
 
       allocMap.set(split.businessUnitId, nextForUnit);
@@ -165,10 +154,7 @@ export function allocateTranche(
     }
 
     if (splitSum !== amountToApply) {
-      throw new AccountingValidationError(
-        `Manual splits sum (${splitSum}) must equal amount to apply (${amountToApply})`,
-        'MANUAL_SPLIT_SUM_MISMATCH'
-      );
+      throw new AccountingValidationError(`Manual splits sum (${splitSum}) must equal amount to apply (${amountToApply})`, 'MANUAL_SPLIT_SUM_MISMATCH');
     }
   }
 
@@ -180,11 +166,7 @@ export function allocateTranche(
       throw new AccountingValidationError(`Over-allocation detected for unit ${slice.businessUnitId}`, 'OVER_ALLOCATION');
     }
 
-    return {
-      ...slice,
-      paidAmountMinor: slice.paidAmountMinor + paidNow,
-      remainingAmountMinor: nextRemaining,
-    };
+    return { ...slice, paidAmountMinor: slice.paidAmountMinor + paidNow, remainingAmountMinor: nextRemaining };
   });
 
   return {

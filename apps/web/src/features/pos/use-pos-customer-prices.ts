@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { minorStringToBigInt, minorToNumber, toMinor } from '@tezaccount/shared';
 import { toPriceListOverride } from '../sales/sales-preview.api';
 import { fetchPosCustomerPrices, type PosCustomerPricesResponse } from './pos.api';
-import type { PosCartLine } from './pos-cart-panel';
+import type { PosCartLine } from './pos-cart-types';
 
 const CUSTOM_PRICE_RE = /^\d+(\.\d{1,4})?$/;
 

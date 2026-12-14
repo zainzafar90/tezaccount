@@ -42,10 +42,6 @@ export function SidebarFooter({ children, className }: { children: ReactNode; cl
   );
 }
 
-export function SidebarHeading({ children }: { children: ReactNode }) {
-  return <h3 className="flex h-7 items-center px-2 text-sm font-medium text-ui-fg-muted">{children}</h3>;
-}
-
 export function SidebarSection({ children }: { children: ReactNode }) {
   return <div className="flex flex-col gap-y-0.5">{children}</div>;
 }

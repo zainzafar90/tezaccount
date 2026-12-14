@@ -7,7 +7,7 @@ import { Button } from '../../components/ui/button';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
 import type { PosCheckoutDraft } from './pos-cart-storage';
 import { isInvalidPosTender, parsePosTendered } from './pos-checkout-payload';
-import { PAYMENT_MODE_KEYS } from './pos-payment-modes';
+import { PAYMENT_MODE_KEYS } from './pos-cart-types';
 
 export interface PosHandheldPaymentProps {
   draft: PosCheckoutDraft;

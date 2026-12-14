@@ -1,15 +1,5 @@
 import { and, eq, inArray, ne } from 'drizzle-orm';
-import {
-  accounts,
-  auditLogs,
-  invoiceUnitSlices,
-  journalEntries,
-  journalLines,
-  salesInvoices,
-  salesReceipts,
-  type TezAccountTx,
-} from '@tezaccount/db';
-import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
+import { auditLogs, salesInvoices, salesReceipts, type TezAccountTx } from '@tezaccount/db';
 import { queryPartyBalancesAsOfTx } from '../ledger/party-ledger.query.js';
 
 export async function resolveEffectiveCreditConsumedTx(
@@ -100,78 +90,4 @@ export async function resolveAuthoritativeNonReceiptCreditTx(
   const nonReceiptCredit = openTotal - netLedger - rcpAdvance;
 
   return nonReceiptCredit > 0n ? nonReceiptCredit : 0n;
-}
-
-export async function resolveRemainingCreditByUnitTx(
-  tx: TezAccountTx,
-  organizationId: string,
-  customerId: string
-): Promise<Map<string, bigint>> {
-  const [[debtorsAcct], openSlices] = await Promise.all([
-    tx
-      .select({ id: accounts.id })
-      .from(accounts)
-      .where(and(eq(accounts.organizationId, organizationId), eq(accounts.code, NOMINAL_CODES.DEBTORS)))
-      .limit(1),
-    tx
-      .select({ businessUnitId: invoiceUnitSlices.businessUnitId, remaining: invoiceUnitSlices.remainingAmountMinor })
-      .from(invoiceUnitSlices)
-      .innerJoin(salesInvoices, eq(invoiceUnitSlices.documentId, salesInvoices.id))
-      .where(
-        and(
-          eq(invoiceUnitSlices.organizationId, organizationId),
-          eq(invoiceUnitSlices.documentType, 'SI'),
-          eq(salesInvoices.customerId, customerId),
-          eq(salesInvoices.docType, 'SI'),
-          inArray(salesInvoices.status, ['approved', 'partially_paid'])
-        )
-      ),
-  ]);
-
-  if (!debtorsAcct) {
-    return new Map();
-  }
-
-  const arLines = await tx
-    .select({
-      businessUnitId: journalLines.businessUnitId,
-      debit: journalLines.debitBaseMinor,
-      credit: journalLines.creditBaseMinor,
-    })
-    .from(journalLines)
-    .innerJoin(journalEntries, eq(journalLines.journalEntryId, journalEntries.id))
-    .where(
-      and(
-        eq(journalLines.organizationId, organizationId),
-        eq(journalLines.accountId, debtorsAcct.id),
-        eq(journalLines.partyType, 'customer'),
-        eq(journalLines.partyId, customerId),
-        inArray(journalEntries.status, ['posted', 'reversed'])
-      )
-    );
-  const openByUnit = new Map<string, bigint>();
-  const glNetByUnit = new Map<string, bigint>();
-
-  for (const sl of openSlices) {
-    openByUnit.set(sl.businessUnitId, (openByUnit.get(sl.businessUnitId) ?? 0n) + sl.remaining);
-  }
-
-  for (const jl of arLines) {
-    if (jl.businessUnitId) {
-      glNetByUnit.set(jl.businessUnitId, (glNetByUnit.get(jl.businessUnitId) ?? 0n) + jl.debit - jl.credit);
-    }
-  }
-
-  const availByUnit = new Map<string, bigint>();
-  const allUnits = new Set([...openByUnit.keys(), ...glNetByUnit.keys()]);
-
-  for (const unitId of allUnits) {
-    const avail = (openByUnit.get(unitId) ?? 0n) - (glNetByUnit.get(unitId) ?? 0n);
-
-    if (avail > 0n) {
-      availByUnit.set(unitId, avail);
-    }
-  }
-
-  return availByUnit;
 }

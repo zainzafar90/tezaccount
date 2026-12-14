@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { reportSupportsBranch } from './report-branch-support';
+import { reportSupportsBranch } from './report-labels';
 
 describe('reportSupportsBranch', () => {
   it('allows profit and loss, trial balance and ledger activity but not balance sheet', () => {

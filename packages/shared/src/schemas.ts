@@ -1,12 +1,5 @@
 import { z } from 'zod';
-import {
-  ACCOUNTING_BASES,
-  CUSTOMER_CLAIM_RESOLUTIONS,
-  LATE_CLAIM_SURPLUS_MODES,
-  PAYMENT_MODES,
-  TRANCHE_ALLOCATION_MODES,
-  WARRANTY_CAP_POLICIES,
-} from './enums.js';
+import { ACCOUNTING_BASES, CUSTOMER_CLAIM_RESOLUTIONS, LATE_CLAIM_SURPLUS_MODES, PAYMENT_MODES, TRANCHE_ALLOCATION_MODES } from './enums.js';
 import { isWithinPgBigIntMinor, toMinor } from './money.js';
 
 const MAX_SAFE_JSON_MONEY = 90_000_000_000_000;
@@ -16,25 +9,15 @@ const MINOR_STRING_RE = /^\d+$/;
 export const MAX_SAFE_QTY = 900_000_000_000;
 
 function isValidCalendarDate(val: string): boolean {
-  const [yStr, mStr, dStr] = val.split('-');
-  const y = Number(yStr);
-  const m = Number(mStr);
-  const d = Number(dStr);
+  const [y, m, d] = val.split('-').map(Number) as [number, number, number];
   const dt = new Date(Date.UTC(y, m - 1, d));
 
   return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
 }
 
-export const isoDateSchema = z
-  .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected YYYY-MM-DD date')
-  .refine(isValidCalendarDate, 'Invalid calendar date');
+export const isoDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected YYYY-MM-DD date').refine(isValidCalendarDate, 'Invalid calendar date');
 
-export const minQtySchema = z
-  .number()
-  .finite()
-  .min(0.0001, 'Quantity must be at least 0.0001')
-  .max(MAX_SAFE_QTY, 'Quantity exceeds maximum safe limit');
+export const minQtySchema = z.number().finite().min(0.0001, 'Quantity must be at least 0.0001').max(MAX_SAFE_QTY, 'Quantity exceeds maximum safe limit');
 
 export const decimalMoneySchema = z.union([
   z.string().regex(DECIMAL_MONEY_RE, 'Expected non-negative decimal string').refine((v) => !DECIMAL_MONEY_RE.test(v) || isWithinPgBigIntMinor(toMinor(v)), 'Amount exceeds maximum supported value'),
@@ -68,22 +51,20 @@ export const createCombinedInvoiceSchema = z
     expectedTotalMinor: minorStringSchema.optional(),
     salespersonId: z.string().optional(),
     overrideCreditLimit: z.boolean().default(false),
-    lines: z
-      .array(
-        z.object({
-          productId: z.string().min(1),
-          businessUnitId: z.string().min(1).optional(),
-          lotId: z.string().optional(),
-          serialNumber: z.string().trim().min(1).max(120).optional(),
-          qty: z.number().positive().max(MAX_SAFE_QTY, 'Quantity exceeds maximum safe limit'),
-          unitPriceMajor: decimalMoneySchema.optional(),
-          unitPriceMinor: minorStringSchema.optional(),
-          discountPct: z.number().min(0).max(100).optional(),
-          taxRatePct: z.number().min(0).max(100).default(0),
-          customerWarrantyDaysOverride: z.number().int().min(0).optional(),
-        })
-      )
-      .min(1),
+    lines: z.array(
+      z.object({
+        productId: z.string().min(1),
+        businessUnitId: z.string().min(1).optional(),
+        lotId: z.string().optional(),
+        serialNumber: z.string().trim().min(1).max(120).optional(),
+        qty: z.number().positive().max(MAX_SAFE_QTY, 'Quantity exceeds maximum safe limit'),
+        unitPriceMajor: decimalMoneySchema.optional(),
+        unitPriceMinor: minorStringSchema.optional(),
+        discountPct: z.number().min(0).max(100).optional(),
+        taxRatePct: z.number().min(0).max(100).default(0),
+        customerWarrantyDaysOverride: z.number().int().min(0).optional(),
+      })
+    ).min(1),
     inlineReceipt: inlineReceiptSchema.optional(),
     inlineReceipts: z.array(inlineReceiptSchema.refine(row => row.paymentMode === 'cash' || Boolean(row.bankAccountCode?.trim()), {
       message: 'A non-cash receipt requires a bank account',
@@ -102,14 +83,7 @@ export const createCombinedInvoiceSchema = z
 export const recordTranchePaymentSchema = z.object({
   customerId: z.string().min(1),
   invoiceId: z.string().optional(),
-  invoiceAllocations: z
-    .array(
-      z.object({
-        invoiceId: z.string().uuid(),
-        amountMajor: positiveMoneySchema,
-      })
-    )
-    .optional(),
+  invoiceAllocations: z.array(z.object({ invoiceId: z.string().uuid(), amountMajor: positiveMoneySchema })).optional(),
   paymentDate: isoDateSchema,
   amountMajor: positiveMoneySchema.optional(),
   amountMinor: minorStringSchema.optional(),
@@ -118,15 +92,11 @@ export const recordTranchePaymentSchema = z.object({
   paymentMode: z.enum(PAYMENT_MODES).default('cash'),
   bankAccountCode: z.string().min(1).optional(),
   allocationMode: z.enum(TRANCHE_ALLOCATION_MODES).default('pro_rata'),
-  manualSplits: z
-    .array(
-      z.object({
-        businessUnitId: z.string().min(1),
-        amountMajor: decimalMoneySchema.optional(),
-        amountMinor: minorStringSchema.optional(),
-      })
-    )
-    .optional(),
+  manualSplits: z.array(z.object({
+    businessUnitId: z.string().min(1),
+    amountMajor: decimalMoneySchema.optional(),
+    amountMinor: minorStringSchema.optional(),
+  })).optional(),
   reference: z.string().max(120).optional(),
   notes: z.string().max(500).optional(),
   holdAsAdvance: z.boolean().optional(),
@@ -135,9 +105,7 @@ export const recordTranchePaymentSchema = z.object({
 export const allocateReceiptAdvanceSchema = z.object({
   allocationDate: isoDateSchema,
   allocationMode: z.enum(['pro_rata', 'priority_waterfall']).default('pro_rata'),
-  invoiceAllocations: z
-    .array(z.object({ invoiceId: z.string().uuid(), amountMajor: positiveMoneySchema }))
-    .optional(),
+  invoiceAllocations: z.array(z.object({ invoiceId: z.string().uuid(), amountMajor: positiveMoneySchema })).optional(),
 });
 
 export const offsetSalesCreditSchema = z.object({
@@ -203,13 +171,6 @@ export const reportQuerySchema = z.object({
   fromDate: z.string().optional(),
   toDate: z.string().optional(),
   businessUnitId: z.string().optional(),
-});
-
-export const createLotPolicySchema = z.object({
-  warrantyCapPolicy: z.enum(WARRANTY_CAP_POLICIES),
-  defaultCustomerWarrantyDays: z.number().int().min(0).nullable(),
-  defaultSupplierWarrantyDays: z.number().int().min(0).nullable(),
-  supplierWarrantyBufferDays: z.number().int().min(0).default(0),
 });
 
 export type CreateCombinedInvoiceInput = z.infer<typeof createCombinedInvoiceSchema>;

@@ -12,7 +12,6 @@ import { classifyReceiveKey, focusNextField } from './receive-payment-keys';
 import { ReceivePaymentAmount } from './receive-payment-amount';
 import { ReceivePaymentMethod } from './receive-payment-method';
 import { ReceivePaymentMoreOptions } from './receive-payment-more-options';
-import { ReceivePaymentRetryNotice } from './receive-payment-retry-notice';
 import { ReceivePaymentSummary } from './receive-payment-summary';
 import { useReceivePayment } from './use-receive-payment';
 
@@ -20,6 +19,17 @@ export interface ReceivePaymentFormProps {
   partyId?: string;
   invoiceId?: string;
   onClose: () => void;
+}
+
+function ReceivePaymentRetryNotice({ onStartOver }: { onStartOver: () => void }) {
+  const { t } = useTranslation('ledger');
+
+  return (
+    <div role="alert" className="space-y-2 rounded-lg border border-ui-tag-orange-border bg-ui-tag-orange-bg px-3 py-2 text-sm text-ui-tag-orange-text">
+      <p>{t('receive.retryNotice')}</p>
+      <Button type="button" size="xs" variant="outline" onClick={onStartOver}>{t('receive.startOver')}</Button>
+    </div>
+  );
 }
 
 const toPartyOption = (c: SearchPartyHit) => ({

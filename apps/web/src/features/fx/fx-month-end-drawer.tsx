@@ -15,13 +15,7 @@ import { useMonthEndPreview } from './fx-party.api';
 import { FxReviewValues, hasFxDelta } from './fx-review-values';
 import { useFxExposures, useFxMutations } from './fx.queries';
 
-export function FxMonthEndDrawer({
-  data,
-  onClose,
-}: {
-  data: FxOverviewDto;
-  onClose: () => void;
-}) {
+export function FxMonthEndDrawer({ data, onClose }: { data: FxOverviewDto; onClose: () => void }) {
   const { t } = useTranslation('fx');
   const preview = useMonthEndPreview();
   const [key, setKey] = useState(() => crypto.randomUUID());
@@ -84,13 +78,7 @@ export function FxMonthEndDrawer({
   }
 
   return (
-    <SheetDialog
-      isOpen
-      onClose={dismiss}
-      title={t('party.monthTitle')}
-      subtitle={bankAndLcOnly ? t('party.bankOnly') : t('party.batch')}
-      size="xl"
-    >
+    <SheetDialog isOpen onClose={dismiss} title={t('party.monthTitle')} subtitle={bankAndLcOnly ? t('party.bankOnly') : t('party.batch')} size="xl">
       <form className="space-y-4" {...formProps}>
         {preview.data ? (
           <>

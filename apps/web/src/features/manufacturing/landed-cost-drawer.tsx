@@ -1,4 +1,4 @@
-import { CURRENCY_BY_CODE, formatMinor, postLandedCostSchema, type PostLandedCostInput } from '@tezaccount/shared';
+import { CURRENCY_BY_CODE, decimalMoneySchema, formatMinor, postLandedCostSchema, toMinor, type PostLandedCostInput } from '@tezaccount/shared';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -11,7 +11,6 @@ import { SheetDialog } from '../../components/ui/sheet-dialog';
 import { usePostingForm } from '../../components/ui/use-posting-form';
 import { useSessionQuery } from '../auth/auth.queries';
 import { createPostingSession } from '../khata/receive-payment-session';
-import { checkLayerCharges, newLayer } from './landed-cost-entry';
 import type { ManufacturingOverviewDto } from './manufacturing.api';
 import { useManufacturingMutations } from './manufacturing.queries';
 
@@ -19,6 +18,21 @@ interface Props {
   isOpen: boolean;
   data: ManufacturingOverviewDto;
   onClose: () => void;
+}
+
+export function newLayer() {
+  return { key: crypto.randomUUID(), layerId: '', amount: '' };
+}
+
+export function checkLayerCharges(total: string, charges: string[], digits: number) {
+  if (!decimalMoneySchema.safeParse(total).success || charges.some(value => !decimalMoneySchema.safeParse(value).success)) {
+    return null;
+  }
+
+  const expected = toMinor(total, digits);
+  const assigned = charges.reduce((sum, value) => sum + toMinor(value, digits), 0n);
+
+  return { expected, assigned, balanced: expected > 0n && expected === assigned };
 }
 
 export function LandedCostDrawer({ isOpen, data, onClose }: Props) {

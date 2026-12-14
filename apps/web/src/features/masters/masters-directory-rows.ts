@@ -2,7 +2,7 @@ import type { ParseKeys, TFunction } from 'i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import type { StockFilterValue } from '../../app/nav-items';
 import { categoryOptionLabel, orderedCategoriesOf } from './category-options';
-import type { MasterEntityTab } from './master-create-drawer';
+import type { MasterEntityTab } from './master-form-state';
 import type { EditableMasterRecord, MastersOverviewDto } from './masters.types';
 
 export type ApiEntity = 'customers' | 'suppliers' | 'products' | 'business-units';

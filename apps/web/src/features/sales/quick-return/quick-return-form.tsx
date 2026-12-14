@@ -128,14 +128,9 @@ export function QuickReturnForm({
             </div>
           </div>
           <Input
-            type="number"
-            readOnly={Boolean(line.serialNumber)}
-            min={line.serialNumber ? 1 : 0.0001} max={line.returnableQty} step={line.serialNumber ? 1 : 0.0001}
-            aria-label={t('lines.columns.qty')} inputMode="decimal"
-            value={qtyStr}
-            onChange={(e) => onChangeQty(e.target.value)}
-            isMono
-            required
+            type="number" readOnly={Boolean(line.serialNumber)} min={line.serialNumber ? 1 : 0.0001} max={line.returnableQty}
+            step={line.serialNumber ? 1 : 0.0001} aria-label={t('lines.columns.qty')} inputMode="decimal"
+            value={qtyStr} onChange={(e) => onChangeQty(e.target.value)} isMono required
           />
         </div>
 
@@ -143,35 +138,21 @@ export function QuickReturnForm({
 
         {isPartialAllowance && (
           <Input
-            type="number"
-            min={stepStr} max={maxAllowanceMajor}
-            step={stepStr}
-            label={t('quickReturn.allowanceAmount')}
-            value={approvedAmount}
-            onChange={(e) => onChangeApprovedAmount(e.target.value)}
-            isMono
-            required
+            type="number" min={stepStr} max={maxAllowanceMajor} step={stepStr} label={t('quickReturn.allowanceAmount')}
+            value={approvedAmount} onChange={(e) => onChangeApprovedAmount(e.target.value)} isMono required
           />
         )}
         <Input
-          label={t('credit.reasonNotes')}
-          value={notes}
-          maxLength={500}
-          onChange={(e) => onChangeNotes(e.target.value)}
-          placeholder={t('quickReturn.reasonPlaceholder')}
+          label={t('credit.reasonNotes')} value={notes} maxLength={500}
+          onChange={(e) => onChangeNotes(e.target.value)} placeholder={t('quickReturn.reasonPlaceholder')}
         />
       </div>
 
       {mode === 'return_good' && surplusMinor > 0n && (
         <ReturnRefundPicker
-          surplusAmount={surplusCredit} surplusMinor={surplusMinor} baseDigits={digits}
-          isWalkIn={isWalkIn}
-          refundMode={refundMode}
-          refundBankCode={refundBankCode}
-          bankAccounts={bankAccounts}
-          currencyPrefix={currencyPrefix}
-          onChangeRefundMode={onChangeRefundMode}
-          onChangeBankCode={onChangeRefundBankCode}
+          surplusAmount={surplusCredit} surplusMinor={surplusMinor} baseDigits={digits} isWalkIn={isWalkIn}
+          refundMode={refundMode} refundBankCode={refundBankCode} bankAccounts={bankAccounts} currencyPrefix={currencyPrefix}
+          onChangeRefundMode={onChangeRefundMode} onChangeBankCode={onChangeRefundBankCode}
         />
       )}
 
@@ -191,9 +172,7 @@ export function QuickReturnForm({
       {mode === 'warranty_claim' && line.warrantyStatus === 'expired' && (
         <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-base sm:text-xs text-rose-700 dark:text-rose-300">
           <input
-            type="checkbox"
-            checked={managerOverrideExpired}
-            onChange={(e) => onToggleOverrideExpired(e.target.checked)}
+            type="checkbox" checked={managerOverrideExpired} onChange={(e) => onToggleOverrideExpired(e.target.checked)}
             className="size-5 shrink-0 accent-rose-600 sm:size-4"
           />
           <span>{t('quickReturn.overrideExpired')}</span>

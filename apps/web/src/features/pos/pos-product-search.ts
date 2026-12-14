@@ -63,12 +63,6 @@ export function resolveExactProductMatch(items: SearchProductHit[], term: string
   return only ? { status: 'unique', product: only } : { status: 'none' };
 }
 
-export function findExactBarcodeHit(items: SearchProductHit[], term: string): SearchProductHit | undefined {
-  const res = resolveExactProductMatch(items, term);
-
-  return res.status === 'unique' ? res.product : undefined;
-}
-
 export function exactMatchToResult(lookup: ExactMatchLookup): PosSearchResult | null {
   if (lookup.status === 'unique') {
     return { product: lookup.product, matchedTerm: true };

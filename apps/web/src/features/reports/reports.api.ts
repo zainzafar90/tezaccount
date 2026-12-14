@@ -1,5 +1,7 @@
+import { useQuery } from '@tanstack/react-query';
 import type { ReportLocale, ReportPaper, RunReportInput } from '@tezaccount/shared';
 import { ApiHttpError, fetchWithNetworkError, requestJson, serverErrorMessage } from '../../app/http-client';
+import { queryKeys } from '../../app/query-keys';
 import type { ReportRunResult, ReportsCatalogResponse } from './reports.types';
 
 export type RunReportPayload = Omit<RunReportInput, 'dataset'> & { dataset?: RunReportInput['dataset'] };
@@ -38,4 +40,11 @@ export async function downloadReportExport(payload: RunReportPayload & { format:
   link.click();
   link.remove();
   URL.revokeObjectURL(url);
+}
+
+export function useReportsCatalog() {
+  return useQuery({
+    queryKey: queryKeys.reportsCatalog,
+    queryFn: ({ signal }) => fetchReportsCatalog(signal),
+  });
 }

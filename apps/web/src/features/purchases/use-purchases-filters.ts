@@ -7,7 +7,6 @@ import { useRegisterRanges } from '../../components/ui/register-ranges';
 import { nextSortState, type SortDir } from '../../components/ui/sortable-header';
 import { canViewPurchaseAmounts, hasSessionPermission } from '../auth/auth.api';
 import { useSessionQuery } from '../auth/auth.queries';
-import type { PurchasesTab } from './purchases-tab';
 
 export type PurchaseStatusFilter = 'all' | 'open' | 'paid';
 
@@ -89,3 +88,5 @@ export function usePurchasesFilters(tab: PurchasesTab, onNavigate: NavigateFn) {
 }
 
 export type PurchasesFilters = ReturnType<typeof usePurchasesFilters>;
+
+export type PurchasesTab = 'bills' | 'orders' | 'payments';

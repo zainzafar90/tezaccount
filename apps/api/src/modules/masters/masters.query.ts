@@ -27,7 +27,6 @@ import {
 } from './masters-serializers.helper.js';
 
 export { serializeBusinessUnit, serializeCustomer, serializeProduct, serializeSupplier };
-export type { MastersOverviewOptions } from './master-products.query.js';
 
 export function listCategoryOptions(db: TezAccountDb, organizationId: string, actor: MastersActorContext) {
   assertMastersReadAccess(actor, 'products');

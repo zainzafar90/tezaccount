@@ -46,13 +46,26 @@ function describePdfError(error: PdfError | null, t: TFunction<['ui', 'common']>
   return t(PDF_ERROR_KEYS[error.kind]);
 }
 
-export function PdfDocumentViewer({
-  pdfUrl,
-  filename,
-  sharePhone,
-  shareSummary,
-  heightClass = 'h-[65vh]',
-}: PdfDocumentViewerProps) {
+async function fetchPdfBlob(url: string, signal: AbortSignal): Promise<Blob> {
+  const res = await fetchWithNetworkError(url, { credentials: 'include', signal });
+
+  if (!res.ok) {
+    throw new PdfLoadError({ kind: 'failed', status: res.status });
+  }
+
+  if (!(res.headers.get('content-type') ?? '').toLowerCase().includes('application/pdf')) {
+    throw new PdfLoadError({ kind: 'notPdf' });
+  }
+
+  return res.blob();
+}
+
+function errorState(error: PdfError): PdfState {
+  return { status: 'error', blob: null, blobUrl: null, error };
+}
+
+export function PdfDocumentViewer(props: PdfDocumentViewerProps) {
+  const { pdfUrl, filename, sharePhone, shareSummary, heightClass = 'h-[65vh]' } = props;
   const canDeliver = useCanDeliver();
   const { t } = useTranslation(['ui', 'common']);
   const [reloadNonce, setReloadNonce] = useState(0);
@@ -63,7 +76,7 @@ export function PdfDocumentViewer({
     const cleanUrl = pdfUrl.trim();
 
     if (!cleanUrl) {
-      setState({ status: 'error', blob: null, blobUrl: null, error: { kind: 'noUrl' } });
+      setState(errorState({ kind: 'noUrl' }));
 
       return;
     }
@@ -73,38 +86,20 @@ export function PdfDocumentViewer({
 
     setState({ status: 'loading', blob: null, blobUrl: null, error: null });
 
-    void (async () => {
-      try {
-        const res = await fetchWithNetworkError(cleanUrl, { credentials: 'include', signal: controller.signal });
-
-        if (!res.ok) {
-          throw new PdfLoadError({ kind: 'failed', status: res.status });
-        }
-
-        const contentType = (res.headers.get('content-type') ?? '').toLowerCase();
-
-        if (!contentType.includes('application/pdf')) {
-          throw new PdfLoadError({ kind: 'notPdf' });
-        }
-
-        const blob = await res.blob();
-
+    fetchPdfBlob(cleanUrl, controller.signal)
+      .then((blob) => {
         if (controller.signal.aborted) {
           return;
         }
 
         createdUrl = URL.createObjectURL(blob);
         setState({ status: 'ready', blob, blobUrl: createdUrl, error: null });
-      } catch (err) {
-        if (controller.signal.aborted) {
-          return;
+      })
+      .catch((err: unknown) => {
+        if (!controller.signal.aborted) {
+          setState(errorState(err instanceof PdfLoadError ? err.detail : { kind: 'networkError' }));
         }
-
-        const detail: PdfError = err instanceof PdfLoadError ? err.detail : { kind: 'networkError' };
-
-        setState({ status: 'error', blob: null, blobUrl: null, error: detail });
-      }
-    })();
+      });
 
     return () => {
       controller.abort();
@@ -132,25 +127,17 @@ export function PdfDocumentViewer({
     window.open(pdfUrl, '_blank', 'noopener,noreferrer');
   }
 
-  async function handleCopySummary() {
-    if (!shareSummary) {
-      return;
-    }
-
+  async function handleCopySummary(summary: string) {
     try {
-      await navigator.clipboard.writeText(stripBidiControls(shareSummary));
+      await navigator.clipboard.writeText(stripBidiControls(summary));
       toast.success(t('pdf.summaryCopied'));
     } catch {
       toast.error(t('pdf.clipboardUnavailable'));
     }
   }
 
-  function handleWhatsApp() {
-    if (!shareSummary) {
-      return;
-    }
-
-    window.open(buildWhatsAppShareUrl(sharePhone, shareSummary), '_blank', 'noopener,noreferrer');
+  function handleWhatsApp(summary: string) {
+    window.open(buildWhatsAppShareUrl(sharePhone, summary), '_blank', 'noopener,noreferrer');
   }
 
   return (
@@ -158,11 +145,11 @@ export function PdfDocumentViewer({
       <div className="flex flex-wrap items-center justify-end gap-2">
         {canDeliver && shareSummary && (
           <>
-            <Button type="button" size="xs" variant="outline" onClick={() => void handleCopySummary()}>
+            <Button type="button" size="xs" variant="outline" onClick={() => void handleCopySummary(shareSummary)}>
               <Copy className="size-3.5" />
               <span>{t('pdf.copySummary')}</span>
             </Button>
-            <Button type="button" size="xs" variant="outline" onClick={handleWhatsApp}>
+            <Button type="button" size="xs" variant="outline" onClick={() => handleWhatsApp(shareSummary)}>
               <MessageCircle className="size-3.5" />
               <span>{t('pdf.whatsApp')}</span>
             </Button>
@@ -177,13 +164,11 @@ export function PdfDocumentViewer({
           <span>{t('pdf.download')}</span>
         </Button>
       </div>
-
       {state.status === 'loading' && (
         <div className={`flex ${heightClass} items-center justify-center rounded-lg border border-ui-border-base bg-ui-bg-subtle text-sm text-ui-fg-muted`}>
           {t('pdf.generating')}
         </div>
       )}
-
       {state.status === 'error' && (
         <div className="flex items-center justify-between rounded-lg border border-ui-tag-red-border bg-ui-tag-red-bg p-4 text-sm text-ui-tag-red-text">
           <span>{describePdfError(state.error, t)}</span>
@@ -193,11 +178,8 @@ export function PdfDocumentViewer({
           </Button>
         </div>
       )}
-
       {state.status === 'ready' && !canPreview && (
-        <p className="rounded-lg border border-ui-border-base p-4 text-sm text-ui-fg-subtle">
-          {t('pdf.noPreview')}
-        </p>
+        <p className="rounded-lg border border-ui-border-base p-4 text-sm text-ui-fg-subtle">{t('pdf.noPreview')}</p>
       )}
       {state.status === 'ready' && canPreview && state.blobUrl && (
         <iframe

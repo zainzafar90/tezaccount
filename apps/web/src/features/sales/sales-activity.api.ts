@@ -1,3 +1,4 @@
+import type { ParseKeys } from 'i18next';
 import { salesListQuery, type SalesListParams } from './sales-register-params';
 import type { StatementLineItemDto } from '@tezaccount/shared';
 import { requestJson } from '../../app/http-client';
@@ -116,4 +117,20 @@ export function fetchCustomerStatement(
   const suffix = qs.toString() ? `?${qs.toString()}` : '';
 
   return requestJson<CustomerStatementResponse>(`/api/sales/customers/${encodeURIComponent(customerId)}/statement${suffix}`, { signal });
+}
+
+type SalesKey = ParseKeys<'sales'>;
+
+const PAYMENT_MODE_KEYS: Record<string, SalesKey> = {
+  cash: 'paymentModes.cash',
+  bank_transfer: 'paymentModes.bank_transfer',
+  cheque: 'paymentModes.cheque',
+  pdc: 'paymentModes.pdc',
+  card: 'paymentModes.card',
+  online_wallet: 'paymentModes.online_wallet',
+  contra: 'paymentModes.contra',
+};
+
+export function paymentModeKey(mode: string): SalesKey | null {
+  return PAYMENT_MODE_KEYS[mode] ?? null;
 }

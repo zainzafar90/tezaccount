@@ -1,6 +1,7 @@
 import { StockTransferDrawer } from '../inventory/stock-transfer-drawer';
 import { CategoriesDrawer } from './categories-drawer';
-import { MasterCreateDrawer, type MasterEntityTab } from './master-create-drawer';
+import { MasterCreateDrawer } from './master-create-drawer';
+import type { MasterEntityTab } from './master-form-state';
 import type { EditableMasterRecord, MastersOverviewDto } from './masters.types';
 
 export interface MastersDrawersProps {

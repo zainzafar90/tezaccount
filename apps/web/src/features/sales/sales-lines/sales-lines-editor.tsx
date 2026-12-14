@@ -34,27 +34,9 @@ export interface SalesLinesEditorProps {
 }
 
 export function SalesLinesEditor({
-  kind,
-  lines,
-  selectedProducts,
-  fallbackProductOptions,
-  businessUnits = [],
-  currencyPrefix,
-  defaultCustomerDiscountPct = 0,
-  roundOffSales = false,
-  preview,
-  persistedDocument,
-  readOnly = false,
-  warnOnOversale = false,
-  canViewCost = false,
-  customerId,
-  showDiscount = true,
-  showTax = true,
-  onCreateProduct,
-  onAddLine,
-  onSelectProduct,
-  onUpdateLine,
-  onRemoveLine,
+  kind, lines, selectedProducts, fallbackProductOptions, businessUnits = [], currencyPrefix, defaultCustomerDiscountPct = 0,
+  roundOffSales = false, preview, persistedDocument, readOnly = false, warnOnOversale = false, canViewCost = false, customerId,
+  showDiscount = true, showTax = true, onCreateProduct, onAddLine, onSelectProduct, onUpdateLine, onRemoveLine,
 }: SalesLinesEditorProps) {
   const { t } = useTranslation(['sales', 'common']);
   const [showAdvancedCols, setShowAdvancedCols] = useState(false);

@@ -1,5 +1,5 @@
-import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { TransitionPdcInput } from '@tezaccount/shared';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { PostCashVoucherInput, TransitionPdcInput } from '@tezaccount/shared';
 import { useIdempotentMutation } from '../../app/idempotent-mutation';
 import { invalidateLedgerQueries, queryKeys } from '../../app/query-keys';
 import {
@@ -7,6 +7,7 @@ import {
   fetchBankActivity,
   fetchBankReconciliation,
   fetchBankingOverview,
+  fetchExpenseForm,
   postBankReconciliation,
   postBankTransfer,
   postCashVoucher,
@@ -73,4 +74,21 @@ export function useBankingMutations() {
     contra: useIdempotentMutation({ idempotencyScope: 'banking:contra', mutationFn: postContraPayment, onSuccess: refreshAll }),
     saveReconciliation: useIdempotentMutation({ idempotencyScope: 'banking:reconciliation', mutationFn: postBankReconciliation, onSuccess: refreshAll }),
   };
+}
+
+export function useExpenseForm() {
+  return useQuery({ queryKey: [...queryKeys.banking, 'expense-form'], queryFn: ({ signal }) => fetchExpenseForm(signal) });
+}
+
+export function useQuickExpenseMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (vars: { payload: PostCashVoucherInput; idempotencyKey: string }) =>
+      postCashVoucher(vars.payload, vars.idempotencyKey),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.banking });
+      invalidateLedgerQueries(queryClient);
+    },
+  });
 }

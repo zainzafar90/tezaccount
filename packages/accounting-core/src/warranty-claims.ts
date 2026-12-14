@@ -49,10 +49,7 @@ export function computeEffectiveSaleWarranty(
 
   if (productPolicy.warrantyCapPolicy === 'none' || customerDays === 0) {
     return {
-      claimExpiresAt: null,
-      isCovered: false,
-      wasCappedBySupplierShelfWarranty: false,
-      supplierDaysRemainingAtSale: supplierDaysRemaining,
+      claimExpiresAt: null, isCovered: false, wasCappedBySupplierShelfWarranty: false, supplierDaysRemainingAtSale: supplierDaysRemaining,
       warningMessage: 'Product sold without warranty claim coverage.',
     };
   }
@@ -62,29 +59,19 @@ export function computeEffectiveSaleWarranty(
     const isCovered = fixed !== null && fixed >= saleDate;
 
     return {
-      claimExpiresAt: isCovered ? fixed : null,
-      isCovered,
-      wasCappedBySupplierShelfWarranty: true,
-      supplierDaysRemainingAtSale: supplierDaysRemaining,
-      warningMessage: isCovered
-        ? null
-        : 'Lot warranty/expiry date has already passed — sell as no-claim clearance.',
+      claimExpiresAt: isCovered ? fixed : null, isCovered, wasCappedBySupplierShelfWarranty: true, supplierDaysRemainingAtSale: supplierDaysRemaining,
+      warningMessage: isCovered ? null : 'Lot warranty/expiry date has already passed — sell as no-claim clearance.',
     };
   }
 
-  const nominalExpiry =
-    customerDays !== null && customerDays > 0 ? addDaysIso(saleDate, customerDays) : null;
+  const nominalExpiry = customerDays !== null && customerDays > 0 ? addDaysIso(saleDate, customerDays) : null;
 
   if (productPolicy.warrantyCapPolicy === 'sale_relative' || !supplierDeadline) {
+    const supplierLapsed = supplierDaysRemaining !== null && supplierDaysRemaining < 0;
+
     return {
-      claimExpiresAt: nominalExpiry,
-      isCovered: nominalExpiry !== null,
-      wasCappedBySupplierShelfWarranty: false,
-      supplierDaysRemainingAtSale: supplierDaysRemaining,
-      warningMessage:
-        supplierDaysRemaining !== null && supplierDaysRemaining < 0
-          ? 'Supplier shelf-warranty has expired; shop bears any customer warranty claim.'
-          : null,
+      claimExpiresAt: nominalExpiry, isCovered: nominalExpiry !== null, wasCappedBySupplierShelfWarranty: false, supplierDaysRemainingAtSale: supplierDaysRemaining,
+      warningMessage: supplierLapsed ? 'Supplier shelf-warranty has expired; shop bears any customer warranty claim.' : null,
     };
   }
 
@@ -92,10 +79,7 @@ export function computeEffectiveSaleWarranty(
 
   if (bufferedSupplierLimit < saleDate) {
     return {
-      claimExpiresAt: null,
-      isCovered: false,
-      wasCappedBySupplierShelfWarranty: true,
-      supplierDaysRemainingAtSale: supplierDaysRemaining,
+      claimExpiresAt: null, isCovered: false, wasCappedBySupplierShelfWarranty: true, supplierDaysRemainingAtSale: supplierDaysRemaining,
       warningMessage: `Supplier shelf-warranty on lot ${lot?.lotCode} expired on ${supplierDeadline}. Sell as clearance / no-claim or pick a newer lot.`,
     };
   }
@@ -104,20 +88,13 @@ export function computeEffectiveSaleWarranty(
     const daysLeft = diffDaysIso(saleDate, bufferedSupplierLimit);
 
     return {
-      claimExpiresAt: bufferedSupplierLimit,
-      isCovered: true,
-      wasCappedBySupplierShelfWarranty: true,
-      supplierDaysRemainingAtSale: supplierDaysRemaining,
+      claimExpiresAt: bufferedSupplierLimit, isCovered: true, wasCappedBySupplierShelfWarranty: true, supplierDaysRemainingAtSale: supplierDaysRemaining,
       warningMessage: `Customer warranty capped to ${bufferedSupplierLimit} (${daysLeft}d left) due to lot ${lot?.lotCode} supplier shelf-warranty deadline (${supplierDeadline}).`,
     };
   }
 
   return {
-    claimExpiresAt: nominalExpiry,
-    isCovered: true,
-    wasCappedBySupplierShelfWarranty: false,
-    supplierDaysRemainingAtSale: supplierDaysRemaining,
-    warningMessage: null,
+    claimExpiresAt: nominalExpiry, isCovered: true, wasCappedBySupplierShelfWarranty: false, supplierDaysRemainingAtSale: supplierDaysRemaining, warningMessage: null,
   };
 }
 
@@ -178,31 +155,28 @@ export function evaluateClaimEligibility(
 
 export type ShelfAlertSeverity = 'expired' | 'critical_7d' | 'warning_15d' | 'watch_30d' | 'healthy';
 
-export function classifyShelfDeadline(todayIso: string, deadlineIso: string | null): {
-  severity: ShelfAlertSeverity;
-  daysRemaining: number | null;
-} {
+export function classifyShelfDeadline(todayIso: string, deadlineIso: string | null): { severity: ShelfAlertSeverity; daysRemaining: number | null } {
   if (!deadlineIso) {
-return { severity: 'healthy', daysRemaining: null };
-}
+    return { severity: 'healthy', daysRemaining: null };
+  }
 
   const days = diffDaysIso(todayIso, deadlineIso);
 
   if (days < 0) {
-return { severity: 'expired', daysRemaining: days };
-}
+    return { severity: 'expired', daysRemaining: days };
+  }
 
   if (days <= 7) {
-return { severity: 'critical_7d', daysRemaining: days };
-}
+    return { severity: 'critical_7d', daysRemaining: days };
+  }
 
   if (days <= 15) {
-return { severity: 'warning_15d', daysRemaining: days };
-}
+    return { severity: 'warning_15d', daysRemaining: days };
+  }
 
   if (days <= 30) {
-return { severity: 'watch_30d', daysRemaining: days };
-}
+    return { severity: 'watch_30d', daysRemaining: days };
+  }
 
   return { severity: 'healthy', daysRemaining: days };
 }

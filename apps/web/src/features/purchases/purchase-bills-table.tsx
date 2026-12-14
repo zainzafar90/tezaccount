@@ -11,8 +11,7 @@ import {
 } from '../../components/ui/table';
 import { TableContainer } from '../../components/ui/table-container';
 import type { VoidDocumentTarget } from '../../components/ui/void-document-dialog';
-import type { PurchasePdfTarget } from './purchase-payments-table';
-import { PURCHASE_REGISTER_HEAD, type PurchaseRegisterColumns } from './purchase-register-head';
+import { PURCHASE_REGISTER_HEAD, type PurchasePdfTarget, type PurchaseRegisterColumns } from './purchase-payments-table';
 import type { PurchasesOverviewDto, SupplierBillDto } from './purchases.types';
 
 type Supplier = PurchasesOverviewDto['suppliers'][number];

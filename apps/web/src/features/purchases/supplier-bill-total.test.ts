@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { billExpensesTotalMinor, billProductsTotalMinor } from './supplier-bill-total';
-import type { BillExpRow, BillProdRow } from './supplier-bill-lines-section';
+import type { BillExpRow, BillProdRow } from './supplier-bill-types';
 
 const prod = (patch: Partial<BillProdRow>): BillProdRow => ({
   key: 'k', productId: 'p1', qty: '1', unitCost: '', taxRatePct: '0', lotCode: '', warrantyDays: '90', ...patch,

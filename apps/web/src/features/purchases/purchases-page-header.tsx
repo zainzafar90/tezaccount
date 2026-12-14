@@ -5,7 +5,7 @@ import { formatDisplayCurrency } from '../../app/format-currency';
 import { ActionMenu } from '../../components/ui/action-menu';
 import { Button } from '../../components/ui/button';
 import { ContainerHeader } from '../../components/ui/container';
-import type { PurchasesTab } from './purchases-tab';
+import type { PurchasesTab } from './use-purchases-filters';
 import type { PurchasesOverviewDto } from './purchases.types';
 
 export interface PurchasesPageHeaderProps {

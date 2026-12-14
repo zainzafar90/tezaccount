@@ -41,9 +41,7 @@ export interface AccountFormDrawerProps {
   onClose: () => void;
 }
 
-export function AccountFormDrawer({
-  isOpen, sections, defaultSectionId, suggestedCode = '', isBankOnly = false, today, editing, onClose,
-}: AccountFormDrawerProps) {
+export function AccountFormDrawer({ isOpen, sections, defaultSectionId, suggestedCode = '', isBankOnly = false, today, editing, onClose }: AccountFormDrawerProps) {
   const { t } = useTranslation(['accounting', 'common']);
   const isEdit = Boolean(editing);
   const fxEnabled = Boolean(useSmartSettings().data?.modules.fx);
@@ -65,9 +63,7 @@ export function AccountFormDrawer({
 
   const selectedSection = sections.find((s) => s.id === sectionId);
   const isAssetSection = selectedSection?.category === 'asset';
-  const showBankFields = isEdit
-    ? Boolean(editing?.isBankOrCash)
-    : isBankOnly || selectedSection?.code === '2309' || (isAssetSection && isBankOrCash);
+  const showBankFields = isEdit ? Boolean(editing?.isBankOrCash) : isBankOnly || selectedSection?.code === '2309' || (isAssetSection && isBankOrCash);
   const isBusy = mutations.createAccount.isPending || mutations.updateAccount.isPending;
 
   function handleSectionChange(nextId: string) {
@@ -128,12 +124,7 @@ export function AccountFormDrawer({
   }
 
   return (
-    <SheetDialog
-      isOpen={isOpen}
-      onClose={onClose}
-      title={drawerTitle}
-      subtitle={isEdit ? t('form.editSubtitle') : t('form.createSubtitle')}
-    >
+    <SheetDialog isOpen={isOpen} onClose={onClose} title={drawerTitle} subtitle={isEdit ? t('form.editSubtitle') : t('form.createSubtitle')}>
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Input label={t('form.code')} value={code} onChange={(e) => setCode(e.target.value)} disabled={isEdit} placeholder={t('form.codePlaceholder')} required />
@@ -142,10 +133,8 @@ export function AccountFormDrawer({
 
         {!isEdit && !isBankOnly && (
           <Select
-            label={t('form.section')}
-            value={sectionId}
+            label={t('form.section')} value={sectionId} onChange={handleSectionChange}
             options={sections.map((s) => ({ value: s.id, label: `${s.code} · ${s.name}`, description: categoryLabel(t, s.category) }))}
-            onChange={handleSectionChange}
           />
         )}
 
@@ -196,18 +185,14 @@ export function AccountFormDrawer({
 
         {isEdit && editing && !editing.isSystemAccount && (
           <Select
-            label={t('form.status')}
-            value={status}
+            label={t('form.status')} value={status} onChange={(val) => setStatus(val as 'active' | 'inactive')}
             options={[{ value: 'active', label: t('common:status.active') }, { value: 'inactive', label: t('form.inactiveOption') }]}
-            onChange={(val) => setStatus(val as 'active' | 'inactive')}
           />
         )}
 
         <div className="flex items-center justify-end gap-2 pt-2">
           <Button type="button" variant="outline" size="sm" onClick={onClose}>{t('common:actions.cancel')}</Button>
-          <Button type="submit" variant="primary" size="sm" disabled={isBusy}>
-            {submitLabel}
-          </Button>
+          <Button type="submit" variant="primary" size="sm" disabled={isBusy}>{submitLabel}</Button>
         </div>
       </form>
     </SheetDialog>

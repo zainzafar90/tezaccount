@@ -1,8 +1,9 @@
-import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
+import { OpenAPIHono, z } from '@hono/zod-openapi';
 import { bodyLimit } from 'hono/body-limit';
 import { clientEventSchema } from '@tezaccount/shared';
 import { logInfo } from './logger.js';
 import { createPublicRateLimiter } from './public-rate-limit.js';
+import { apiRoute } from './route-helpers.js';
 import type { ApiEnv } from './tenant-context.js';
 
 const path = '/api/public/client-events';
@@ -16,11 +17,13 @@ export function createClientEventRoutes() {
   app.use(path, createPublicRateLimiter({ postLimitPerMinute: 120 }));
   app.use(path, bodyLimit({ maxSize: 512, onError: (c) => c.json({ ok: false }, 413) }));
   app.openapi(
-    createRoute({
+    apiRoute({
       method: 'post',
       path,
-      tags: ['System'],
-      request: { body: { required: true, content: { 'application/json': { schema: clientEventSchema } } } },
+      tag: 'System',
+      summary: 'Accept client workflow event',
+      body: clientEventSchema,
+      bodyRequired: true,
       responses: {
         202: { description: 'Workflow event accepted', content },
         400: { description: 'Invalid workflow event', content },

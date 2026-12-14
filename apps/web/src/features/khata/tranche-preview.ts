@@ -1,12 +1,10 @@
-import type { TFunction } from 'i18next';
 import {
   allocateLumpSumAcrossInvoices,
   allocateTranche,
   type DivisionSlice,
 } from '@tezaccount/accounting-core';
 import { minorStringToBigInt, minorToNumber, toMinor, type MinorUnits } from '@tezaccount/shared';
-import { formatPkr } from '../../app/format-currency';
-import type { CustomerKhataView, InvoiceView, TrancheMode } from './khata.types';
+import type { InvoiceView, TrancheMode } from './khata.types';
 
 export interface TranchePreviewRow {
   unitId: string;
@@ -144,25 +142,4 @@ export function previewMultiInvoiceTranche(
     allocated: minorToNumber(totals.allocated),
     remainingAfter: minorToNumber(totals.remaining),
   }));
-}
-
-export function buildWhatsAppReminderUrl(
-  customer: CustomerKhataView,
-  orgName: string,
-  t: TFunction<'ledger'>
-): string {
-  const breakdown = customer.openByUnit
-    .map((unit) => `• ${unit.unitName}: ${formatPkr(unit.remaining)}`)
-    .join('\n');
-  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://tezaccount.com';
-  const message = t('whatsapp.message', {
-    name: customer.businessName,
-    org: orgName,
-    amount: formatPkr(customer.openReceivable),
-    breakdown,
-    url: `${origin}/khata/${customer.liveKhataToken}`,
-  });
-  const phoneDigits = customer.phone.replace(/[^\d]/g, '');
-
-  return `https://wa.me/${phoneDigits}?text=${encodeURIComponent(message)}`;
 }

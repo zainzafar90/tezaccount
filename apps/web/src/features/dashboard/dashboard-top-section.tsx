@@ -3,12 +3,13 @@ import { useTranslation } from 'react-i18next';
 import { Plus } from 'lucide-react';
 import type { NavigateFn } from '../../app/nav-items';
 import { Button } from '../../components/ui/button';
+import { useSessionQuery } from '../auth/auth.queries';
 import { QuickExpenseDrawer } from '../banking/quick-expense-drawer';
 import { ReceivePaymentDrawer } from '../khata/receive-payment-drawer';
+import { createPosOfflineQueue } from '../pos/pos-offline-queue';
 import type { DashboardOverviewResponse } from './dashboard.api';
 import { DashboardAttentionRow } from './dashboard-attention-row';
 import { DashboardSummaryCards } from './dashboard-summary-cards';
-import { usePosOfflineCount } from './use-pos-offline-count';
 
 export interface DashboardTopSectionProps {
   kpis: DashboardOverviewResponse['kpis'];
@@ -53,4 +54,20 @@ export function DashboardTopSection({ kpis, currencyPrefix, branchScoped, onNavi
       {drawer === 'expense' && <QuickExpenseDrawer open onClose={close} />}
     </section>
   );
+}
+
+export function usePosOfflineCount(): number {
+  const session = useSessionQuery().data;
+  const orgId = session?.organization?.id;
+  const userId = session?.user.id;
+
+  if (!orgId || !userId) {
+    return 0;
+  }
+
+  try {
+    return createPosOfflineQueue(orgId, userId).list().length;
+  } catch {
+    return 0;
+  }
 }

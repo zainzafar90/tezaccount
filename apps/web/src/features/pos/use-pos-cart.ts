@@ -10,7 +10,7 @@ import {
   trySetCartLineQty,
   type PosLineDraft,
 } from './pos-cart-lines';
-import type { PosCartLine } from './pos-cart-panel';
+import type { PosCartLine } from './pos-cart-types';
 
 export interface PosCartOptions {
   isLocked: () => boolean;

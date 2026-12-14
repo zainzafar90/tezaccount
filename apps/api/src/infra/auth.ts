@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { twoFactor } from 'better-auth/plugins';
@@ -97,8 +97,4 @@ export function createAuth(options: {
       await authPool.end();
     },
   };
-}
-
-export function hashApiKey(rawKey: string): string {
-  return createHash('sha256').update(rawKey).digest('hex');
 }

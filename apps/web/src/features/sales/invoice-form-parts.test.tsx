@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { changeAppLocale } from '../../i18n';
-import { buildDocShareUrl } from './doc-share-message';
+import { buildDocShareUrl } from '../../app/whatsapp-share';
 import { InvoiceHeaderCard } from './invoice-header-card';
 import { InvoiceLineContextView } from './sales-lines/invoice-line-context';
 import { SalesLinesEditor } from './sales-lines/sales-lines-editor';

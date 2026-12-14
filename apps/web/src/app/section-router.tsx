@@ -86,7 +86,7 @@ export function SectionRouter({
   const purchaseTab = PURCHASE_SECTION_TAB[activeSection];
   const warehouseTab = WAREHOUSE_SECTION_TAB[activeSection];
   const workforceTab = WORKFORCE_SECTION_TAB[activeSection];
-  const isPipeline = activeSection === 'sales-orders';
+  const action = { initialAction: navParams.action, actionSeq: navSeq, onConsumeAction };
   const skeleton = (label: string) => (activeSection === 'pos'
     ? <PosPageSkeleton label={label} />
     : <PageSkeleton variant={skeletonVariantFor(activeSection)} label={label} />);
@@ -106,9 +106,7 @@ export function SectionRouter({
   return (
     <Suspense fallback={skeleton(t('shell.loadingView'))}>
       {activeSection === 'dashboard' && <DashboardPage onNavigate={onNavigate} />}
-      {activeSection === 'khata' && khataData && (
-        <KhataPage data={khataData} initialAction={navParams.action} actionSeq={navSeq} onConsumeAction={onConsumeAction} />
-      )}
+      {activeSection === 'khata' && khataData && <KhataPage data={khataData} {...action} />}
       {activeSection === 'sales-quotations' && (
         <QuotationsPage onNavigate={onNavigate} initialAction={navParams.action} onConsumeAction={onConsumeAction} />
       )}
@@ -120,32 +118,16 @@ export function SectionRouter({
           initialDocType={navParams.quoteDocType}
         />
       )}
-      {isPipeline && (
-        <SalesPipelinePage
-          initialTab="orders"
-          initialAction={navParams.action}
-          actionSeq={navSeq}
-          onConsumeAction={onConsumeAction}
-          onNavigate={onNavigate}
-        />
-      )}
+      {activeSection === 'sales-orders' && <SalesPipelinePage initialTab="orders" onNavigate={onNavigate} {...action} />}
       {activeSection === 'sales-all' && <TradeRegisterPage area="sales" onNavigate={onNavigate} />}
       {activeSection === 'purchases-all' && <TradeRegisterPage area="purchases" onNavigate={onNavigate} />}
-      {activeSection === 'sales-invoices' && (
-        <SalesInvoicesPage key="invoices" onNavigate={onNavigate} initialAction={navParams.action} actionSeq={navSeq} onConsumeAction={onConsumeAction} />
-      )}
+      {activeSection === 'sales-invoices' && <SalesInvoicesPage key="invoices" onNavigate={onNavigate} {...action} />}
       {activeSection === 'sales-returns' && (
-        <SalesInvoicesPage key="returns" returnsMode onNavigate={onNavigate} initialAction={navParams.action} actionSeq={navSeq} onConsumeAction={onConsumeAction} />
+        <SalesInvoicesPage key="returns" returnsMode onNavigate={onNavigate} {...action} />
       )}
       {activeSection === 'sales-receipts' && <SalesReceiptsPage onNavigate={onNavigate} />}
       {activeSection === 'sales-customers' && (
-        <SalesCustomersPage
-          onNavigate={onNavigate}
-          initialCustomerId={navParams.customerId}
-          initialAction={navParams.action}
-          actionSeq={navSeq}
-          onConsumeAction={onConsumeAction}
-        />
+        <SalesCustomersPage onNavigate={onNavigate} initialCustomerId={navParams.customerId} {...action} />
       )}
       {activeSection === 'new-invoice' && (
         <NewSalesInvoicePage
@@ -165,32 +147,23 @@ export function SectionRouter({
       )}
       {activeSection === 'pos' && khataData && <PosPage data={khataData} />}
       {purchaseTab && (
-        <PurchasesPage onNavigate={onNavigate} initialTab={purchaseTab} initialAction={navParams.action} initialSupplierId={navParams.supplierId} actionSeq={navSeq} onConsumeAction={onConsumeAction} />
+        <PurchasesPage onNavigate={onNavigate} initialTab={purchaseTab} initialSupplierId={navParams.supplierId} {...action} />
       )}
       {activeSection === 'purchase-suppliers' && (
-        <PurchaseSuppliersPage onNavigate={onNavigate} initialSupplierId={navParams.supplierId} initialAction={navParams.action} actionSeq={navSeq} onConsumeAction={onConsumeAction} />
+        <PurchaseSuppliersPage onNavigate={onNavigate} initialSupplierId={navParams.supplierId} {...action} />
       )}
       {activeSection === 'new-supplier-bill' && (
         <NewSupplierBillPage key={`${navParams.poId ?? ''}-${navSeq}`} onNavigate={onNavigate} initialPoId={navParams.poId} />
       )}
       {bankingTab && (
-        <BankingPage initialAction={navParams.action} initialTab={navParams.bankingTab ?? bankingTab} initialBankAccountId={navParams.bankAccountId} actionSeq={navSeq} onConsumeAction={onConsumeAction} />
+        <BankingPage initialTab={navParams.bankingTab ?? bankingTab} initialBankAccountId={navParams.bankAccountId} {...action} />
       )}
       {activeSection === 'inventory-products' && (
-        <MastersPage lockedTab="products" onBarcodeLabels={() => onNavigate('inventory-barcodes')} initialStockFilter={navParams.stockFilter} initialAction={navParams.action} actionSeq={navSeq} onConsumeAction={onConsumeAction} />
+        <MastersPage lockedTab="products" onBarcodeLabels={() => onNavigate('inventory-barcodes')} initialStockFilter={navParams.stockFilter} {...action} />
       )}
-      {activeSection === 'price-lists' && (
-        <PriceListsPage initialAction={navParams.action} actionSeq={navSeq} onConsumeAction={onConsumeAction} />
-      )}
+      {activeSection === 'price-lists' && <PriceListsPage {...action} />}
       {activeSection === 'warranty' && <ShelfWarrantyPage />}
-      {warehouseTab && (
-        <WarehousesPage
-          initialTab={warehouseTab}
-          initialAction={navParams.action}
-          actionSeq={navSeq}
-          onConsumeAction={onConsumeAction}
-        />
-      )}
+      {warehouseTab && <WarehousesPage initialTab={warehouseTab} {...action} />}
       {activeSection === 'manufacturing' && <ManufacturingPage />}
       {activeSection === 'fixed-assets' && <FixedAssetsPage />}
       {activeSection === 'projects-budgets' && <ProjectsBudgetsPage />}
@@ -199,9 +172,7 @@ export function SectionRouter({
         <AccountingPage
           businessUnits={khataData.businessUnits}
           initialView={activeSection === 'accounting-coa' ? 'coa' : 'ledger'}
-          initialAction={navParams.action}
-          actionSeq={navSeq}
-          onConsumeAction={onConsumeAction}
+          {...action}
         />
       )}
       {activeSection === 'tax' && <TaxPage />}

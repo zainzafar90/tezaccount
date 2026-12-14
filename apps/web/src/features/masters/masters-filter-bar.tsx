@@ -5,7 +5,7 @@ import type { StockFilterValue } from '../../app/nav-items';
 import { DirectoryStatus, SegmentedButtons } from './directory-filters';
 import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
-import type { MasterEntityTab } from './master-create-drawer';
+import type { MasterEntityTab } from './master-form-state';
 import { categoryOptionLabel, orderedCategoriesOf } from './category-options';
 import {
   MASTER_TABS,

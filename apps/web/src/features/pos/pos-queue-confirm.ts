@@ -9,12 +9,9 @@ import {
 import { repriceQueuedOrder } from './pos-queue-reprice';
 
 export async function runLockedOrderReview(params: {
-  orgId: string;
-  userId: string;
-  id: string;
+  orgId: string; userId: string; id: string;
   queue: PosOfflineQueue;
-  isSyncRunning: () => boolean;
-  onRefresh: () => void;
+  isSyncRunning: () => boolean; onRefresh: () => void;
   t: TFunction<'pos'>;
 }): Promise<QueuedPosOrder | null> {
   const { value } = await withCrossTabReviewLock(posOrderLockName(params.orgId, params.userId, params.id), async () => {

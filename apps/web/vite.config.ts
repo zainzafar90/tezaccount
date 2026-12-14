@@ -17,8 +17,20 @@ export default defineConfig({
       },
       output: {
         manualChunks(id) {
+          if (id.includes('/src/i18n/locales/en/')) {
+            return 'locale-en';
+          }
+
+          if (id.includes('/packages/shared/src/')) {
+            return 'vendor-shared';
+          }
+
           if (!id.includes('node_modules')) {
             return undefined;
+          }
+
+          if (id.includes('/node_modules/zod/') || id.includes('/.pnpm/zod@')) {
+            return 'vendor-zod';
           }
 
           if (id.includes('/@headlessui/') || id.includes('/lucide-react/') || id.includes('/sonner/')) {

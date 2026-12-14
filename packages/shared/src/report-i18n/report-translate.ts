@@ -1,7 +1,18 @@
 import { resolveReportVariant } from '../report-registry.js';
-import type { ReportLookup } from './report-catalogs.js';
-import type { ReportHintCode, ReportTitleParams } from './report-i18n-codes.js';
+import { createCatalogLookup, type ReportLocale, type ReportLookup } from './report-catalogs.js';
 import { generatedValueField, generatedValueKey, reportValueKey, SYNTHETIC_ROW_VALUE_KEYS, TOTAL_VALUE_KEYS } from './report-value-keys.js';
+
+export const REPORT_HINT_CODES = [
+  'ledger_activity',
+  'projects_setup',
+  'landed_cost_setup',
+  'fulfillment_setup',
+  'budget_setup',
+] as const;
+
+export type ReportHintCode = (typeof REPORT_HINT_CODES)[number];
+
+export type ReportTitleParams = Record<string, string>;
 
 export type ReportCell = string | number | null;
 export type ReportRow = Record<string, ReportCell>;
@@ -123,5 +134,30 @@ export function createReportTranslator(lookup: ReportLookup): ReportTranslator {
       };
     },
     hint: (report) => (report.hintCode ? lookup(`hints.${report.hintCode}`, report.nextStepHint ?? '') : report.nextStepHint),
+  };
+}
+
+export interface ReportExportLabels {
+  subtitle: string;
+  summary: string;
+  emptyText: string;
+  pageLabel: (page: number) => string;
+}
+
+export interface ReportExportSource {
+  presetName: string;
+  rows: readonly unknown[];
+  totals: Record<string, string | number>;
+}
+
+export function buildReportExportLabels(report: ReportExportSource, locale: ReportLocale, generatedOn: string): ReportExportLabels {
+  const lookup = createCatalogLookup(locale);
+  const count = report.rows.length;
+
+  return {
+    subtitle: [report.presetName, lookup('result.rows', `${count} rows`, { count }), lookup('export.generated', generatedOn, { date: generatedOn })].join(' | '),
+    summary: Object.entries(report.totals).map(([label, value]) => `${label}: ${value}`).join('   |   '),
+    emptyText: lookup('result.noRecords', 'No records in selected period.'),
+    pageLabel: (page) => lookup('export.page', `Page ${page}`, { page }),
   };
 }

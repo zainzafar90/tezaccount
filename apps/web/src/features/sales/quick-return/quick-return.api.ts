@@ -1,4 +1,4 @@
-import type { SalesCreditRefundMode } from '@tezaccount/shared';
+import { toMinor, type SalesCreditRefundMode } from '@tezaccount/shared';
 import { requestJson } from '../../../app/http-client';
 import type { ClaimResolutionKind, ClaimSurplusMode } from '../../khata/khata.types';
 
@@ -109,4 +109,19 @@ export function postQuickWarrantyClaim(
     headers: { 'Idempotency-Key': idempotencyKey },
     body: JSON.stringify(payload),
   });
+}
+
+export function partialAllowanceAmount(resolution: ClaimResolutionKind, approvedAmount: string, digits: number) {
+  const trimmed = approvedAmount.trim();
+
+  if (resolution !== 'partial_allowance') {
+    return { approvedAmountMinor: undefined, approvedAmountMajor: undefined };
+  }
+
+  const isExact = /^\d+(\.\d{1,4})?$/.test(trimmed);
+
+  return {
+    approvedAmountMinor: isExact ? toMinor(trimmed, digits).toString() : undefined,
+    approvedAmountMajor: isExact ? undefined : trimmed,
+  };
 }

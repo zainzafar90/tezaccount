@@ -10,8 +10,7 @@ import { Input } from '../../components/ui/input';
 import { usePostingForm } from '../../components/ui/use-posting-form';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
 import { ReviewOption } from '../governance/document-review';
-import { emptyPoLine, isPoLineComplete, isPoLineTouched, type PoLineDraft } from './purchase-order-line-draft';
-import { PurchaseOrderLines } from './purchase-order-lines';
+import { PurchaseOrderLines, emptyPoLine, isPoLineComplete, isPoLineTouched, type PoLineDraft } from './purchase-order-lines';
 import type { PurchasesOverviewDto } from './purchases.types';
 import { apiErrorMessage } from '../../app/api-error-message';
 

@@ -5,7 +5,7 @@ import { formatDisplayDate } from '../../app/format-date';
 import { useLocale } from '../../app/locale-context';
 import { useDateFormat } from '../../components/ui/date-text';
 import type { PosReceiptDto } from './pos.api';
-import { PAYMENT_MODE_KEYS } from './pos-payment-modes';
+import { PAYMENT_MODE_KEYS } from './pos-cart-types';
 
 export interface PosReceiptPreviewProps {
   orgName: string;

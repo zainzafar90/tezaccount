@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { ActionMenu } from '../../components/ui/action-menu';
 import { Button } from '../../components/ui/button';
 import { ContainerHeader, ContainerSection } from '../../components/ui/container';
-import type { BankingDrawerMode } from './banking-action-drawer';
+import type { BankingDrawerMode } from './banking-entry-form';
 import { BankingPillTabs } from './banking-pill-tabs';
 import { BANKING_TABS, type BankingViewMode } from './banking-view-config';
 import { useSmartSettings } from '../settings/smart-settings.queries';

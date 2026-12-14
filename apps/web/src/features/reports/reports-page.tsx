@@ -15,7 +15,7 @@ import { ReportRunnerDrawer } from './report-runner-drawer';
 import { ReportsCategoryFilter } from './reports-category-filter';
 import { ReportsFavouritesGrid } from './reports-favourites-grid';
 import { ReportsToolbar } from './reports-toolbar';
-import { useReportsCatalog } from './reports.queries';
+import { useReportsCatalog } from './reports.api';
 import type { ReportEngineItem } from './reports.types';
 import { apiErrorMessage } from '../../app/api-error-message';
 

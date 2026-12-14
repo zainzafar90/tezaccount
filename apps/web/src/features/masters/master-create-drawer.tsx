@@ -22,8 +22,6 @@ import type { MasterEntityTab } from './master-form-state';
 import type { EditableMasterRecord, MastersOverviewDto } from './masters.types';
 import { apiErrorMessage } from '../../app/api-error-message';
 
-export type { MasterEntityTab } from './master-form-state';
-
 export interface MasterCreateDrawerProps {
   isOpen: boolean;
   entity: MasterEntityTab;

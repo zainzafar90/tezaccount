@@ -157,6 +157,29 @@ describe('check-invariants', () => {
     assert.notDeepEqual(checkGetRouteRbac(fixture({ [rel]: unguarded }), new Map([[rel, 'actor']])), []);
   });
 
+  test('write route RBAC reads apiRoute helper calls', () => {
+    const route = 'apps/api/src/modules/widgets/widgets.routes.ts';
+    const red = "router.openapi(apiRoute({ method: 'post', path: '/api/unmapped', tag: 'W', summary: 's' }), h);";
+    const fixed = middleware.replace("r('PATCH'", () => "r('POST', '^/api/unmapped$', ['widgets', 'add']),\n  r('PATCH'");
+
+    redGreen(checkWriteRouteRbac, { [MIDDLEWARE]: middleware, [route]: red }, { [MIDDLEWARE]: fixed, [route]: red });
+    assert.notDeepEqual(checkWriteRouteRbac(fixture({ [MIDDLEWARE]: middleware, [route]: red.replaceAll("'", '"') })), []);
+    assert.notDeepEqual(checkWriteRouteRbac(fixture({ [MIDDLEWARE]: middleware, [route]: red.replace("'/api/unmapped'", "'/api/unmapped' as const") })), []);
+    assert.match(checkWriteRouteRbac(fixture({ [MIDDLEWARE]: middleware, [route]: red.replace("'/api/unmapped'", 'missing') }))[0], /unresolvable/);
+  });
+
+  test('GET route RBAC flags unguarded apiRoute GET', () => {
+    const rel = 'apps/api/src/modules/widgets/widgets.routes.ts';
+    const unguarded = "router.openapi(apiRoute({ method: 'get', path: '/api/unguarded', tag: 'W', summary: 's' }), c => c.json(list(db)));";
+
+    redGreen(
+      checkGetRouteRbac,
+      { [rel]: unguarded },
+      { [rel]: `router.get('/api/unguarded', requirePermission('widgets', 'view'));\n${unguarded}` },
+    );
+    assert.notDeepEqual(checkGetRouteRbac(fixture({ [rel]: unguarded.replaceAll("'", '"') })), []);
+  });
+
   test('tenant transactions flags raw .transaction()', () => {
     const rel = 'apps/api/src/modules/widgets/widgets.service.ts';
 

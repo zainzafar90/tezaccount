@@ -10,7 +10,7 @@ import { SheetDialog } from '../../components/ui/sheet-dialog';
 import { Switch } from '../../components/ui/switch';
 import { isTemplateConflict } from '../settings/smart-settings.api';
 import { useUpdateSmartSettingsMutation } from '../settings/smart-settings.queries';
-import { TemplateSaveError } from '../settings/template-save-error';
+import { TemplateSaveError } from '../settings/named-print-templates';
 
 interface EditorProps {
   templates: BarcodeTemplate[];

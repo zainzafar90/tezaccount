@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useIdempotentMutation } from '../../app/idempotent-mutation';
 import { invalidateLedgerQueries, queryKeys } from '../../app/query-keys';
@@ -8,16 +8,8 @@ import {
   createSalesCreditApi,
   createSalesPipelineDocApi,
   dispatchSalesOrderApi,
-  fetchSalesPipelineOverview,
 } from './sales.api';
 import { apiErrorMessage } from '../../app/api-error-message';
-
-export function useSalesPipelineOverview() {
-  return useQuery({
-    queryKey: queryKeys.salesPipeline,
-    queryFn: fetchSalesPipelineOverview,
-  });
-}
 
 export function useSalesPipelineMutations(onDone: (msg: string) => void, onErr: (msg: string) => void) {
   const { t } = useTranslation('sales');

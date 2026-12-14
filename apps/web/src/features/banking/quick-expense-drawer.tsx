@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { QueryErrorState } from '../../components/ui/query-error-state';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
 import { QuickExpenseForm } from './quick-expense-form-view';
-import { useExpenseForm } from './quick-expense.queries';
+import { useExpenseForm } from './banking.queries';
 
 export interface QuickExpenseDrawerProps {
   open: boolean;

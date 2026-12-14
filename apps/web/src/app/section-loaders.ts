@@ -1,4 +1,4 @@
-import { lazy } from 'react';
+import { lazy, type LazyExoticComponent } from 'react';
 import type { AppSection } from './nav-items';
 
 const RELOAD_GUARD_KEY = 'tez_chunk_reload_at';
@@ -40,116 +40,79 @@ function lazyWithRetry<T extends LazyComponent>(loader: () => Promise<{ default:
   });
 }
 
-const loadDashboard = () => import('../features/dashboard/dashboard-page');
-const loadKhata = () => import('../features/khata/khata-page');
-const loadSalesInvoices = () => import('../features/sales/sales-invoices-page');
-const loadTradeRegister = () => import('../features/registers/trade-register-page');
-const loadSalesReceipts = () => import('../features/sales/sales-receipts-page');
-const loadSalesCustomers = () => import('../features/sales/sales-customers-page');
-const loadNewSalesInvoice = () => import('../features/sales/new-sales-invoice-page');
-const loadRecordReceipt = () => import('../features/sales/record-receipt-page');
-const loadSalesPipeline = () => import('../features/sales/sales-pipeline-page');
-const loadQuotations = () => import('../features/quotations/quotations-page');
-const loadQuotationWorkbench = () => import('../features/quotations/quotation-workbench-page');
-const loadPos = () => import('../features/pos/pos-page');
-const loadPurchases = () => import('../features/purchases/purchases-page');
-const loadPurchaseSuppliers = () => import('../features/purchases/purchase-suppliers-page');
-const loadNewSupplierBill = () => import('../features/purchases/new-supplier-bill-page');
-const loadBanking = () => import('../features/banking/banking-page');
-const loadMasters = () => import('../features/masters/masters-page');
-const loadPriceLists = () => import('../features/inventory/price-lists-page');
-const loadAccounting = () => import('../features/accounting/accounting-page');
-const loadShelfWarranty = () => import('../features/shelf-warranty/shelf-warranty-page');
-const loadWarehouses = () => import('../features/inventory/warehouses-page');
-const loadManufacturing = () => import('../features/manufacturing/manufacturing-page');
-const loadFixedAssets = () => import('../features/fixed-assets/fixed-assets-page');
-const loadProjectsBudgets = () => import('../features/projects-budgets/projects-budgets-page');
-const loadWorkforceRecurring = () => import('../features/workforce-recurring/workforce-recurring-page');
-const loadTax = () => import('../features/tax/tax-page');
-const loadFx = () => import('../features/fx/fx-page');
-const loadGovernance = () => import('../features/governance/governance-page');
-const loadReports = () => import('../features/reports/reports-page');
-const loadSettingsHub = () => import('../features/settings/settings-hub-page');
-
-export const LazyPages = {
-  TradeRegisterPage: lazyWithRetry(() => loadTradeRegister().then(m => ({ default: m.TradeRegisterPage }))),
-  DashboardPage: lazyWithRetry(() => loadDashboard().then((m) => ({ default: m.DashboardPage }))),
-  KhataPage: lazyWithRetry(() => loadKhata().then((m) => ({ default: m.KhataPage }))),
-  SalesInvoicesPage: lazyWithRetry(() => loadSalesInvoices().then((m) => ({ default: m.SalesInvoicesPage }))),
-  SalesReceiptsPage: lazyWithRetry(() => loadSalesReceipts().then((m) => ({ default: m.SalesReceiptsPage }))),
-  SalesCustomersPage: lazyWithRetry(() => loadSalesCustomers().then((m) => ({ default: m.SalesCustomersPage }))),
-  NewSalesInvoicePage: lazyWithRetry(() => loadNewSalesInvoice().then((m) => ({ default: m.NewSalesInvoicePage }))),
-  RecordReceiptPage: lazyWithRetry(() => loadRecordReceipt().then((m) => ({ default: m.RecordReceiptPage }))),
-  SalesPipelinePage: lazyWithRetry(() => loadSalesPipeline().then((m) => ({ default: m.SalesPipelinePage }))),
-  QuotationsPage: lazyWithRetry(() => loadQuotations().then((m) => ({ default: m.QuotationsPage }))),
-  QuotationWorkbenchPage: lazyWithRetry(() => loadQuotationWorkbench().then((m) => ({ default: m.QuotationWorkbenchPage }))),
-  PosPage: lazyWithRetry(() => loadPos().then((m) => ({ default: m.PosPage }))),
-  PurchasesPage: lazyWithRetry(() => loadPurchases().then((m) => ({ default: m.PurchasesPage }))),
-  PurchaseSuppliersPage: lazyWithRetry(() => loadPurchaseSuppliers().then((m) => ({ default: m.PurchaseSuppliersPage }))),
-  NewSupplierBillPage: lazyWithRetry(() => loadNewSupplierBill().then((m) => ({ default: m.NewSupplierBillPage }))),
-  BankingPage: lazyWithRetry(() => loadBanking().then((m) => ({ default: m.BankingPage }))),
-  MastersPage: lazyWithRetry(() => loadMasters().then((m) => ({ default: m.MastersPage }))),
-  PriceListsPage: lazyWithRetry(() => loadPriceLists().then((m) => ({ default: m.PriceListsPage }))),
-  AccountingPage: lazyWithRetry(() => loadAccounting().then((m) => ({ default: m.AccountingPage }))),
-  ShelfWarrantyPage: lazyWithRetry(() => loadShelfWarranty().then((m) => ({ default: m.ShelfWarrantyPage }))),
-  WarehousesPage: lazyWithRetry(() => loadWarehouses().then((m) => ({ default: m.WarehousesPage }))),
-  ManufacturingPage: lazyWithRetry(() => loadManufacturing().then((m) => ({ default: m.ManufacturingPage }))),
-  FixedAssetsPage: lazyWithRetry(() => loadFixedAssets().then((m) => ({ default: m.FixedAssetsPage }))),
-  ProjectsBudgetsPage: lazyWithRetry(() => loadProjectsBudgets().then((m) => ({ default: m.ProjectsBudgetsPage }))),
-  WorkforceRecurringPage: lazyWithRetry(() => loadWorkforceRecurring().then((m) => ({ default: m.WorkforceRecurringPage }))),
-  TaxPage: lazyWithRetry(() => loadTax().then((m) => ({ default: m.TaxPage }))),
-  FxPage: lazyWithRetry(() => loadFx().then((m) => ({ default: m.FxPage }))),
-  GovernancePage: lazyWithRetry(() => loadGovernance().then((m) => ({ default: m.GovernancePage }))),
-  ReportsPage: lazyWithRetry(() => loadReports().then((m) => ({ default: m.ReportsPage }))),
-  SettingsHubPage: lazyWithRetry(() => loadSettingsHub().then((m) => ({ default: m.SettingsHubPage }))),
+type PageModules = Record<string, () => Promise<Record<string, unknown>>>;
+type LazyPageMap<L extends PageModules> = {
+  [K in keyof L]: Awaited<ReturnType<L[K]>> extends Record<K, infer C extends LazyComponent> ? LazyExoticComponent<C> : never;
 };
 
+function lazyPages<L extends PageModules>(loaders: L): LazyPageMap<L> {
+  const entries = Object.entries(loaders).map(([key, load]) => [
+    key,
+    lazyWithRetry(() => load().then((m) => ({ default: m[key] as LazyComponent }))),
+  ]);
+
+  return Object.fromEntries(entries) as LazyPageMap<L>;
+}
+
+const PAGE_LOADERS = {
+  TradeRegisterPage: () => import('../features/registers/trade-register-page'),
+  DashboardPage: () => import('../features/dashboard/dashboard-page'),
+  KhataPage: () => import('../features/khata/khata-page'),
+  SalesInvoicesPage: () => import('../features/sales/sales-invoices-page'),
+  SalesReceiptsPage: () => import('../features/sales/sales-receipts-page'),
+  SalesCustomersPage: () => import('../features/sales/sales-customers-page'),
+  NewSalesInvoicePage: () => import('../features/sales/new-sales-invoice-page'),
+  RecordReceiptPage: () => import('../features/sales/record-receipt-page'),
+  SalesPipelinePage: () => import('../features/sales/sales-pipeline-page'),
+  QuotationsPage: () => import('../features/quotations/quotations-page'),
+  QuotationWorkbenchPage: () => import('../features/quotations/quotation-workbench-page'),
+  PosPage: () => import('../features/pos/pos-page'),
+  PurchasesPage: () => import('../features/purchases/purchases-page'),
+  PurchaseSuppliersPage: () => import('../features/purchases/purchase-suppliers-page'),
+  NewSupplierBillPage: () => import('../features/purchases/new-supplier-bill-page'),
+  BankingPage: () => import('../features/banking/banking-page'),
+  MastersPage: () => import('../features/masters/masters-page'),
+  PriceListsPage: () => import('../features/inventory/price-lists-page'),
+  AccountingPage: () => import('../features/accounting/accounting-page'),
+  ShelfWarrantyPage: () => import('../features/shelf-warranty/shelf-warranty-page'),
+  WarehousesPage: () => import('../features/inventory/warehouses-page'),
+  ManufacturingPage: () => import('../features/manufacturing/manufacturing-page'),
+  FixedAssetsPage: () => import('../features/fixed-assets/fixed-assets-page'),
+  ProjectsBudgetsPage: () => import('../features/projects-budgets/projects-budgets-page'),
+  WorkforceRecurringPage: () => import('../features/workforce-recurring/workforce-recurring-page'),
+  TaxPage: () => import('../features/tax/tax-page'),
+  FxPage: () => import('../features/fx/fx-page'),
+  GovernancePage: () => import('../features/governance/governance-page'),
+  ReportsPage: () => import('../features/reports/reports-page'),
+  SettingsHubPage: () => import('../features/settings/settings-hub-page'),
+};
+
+export const LazyPages = lazyPages(PAGE_LOADERS);
+
+const L = PAGE_LOADERS;
 const SECTION_PREFETCH_MAP: Record<AppSection, () => Promise<unknown>> = {
-  dashboard: loadDashboard,
-  khata: loadKhata,
-  'sales-quotations': loadQuotations,
-  'sales-quotation-workbench': loadQuotationWorkbench,
-  'sales-orders': loadSalesPipeline,
-  'sales-invoices': loadSalesInvoices,
-  'sales-all': loadTradeRegister,
-  'purchases-all': loadTradeRegister,
-  'sales-returns': loadSalesInvoices,
-  'sales-receipts': loadSalesReceipts,
-  'sales-customers': loadSalesCustomers,
-  'new-invoice': loadNewSalesInvoice,
-  'record-receipt': loadRecordReceipt,
-  pos: loadPos,
-  'purchase-orders': loadPurchases,
-  purchases: loadPurchases,
-  'purchase-payments': loadPurchases,
-  'purchase-suppliers': loadPurchaseSuppliers,
-  'new-supplier-bill': loadNewSupplierBill,
-  banking: loadBanking,
-  'banking-payments': loadBanking,
-  'banking-receipts': loadBanking,
-  'banking-transfers': loadBanking,
-  'banking-contra': loadBanking,
-  'banking-reconcile': loadBanking,
-  'banking-cheques': loadBanking,
-  'inventory-products': loadMasters,
-  'inventory-adjustments': loadWarehouses,
-  'inventory-barcodes': loadWarehouses,
-  'price-lists': loadPriceLists,
-  warranty: loadShelfWarranty,
-  warehouses: loadWarehouses,
-  manufacturing: loadManufacturing,
-  'fixed-assets': loadFixedAssets,
-  'projects-budgets': loadProjectsBudgets,
-  'workforce-employees': loadWorkforceRecurring,
-  'workforce-targets': loadWorkforceRecurring,
-  'workforce-recurring': loadWorkforceRecurring,
-  accounting: loadAccounting,
-  'accounting-coa': loadAccounting,
-  tax: loadTax,
-  fx: loadFx,
-  governance: loadGovernance,
-  reports: loadReports,
-  settings: loadSettingsHub,
+  dashboard: L.DashboardPage, khata: L.KhataPage,
+  'sales-quotations': L.QuotationsPage, 'sales-quotation-workbench': L.QuotationWorkbenchPage,
+  'sales-orders': L.SalesPipelinePage,
+  'sales-invoices': L.SalesInvoicesPage, 'sales-returns': L.SalesInvoicesPage,
+  'sales-all': L.TradeRegisterPage, 'purchases-all': L.TradeRegisterPage,
+  'sales-receipts': L.SalesReceiptsPage, 'record-receipt': L.RecordReceiptPage,
+  'sales-customers': L.SalesCustomersPage, 'new-invoice': L.NewSalesInvoicePage,
+  pos: L.PosPage,
+  'purchase-orders': L.PurchasesPage, purchases: L.PurchasesPage, 'purchase-payments': L.PurchasesPage,
+  'purchase-suppliers': L.PurchaseSuppliersPage, 'new-supplier-bill': L.NewSupplierBillPage,
+  banking: L.BankingPage, 'banking-payments': L.BankingPage, 'banking-receipts': L.BankingPage,
+  'banking-transfers': L.BankingPage, 'banking-contra': L.BankingPage,
+  'banking-reconcile': L.BankingPage, 'banking-cheques': L.BankingPage,
+  'inventory-products': L.MastersPage,
+  'inventory-adjustments': L.WarehousesPage, 'inventory-barcodes': L.WarehousesPage, warehouses: L.WarehousesPage,
+  'price-lists': L.PriceListsPage, warranty: L.ShelfWarrantyPage, manufacturing: L.ManufacturingPage,
+  'fixed-assets': L.FixedAssetsPage, 'projects-budgets': L.ProjectsBudgetsPage,
+  'workforce-employees': L.WorkforceRecurringPage, 'workforce-targets': L.WorkforceRecurringPage,
+  'workforce-recurring': L.WorkforceRecurringPage,
+  accounting: L.AccountingPage, 'accounting-coa': L.AccountingPage,
+  tax: L.TaxPage, fx: L.FxPage, governance: L.GovernancePage,
+  reports: L.ReportsPage, settings: L.SettingsHubPage,
 };
 
 const CORE_SECTIONS: AppSection[] = [
@@ -173,7 +136,7 @@ export function prefetchSection(section: AppSection): void {
 
 const SLOW_NETS = new Set(['slow-2g', '2g', '3g']);
 
-export function isSlowOrMeteredConnection(): boolean {
+function isSlowOrMeteredConnection(): boolean {
   const conn = typeof navigator !== 'undefined'
     ? (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string; downlink?: number } }).connection
     : undefined;

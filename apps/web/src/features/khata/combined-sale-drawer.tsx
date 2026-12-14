@@ -48,9 +48,7 @@ export function CombinedSaleDrawer({
   const [taxRatePct, setTaxRatePct] = useState('0');
   const [notes, setNotes] = useState('');
   const [overrideCreditLimit, setOverrideCreditLimit] = useState(false);
-  const [lines, setLines] = useState<SaleDraftLine[]>([
-    { key: 'line-0', productId: '', lotId: '', qty: 1 },
-  ]);
+  const [lines, setLines] = useState<SaleDraftLine[]>([{ key: 'line-0', productId: '', lotId: '', qty: 1 }]);
 
   const parsedTax = Number(taxRatePct) || 0;
   const validLines = lines.filter(line => line.productId && line.qty > 0);
@@ -142,13 +140,8 @@ export function CombinedSaleDrawer({
           return (
             <div key={line.key} className="space-y-1">
               <SaleLineRow
-                line={line}
-                automaticRate={prevLine?.unitPrice}
-                today={today}
-                selectedProduct={selectedProducts.get(line.productId)}
-                businessUnits={businessUnits}
-                onProductChange={handleProductChange}
-                onUpdateLine={handleUpdateLine}
+                line={line} automaticRate={prevLine?.unitPrice} today={today} selectedProduct={selectedProducts.get(line.productId)}
+                businessUnits={businessUnits} onProductChange={handleProductChange} onUpdateLine={handleUpdateLine}
               />
               <InvoicePriceWarnings line={prevLine} canViewCost={Boolean(sessionQuery.data?.canViewCost)} />
               {!line.unitPriceMajor && prevLine?.priceSource === 'price_list' && (

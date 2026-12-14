@@ -13,7 +13,7 @@ import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { PaginationBar } from '../../components/ui/pagination-bar';
 import { QueryErrorState } from '../../components/ui/query-error-state';
 import { useSmartSettings } from '../settings/smart-settings.queries';
-import type { MasterEntityTab } from './master-create-drawer';
+import type { MasterEntityTab } from './master-form-state';
 import {
   buildDirectoryRows, findDirectoryRecord, MASTER_TABS, STOCK_FILTER_OPTIONS, normalizeMasterTab,
   type DirectoryRow,
@@ -35,14 +35,7 @@ export interface MastersPageProps {
   onBarcodeLabels?: () => void;
 }
 
-export function MastersPage({
-  lockedTab,
-  initialStockFilter,
-  initialAction,
-  actionSeq,
-  onConsumeAction,
-  onBarcodeLabels,
-}: MastersPageProps) {
+export function MastersPage({ lockedTab, initialStockFilter, initialAction, actionSeq, onConsumeAction, onBarcodeLabels }: MastersPageProps) {
   const [rawTab, setTabParam] = useUrlParam('master', lockedTab ?? 'customers');
   const activeTab = lockedTab ?? normalizeMasterTab(rawTab);
   const isProducts = activeTab === 'products';
@@ -88,13 +81,7 @@ export function MastersPage({
   }
 
   if (mastersQuery.isError || !mastersQuery.data) {
-    return (
-      <QueryErrorState
-        title={t('masters:page.loadFailed')}
-        error={mastersQuery.error}
-        onRetry={() => void mastersQuery.refetch()}
-      />
-    );
+    return <QueryErrorState title={t('masters:page.loadFailed')} error={mastersQuery.error} onRetry={() => void mastersQuery.refetch()} />;
   }
 
   const data = mastersQuery.data;
@@ -143,14 +130,11 @@ export function MastersPage({
     };
   }
 
-  const title = lockedTab ? t(`masters:tabs.${lockedTab}`) : t('masters:directory');
-
   return (
     <>
       <Container>
         <ContainerHeader
-          level="h1"
-          title={title}
+          level="h1" title={lockedTab ? t(`masters:tabs.${lockedTab}`) : t('masters:directory')}
           subtitle={t('masters:page.recordCount', { count: tabTotal })}
           actions={(
             <>
@@ -193,9 +177,7 @@ export function MastersPage({
           onToggleStatus={(row) => void handleToggle(row)}
         />
 
-        {activeTab !== 'units' && (
-          <PaginationBar flush page={list.page} pageSize={list.pageSize} total={tabTotal} onPageChange={list.setPage} />
-        )}
+        {activeTab !== 'units' && <PaginationBar flush page={list.page} pageSize={list.pageSize} total={tabTotal} onPageChange={list.setPage} />}
       </Container>
 
       <MastersDrawers

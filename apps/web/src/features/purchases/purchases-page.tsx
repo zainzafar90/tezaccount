@@ -16,11 +16,11 @@ import { PurchasesFilterBar } from './purchases-filter-bar';
 import { PurchasesPageHeader } from './purchases-page-header';
 import { usePurchasesOverview } from './purchases.queries';
 import { usePurchasesFilters } from './use-purchases-filters';
-import type { PurchasesTab } from './purchases-tab';
+import type { PurchasesTab } from './use-purchases-filters';
 import { hasSessionPermission } from '../auth/auth.api';
 import { useSessionQuery } from '../auth/auth.queries';
 
-export type { PurchasesTab } from './purchases-tab';
+export type { PurchasesTab } from './use-purchases-filters';
 
 export interface PurchasesPageProps {
   onNavigate: NavigateFn;

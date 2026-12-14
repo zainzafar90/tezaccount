@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CURRENCY_BY_CODE, isWalkInCustomerName, minorToDecimalString, toMinor, type SalesCreditRefundMode } from '@tezaccount/shared';
+import { CURRENCY_BY_CODE, isWalkInCustomerName, minorToDecimalString, type SalesCreditRefundMode } from '@tezaccount/shared';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '../../../app/api-error-message';
@@ -8,28 +8,22 @@ import { todayPktIsoDate } from '../../../app/format-date';
 import { useLocale } from '../../../app/locale-context';
 import { invalidateLedgerQueries } from '../../../app/query-keys';
 import { useDebouncedValue } from '../../../app/use-debounced-value';
-import { AsyncEntityCombobox } from '../../../components/ui/async-entity-combobox';
 import { Button } from '../../../components/ui/button';
-import { Input } from '../../../components/ui/input';
 import { usePostingForm } from '../../../components/ui/use-posting-form';
 import { SheetDialog } from '../../../components/ui/sheet-dialog';
 import { useActiveBankAccounts } from '../../accounting/accounts.queries';
 import { hasSessionPermission } from '../../auth/auth.api';
 import { useSessionQuery } from '../../auth/auth.queries';
 import type { ClaimResolutionKind, ClaimSurplusMode } from '../../khata/khata.types';
-import type { SearchPartyHit } from '../../masters/masters-search.api';
 import { CASH_ACCOUNT_CODE } from '../payment-method-account';
-import { fetchReturnableLines, postQuickSalesReturn, postQuickWarrantyClaim, type ReturnableLineDto } from './quick-return.api';
+import { fetchReturnableLines, partialAllowanceAmount, postQuickSalesReturn, postQuickWarrantyClaim, type ReturnableLineDto } from './quick-return.api';
 import { QuickReturnForm } from './quick-return-form';
 import { estimateSingleLineReturnSurplus, resolveDrawerRefundMode } from './return-refund-picker';
-import { ReturnableLineList } from './returnable-line-list';
+import { ReturnableLineFinder, ReturnableLineList } from './returnable-line-list';
 
 export interface QuickReturnDrawerProps {
-  isOpen: boolean; initialCustomerId?: string; initialInvoiceId?: string; initialLineId?: string;
-  onClose: () => void;
-  onPostedCredit?: (creditId: string) => void;
-  onPostedClaim?: (claimNumber: string) => void;
-  onViewClaim?: (claimNumber: string) => void;
+  isOpen: boolean; initialCustomerId?: string; initialInvoiceId?: string; initialLineId?: string; onClose: () => void;
+  onPostedCredit?: (creditId: string) => void; onPostedClaim?: (claimNumber: string) => void; onViewClaim?: (claimNumber: string) => void;
 }
 
 export function QuickReturnDrawer({ isOpen, initialCustomerId = '', initialInvoiceId = '', initialLineId, onClose, onPostedCredit, onPostedClaim, onViewClaim }: QuickReturnDrawerProps) {
@@ -62,8 +56,7 @@ export function QuickReturnDrawer({ isOpen, initialCustomerId = '', initialInvoi
   const [overrideExpired, setOverrideExpired] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const idemRef = useRef(crypto.randomUUID());
-  const banksQuery = useActiveBankAccounts();
-  const bankAccounts = banksQuery.data?.accounts ?? [];
+  const bankAccounts = useActiveBankAccounts().data?.accounts ?? [];
 
   const debouncedQ = useDebouncedValue(search, 160);
   const enabled = isOpen && Boolean(customerId || invoiceFilterId || debouncedQ.trim().length >= 2);
@@ -121,24 +114,19 @@ export function QuickReturnDrawer({ isOpen, initialCustomerId = '', initialInvoi
 
         idemRef.current = crypto.randomUUID();
         await invalidateLedgerQueries(qc);
-        toast.success(
-          res.credit.refundVoucherNo
-            ? t('quickReturn.toast.returnedWithCash', { creditNumber: res.credit.creditNumber, refundVoucherNo: res.credit.refundVoucherNo })
-            : t('quickReturn.toast.returned', { creditNumber: res.credit.creditNumber, invoice: selectedLine.invoiceNumber })
-        );
+        const { creditNumber, refundVoucherNo } = res.credit;
+
+        toast.success(refundVoucherNo
+          ? t('quickReturn.toast.returnedWithCash', { creditNumber, refundVoucherNo })
+          : t('quickReturn.toast.returned', { creditNumber, invoice: selectedLine.invoiceNumber }));
         onClose();
         onPostedCredit?.(res.credit.id);
       } else {
-        const trimmedAmt = approvedAmount.trim();
-        const allowanceMinor = resolution === 'partial_allowance' && /^\d+(\.\d{1,4})?$/.test(trimmedAmt)
-          ? toMinor(trimmedAmt, effectiveDigits).toString()
-          : undefined;
         const res = await postQuickWarrantyClaim({
           customerId: selectedLine.customerId, invoiceId: selectedLine.invoiceId, invoiceLineId: selectedLine.lineId,
           claimDate: docDate, qty, resolution,
           replacementLotId: resolution === 'direct_swap' ? replacementLotId || undefined : undefined,
-          approvedAmountMinor: allowanceMinor,
-          approvedAmountMajor: resolution === 'partial_allowance' && !allowanceMinor ? trimmedAmt : undefined,
+          ...partialAllowanceAmount(resolution, approvedAmount, effectiveDigits),
           surplusMode, managerOverrideExpired: overrideExpired, reason: t('quickReturn.defaultClaimReason'), notes: notes.trim() || undefined,
         }, idemRef.current);
 
@@ -165,24 +153,15 @@ export function QuickReturnDrawer({ isOpen, initialCustomerId = '', initialInvoi
     <SheetDialog isOpen={isOpen} onClose={onClose} size="2xl" title={t('quickReturn.title')} subtitle={initialLineId ? t('quickReturn.selectedLine') : t('quickReturn.subtitle')}>
       <form {...formProps} className="space-y-4">
         {!initialLineId && (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-[var(--ui-fg-subtle)]">{t('common:fields.customer')}</label>
-              <AsyncEntityCombobox<SearchPartyHit>
-                entityType="customers" value={customerId} fallbackOption={customerFallback} placeholder={t('header.customerPlaceholder')}
-                mapOption={(c) => ({ value: c.id, label: c.businessName, description: c.accountNumber })}
-                onSelect={(id) => {
-                  setCustomerId(id); setInvoiceFilterId(''); setSelectedLineId('');
-                }}
-              />
-            </div>
-            <Input
-              label={t('quickReturn.searchLabel')} value={search} placeholder={t('quickReturn.searchPlaceholder')}
-              onChange={(e) => {
-                setSearch(e.target.value); setSelectedLineId('');
-              }}
-            />
-          </div>
+          <ReturnableLineFinder
+            customerId={customerId} customerFallback={customerFallback} search={search}
+            onCustomer={(id) => {
+              setCustomerId(id); setInvoiceFilterId(''); setSelectedLineId('');
+            }}
+            onSearch={(q) => {
+              setSearch(q); setSelectedLineId('');
+            }}
+          />
         )}
 
         {!enabled ? (

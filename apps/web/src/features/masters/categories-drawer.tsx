@@ -11,6 +11,18 @@ import { CategorySplitPreview } from './category-split-preview';
 import { useCreateCategoryMutation, useUpdateCategoryMutation } from './masters.queries';
 import type { CategoryMasterDto } from './masters.types';
 
+function withMember(set: ReadonlySet<string>, id: string, isMember: boolean): ReadonlySet<string> {
+  const next = new Set(set);
+
+  if (isMember) {
+    next.add(id);
+  } else {
+    next.delete(id);
+  }
+
+  return next;
+}
+
 export interface CategoriesDrawerProps {
   isOpen: boolean;
   categories: CategoryMasterDto[];
@@ -35,31 +47,7 @@ export function CategoriesDrawer({ isOpen, categories, onClose, onFilterByCatego
   const updateMut = useUpdateCategoryMutation();
 
   function setRowBusy(id: string, busy: boolean) {
-    setBusyIds((prev) => {
-      const next = new Set(prev);
-
-      if (busy) {
-        next.add(id);
-      } else {
-        next.delete(id);
-      }
-
-      return next;
-    });
-  }
-
-  function toggleCollapsed(id: string) {
-    setCollapsedIds((prev) => {
-      const next = new Set(prev);
-
-      if (next.has(id)) {
-        next.delete(id);
-      } else {
-        next.add(id);
-      }
-
-      return next;
-    });
+    setBusyIds((prev) => withMember(prev, id, busy));
   }
 
   const ordered = orderedCategoriesOf(categories);
@@ -184,16 +172,10 @@ export function CategoriesDrawer({ isOpen, categories, onClose, onFilterByCatego
                     { value: '', label: t('masters:categories.topLevel') },
                     ...ordered.filter((c) => c.status === 'active' && !isCategoryDescendant(c, cat)).map((c) => ({ value: c.id, label: categoryOptionLabel(c) })),
                   ]}
-                  isBusy={busyIds.has(cat.id)} onToggleExpand={() => toggleCollapsed(cat.id)}
+                  isBusy={busyIds.has(cat.id)} onToggleExpand={() => setCollapsedIds((prev) => withMember(prev, cat.id, !prev.has(cat.id)))}
                   onAddSubcategory={() => {
                     setParentId(cat.id);
-                    setCollapsedIds((prev) => {
-                      const next = new Set(prev);
-
-                      next.delete(cat.id);
-
-                      return next;
-                    });
+                    setCollapsedIds((prev) => withMember(prev, cat.id, false));
                   }}
                   onChangeEditingName={setEditingName} onChangeEditingParentId={setEditingParentId}
                   onStartEdit={() => {

@@ -1,6 +1,6 @@
 import { formatMinor, minorStringToBigInt } from '@tezaccount/shared';
 import { BookUser, PackageSearch } from 'lucide-react';
-import { useCallback } from 'react';
+import { useCallback, type MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DateText } from '../../../components/ui/date-text';
 import { RowActionMenu } from '../../../components/ui/row-action-menu';
@@ -12,9 +12,16 @@ import { hasAnySessionPermission } from '../../auth/auth.api';
 import { useSessionQuery } from '../../auth/auth.queries';
 import { claimResolutionKey } from '../../khata/claim-resolution-key';
 import { useSmartSettings } from '../../settings/smart-settings.queries';
-import type { NavigateFn } from '../../../app/nav-params';
-import { customerLedgerUrl, isPlainLeftClick } from './claim-links';
+import { buildNavUrl, type NavigateFn } from '../../../app/nav-params';
 import type { ClaimListItem } from './claims-list.api';
+
+function customerLedgerUrl(customerId: string): string {
+  return buildNavUrl('khata', { party: customerId });
+}
+
+function isPlainLeftClick(event: MouseEvent): boolean {
+  return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
+}
 
 export interface WarrantyClaimsTableProps {
   rows: ClaimListItem[];

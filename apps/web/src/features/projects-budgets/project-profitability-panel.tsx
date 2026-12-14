@@ -13,7 +13,7 @@ import {
   TableRow,
 } from '../../components/ui/table';
 import { TableContainer } from '../../components/ui/table-container';
-import type { ProjectsBudgetsOverviewDto } from './projects-budgets.api';
+import type { ProjectsBudgetsOverviewDto } from './projects-budgets.queries';
 
 const PAGE_SIZE = 25;
 const MONEY = 'w-40 min-w-40';

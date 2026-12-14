@@ -10,8 +10,14 @@ import {
 } from '../../components/ui/table';
 import { TableContainer } from '../../components/ui/table-container';
 import type { VoidDocumentTarget } from '../../components/ui/void-document-dialog';
-import { PURCHASE_REGISTER_HEAD, type PurchaseRegisterColumns } from './purchase-register-head';
+import type { useRegisterColumns } from '../views/register-columns';
 import type { PurchasesOverviewDto } from './purchases.types';
+
+export type PurchaseRegisterColumns = ReturnType<typeof useRegisterColumns>;
+
+/* Aligns register header padding with TableCell */
+export const PURCHASE_REGISTER_HEAD =
+  '[&_thead_th]:h-10 [&_thead_th]:py-0 [&_thead_th]:px-4 [&_thead_th:first-child]:ps-6 [&_thead_th:last-child]:pe-6';
 
 export interface PurchasePdfTarget {
   documentType?: 'VI' | 'VC' | 'VP' | 'GRNVI';

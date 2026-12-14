@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatCurrency } from '../../app/format-currency';
 import { VoucherPdfModal } from '../../components/ui/voucher-pdf-modal';
-import { buildDocShareUrl } from '../sales/doc-share-message';
+import { buildDocShareUrl } from '../../app/whatsapp-share';
 import { PostSaveSheet } from '../sales/post-save-sheet';
 
 export interface PostedBill {

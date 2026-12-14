@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { PosCartLine } from './pos-cart-panel';
+import type { PosCartLine } from './pos-cart-types';
 import { applyCustomerPriceRates } from './use-pos-customer-prices';
 
 describe('applyCustomerPriceRates', () => {

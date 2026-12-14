@@ -1,6 +1,6 @@
 import { Dialog, DialogBackdrop, DialogPanel, DialogTitle } from '@headlessui/react';
 import { CheckCircle2, Download, Loader2, Printer, X } from 'lucide-react';
-import type { FocusEvent, KeyboardEvent, MouseEvent } from 'react';
+import { useState, type FocusEvent, type KeyboardEvent, type MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { BranchOption } from '../../app/active-branch';
 import { Button } from '../../components/ui/button';
@@ -16,6 +16,28 @@ export interface PosReceiptDialogProps {
   receipt: PosReceiptDto | null;
   mode: PosReceiptMode;
   onClose: () => void;
+}
+
+export function usePosReceiptState(onClosed: () => void) {
+  const [lastReceipt, setLastReceipt] = useState<PosReceiptDto | null>(null);
+  const [receiptMode, setReceiptMode] = useState<PosReceiptMode | null>(null);
+
+  function showSaleReceipt(receipt: PosReceiptDto) {
+    setLastReceipt(receipt);
+    setReceiptMode('sale');
+  }
+
+  function closeReceipt() {
+    setReceiptMode(null);
+    /* Runs after Dialog's own focus restore */
+    globalThis.requestAnimationFrame(onClosed);
+  }
+
+  return {
+    lastReceipt, setLastReceipt, receiptMode, showSaleReceipt, closeReceipt,
+    canReprint: Boolean(lastReceipt) && receiptMode === null,
+    reprint: () => setReceiptMode('reprint'),
+  };
 }
 
 /* Backdrop clicks must not discard the receipt */

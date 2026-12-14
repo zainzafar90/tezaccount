@@ -1,5 +1,5 @@
 import { minorStringToBigInt, toMinor, type PosQuote } from '@tezaccount/shared';
-import type { PosCartLine } from './pos-cart-panel';
+import type { PosCartLine } from './pos-cart-types';
 import type { PosCheckoutDraft } from './pos-cart-storage';
 import { parsePosDiscountInput } from './pos-cart-totals';
 import { isInvalidPosTender, isPosQuoteOutOfRange } from './pos-checkout-payload';

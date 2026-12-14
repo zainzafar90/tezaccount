@@ -60,9 +60,6 @@
     "copied": "Live statement link copied to clipboard",
     "openStatement": "Open Live Statement"
   },
-  "whatsapp": {
-    "message": "Assalam-o-Alaikum {{name}},\nYour current ledger balance with {{org}} is {{amount}}.\n{{breakdown}}\nLive Statement: {{url}}"
-  },
   "sale": {
     "fiscal": {
       "live": "FBR Fiscal Mode: LIVE",
