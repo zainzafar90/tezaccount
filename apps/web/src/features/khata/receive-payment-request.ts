@@ -36,17 +36,21 @@ function buildTrancheBody(values: ReceiveFormValues, plan: ReceivePlan, today: s
   const wht = values.wht.trim();
   const hasWht = wht !== '' && Number(wht) > 0;
   const hasBill = plan.allocations.length > 0;
+  const isManual = values.splitMode === 'manual' && Boolean(plan.manualInvoiceId);
+  const invoiceAllocations = !isManual && hasBill ? plan.allocations : undefined;
 
   return {
     customerId: values.customerId,
+    invoiceId: isManual ? plan.manualInvoiceId : undefined,
     paymentDate: values.paymentDate || today,
     amountMajor: values.amount.trim(),
     whtMajor: hasWht ? wht : undefined,
     paymentMode: PAYMENT_MODE[values.method],
     bankAccountCode: values.method === 'cash' ? undefined : values.bankCode,
     allocationMode: values.splitMode,
-    invoiceAllocations: hasBill ? plan.allocations : undefined,
-    holdAsAdvance: hasBill ? undefined : true,
+    invoiceAllocations,
+    manualSplits: isManual ? plan.manualSplits : undefined,
+    holdAsAdvance: isManual || hasBill ? undefined : true,
     reference: chequeReference(values),
     notes: values.notes.trim() || undefined,
   };
@@ -110,6 +114,10 @@ export function isReceiveReady({ values, plan, route, keepAdvance, hasPicks = fa
 
   if (route === 'pdc') {
     return !hasPicks && !hasWht(values.wht);
+  }
+
+  if (values.splitMode === 'manual' && (plan.manualError !== undefined || !plan.manualInvoiceId)) {
+    return false;
   }
 
   return !plan.picksExceedAmount && (plan.surplusMinor === 0n || keepAdvance);

@@ -81,6 +81,23 @@ describe('buildReceiveRequest', () => {
     expect(request.route).toBe('tranche');
     expect(request.body).toMatchObject({ paymentDate: '2026-12-07' });
   });
+
+  it('sends invoiceId and manualSplits without invoiceAllocations in manual mode', () => {
+    const manualPlan: ReceivePlan = {
+      ...plan,
+      manualInvoiceId: 'inv-old',
+      manualSplits: [{ businessUnitId: 'u-1', amountMajor: '3000.00' }, { businessUnitId: 'u-2', amountMajor: '2280.00' }],
+    };
+    const request = buildReceiveRequest({ ...values, splitMode: 'manual' }, manualPlan, '2026-12-09');
+
+    expect(request.route).toBe('tranche');
+    expect(request.body).toMatchObject({
+      invoiceId: 'inv-old',
+      allocationMode: 'manual',
+      invoiceAllocations: undefined,
+      manualSplits: manualPlan.manualSplits,
+    });
+  });
 });
 
 const readyValues: ReceiveFormValues = {
@@ -136,6 +153,14 @@ describe('isReceiveReady', () => {
 
   it('rejects an over-allocated pick', () => {
     expect(isReceiveReady({ values: readyValues, plan: { ...covered, picksExceedAmount: true }, route: 'tranche', keepAdvance: false })).toBe(false);
+  });
+
+  it('blocks manual mode until a valid single-bill division split is entered, without trapping PDC', () => {
+    const manualValues: ReceiveFormValues = { ...readyValues, splitMode: 'manual' };
+
+    expect(isReceiveReady({ values: manualValues, plan: { ...covered, manualError: 'sum_mismatch', manualInvoiceId: 'inv-1' }, route: 'tranche', keepAdvance: false })).toBe(false);
+    expect(isReceiveReady({ values: manualValues, plan: { ...covered, manualInvoiceId: 'inv-1' }, route: 'tranche', keepAdvance: false })).toBe(true);
+    expect(isReceiveReady({ values: { ...manualValues, method: 'cheque', bankCode: '120101', chequeNo: 'CH-1', chequeBank: 'HBL' }, plan: { ...covered, manualInvoiceId: 'inv-1' }, route: 'pdc', keepAdvance: false })).toBe(true);
   });
 });
 

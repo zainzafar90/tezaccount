@@ -18,7 +18,7 @@ export interface SalesLineRowProps {
   index: number; isLastRow: boolean; kind: 'quotation' | 'invoice'; line: SalesDraftLine;
   product?: SearchProductHit; fallbackOption?: ComboboxOption; businessUnits: Array<{ id: string; code: string; name: string }>;
   currencyPrefix: string; previewLine?: InvoicePreviewResponse['lines'][number]; fallbackTotal?: number;
-  showAdvancedCols: boolean; warnOnOversale: boolean;
+  showAdvancedCols: boolean; showDivisionCol?: boolean; warnOnOversale: boolean;
   canViewCost: boolean; canRemove: boolean; readOnly?: boolean; customerId?: string; showDiscount?: boolean; showTax?: boolean;
   registerProductInput?: (el: HTMLInputElement | null) => void;
   onAdvanceNextRow?: () => void;
@@ -36,7 +36,7 @@ const cellInputCls = `font-mono-num h-8 w-full px-2 text-end text-[13px]/5 place
 
 export function SalesLineRow({
   index, isLastRow, kind, line, product, fallbackOption, businessUnits, currencyPrefix,
-  previewLine, fallbackTotal, showAdvancedCols, warnOnOversale, canViewCost, canRemove, readOnly = false,
+  previewLine, fallbackTotal, showAdvancedCols, showDivisionCol = showAdvancedCols, warnOnOversale, canViewCost, canRemove, readOnly = false,
   customerId = '', showDiscount = true, showTax = true, registerProductInput, onAdvanceNextRow,
   onCreateProduct, onSelectProduct, onUpdateLine, onRemoveLine,
 }: SalesLineRowProps) {
@@ -135,7 +135,7 @@ export function SalesLineRow({
         </td>
       )}
 
-      {kind === 'invoice' && showAdvancedCols && (
+      {kind === 'invoice' && showDivisionCol && (
         <td className="px-2 py-2">
           <Select
             ariaLabel={t('lines.divisionAria', { n: index + 1 })} compact value={line.businessUnitId} disabled={readOnly}
