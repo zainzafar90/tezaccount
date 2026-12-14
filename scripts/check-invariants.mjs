@@ -9,17 +9,34 @@ const SKIP_DIRS = new Set(['node_modules', 'dist', '.turbo', 'build', 'coverage'
 const SOURCE_EXTS = ['.ts', '.tsx'];
 const IMPORTER_EXTS = ['.ts', '.tsx', '.mts', '.mjs', '.js', '.cjs'];
 
-const RBAC_GUARD = /\b(requirePermission|requireAnyPermission|requireRoles|hasActorPermission|assertActorPermission|assertPermissionOrRole|require\w*Admin)\b/;
-const GET_RBAC_ALLOWLIST = new Map([
-  ['apps/api/src/modules/dashboard/dashboard.routes.ts', 'actor'],
-  ['apps/api/src/modules/masters/product-brands.routes.ts', 'actor'],
-  ['apps/api/src/modules/reports/reports.routes.ts', 'actor'],
-  ['apps/api/src/modules/khata/khata.routes.ts', 'actor'],
-  ['apps/api/src/modules/banking/cheque-print.routes.ts', 'actor'],
-  ['apps/api/src/modules/governance/document-review.routes.ts', 'actor'],
-  ['apps/api/src/modules/shell/shell-summary.routes.ts', 'self'],
-  ['apps/api/src/modules/tenant/session.routes.ts', 'self'],
-  ['apps/api/src/modules/tenant/session-organizations.routes.ts', 'self'],
+const GET_MIDDLEWARE_GUARD = /\b(requirePermission|requireAnyPermission|requireRoles|require\w*Admin)\b/;
+const GET_INLINE_GUARD = /\b(hasActorPermission|assertActorPermission|assertPermissionOrRole|assertPurchaseAccess|assertReportAccess|require\w*Admin|actorOf)\b|\bc\.var\b(?!\.(?!permissions\b|isOrgAdmin\b|actorRole\b))|c\.get\(\s*['"]permissions['"]\s*\)/;
+const GET_RBAC_ALLOWLIST = new Set([
+  '/api/banking/accounts',
+  '/api/banking/cheque-books',
+  '/api/governance/audit-logs',
+  '/api/governance/audit-options',
+  '/api/inventory/adjustments',
+  '/api/inventory/price-lists',
+  '/api/inventory/price-lists/options',
+  '/api/inventory/price-lists/{id}/customers',
+  '/api/inventory/price-lists/{id}/export.csv',
+  '/api/inventory/price-lists/{id}/products',
+  '/api/inventory/shelf-warranty',
+  '/api/inventory/warehouses-overview',
+  '/api/manufacturing/overview',
+  '/api/organization/branches',
+  '/api/projects-budgets/overview',
+  '/api/reports/catalog',
+  '/api/session',
+  '/api/session/organizations',
+  '/api/settings/organization',
+  '/api/settings/smart',
+  '/api/shell/summary',
+  '/api/tax/iris/annex-h1',
+  '/api/tax/iris/annex-j',
+  '/api/tax/overview',
+  '/api/workforce/overview',
 ]);
 const ADMIN_TRANSACTION_ALLOWLIST = new Set([
   'apps/api/src/modules/governance/governance-members.service.ts',
@@ -315,22 +332,122 @@ export function checkWriteRouteRbac(root = DEFAULT_ROOT) {
   return errors;
 }
 
+function routePatternToRegExp(pattern) {
+  const escaped = pattern
+    .replace(/\{[^}]+\}|:[A-Za-z_]\w*/g, '__PARAM__')
+    .replace(/[.+?^${}()|[\]\\]/g, '\\$&')
+    .replace(/\*/g, '.*')
+    .replace(/__PARAM__/g, '[^/]+');
+
+  return new RegExp(`^${escaped}$`);
+}
+
+function extractGetGuards(content, consts) {
+  const patterns = [];
+  const exprs = new Set();
+
+  for (const m of content.matchAll(/\.(get|use)\s*\(/g)) {
+    const call = balancedBlock(content, content.indexOf('(', m.index));
+
+    if (!GET_MIDDLEWARE_GUARD.test(call)) {
+      continue;
+    }
+
+    const inner = call.slice(1, -1).trim();
+
+    if (m[1] === 'use' && GET_MIDDLEWARE_GUARD.test(inner.split(',')[0])) {
+      patterns.push(/^.*$/);
+      continue;
+    }
+
+    const firstArg = inner.split(',')[0].trim();
+    const resolved = resolvePathExpr(firstArg, consts);
+
+    exprs.add(firstArg);
+
+    if (resolved !== null) {
+      patterns.push(routePatternToRegExp(resolved));
+    }
+  }
+
+  return { patterns, exprs };
+}
+
+function extractGetRoutes(content, consts) {
+  const routes = [];
+
+  for (const m of content.matchAll(/\.openapi\s*\(/g)) {
+    const call = balancedBlock(content, content.indexOf('(', m.index));
+    const defStart = call.search(/\b(?:createRoute|apiRoute)\(\s*\{/);
+
+    if (defStart === -1) {
+      continue;
+    }
+
+    const braceAt = call.indexOf('{', defStart);
+    const block = balancedBlock(call, braceAt);
+    const method = block.match(/\bmethod:\s*['"](\w+)['"]/);
+
+    if (!method || method[1].toLowerCase() !== 'get') {
+      continue;
+    }
+
+    const pathMatch = block.match(PATH_PROPERTY);
+    const expr = pathMatch ? (pathMatch[1]?.trim() || 'path') : '<missing path>';
+
+    routes.push({
+      path: resolvePathExpr(expr, consts), expr,
+      inlineGuarded: GET_MIDDLEWARE_GUARD.test(block) || GET_INLINE_GUARD.test(call),
+      line: lineOf(content, m.index),
+    });
+  }
+
+  for (const m of content.matchAll(/\.get\s*\(/g)) {
+    const call = balancedBlock(content, content.indexOf('(', m.index));
+    const inner = call.slice(1, -1);
+    const comma = inner.indexOf(',');
+
+    if (comma === -1) {
+      continue;
+    }
+
+    const rest = inner.slice(comma + 1);
+    const isMiddlewareOnly = GET_MIDDLEWARE_GUARD.test(rest) && !/=>|function\s*\(/.test(rest);
+
+    if (isMiddlewareOnly) {
+      continue;
+    }
+
+    const expr = inner.slice(0, comma).trim();
+
+    routes.push({
+      path: resolvePathExpr(expr, consts), expr,
+      inlineGuarded: GET_INLINE_GUARD.test(rest) || GET_MIDDLEWARE_GUARD.test(rest),
+      line: lineOf(content, m.index),
+    });
+  }
+
+  return routes;
+}
+
 export function checkGetRouteRbac(root = DEFAULT_ROOT, allowlist = GET_RBAC_ALLOWLIST) {
   const errors = [];
 
   for (const rel of sourceFiles(root, 'apps/api/src/modules', f => f.endsWith('.routes.ts'))) {
     const content = read(root, rel);
-    const hasGet = /method:\s*['"]get['"]/.test(content) || /\.get\(\s*['"\w]/.test(content);
-    const passesActor = /\bc\.var\b|c\.get\(\s*'permissions'\s*\)/.test(content);
+    const consts = stringConsts(content);
+    const guards = extractGetGuards(content, consts);
 
-    if (!hasGet || RBAC_GUARD.test(content)) {
-      continue;
-    }
+    for (const route of extractGetRoutes(content, consts)) {
+      if (route.path?.startsWith('/api/public/') || route.inlineGuarded || guards.exprs.has(route.expr)) {
+        continue;
+      }
 
-    if (!allowlist.has(rel)) {
-      errors.push(`${rel}: GET routes without RBAC guard and not in audited service-level RBAC allowlist`);
-    } else if (allowlist.get(rel) === 'actor' && !passesActor) {
-      errors.push(`${rel}: allowlisted GET routes no longer pass c.var/permissions into services`);
+      if (route.path === null) {
+        errors.push(`${rel}:${route.line}: unresolvable GET path expression '${route.expr}' without RBAC guard`);
+      } else if (!guards.patterns.some(re => re.test(concretePath(route.path))) && !allowlist.has(route.path)) {
+        errors.push(`${rel}:${route.line}: GET ${route.path} has no GET/use RBAC guard, actor check, or exact-path allowlist entry`);
+      }
     }
   }
 
