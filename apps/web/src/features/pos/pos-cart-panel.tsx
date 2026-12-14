@@ -15,16 +15,9 @@ import { PosCartLines, PosCheckoutFooter } from './pos-checkout-footer';
 import { isInvalidPosTender } from './pos-checkout-payload';
 import { PosHandheldPayment } from './pos-handheld-payment';
 import { PosPaymentSection } from './pos-payment-section';
+import type { PosCartLine } from './pos-cart-types';
 
-export interface PosCartLine {
-  productId: string;
-  name: string;
-  unitPrice: number;
-  unitPriceMinor?: string;
-  customUnitPrice?: string;
-  defaultDiscountBps?: number;
-  qty: number;
-}
+export type { PosCartLine } from './pos-cart-types';
 
 export interface PosCartPanelProps {
   layout: 'workstation' | 'handheld';

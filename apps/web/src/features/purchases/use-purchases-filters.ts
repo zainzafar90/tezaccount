@@ -7,7 +7,7 @@ import { useRegisterRanges } from '../../components/ui/register-ranges';
 import { nextSortState, type SortDir } from '../../components/ui/sortable-header';
 import { canViewPurchaseAmounts, hasSessionPermission } from '../auth/auth.api';
 import { useSessionQuery } from '../auth/auth.queries';
-import type { PurchasesTab } from './purchases-page';
+import type { PurchasesTab } from './purchases-tab';
 
 export type PurchaseStatusFilter = 'all' | 'open' | 'paid';
 

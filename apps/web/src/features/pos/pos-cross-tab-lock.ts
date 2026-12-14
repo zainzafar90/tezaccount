@@ -11,7 +11,7 @@ interface StoredLockRecord {
 const HEARTBEAT_MS = 5_000;
 const ASYNC_STALE_MS = 30_000;
 const REVIEW_STALE_MS = 60_000;
-/* Per-document in-memory ID so duplicated tabs never share ownership */
+/* Per-document ID so duplicated tabs never share ownership */
 const DOCUMENT_INSTANCE_ID = crypto.randomUUID();
 const activeInTabLocks = new Set<string>();
 

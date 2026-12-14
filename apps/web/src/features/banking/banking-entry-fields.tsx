@@ -4,8 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
-import type { BankingDrawerMode } from './banking-action-drawer';
-import type { BankingEntryForm } from './banking-entry-form';
+import type { BankingDrawerMode, BankingEntryForm } from './banking-entry-form';
 import type { BankingOverviewDto } from './banking.types';
 
 function previewTransferBase(amount: string, rate: string, foreignCcy: string): number | null {

@@ -4,8 +4,9 @@ import {
   computeMissedScheduledDates,
   type RecurrencePattern,
 } from '@tezaccount/accounting-core';
-import { recurringExecutions, recurringTemplates, withTenantTx, type TezAccountDb } from '@tezaccount/db';
+import { recurringExecutions, recurringTemplates, withTenantTx, type TezAccountDb, type TezAccountTx } from '@tezaccount/db';
 import { DomainError, NotFoundError, StateConflictError } from '../../infra/errors.js';
+import { runIdempotentTx } from '../../infra/idempotency.js';
 import { allowsOrganizationWritesTx, MigrationHoldError } from '../../infra/migration-hold.js';
 import { resolveTenantDefaultsTx, todayIsoDate } from '../../infra/tenant-context.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
@@ -17,147 +18,144 @@ import {
   type TemplatePayload,
 } from './recurring-draft.helper.js';
 
-export async function executeRecurringTemplate(
-  db: TezAccountDb,
-  input: { organizationId: string; templateId: string; scheduledDate?: string; actorId?: string }
-) {
+type RecurringExecutionInput = { organizationId: string; templateId: string; scheduledDate?: string; actorId?: string };
+
+export async function executeRecurringTemplate(db: TezAccountDb, input: RecurringExecutionInput & { idempotencyKey?: string }) {
   return withTenantTx(db, input.organizationId, async (tx) => {
     if (!(await allowsOrganizationWritesTx(tx, input.organizationId))) {
       throw new MigrationHoldError();
     }
 
-    const [tpl] = await tx
-      .select()
-      .from(recurringTemplates)
-      .where(and(eq(recurringTemplates.id, input.templateId), eq(recurringTemplates.organizationId, input.organizationId)))
-      .for('update');
-
-    if (!tpl) {
-      throw new NotFoundError('Recurring template not found');
-    }
-
-    const today = todayIsoDate();
-    const scheduledDate = input.scheduledDate ?? tpl.nextRunDate ?? tpl.lastRunDate ?? today;
-    const [already] = await tx
-      .select()
-      .from(recurringExecutions)
-      .where(
-        and(
-          eq(recurringExecutions.organizationId, input.organizationId),
-          eq(recurringExecutions.templateId, tpl.id),
-          eq(recurringExecutions.scheduledDate, scheduledDate)
-        )
-      )
-      .limit(1);
-
-    if (already) {
-      return {
-        replayed: true,
-        execution: {
-          id: already.id, scheduledDate: already.scheduledDate, status: already.status, voucherNo: already.generatedVoucherNo,
-          nextRunDate: tpl.nextRunDate,
-        },
-      };
-    }
-
-    if (tpl.status !== 'active') {
-      throw new StateConflictError(`Recurring template is ${tpl.status}`, 'TEMPLATE_INACTIVE');
-    }
-
-    if (tpl.remainingOccurrences !== null && tpl.remainingOccurrences <= 0) {
-      throw new StateConflictError('Recurring template has no remaining occurrences', 'TEMPLATE_EXHAUSTED');
-    }
-
-    if (tpl.endDate && scheduledDate > tpl.endDate) {
-      throw new StateConflictError(`Scheduled date ${scheduledDate} exceeds endDate ${tpl.endDate}`, 'TEMPLATE_EXHAUSTED');
-    }
-
-    if (scheduledDate !== tpl.nextRunDate || scheduledDate > today) {
-      throw new StateConflictError('Only the next due date can be processed', 'TEMPLATE_NOT_DUE');
-    }
-
-    const defaults = await resolveTenantDefaultsTx(tx, input.organizationId);
-    const payload = tpl.payloadJson as TemplatePayload;
-    const effectiveActorId = input.actorId ?? tpl.createdBy ?? undefined;
-    let entityType = 'journal_entry';
-    let entityId: string;
-    let voucherNo: string;
-    let execStatus: 'posted' | 'draft_created' = tpl.processAsDraft ? 'draft_created' : 'posted';
-
-    if (tpl.templateType === 'SI') {
-      if (tpl.processAsDraft) {
-        throw new DomainError('Draft sales invoices are not supported', 400, 'DRAFT_SI_UNSUPPORTED');
-      }
-
-      if (!payload.customerId || !payload.invoiceLines || payload.invoiceLines.length === 0) {
-        throw new DomainError('Recurring SI requires customerId and invoiceLines', 400, 'INVALID_RECURRING_PAYLOAD');
-      }
-
-      const { invoice } = await createCombinedInvoiceInTx(tx, {
-        organizationId: input.organizationId,
-        actorId: effectiveActorId,
-        customerId: payload.customerId,
-        invoiceDate: scheduledDate,
-        reference: `REC:${tpl.name}`,
-        notes: payload.memo,
-        lines: payload.invoiceLines,
-      });
-
-      entityType = 'sales_invoice';
-      entityId = invoice.id;
-      voucherNo = invoice.invoiceNumber;
-      execStatus = 'posted';
-    } else {
-      const vType = tpl.templateType as 'JN' | 'EP' | 'ER';
-      const lines = buildRecurringLines(vType, payload, scheduledDate, tpl.name);
-
-      await assertRecurringAccountsValidTx(tx, input.organizationId, vType, payload, lines);
-      const res = tpl.processAsDraft
-        ? await createDraftJournalTx(tx, { organizationId: input.organizationId, branchId: defaults.branchId, voucherType: vType, entryDate: scheduledDate, memo: payload.memo ?? tpl.name, lines })
-        : await postJournalInTx(tx, { organizationId: input.organizationId, branchId: defaults.branchId, actorId: effectiveActorId, voucherType: vType, entryDate: scheduledDate, reference: `REC:${tpl.name}`, memo: payload.memo ?? tpl.name, lines });
-
-      entityId = res.id;
-      voucherNo = res.voucherNo;
-    }
-
-    const [exec] = await tx
-      .insert(recurringExecutions)
-      .values({
-        organizationId: input.organizationId,
-        templateId: tpl.id,
-        scheduledDate,
-        executedAt: new Date(),
-        status: execStatus,
-        generatedEntityType: entityType,
-        generatedEntityId: entityId,
-        generatedVoucherNo: voucherNo,
-      })
-      .returning();
-
-    const nextDate = advanceRecurrenceDate(scheduledDate, {
-      pattern: tpl.pattern as RecurrencePattern,
-      intervalCount: tpl.intervalCount,
-      ordinalWeek: tpl.ordinalWeek,
-      ordinalWeekday: tpl.ordinalWeekday,
+    const { result } = await runIdempotentTx(tx, {
+      organizationId: input.organizationId,
+      scope: 'POST:/api/recurring/templates/:id/execute',
+      idempotencyKey: input.idempotencyKey,
+      requestPayload: { templateId: input.templateId, scheduledDate: input.scheduledDate ?? null },
+      statusCode: 201,
+      execute: () => executeRecurringTemplateTx(tx, input),
     });
-    const nextRem = tpl.remainingOccurrences !== null ? Math.max(0, tpl.remainingOccurrences - 1) : null;
-    const isCompleted = (nextRem !== null && nextRem === 0) || (tpl.endDate !== null && nextDate > tpl.endDate);
 
-    await tx
-      .update(recurringTemplates)
-      .set({
-        lastRunDate: scheduledDate,
-        nextRunDate: isCompleted ? null : nextDate,
-        remainingOccurrences: nextRem,
-        status: isCompleted ? 'completed' : 'active',
-      })
-      .where(eq(recurringTemplates.id, tpl.id));
-
-    return {
-      replayed: false,
-      execution: { id: exec?.id ?? '', scheduledDate, status: execStatus, voucherNo, nextRunDate: isCompleted ? null : nextDate },
-    };
+    return result;
   });
+}
+
+async function executeRecurringTemplateTx(tx: TezAccountTx, input: RecurringExecutionInput) {
+  const [tpl] = await tx
+    .select()
+    .from(recurringTemplates)
+    .where(and(eq(recurringTemplates.id, input.templateId), eq(recurringTemplates.organizationId, input.organizationId)))
+    .for('update');
+
+  if (!tpl) {
+    throw new NotFoundError('Recurring template not found');
+  }
+
+  const today = todayIsoDate();
+  const scheduledDate = input.scheduledDate ?? tpl.nextRunDate ?? tpl.lastRunDate ?? today;
+  const [already] = await tx
+    .select()
+    .from(recurringExecutions)
+    .where(and(eq(recurringExecutions.organizationId, input.organizationId), eq(recurringExecutions.templateId, tpl.id), eq(recurringExecutions.scheduledDate, scheduledDate)))
+    .limit(1);
+
+  if (already) {
+    const execution = { id: already.id, scheduledDate: already.scheduledDate, status: already.status, voucherNo: already.generatedVoucherNo };
+
+    return { replayed: true, execution: { ...execution, nextRunDate: tpl.nextRunDate } };
+  }
+
+  if (tpl.status !== 'active') {
+    throw new StateConflictError(`Recurring template is ${tpl.status}`, 'TEMPLATE_INACTIVE');
+  }
+
+  if (tpl.remainingOccurrences !== null && tpl.remainingOccurrences <= 0) {
+    throw new StateConflictError('Recurring template has no remaining occurrences', 'TEMPLATE_EXHAUSTED');
+  }
+
+  if (tpl.endDate && scheduledDate > tpl.endDate) {
+    throw new StateConflictError(`Scheduled date ${scheduledDate} exceeds endDate ${tpl.endDate}`, 'TEMPLATE_EXHAUSTED');
+  }
+
+  if (scheduledDate !== tpl.nextRunDate || scheduledDate > today) {
+    throw new StateConflictError('Only the next due date can be processed', 'TEMPLATE_NOT_DUE');
+  }
+
+  const defaults = await resolveTenantDefaultsTx(tx, input.organizationId);
+  const payload = tpl.payloadJson as TemplatePayload;
+  const effectiveActorId = input.actorId ?? tpl.createdBy ?? undefined;
+  let entityType = 'journal_entry';
+  let entityId: string;
+  let voucherNo: string;
+  let execStatus: 'posted' | 'draft_created' = tpl.processAsDraft ? 'draft_created' : 'posted';
+
+  if (tpl.templateType === 'SI') {
+    if (tpl.processAsDraft) {
+      throw new DomainError('Draft sales invoices are not supported', 400, 'DRAFT_SI_UNSUPPORTED');
+    }
+
+    if (!payload.customerId || !payload.invoiceLines || payload.invoiceLines.length === 0) {
+      throw new DomainError('Recurring SI requires customerId and invoiceLines', 400, 'INVALID_RECURRING_PAYLOAD');
+    }
+
+    const { invoice } = await createCombinedInvoiceInTx(tx, {
+      organizationId: input.organizationId,
+      actorId: effectiveActorId,
+      customerId: payload.customerId,
+      invoiceDate: scheduledDate,
+      reference: `REC:${tpl.name}`,
+      notes: payload.memo,
+      lines: payload.invoiceLines,
+    });
+
+    entityType = 'sales_invoice';
+    entityId = invoice.id;
+    voucherNo = invoice.invoiceNumber;
+    execStatus = 'posted';
+  } else {
+    const vType = tpl.templateType as 'JN' | 'EP' | 'ER';
+    const lines = buildRecurringLines(vType, payload, scheduledDate, tpl.name);
+
+    await assertRecurringAccountsValidTx(tx, input.organizationId, vType, payload, lines);
+    const res = tpl.processAsDraft
+      ? await createDraftJournalTx(tx, { organizationId: input.organizationId, branchId: defaults.branchId, voucherType: vType, entryDate: scheduledDate, memo: payload.memo ?? tpl.name, lines })
+      : await postJournalInTx(tx, { organizationId: input.organizationId, branchId: defaults.branchId, actorId: effectiveActorId, voucherType: vType, entryDate: scheduledDate, reference: `REC:${tpl.name}`, memo: payload.memo ?? tpl.name, lines });
+
+    entityId = res.id;
+    voucherNo = res.voucherNo;
+  }
+
+  const [exec] = await tx
+    .insert(recurringExecutions)
+    .values({
+      organizationId: input.organizationId,
+      templateId: tpl.id,
+      scheduledDate,
+      executedAt: new Date(),
+      status: execStatus,
+      generatedEntityType: entityType,
+      generatedEntityId: entityId,
+      generatedVoucherNo: voucherNo,
+    })
+    .returning();
+
+  const nextDate = advanceRecurrenceDate(scheduledDate, { ...tpl, pattern: tpl.pattern as RecurrencePattern });
+  const nextRem = tpl.remainingOccurrences !== null ? Math.max(0, tpl.remainingOccurrences - 1) : null;
+  const isCompleted = (nextRem !== null && nextRem === 0) || (tpl.endDate !== null && nextDate > tpl.endDate);
+
+  await tx
+    .update(recurringTemplates)
+    .set({
+      lastRunDate: scheduledDate,
+      nextRunDate: isCompleted ? null : nextDate,
+      remainingOccurrences: nextRem,
+      status: isCompleted ? 'completed' : 'active',
+    })
+    .where(eq(recurringTemplates.id, tpl.id));
+
+  return {
+    replayed: false,
+    execution: { id: exec?.id ?? '', scheduledDate, status: execStatus, voucherNo, nextRunDate: isCompleted ? null : nextDate },
+  };
 }
 
 export async function runDueRecurringForOrg(db: TezAccountDb, organizationId: string, asOfDate = todayIsoDate(), actorId?: string) {

@@ -163,7 +163,7 @@ export function validateAndBuildJournalEntry(
     );
   }
 
-  /* Single-currency non-FXR entries must balance in txn currency too */
+  /* Single-currency non-FXR entries balance in txn currency */
   if (lineCurrencies.size === 1 && !hasBaseOnlyFxLine && input.voucherType !== 'FXR' && totalDebitTxn !== totalCreditTxn) {
     throw new AccountingValidationError(
       `Unbalanced journal ${input.voucherType}-${input.voucherNo}: txn debits (${totalDebitTxn}) !== txn credits (${totalCreditTxn})`,

@@ -1,11 +1,26 @@
 import { and, asc, eq, inArray, or } from 'drizzle-orm';
 import type { JournalLineInput } from '@tezaccount/accounting-core';
 import { accounts, auditLogs, fxRevaluations, type TezAccountTx } from '@tezaccount/db';
-import { minorToNumber, type RunMonthEndRevaluationInput } from '@tezaccount/shared';
+import { minorToNumber, type FxPartyPreview, type RunMonthEndRevaluationInput } from '@tezaccount/shared';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
-import type { FxPlan } from './fx-plan.js';
+import type { FxExposureItem } from './fx-exposures.query.js';
+
+export interface FxEntry {
+  exp: FxExposureItem;
+  closingRateStr: string;
+  gainLossMinor: bigint;
+  revaluedBaseMinor: bigint;
+}
+
+export interface FxPlan {
+  branchId: string;
+  baseCurrency: string;
+  baseDigits: number;
+  entries: FxEntry[];
+  preview: FxPartyPreview;
+}
 
 export async function lockFxAccountsTx(tx: TezAccountTx, organizationId: string) {
   await tx

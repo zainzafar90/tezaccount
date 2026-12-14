@@ -7,24 +7,11 @@ import { minorToDecimalString, normalizeExchangeRateString } from '@tezaccount/s
 import { DomainError, ForbiddenError, StateConflictError } from '../../infra/errors.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { resolveEffectiveExchangeRateTx } from './fx-context.helper.js';
-import { collectFxExposuresTx, type FxExposureItem } from './fx-exposures.query.js';
+import { collectFxExposuresTx } from './fx-exposures.query.js';
 import { fxModesTx } from './fx-party-policy.js';
-import { lockFxAccountsTx } from './fx-posting.js';
+import { lockFxAccountsTx, type FxEntry, type FxPlan } from './fx-posting.js';
 
-interface FxEntry {
-  exp: FxExposureItem;
-  closingRateStr: string;
-  gainLossMinor: bigint;
-  revaluedBaseMinor: bigint;
-}
-
-export interface FxPlan {
-  branchId: string;
-  baseCurrency: string;
-  baseDigits: number;
-  entries: FxEntry[];
-  preview: FxPartyPreview;
-}
+export type { FxPlan } from './fx-posting.js';
 
 function amount(minor: bigint, digits: number) {
   return digits === 0 ? minor.toString() : minorToDecimalString(minor, digits);

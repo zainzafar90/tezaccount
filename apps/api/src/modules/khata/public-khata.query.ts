@@ -112,7 +112,7 @@ export async function getPublicKhataByToken(
       return null;
     }
 
-    /* Strip token, internal supplier warranty, RMA status, priorityRank, and internal notes from public view */
+    /* Strip token and internal fields from public view */
     const sanitizedParty = {
       ...party,
       liveKhataToken: '',

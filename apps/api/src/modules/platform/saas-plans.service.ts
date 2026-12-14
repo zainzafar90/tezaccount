@@ -119,7 +119,7 @@ export async function updateOrganizationPlan(
     throw new ForbiddenError('Enterprise All-Unlocked requires verified billing administration');
   }
 
-  /* Seed plan catalog via adminDb so tezaccount_app never needs INSERT on plans */
+  /* adminDb seeds plans; tezaccount_app lacks plans INSERT */
   await adminDb.transaction(async (adminTx) => {
     await ensureSaasPlansSeededTx(adminTx);
   });

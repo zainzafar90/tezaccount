@@ -1,11 +1,29 @@
 import { and, asc, count, eq, gt, inArray, ne, sql, type SQL } from 'drizzle-orm';
 import { categories, inventoryCostLayers, productBrands, products, warehouses, type TezAccountTx } from '@tezaccount/db';
 import { listAmountRange } from '../../infra/list-range.helper.js';
-import { buildAllowlistedOrder } from '../../infra/list-sort.helper.js';
+import { buildAllowlistedOrder, type SortDirection } from '../../infra/list-sort.helper.js';
 import { buildSearchTextTokenSql } from '../../infra/pagination.helper.js';
 import { resolveCategorySubtreeIdsTx } from './category-tree.helper.js';
-import type { MastersOverviewOptions } from './masters.query.js';
 import { serializeProduct } from './masters-serializers.helper.js';
+
+export interface MastersOverviewOptions {
+  limit?: number;
+  offset?: number;
+  q?: string;
+  stockFilter?: 'all' | 'in_stock' | 'low_stock' | 'out_of_stock' | 'oversold';
+  recordStatus?: 'active' | 'inactive' | 'all';
+  minAmount?: string;
+  maxAmount?: string;
+  categoryId?: string;
+  brandId?: string;
+  businessUnitId?: string;
+  customerId?: string;
+  supplierId?: string;
+  slim?: boolean;
+  entity?: 'customers' | 'suppliers' | 'products';
+  sortBy?: string;
+  sortDir?: SortDirection;
+}
 
 function stockBand(quantity: SQL, filter: MastersOverviewOptions['stockFilter']) {
   if (!filter || filter === 'all') {

@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { CURRENCIES_148 } from '@tezaccount/shared';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -48,7 +48,6 @@ export function AccountFormDrawer({
   const isEdit = Boolean(editing);
   const fxEnabled = Boolean(useSmartSettings().data?.modules.fx);
   const mutations = useAccountMutations();
-  const idemKeyRef = useRef(crypto.randomUUID());
 
   const [code, setCode] = useState(editing?.code ?? suggestedCode);
   const [name, setName] = useState(editing?.name ?? '');
@@ -117,9 +116,8 @@ export function AccountFormDrawer({
           iban: showBankFields && iban.trim() ? iban.trim() : undefined,
           openingBalanceMajor: cleanedOpening || undefined,
           openingExchangeRate: cleanedOpening && acctCurrency !== 'PKR' && openingExchangeRate.trim() ? openingExchangeRate.trim() : undefined,
-          openingDate: cleanedOpening ? openingDate : undefined, idempotencyKey: idemKeyRef.current,
+          openingDate: cleanedOpening ? openingDate : undefined,
         });
-        idemKeyRef.current = crypto.randomUUID();
         toast.success(t('form.created', { code: code.trim(), name: name.trim() }));
       }
 

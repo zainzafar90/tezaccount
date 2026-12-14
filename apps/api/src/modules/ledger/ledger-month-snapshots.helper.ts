@@ -119,7 +119,7 @@ export async function queryHybridAccountTotalsTx(
     return { totalsByAcctId: new Map(), staleMonths: [], usedSnapshotMonths: [] };
   }
 
-  /* Snapshots carry no branch; branch totals read live lines */
+  /* Snapshots lack branch; branch totals read live lines */
   const validMonths = new Set(branchId ? [] : (validRes.rows as Array<{ year_month: string }>).map((r) => r.year_month));
   const plan = planMonthSnapshotSplit({ minEntryDate, closedBefore, validMonths, fromDate, toDate });
   const buFilterSnap = businessUnitId ? sql`AND s.business_unit_id = ${businessUnitId}::uuid` : sql``;

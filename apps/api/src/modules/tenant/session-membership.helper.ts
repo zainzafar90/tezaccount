@@ -7,7 +7,8 @@ import {
   type TezAccountDb,
 } from '@tezaccount/db';
 import { getDefaultRolePermissions } from '@tezaccount/shared';
-import { mapRoleCapabilities, type ActorRole } from '../../infra/tenant-context.js';
+import { mapRoleCapabilities } from '../../infra/tenant-role-mapping.js';
+import type { ActorRole } from '../../infra/tenant-types.js';
 import { selectableOrganization, sessionMembership, switchSessionOrganization } from './session-organization-access.js';
 
 export interface ResolvedTenantMembership {

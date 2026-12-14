@@ -45,7 +45,7 @@ function def(
   };
 }
 
-/* Honest catalog: every preset maps to a live SQL execution variant */
+/* Every preset maps to a live SQL variant */
 export const REPORT_ENGINES: ReportEngineDefinition[] = [
   def({
     id: 'financial_statements',

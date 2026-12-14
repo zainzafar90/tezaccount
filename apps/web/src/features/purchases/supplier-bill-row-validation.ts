@@ -1,4 +1,4 @@
-import type { BillExpRow, BillProdRow } from './supplier-bill-lines-section';
+import type { BillExpRow, BillProdRow } from './supplier-bill-types';
 
 function isPartialProd(r: BillProdRow): boolean {
   if (r.serialNumber?.trim() && (!r.productId || Number(r.qty) !== 1)) {

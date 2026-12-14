@@ -141,7 +141,7 @@ export async function resolvePosSearchHit(
     : { product: null, matchedTerm: false, failed: Boolean(term) };
 }
 
-/* Offline handheld requires exact match; online single hit auto-adds */
+/* Offline needs exact match; online single hit auto-adds */
 export function pickHandheldHit(items: SearchProductHit[], term: string, requireExact = false): SearchProductHit | undefined {
   const exact = resolveExactProductMatch(items, term);
 

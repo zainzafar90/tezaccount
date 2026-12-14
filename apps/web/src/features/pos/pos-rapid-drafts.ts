@@ -1,5 +1,5 @@
 import { isWithinPgBigIntMinor, toMinor } from '@tezaccount/shared';
-import type { PosCartLine } from './pos-cart-panel';
+import type { PosCartLine } from './pos-cart-types';
 
 export const MAX_POS_LINE_QTY = 99999;
 

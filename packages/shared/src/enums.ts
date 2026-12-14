@@ -132,7 +132,6 @@ export const PAYMENT_MODES = [
 ] as const;
 export type PaymentMode = (typeof PAYMENT_MODES)[number];
 
-/* 18 RBAC resource groups across ERP and multi-division modules */
 export const RBAC_PERMISSION_GROUPS = [
   'settings',
   'bank',

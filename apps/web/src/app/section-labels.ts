@@ -1,6 +1,6 @@
 import type { ParseKeys } from 'i18next';
 import type { SmartModulesDto } from '../features/settings/smart-settings.api';
-import type { AppSection } from './nav-items';
+import type { AppSection } from './app-section';
 
 export type NavKey = ParseKeys<'nav'>;
 
@@ -60,3 +60,9 @@ export const SECTION_LABELS: Record<AppSection, SectionLabel> = {
   reports: { groupKey: 'groups.reportsCenter', titleKey: 'sections.reports', viewResources: ['general_reports', 'trial_balance', 'sales_reports', 'purchase_reports', 'inventory_reports', 'bank_reports', 'analytical_reports', 'cash_accounting'] },
   settings: { groupKey: 'groups.settings', titleKey: 'sections.settings', viewResources: ['org_profile', 'branches', 'roles_rbac', 'user_policies', 'fiscal_mode', 'tax_rates', 'currencies_fx', 'audit_log'] },
 };
+
+const VALID_SECTIONS = new Set<string>(Object.keys(SECTION_LABELS));
+
+export function normalizeAppSection(raw: string): AppSection {
+  return VALID_SECTIONS.has(raw) ? (raw as AppSection) : 'dashboard';
+}

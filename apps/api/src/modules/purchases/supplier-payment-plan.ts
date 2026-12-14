@@ -18,12 +18,9 @@ import { allocateAvailableTx, assertSettlementAvailableTx } from '../ledger/sett
 import { allocateSettlementWht } from '../tranches/tranche-journal.js';
 import { resolveMoneyMinor } from '../tranches/tranche-plan.js';
 
-export { buildSupplierPaymentJournalLines } from './supplier-payment-journal.js';
+import type { PlannedBillAllocation } from './supplier-payment-journal.js';
 
-export interface PlannedBillAllocation {
-  bill: typeof supplierBills.$inferSelect;
-  allocation: ReturnType<typeof allocateTranche>;
-}
+export { buildSupplierPaymentJournalLines, type PlannedBillAllocation } from './supplier-payment-journal.js';
 
 export async function buildSupplierPaymentPlan(tx: TezAccountTx, date: string, params: {
   targetBills: Array<typeof supplierBills.$inferSelect>;

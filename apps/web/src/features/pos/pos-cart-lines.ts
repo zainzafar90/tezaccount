@@ -1,6 +1,6 @@
 import { minorStringToBigInt, toMinor } from '@tezaccount/shared';
 import type { SearchProductHit } from '../masters/masters-search.api';
-import type { PosCartLine } from './pos-cart-panel';
+import type { PosCartLine } from './pos-cart-types';
 import { MAX_POS_LINE_QTY, normalizeRapidRate } from './pos-rapid-drafts';
 
 export {

@@ -1,5 +1,6 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReverseJournalInput } from '@tezaccount/shared';
+import { useIdempotentMutation } from '../../app/idempotent-mutation';
 import { invalidateLedgerQueries, queryKeys } from '../../app/query-keys';
 import {
   fetchAccountingStatements,
@@ -50,10 +51,11 @@ export function useManualJournalMutations() {
   }
 
   return {
-    postJournal: useMutation({ mutationFn: postManualJournalVoucher, onSuccess: refresh }),
-    reverseJournal: useMutation({
-      mutationFn: (args: { journalId: string; payload: ReverseJournalInput }) =>
-        postJournalReversal(args.journalId, args.payload),
+    postJournal: useIdempotentMutation({ idempotencyScope: 'accounting:post-journal', mutationFn: postManualJournalVoucher, onSuccess: refresh }),
+    reverseJournal: useIdempotentMutation({
+      idempotencyScope: 'accounting:reverse-journal',
+      mutationFn: (args: { journalId: string; payload: ReverseJournalInput }, key: string) =>
+        postJournalReversal(args.journalId, args.payload, key),
       onSuccess: refresh,
     }),
   };

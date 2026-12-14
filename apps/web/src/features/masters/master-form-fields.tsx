@@ -6,8 +6,7 @@ import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
 import { ProductBrandSelect } from './product-brand-select';
 import { categoryOptionLabel, orderedCategoriesOf } from './category-options';
-import type { MasterEntityTab } from './master-create-drawer';
-import type { MasterFormState } from './master-form-state';
+import type { MasterEntityTab, MasterFormState } from './master-form-state';
 import { useMastersSearch, type SearchPartyHit } from './masters-search.api';
 import type { MastersOverviewDto } from './masters.types';
 

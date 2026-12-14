@@ -1,4 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useIdempotentMutation } from '../../app/idempotent-mutation';
 import { queryKeys } from '../../app/query-keys';
 import {
   fetchLabelsPage,
@@ -58,7 +59,7 @@ export function useWarehouseMutations() {
       mutationFn: (vars: { id: string; payload: Record<string, unknown> }) => patchWarehouse(vars.id, vars.payload),
       onSuccess: invalidate,
     }),
-    adjustStock: useMutation({ mutationFn: postStockAdjustment, onSuccess: invalidate }),
+    adjustStock: useIdempotentMutation({ idempotencyScope: 'inventory:adjust-stock', mutationFn: postStockAdjustment, onSuccess: invalidate }),
     transferStock: useMutation({ mutationFn: postStockTransfer, onSuccess: invalidate }),
     createUom: useMutation({ mutationFn: postUom, onSuccess: invalidate }),
     upsertProductUom: useMutation({

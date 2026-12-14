@@ -46,7 +46,7 @@ export async function refundSalesReceipt(
           throw new NotFoundError('Sales receipt not found');
         }
 
-        /* Lock customer BEFORE locking receipt rows to prevent cross-receipt deadlocks */
+        /* Lock customer before receipt rows to prevent deadlocks */
         await tx
           .select({ id: customers.id })
           .from(customers)

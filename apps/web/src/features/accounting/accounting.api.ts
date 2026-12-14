@@ -1,5 +1,6 @@
 import type { DocumentDraftRef, CreateManualJournalInput, ReverseJournalInput } from '@tezaccount/shared';
 import { requestJson } from '../../app/http-client';
+import { idempotencyHeaders } from '../../app/idempotent-mutation';
 import type { AccountingBasis, AccountingStatementsResponse } from './accounting.types';
 
 export interface JournalRegisterDto {
@@ -102,20 +103,20 @@ export function fetchJournalDetail(journalId: string, signal?: AbortSignal): Pro
   return requestJson<JournalDetailDto>(`/api/accounting/journals/${encodeURIComponent(journalId)}`, { signal });
 }
 
-export function postManualJournalVoucher(payload: CreateManualJournalInput & { draft?: DocumentDraftRef }) {
+export function postManualJournalVoucher(payload: CreateManualJournalInput & { draft?: DocumentDraftRef }, idempotencyKey?: string) {
   return requestJson<{ ok: boolean; journal: { voucherNo: string } }>('/api/accounting/journals', {
     method: 'POST',
-    headers: { 'Idempotency-Key': crypto.randomUUID() },
+    headers: idempotencyHeaders(idempotencyKey),
     body: JSON.stringify(payload),
   });
 }
 
-export function postJournalReversal(journalId: string, payload: ReverseJournalInput) {
+export function postJournalReversal(journalId: string, payload: ReverseJournalInput, idempotencyKey?: string) {
   return requestJson<{ ok: boolean; reversal: { reversalVoucherNo: string } }>(
     `/api/accounting/journals/${journalId}/reverse`,
     {
       method: 'POST',
-      headers: { 'Idempotency-Key': crypto.randomUUID() },
+      headers: idempotencyHeaders(idempotencyKey),
       body: JSON.stringify(payload),
     }
   );

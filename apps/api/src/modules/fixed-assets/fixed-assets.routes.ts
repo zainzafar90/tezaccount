@@ -81,6 +81,7 @@ export function createFixedAssetsRoutes(db: TezAccountDb) {
         ...c.req.valid('json'),
         organizationId: orgId,
         actorId: c.get('actorId'),
+        idempotencyKey: c.req.header('Idempotency-Key'),
       });
 
       return c.json({ ok: true, ...res }, 201);
@@ -113,6 +114,7 @@ export function createFixedAssetsRoutes(db: TezAccountDb) {
         fixedAssetId: c.req.valid('param').id,
         organizationId: orgId,
         actorId: c.get('actorId'),
+        idempotencyKey: c.req.header('Idempotency-Key'),
       });
 
       return c.json({ ok: true, ...res });

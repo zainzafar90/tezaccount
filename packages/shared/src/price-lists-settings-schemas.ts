@@ -90,7 +90,7 @@ export const smartPreferencesSchema = z.object({
   allowPosCreditSales: smartPreferencesBaseShape.allowPosCreditSales.default(true),
 });
 
-/* Patch schema MUST NOT carry .default() or omitted keys wipe previously toggled flags */
+/* Patch defaults overwrite omitted fields; forbid .default() */
 export const updateSmartSettingsSchema = z.object({
   modules: z.object(smartModulesBaseShape).partial().optional(),
   preferences: z.object(smartPreferencesBaseShape).partial().optional(),

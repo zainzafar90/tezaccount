@@ -12,6 +12,7 @@ import type {
   UpdateSupplierInput,
 } from '@tezaccount/shared';
 import { requestJson } from '../../app/http-client';
+import { idempotencyHeaders } from '../../app/idempotent-mutation';
 import type { CustomerMasterDto, MastersOverviewDto, ProductMasterDto, SupplierMasterDto } from './masters.types';
 
 export interface MastersOverviewParams {
@@ -106,10 +107,10 @@ export function fetchCategoryOptions(signal?: AbortSignal) {
   return requestJson<Pick<MastersOverviewDto, 'categories'>>('/api/masters/categories', { signal });
 }
 
-export function createCustomerMaster(payload: CreateCustomerInput) {
+export function createCustomerMaster(payload: CreateCustomerInput, idempotencyKey?: string) {
   return requestJson<{ ok: boolean; customer: CustomerMasterDto }>('/api/masters/customers', {
     method: 'POST',
-    headers: { 'Idempotency-Key': crypto.randomUUID() },
+    headers: idempotencyHeaders(idempotencyKey),
     body: JSON.stringify(payload),
   });
 }
@@ -121,10 +122,10 @@ export function updateCustomerMaster(id: string, payload: UpdateCustomerInput) {
   });
 }
 
-export function createSupplierMaster(payload: CreateSupplierInput) {
+export function createSupplierMaster(payload: CreateSupplierInput, idempotencyKey?: string) {
   return requestJson<{ ok: boolean; supplier: SupplierMasterDto }>('/api/masters/suppliers', {
     method: 'POST',
-    headers: { 'Idempotency-Key': crypto.randomUUID() },
+    headers: idempotencyHeaders(idempotencyKey),
     body: JSON.stringify(payload),
   });
 }
@@ -136,10 +137,10 @@ export function updateSupplierMaster(id: string, payload: UpdateSupplierInput) {
   });
 }
 
-export function createProductMaster(payload: CreateProductInput) {
+export function createProductMaster(payload: CreateProductInput, idempotencyKey?: string) {
   return requestJson<{ ok: boolean; product: ProductMasterDto }>('/api/masters/products', {
     method: 'POST',
-    headers: { 'Idempotency-Key': crypto.randomUUID() },
+    headers: idempotencyHeaders(idempotencyKey),
     body: JSON.stringify(payload),
   });
 }
@@ -151,10 +152,10 @@ export function updateProductMaster(id: string, payload: UpdateProductInput) {
   });
 }
 
-export function createBusinessUnitMaster(payload: CreateBusinessUnitInput) {
+export function createBusinessUnitMaster(payload: CreateBusinessUnitInput, idempotencyKey?: string) {
   return requestJson<{ ok: boolean }>('/api/masters/business-units', {
     method: 'POST',
-    headers: { 'Idempotency-Key': crypto.randomUUID() },
+    headers: idempotencyHeaders(idempotencyKey),
     body: JSON.stringify(payload),
   });
 }

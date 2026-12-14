@@ -8,7 +8,7 @@ import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
 import { SegmentedButtons } from '../masters/directory-filters';
 import type { SearchPartyHit } from '../masters/masters-search.api';
-import type { PurchasesTab } from './purchases-page';
+import type { PurchasesTab } from './purchases-tab';
 import type { PurchasesOverviewDto } from './purchases.types';
 import type { PurchaseStatusFilter, PurchasesFilters } from './use-purchases-filters';
 

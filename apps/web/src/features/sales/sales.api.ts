@@ -1,5 +1,6 @@
 import type { DocumentDraftRef } from '@tezaccount/shared';
 import { requestJson } from '../../app/http-client';
+import { idempotencyHeaders } from '../../app/idempotent-mutation';
 import { salesListQuery, type SalesListParams } from './sales-register-params';
 
 export interface SalesDocLine {
@@ -97,9 +98,12 @@ export function dispatchSalesOrderApi({ orderId, idempotencyKey, ...payload }: {
   });
 }
 
-export function convertOrderToInvoiceApi({ orderId, ...payload }: { orderId: string; dispatchId?: string; expectedVersion: number; invoiceDate: string; dueDate?: string }) {
+export function convertOrderToInvoiceApi(
+  { orderId, ...payload }: { orderId: string; dispatchId?: string; expectedVersion: number; invoiceDate: string; dueDate?: string },
+  idempotencyKey?: string
+) {
   return requestJson(`/api/sales/orders/${orderId}/invoice`, {
-    method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID() }, body: JSON.stringify(payload),
+    method: 'POST', headers: idempotencyHeaders(idempotencyKey), body: JSON.stringify(payload),
   });
 }
 

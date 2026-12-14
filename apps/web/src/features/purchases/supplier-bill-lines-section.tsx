@@ -1,36 +1,12 @@
-import type { SupplierBillLineRole } from '@tezaccount/shared';
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import type { PurchasesOverviewDto } from './purchases.types';
+import type { BillExpRow, BillProdRow } from './supplier-bill-types';
 import { formatPurchaseAmount } from './supplier-bill-rows';
 import { SupplierBillExpenseRows } from './supplier-bill-expense-rows';
 import { SupplierBillProductRows } from './supplier-bill-product-rows';
 
-export interface BillProdRow {
-  key: string;
-  productId: string;
-  qty: string;
-  unitCost: string;
-  taxRatePct: string;
-  lotCode: string;
-  serialNumber?: string;
-  warrantyDays: string;
-  shelfExpiryDate?: string;
-}
-
-export interface BillExpRow {
-  key: string;
-  lineRole?: SupplierBillLineRole;
-  accountCode: string;
-  description: string;
-  amount: string;
-  taxRatePct: string;
-  assetCode?: string;
-  assetCategory?: string;
-  usefulLifeMonths?: string;
-  depreciationMethod?: 'slm' | 'wdv';
-  wdvRatePct?: string;
-}
+export type { BillExpRow, BillProdRow } from './supplier-bill-types';
 
 export interface SupplierBillLinesProps {
   products: PurchasesOverviewDto['products'];

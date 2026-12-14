@@ -3,12 +3,12 @@ import {
   accounts, businessUnits, categories, customers,
   products, suppliers, uoms, withTenantTx, type TezAccountDb,
 } from '@tezaccount/db';
-import { buildAllowlistedOrder, type SortDirection } from '../../infra/list-sort.helper.js';
+import { buildAllowlistedOrder } from '../../infra/list-sort.helper.js';
 import { partySearchSql } from './party-search.helper.js';
 import { canActorViewPublicKhata } from '../../infra/tenant-context.js';
 import { getCustomerPriceListMapTx, listActivePriceListsSummaryTx } from '../inventory/price-lists-helpers.js';
 import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
-import { listMasterProductsTx } from './master-products.query.js';
+import { listMasterProductsTx, type MastersOverviewOptions } from './master-products.query.js';
 import {
   assertMastersReadAccess,
   canReadBanks,
@@ -27,25 +27,7 @@ import {
 } from './masters-serializers.helper.js';
 
 export { serializeBusinessUnit, serializeCustomer, serializeProduct, serializeSupplier };
-
-export interface MastersOverviewOptions {
-  limit?: number;
-  offset?: number;
-  q?: string;
-  stockFilter?: 'all' | 'in_stock' | 'low_stock' | 'out_of_stock' | 'oversold';
-  recordStatus?: 'active' | 'inactive' | 'all';
-  minAmount?: string;
-  maxAmount?: string;
-  categoryId?: string;
-  brandId?: string;
-  businessUnitId?: string;
-  customerId?: string;
-  supplierId?: string;
-  slim?: boolean;
-  entity?: 'customers' | 'suppliers' | 'products';
-  sortBy?: string;
-  sortDir?: SortDirection;
-}
+export type { MastersOverviewOptions } from './master-products.query.js';
 
 export function listCategoryOptions(db: TezAccountDb, organizationId: string, actor: MastersActorContext) {
   assertMastersReadAccess(actor, 'products');

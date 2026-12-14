@@ -53,7 +53,7 @@ export async function createSalesCreditNote(
           throw new NotFoundError('Sales invoice not found for credit note');
         }
 
-        /* Lock customer BEFORE locking invoice to prevent receipt/credit deadlocks */
+        /* Lock customer before invoice to prevent deadlocks */
         const [custRow] = await tx.select({ id: customers.id, businessName: customers.businessName }).from(customers)
           .where(and(eq(customers.id, invMeta.customerId), eq(customers.organizationId, organizationId))).for('no key update');
         const [invoice] = await tx.select().from(salesInvoices)
@@ -86,7 +86,7 @@ export async function createSalesCreditNote(
         const unappliedByUnit: Record<string, string> = {};
 
         for (const [unitId, amount] of built.creditByUnit.entries()) {
-          /* Always credit 230201 Debtors; cash refund posts paired RSR voucher */
+          /* Always credit 230201 Debtors; cash refund posts RSR */
           built.glLines.push({
             accountCode: NOMINAL_CODES.DEBTORS, description: `AR credit ${invoice.invoiceNumber}`,
             debitBaseMinor: 0n, creditBaseMinor: amount, businessUnitId: unitId, partyType: 'customer', partyId: invoice.customerId,

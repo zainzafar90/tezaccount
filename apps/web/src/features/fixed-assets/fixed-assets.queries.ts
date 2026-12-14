@@ -1,6 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { clearIdempotencyScope, useIdempotentMutation } from '../../app/idempotent-mutation';
 import { queryKeys } from '../../app/query-keys';
 import { fixedAssetsApi } from './fixed-assets.api';
+
+export const DEPRECIATION_SCOPE = 'fixed-assets:depreciation';
 
 export function useFixedAssetsOverview() {
   return useQuery({
@@ -17,12 +20,21 @@ export function useFixedAssetsMutations() {
       qc.invalidateQueries({ queryKey: queryKeys.accountingRoot }),
     ]);
   };
+  const onRegistered = async () => {
+    clearIdempotencyScope(DEPRECIATION_SCOPE);
+    await invalidate();
+  };
 
   return {
-    register: useMutation({ mutationFn: fixedAssetsApi.register, onSuccess: invalidate }),
-    runDepreciation: useMutation({ mutationFn: fixedAssetsApi.runDepreciation, onSuccess: invalidate }),
-    dispose: useMutation({
-      mutationFn: (p: { id: string; body: Record<string, unknown> }) => fixedAssetsApi.dispose(p.id, p.body),
+    register: useIdempotentMutation({ idempotencyScope: 'fixed-assets:register', mutationFn: fixedAssetsApi.register, onSuccess: onRegistered }),
+    runDepreciation: useIdempotentMutation({
+      idempotencyScope: DEPRECIATION_SCOPE,
+      mutationFn: fixedAssetsApi.runDepreciation,
+      onSuccess: invalidate,
+    }),
+    dispose: useIdempotentMutation({
+      idempotencyScope: 'fixed-assets:dispose',
+      mutationFn: (p: { id: string; body: Record<string, unknown> }, key: string) => fixedAssetsApi.dispose(p.id, p.body, key),
       onSuccess: invalidate,
     }),
   };

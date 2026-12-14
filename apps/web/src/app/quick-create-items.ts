@@ -1,6 +1,6 @@
 import { hasSessionPermission, type SessionResponse } from '../features/auth/auth.api';
 import type { SmartModulesDto } from '../features/settings/smart-settings.api';
-import type { AppSection } from './nav-items';
+import type { AppSection } from './app-section';
 import type { NavKey } from './section-labels';
 import type { NavParams } from './nav-params';
 

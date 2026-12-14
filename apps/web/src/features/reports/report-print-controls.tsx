@@ -2,8 +2,13 @@ import { REPORT_PRINT_PRESETS, reportPaperKey, reportPaperSchema, type ReportPap
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Select } from '../../components/ui/select';
-import type { SettingsPrintDefaultsCardProps } from '../settings/settings-print-defaults-card';
+import type { SmartPreferencesDto } from '../settings/smart-settings.api';
 import { useSmartSettings } from '../settings/smart-settings.queries';
+
+export interface ReportPrintDefaultsProps {
+  prefs: SmartPreferencesDto;
+  onSave: <K extends keyof SmartPreferencesDto>(key: K, value: SmartPreferencesDto[K]) => void;
+}
 
 interface PaperSelectProps {
   label: string;
@@ -25,7 +30,7 @@ function PaperSelect({ label, value, onChange }: PaperSelectProps) {
   );
 }
 
-export function ReportPrintDefaults({ prefs, onSave }: Pick<SettingsPrintDefaultsCardProps, 'prefs' | 'onSave'>) {
+export function ReportPrintDefaults({ prefs, onSave }: ReportPrintDefaultsProps) {
   const { t } = useTranslation(['settings', 'reports']);
 
   return (

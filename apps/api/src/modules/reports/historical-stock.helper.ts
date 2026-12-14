@@ -12,26 +12,9 @@ import {
   supplierBills,
   type TezAccountTx,
 } from '@tezaccount/db';
-import { tryFastCurrentStockLayersTx } from './historical-fastpath.helper.js';
+import { tryFastCurrentStockLayersTx, type HistoricalLayer, type StockScope } from './historical-fastpath.helper.js';
 
-export interface StockScope {
-  productId?: string;
-  productIds?: string[];
-  warehouseId?: string;
-  serialNumber?: string;
-}
-
-export interface HistoricalLayer {
-  id: string;
-  productId: string;
-  warehouseId: string;
-  lotId: string | null;
-  sourceType: string;
-  layerDate: string;
-  qtyAsOf: number;
-  unitTotalMinor: bigint;
-  valuationMinor: bigint;
-}
+export type { HistoricalLayer, StockScope } from './historical-fastpath.helper.js';
 
 interface LndAllocEntry {
   layerId: string;
@@ -99,7 +82,7 @@ export async function reconstructHistoricalLayersTx(
       je?.entryDate ??
       c.createdAt.toISOString().slice(0, 10);
 
-    /* Cancelled GDN or reversed JE was already restored to live qtyRemainingBase */
+    /* Cancelled GDN/reversed JE already restored to qtyRemainingBase */
     const revDate = je?.reversedByEntryId ? jeById.get(je.reversedByEntryId)?.entryDate : gdn?.voidDate;
     const isRestored = Boolean(revDate) || je?.status === 'reversed' || gdn?.status === 'cancelled';
 
@@ -149,7 +132,7 @@ export async function reconstructHistoricalLayersTx(
         ? l.remainingCostMinor
         : (BigInt(Math.round(baseRemQty * 10_000)) * rawUnit + 5000n) / 10_000n;
 
-    /* Voided VI layer: alive on asOfDate iff voided AFTER asOfDate */
+    /* Voided VI layer alive iff voided after asOfDate */
     if (l.sourceType === 'VI' && l.sourceId) {
       const bill = billById.get(l.sourceId);
 

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { bindActiveBranchOrg } from '../../app/active-branch';
 import { bindApiWorkspace } from '../../app/http-client';
+import { clearAllIdempotencyKeys } from '../../app/idempotent-mutation';
 import { queryKeys } from '../../app/query-keys';
 import {
   fetchSession,
@@ -13,6 +14,7 @@ import {
 } from './auth.api';
 
 export function resetSessionScopedCache(queryClient: QueryClient, clearSession = false) {
+  clearAllIdempotencyKeys();
   queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== queryKeys.session[0] });
 
   if (clearSession) {
@@ -33,6 +35,7 @@ export const sessionOptions = {
     const scope = workspaceScope(next);
 
     if (previous && (workspaceScope(previous) !== scope || previous.user.id !== next?.user.id)) {
+      clearAllIdempotencyKeys();
       client.removeQueries({ predicate: query => query.queryKey[0] !== queryKeys.session[0] });
     }
 

@@ -57,7 +57,7 @@ export async function offsetSalesCreditNote(
           throw new NotFoundError('Active sales credit note not found');
         }
 
-        /* Lock customer BEFORE locking credit note to prevent refund/offset deadlocks */
+        /* Lock customer before credit note to prevent deadlocks */
         await tx.select({ id: customers.id }).from(customers)
           .where(and(eq(customers.id, creditMeta.customerId), eq(customers.organizationId, params.organizationId))).for('no key update');
         const [creditDoc] = await tx.select().from(salesInvoices)

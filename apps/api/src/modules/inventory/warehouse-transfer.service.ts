@@ -153,7 +153,7 @@ export async function transferStockBetweenWarehouses(
           }))
         );
 
-        /* Preserve Dual-Clock lot warranty, shelf expiry, and FIFO layer date */
+        /* Preserve lot warranty, shelf expiry, FIFO layer date */
         for (const split of consumed.splits) {
           const src = split.lotId ? srcLotById.get(split.lotId) : undefined;
           const [destLot] = await tx

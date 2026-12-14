@@ -4,7 +4,13 @@ import { products, stockLots, type TezAccountTx } from '@tezaccount/db';
 import type { MinorUnits } from '@tezaccount/shared';
 import { DomainError } from '../../infra/errors.js';
 import { consumeInventoryTx } from '../inventory/lot-consumption.js';
-import type { PreConsumedStockLine } from './invoice-line-builder.js';
+
+export interface PreConsumedStockLine {
+  lotId: string | null;
+  totalCostMinor: MinorUnits;
+  consumptionIds?: string[];
+  splits: LayerConsumptionSplit[];
+}
 
 export interface ConsumedInvoiceLineStock {
   cogsMinor: MinorUnits;

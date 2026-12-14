@@ -38,7 +38,6 @@
     "newSupplier": "New Supplier",
     "newBillVi": "New Bill (VI)",
     "addLine": "Add Line",
-    "postBillStockLot": "Post Bill & Stock Lot",
     "postPurchaseReturn": "Post Purchase Return",
     "postPayment": "Post Payment",
     "createPurchaseOrder": "Create Purchase Order",
@@ -189,20 +188,6 @@
     "lineType": "Line type",
     "removeProduct": "Remove product line {{n}}",
     "removeExpense": "Remove expense line {{n}}"
-  },
-  "billDrawer": {
-    "title": "Record Supplier Bill (VI)",
-    "subtitle": "Posts Stock + Trade Creditors and creates a Dual-Clock Stock Lot + FIFO layer",
-    "searchProduct": "Search SKU or product...",
-    "searchSupplier": "Search supplier...",
-    "qty": "Qty",
-    "unitCost": "Unit Cost",
-    "taxPct": "Tax %",
-    "lotCode": "Lot / Batch Code",
-    "auto": "Auto",
-    "warranty": "Supplier Warr. (d)",
-    "shelfExpiry": "Shelf Expiry",
-    "posted": "Posted Supplier Bill {{number}} with Dual-Clock Stock Lot"
   },
   "credit": {
     "reason": "Reason",

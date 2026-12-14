@@ -1,8 +1,34 @@
 import { selectedValues } from './report-selection.js';
 import { and, eq, gt, inArray, sql } from 'drizzle-orm';
 import { salesInvoices, supplierBills, type TezAccountTx } from '@tezaccount/db';
-import type { HistoricalOpenDoc } from './historical-aging.helper.js';
-import type { HistoricalLayer, StockScope } from './historical-stock.helper.js';
+
+export interface HistoricalOpenDoc {
+  invoiceId?: string;
+  partyId: string;
+  date: string;
+  number: string;
+  dueDate: string | null;
+  balanceMinor: bigint;
+}
+
+export interface StockScope {
+  productId?: string;
+  productIds?: string[];
+  warehouseId?: string;
+  serialNumber?: string;
+}
+
+export interface HistoricalLayer {
+  id: string;
+  productId: string;
+  warehouseId: string;
+  lotId: string | null;
+  sourceType: string;
+  layerDate: string;
+  qtyAsOf: number;
+  unitTotalMinor: bigint;
+  valuationMinor: bigint;
+}
 
 export async function tryFastCurrentOpenDocsTx(
   tx: TezAccountTx,

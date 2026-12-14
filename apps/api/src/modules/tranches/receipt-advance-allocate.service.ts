@@ -56,7 +56,7 @@ export async function allocateReceiptAdvance(
           throw new NotFoundError('Active receipt not found');
         }
 
-        /* Lock customer BEFORE locking receipt row to prevent refund/allocate deadlocks */
+        /* Lock customer before receipt row to prevent deadlocks */
         await tx.select({ id: customers.id }).from(customers)
           .where(and(eq(customers.id, rcpMeta.customerId), eq(customers.organizationId, params.organizationId))).for('no key update');
         const [receipt] = await tx.select().from(salesReceipts)

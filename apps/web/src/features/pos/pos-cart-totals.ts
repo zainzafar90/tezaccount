@@ -1,6 +1,6 @@
 import { calculateDocumentLine, splitPosDiscount } from '@tezaccount/accounting-core';
 import { isWithinPgBigIntMinor, minorStringToBigInt, minorToNumber, pctToBps, toMinor, type MinorUnits, type PosQuote } from '@tezaccount/shared';
-import type { PosCartLine } from './pos-cart-panel';
+import type { PosCartLine } from './pos-cart-types';
 
 export interface PosCartTotals {
   quote: PosQuote;
