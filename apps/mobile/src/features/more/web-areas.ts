@@ -9,6 +9,11 @@ interface WebArea {
   resources: string[];
 }
 
+export const legalPages = [
+  { title: 'Privacy policy', description: 'How we handle your data', path: '/privacy.html' },
+  { title: 'Delete account', description: 'Ask us to delete your account and data', path: '/delete-account.html' },
+] as const;
+
 const areas: WebArea[] = [
   {
     title: 'Settings', description: 'Organization details and preferences', path: '/settings',
@@ -88,7 +93,7 @@ export function webAppUrl(path: string, webUrl: unknown, apiUrl: unknown) {
   const configured = typeof webUrl === 'string' ? webUrl.trim() : '';
   const base = new URL(resolveApiUrl(configured || apiUrl));
 
-  if (base.username || base.password || base.search || base.hash || !areas.some((area) => area.path === path)) {
+  if (base.username || base.password || base.search || base.hash || ![...areas, ...legalPages].some((area) => area.path === path)) {
     throw new Error('Check the web app address.');
   }
 

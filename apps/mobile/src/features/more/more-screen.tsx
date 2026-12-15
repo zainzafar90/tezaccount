@@ -16,7 +16,7 @@ import { useSignOut } from '../auth/use-session';
 import { useWorkspace } from '../auth/workspace-context';
 import { usePos } from '../pos/pos-provider';
 import { unsyncedCount } from '../pos/pos-queue';
-import { webAppUrl, webAreas } from './web-areas';
+import { legalPages, webAppUrl, webAreas } from './web-areas';
 
 function SignOut({ waiting = 0 }: { waiting?: number }) {
   const signOut = useSignOut();
@@ -135,6 +135,12 @@ export function MoreScreen() {
             ))}
           </Card>
         ) : null}
+        <Card>
+          <SectionTitle title="About" />
+          {legalPages.map(({ path, title, description }) => (
+            <AreaLink key={path} title={title} description={description} external onPress={() => void open(path)} />
+          ))}
+        </Card>
         {access.pos ? <PosSignOut /> : <SignOut />}
       </ScrollView>
     </Screen>

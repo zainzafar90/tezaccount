@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { sessionSchema } from '../auth/session.types';
-import { webAppUrl, webAreas } from './web-areas';
+import { legalPages, webAppUrl, webAreas } from './web-areas';
 
 const session = sessionSchema.parse({
   authenticated: true,
@@ -56,5 +56,11 @@ describe('web app URL', () => {
     expect(() => webAppUrl(path, 'https://user@shop.pk', api)).toThrow();
     expect(() => webAppUrl(path, 'javascript:alert(1)', api)).toThrow();
     expect(() => webAppUrl('/other', undefined, api)).toThrow();
+  });
+
+  it('opens the public privacy and deletion pages for everyone', () => {
+    expect(legalPages.map((page) => webAppUrl(page.path, 'https://tezaccount.com', api))).toEqual([
+      'https://tezaccount.com/privacy.html', 'https://tezaccount.com/delete-account.html',
+    ]);
   });
 });
