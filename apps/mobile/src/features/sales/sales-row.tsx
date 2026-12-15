@@ -1,23 +1,23 @@
 import { useRouter } from 'expo-router';
-import { paymentModeLabel } from '../../design/document-labels';
 import { friendlyDate } from '../../design/friendly-date';
 import { formatRupees, readMinor } from '../../design/money';
 import { RegisterRow } from '../../design/register';
 import { SharePdf } from '../sharing/share-pdf';
-import { invoiceStatus, type SalesRow } from './sales-register';
+import { invoiceStatus, receiptBadge, type SalesRow } from './sales-register';
 
 export function SalesDocumentRow({ item }: { item: SalesRow }) {
   const router = useRouter();
 
-  if (item.docType === 'SR') {
+  if (item.docType !== 'SI') {
     const voided = item.status === 'voided';
+    const amount = formatRupees(readMinor(item.cashAmount, item.cashAmountMinor));
 
     return (
       <RegisterRow
         title={item.customerName}
         detail={`${item.voucherNo} · ${friendlyDate(item.receiptDate)}`}
-        amount={formatRupees(readMinor(item.cashAmount, item.cashAmountMinor))}
-        badge={voided ? { label: 'Voided', tone: 'danger' } : { label: paymentModeLabel(item.paymentMode), tone: 'ok' }}
+        amount={item.docType === 'RSR' ? `− ${amount}` : amount}
+        badge={receiptBadge(item)}
         tone={voided ? 'muted' : 'money'}
         trailing={<SharePdf kind="receipt" id={item.id} label={`Share Receipt ${item.voucherNo}`} compact />}
       />

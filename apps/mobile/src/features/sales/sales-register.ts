@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { type BadgeTone, documentStatusLabel, documentStatusTone } from '../../design/document-labels';
+import { type BadgeTone, documentStatusLabel, documentStatusTone, paymentModeLabel } from '../../design/document-labels';
 import { formatRupees, readMinor } from '../../design/money';
 
 export interface SalesFilters {
@@ -28,7 +28,7 @@ const invoiceRow = invoice.extend({
 });
 const receiptRow = z.object({
   id: z.string(),
-  docType: z.literal('SR'),
+  docType: z.enum(['SR', 'RSR']),
   voucherNo: z.string(),
   receiptDate: z.string(),
   customerName: z.string(),
@@ -65,7 +65,8 @@ export const invoiceDetailSchema = z.object({
 });
 
 export type InvoiceRow = z.infer<typeof invoiceRow>;
-export type SalesRow = InvoiceRow | z.infer<typeof receiptRow>;
+export type ReceiptRow = z.infer<typeof receiptRow>;
+export type SalesRow = InvoiceRow | ReceiptRow;
 export type InvoiceDetail = z.infer<typeof invoiceDetailSchema>;
 export interface SalesPage {
   count: number;
@@ -140,4 +141,12 @@ export function invoiceStatus(row: z.infer<typeof invoice>) {
   }
 
   return { due, open, total, label: 'Paid', tone: 'ok' as BadgeTone };
+}
+
+export function receiptBadge(row: ReceiptRow): { label: string; tone: BadgeTone } {
+  if (row.status === 'voided') {
+    return { label: 'Voided', tone: 'danger' };
+  }
+
+  return row.docType === 'RSR' ? { label: 'Refund', tone: 'warn' } : { label: paymentModeLabel(row.paymentMode), tone: 'ok' };
 }

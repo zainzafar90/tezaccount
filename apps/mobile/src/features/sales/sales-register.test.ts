@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   invoiceDetailSchema, invoicesSchema, invoiceStatus, nextSalesOffset,
-  receiptsSchema, salesPath, type InvoiceRow,
+  receiptBadge, receiptsSchema, salesPath, type InvoiceRow,
 } from './sales-register';
 
 const invoice: InvoiceRow = {
@@ -78,6 +78,21 @@ describe('Sales register responses', () => {
 
     expect(page).toEqual({ count: 1, amount: 10025n, items: [receipt] });
     expect(receiptsSchema.safeParse({ totalReceipts: 1, totalCollected: 0, receipts: [invoice] }).success).toBe(false);
+  });
+
+  it('keeps customer refunds in the Receipt register with their own label', () => {
+    const receipt = {
+      id: 'r1', docType: 'SR', voucherNo: 'SR-20', receiptDate: '2026-12-15',
+      paymentMode: 'bank_transfer', customerName: 'Ali', status: 'posted', cashAmount: 100.25,
+    } as const;
+    const refund = { ...receipt, id: 'r2', docType: 'RSR', voucherNo: 'RSR-3', paymentMode: 'cash' } as const;
+    const page = receiptsSchema.parse({ totalReceipts: 2, totalCollected: 100.25, receipts: [receipt, refund] });
+
+    expect(page.items).toHaveLength(2);
+    expect(receiptBadge(refund)).toEqual({ label: 'Refund', tone: 'warn' });
+    expect(receiptBadge({ ...refund, status: 'voided' })).toEqual({ label: 'Voided', tone: 'danger' });
+    expect(receiptBadge(receipt)).toMatchObject({ tone: 'ok' });
+    expect(receiptsSchema.safeParse({ totalReceipts: 1, totalCollected: 0, receipts: [{ ...receipt, docType: 'XX' }] }).success).toBe(false);
   });
 
   it('keeps invoice detail to SI and drops cost fields and private tokens', () => {
