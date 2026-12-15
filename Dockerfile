@@ -32,6 +32,7 @@ COPY --from=builder --chown=node:node /app/packages ./packages
 COPY --from=builder --chown=node:node /app/apps/api ./apps/api
 COPY --from=builder --chown=node:node /app/apps/web/dist ./apps/web/dist
 COPY --from=builder --chown=node:node /app/ops/railway-start.sh ./ops/railway-start.sh
+COPY --from=builder --chown=node:node /app/ops/review-database-urls.mjs ./ops/review-database-urls.mjs
 COPY --from=builder --chown=node:node /app/ops/REVISION ./ops/REVISION
 RUN chmod +x ./ops/railway-start.sh
 
