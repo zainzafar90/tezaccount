@@ -1,5 +1,10 @@
+type SalesRegister = 'customer' | 'customers' | 'customer-edit' | 'invoice-customers' | 'invoice' | 'invoices' | 'receipts' | 'dashboard' | 'invoice-preview';
+type OtherRegister = 'suppliers' | 'bills' | 'payments' | 'receipt-banks';
+
 export const queryKeys = {
   session: ['session'] as const,
   catalog: (organizationId: string) => ['catalog', organizationId] as const,
-  khata: (organizationId: string) => ['khata', organizationId] as const,
+  sales: (scope: string) => ['sales', scope] as const,
+  salesRegister: (scope: string, name: SalesRegister, ...filters: unknown[]) => ['sales', scope, name, ...filters] as const,
+  register: (scope: string, name: OtherRegister, ...filters: unknown[]) => ['registers', scope, name, ...filters] as const,
 };

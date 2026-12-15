@@ -1,12 +1,23 @@
-import { QueryCache, QueryClient } from '@tanstack/react-query';
-import { ApiError, isTransientFailure } from './api-error';
+import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
+import { isAccessFailure, isTransientFailure, logFailure } from './api-error';
 import { queryKeys } from './query-keys';
 
+function refreshAccess(error: unknown) {
+  if (isAccessFailure(error)) {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.session });
+  }
+}
+
 export const queryClient: QueryClient = new QueryClient({
+  mutationCache: new MutationCache({ onError: refreshAccess }),
   queryCache: new QueryCache({
-    onError: (error) => {
-      if (error instanceof ApiError && error.status === 401) {
-        void queryClient.invalidateQueries({ queryKey: queryKeys.session });
+    onError: (error, query) => {
+      const [area, , register] = query.queryKey;
+
+      logFailure(String(register ?? area), error);
+
+      if (area !== queryKeys.session[0]) {
+        refreshAccess(error);
       }
     },
   }),

@@ -1,30 +1,88 @@
+import { useNetworkState } from 'expo-network';
 import { Stack } from 'expo-router';
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
+import { accessFor, registerScope } from '../features/auth/permissions';
 import { useSessionQuery } from '../features/auth/use-session';
 import { WorkspaceProvider, type Workspace } from '../features/auth/workspace-context';
 import { PosProvider } from '../features/pos/pos-provider';
 
-export function AppLayout() {
-  const { data } = useSessionQuery();
-  const ready = data?.status === 'ready' ? data : null;
-  const workspace = useMemo<Workspace | null>(
-    () => (ready ? { organization: ready.organization, userName: ready.session.user.name, offline: ready.offline } : null),
-    [ready]
+const modal = { presentation: 'modal' } as const;
+
+function AppStack({ access }: { access: ReturnType<typeof accessFor> }) {
+  return (
+    <Stack screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="(tabs)" />
+      <Stack.Protected guard={access.pos}>
+        <Stack.Screen name="checkout" options={modal} />
+        <Stack.Screen name="scan" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
+      </Stack.Protected>
+      <Stack.Protected guard={access.customers && access.khata}>
+        <Stack.Screen name="customer-detail" />
+      </Stack.Protected>
+      <Stack.Protected guard={access.newCustomer}>
+        <Stack.Screen name="new-customer" options={modal} />
+      </Stack.Protected>
+      <Stack.Protected guard={access.editCustomer}>
+        <Stack.Screen name="edit-customer" options={modal} />
+      </Stack.Protected>
+      <Stack.Protected guard={access.invoices}>
+        <Stack.Screen name="invoice-detail" />
+      </Stack.Protected>
+      <Stack.Protected guard={access.newInvoice}>
+        <Stack.Screen name="new-invoice" options={modal} />
+      </Stack.Protected>
+      <Stack.Protected guard={access.receive && (access.invoices || (access.customers && access.khata))}>
+        <Stack.Screen name="receive-payment" options={modal} />
+      </Stack.Protected>
+      <Stack.Protected guard={access.suppliers}>
+        <Stack.Screen name="suppliers" />
+      </Stack.Protected>
+      <Stack.Protected guard={access.newSupplier}>
+        <Stack.Screen name="new-supplier" options={modal} />
+      </Stack.Protected>
+      <Stack.Protected guard={access.bills || access.payments}>
+        <Stack.Screen name="purchases" />
+      </Stack.Protected>
+    </Stack>
   );
+}
+
+export function AppLayout() {
+  const { data, refetch } = useSessionQuery();
+  const network = useNetworkState();
+  const ready = data?.status === 'ready' ? data : null;
+  const connected = network.isConnected ?? !ready?.offline;
+  const online = connected && network.isInternetReachable !== false;
+  const workspace = useMemo<Workspace | null>(() => {
+    if (!ready) {
+      return null;
+    }
+
+    const { organization, session } = ready;
+
+    return { organization, session, scope: registerScope(session), userName: session.user.name, offline: !online, online };
+  }, [ready, online]);
+
+  useEffect(() => {
+    if (ready?.offline && online) {
+      void refetch();
+    }
+  }, [ready?.offline, online, refetch]);
 
   if (!workspace) {
     return null;
   }
 
+  const access = accessFor(workspace.session);
+  const stack = <AppStack access={access} />;
+
   return (
     <WorkspaceProvider value={workspace}>
-      <PosProvider key={workspace.organization.id} organizationId={workspace.organization.id}>
-        <Stack screenOptions={{ headerShown: false }}>
-          <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="checkout" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="scan" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
-        </Stack>
-      </PosProvider>
+      {access.pos ? (
+        <PosProvider key={workspace.organization.id} organizationId={workspace.organization.id}>
+          {stack}
+        </PosProvider>
+      ) : stack}
     </WorkspaceProvider>
   );
 }

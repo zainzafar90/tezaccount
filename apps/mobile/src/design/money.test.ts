@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { formatMajorRupees, formatRupees } from './money';
+import { formatMajorRupees, formatRupees, readMinor } from './money';
+
+it('prefers exact signed minor units and converts major units only as a fallback', () => {
+  expect(readMinor(1, '-9007199254740993')).toBe(-9007199254740993n);
+  expect(readMinor(50, '0')).toBe(0n);
+  expect(readMinor(-50.29)).toBe(-5029n);
+  expect(readMinor(1.01, null)).toBe(101n);
+  expect(() => readMinor(0, '1.1')).toThrow();
+});
 
 describe('formatRupees', () => {
   it('drops zero paisa and groups thousands', () => {

@@ -1,84 +1,136 @@
-import { useRouter } from 'expo-router';
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
+import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { isAccessFailure } from '../../core/api-error';
+import { requestJson } from '../../core/http-client';
+import { queryKeys } from '../../core/query-keys';
 import { Brand } from '../../design/brand';
-import { Button } from '../../design/button';
-import { formatRupees } from '../../design/money';
+import { Button, IconButton } from '../../design/button';
+import { QueryState, Segments } from '../../design/register';
 import { Screen } from '../../design/screen';
-import { Notice, ScreenState } from '../../design/screen-state';
-import { SummaryCard } from '../../design/summary-card';
-import { SyncPill } from '../../design/sync-pill';
-import { font, space } from '../../design/tokens';
-import { useSignOut } from '../auth/use-session';
+import { ScreenState } from '../../design/screen-state';
+import { colors, font, space } from '../../design/tokens';
+import { accessFor } from '../auth/permissions';
 import { useWorkspace } from '../auth/workspace-context';
 import { usePos } from '../pos/pos-provider';
-import { summarizeToday } from '../pos/pos-sales-summary';
+import { SalesDocumentRow } from '../sales/sales-row';
+import { useSalesRegister } from '../sales/sales.api';
+import { dashboardSchema, mergePosSales, posWindow } from './home-data';
+import { HomeSummary } from './home-summary';
 import { SaleRow } from './sale-row';
 
-const RECENT_LIMIT = 20;
+function PosHome() {
+  const pos = usePos();
+  const client = useQueryClient();
+  const { scope } = useWorkspace();
+  const syncedAt = pos.sales.reduce((latest, sale) => sale.status === 'synced' ? Math.max(latest, sale.syncedAt) : latest, 0);
+  const previous = useRef(syncedAt);
+
+  useEffect(() => {
+    if (!pos.sync.running && previous.current !== syncedAt) {
+      previous.current = syncedAt;
+      void client.invalidateQueries({ queryKey: queryKeys.sales(scope) });
+    }
+  }, [client, scope, syncedAt, pos.sync.running]);
+
+  return <HomeContent pos={pos} />;
+}
 
 export function HomeScreen() {
-  const router = useRouter();
-  const { organization } = useWorkspace();
-  const { sales, sync, syncNow, dismissSale, storageWarning } = usePos();
-  const signOut = useSignOut();
-  const today = summarizeToday(sales, Date.now());
-  const { waiting, rejected, count } = today;
-  const salesLabel = `${count} ${count === 1 ? 'sale' : 'sales'}`;
+  const { session } = useWorkspace();
 
-  const confirmSignOut = () => {
-    const warning = waiting > 0
-      ? `Sales waiting to sync (${waiting}) will stay on this phone and sync after you sign in again.`
-      : 'You can sign in again any time.';
+  return accessFor(session).pos ? <PosHome /> : <HomeContent />;
+}
 
-    Alert.alert('Sign out?', warning, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Sign out', style: 'destructive', onPress: () => signOut.mutate() },
-    ]);
+function HomeContent({ pos }: { pos?: ReturnType<typeof usePos> }) {
+  const { organization, session, scope, online } = useWorkspace();
+  const [period, setPeriod] = useState('Last 7 days');
+  const range = posWindow(new Date(), period === 'Last 7 days');
+  const dashboard = useQuery({
+    queryKey: queryKeys.salesRegister(scope, 'dashboard', range.dateTo),
+    queryFn: () => requestJson('/api/dashboard/overview?role=sales&period=week', dashboardSchema),
+    enabled: online,
+  });
+  const history = useSalesRegister({ kind: 'invoices', pos: range });
+  const remote = online && accessFor(session).invoices;
+  const loaded = remote && !isAccessFailure(history.error) && (!history.error || history.isFetchNextPageError);
+  const server = loaded ? history.data?.pages.flatMap((page) => page.items) : undefined;
+  const rows = mergePosSales(pos?.sales ?? [], server, range);
+  const refreshing = dashboard.isRefetching || history.isRefetching;
+  const showHistory = Boolean(pos || remote);
+
+  const refresh = () => {
+    void dashboard.refetch();
+
+    if (remote) {
+      void history.refetch();
+    }
   };
+  const loadMore = () => void history.fetchNextPage();
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={styles.body}>
-        <View style={styles.header}>
-          <Brand />
-          <Button label="Sign out" tone="quiet" onPress={confirmSignOut} busy={signOut.isPending} />
-        </View>
-        <Text accessibilityRole="header" style={font.title}>{organization.name}</Text>
-        <SummaryCard label="Today on this phone" amount={formatRupees(today.totalMinor)} detail={salesLabel}>
-          <SyncPill
-            online={sync.online}
-            running={sync.running}
-            waiting={waiting}
-            needsAttention={Boolean(rejected || storageWarning || sync.lastError)}
-            onPress={() => void syncNow()}
-          />
-        </SummaryCard>
-        {storageWarning ? <Notice message={storageWarning} /> : null}
-        {sync.lastError ? <Notice message={sync.lastError} /> : null}
-        {rejected > 0 ? <Notice message={`Sales to review (${rejected}) are excluded from the total.`} /> : null}
-        <View style={styles.actions}>
-          <Button label="New sale" icon="add" onPress={() => router.navigate('/sale')} style={styles.newSale} />
-          <Button label="Scan" icon="barcode-outline" tone="secondary" onPress={() => router.push('/scan')} style={styles.scan} />
-        </View>
-        <View style={styles.history}>
-          <Text accessibilityRole="header" style={font.heading}>Recent sales</Text>
-          {sales.length === 0 && !storageWarning ? (
-            <ScreenState icon="receipt-outline" title="No sales yet" detail="Sales you make on this phone will appear here." />
-          ) : null}
-          {sales.slice(0, RECENT_LIMIT).map((sale) => (
-            <SaleRow key={sale.id} sale={sale} online={sync.online} onDismiss={dismissSale} />
-          ))}
-        </View>
-      </ScrollView>
+      <FlatList
+        contentContainerStyle={styles.body}
+        data={rows}
+        keyExtractor={(item) => item.id}
+        refreshControl={online ? (
+          <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accent} />
+        ) : undefined}
+        ListHeaderComponent={
+          <View style={styles.head}>
+            <View style={styles.header}>
+              <Brand />
+              {online ? <IconButton icon="refresh" label="Refresh Home" onPress={refresh} disabled={refreshing} /> : null}
+            </View>
+            <Text accessibilityRole="header" style={font.title}>{organization.name}</Text>
+            <HomeSummary data={online && !dashboard.error ? dashboard.data : undefined} pos={pos} />
+            {online || !pos ? (
+              <QueryState
+                busy={dashboard.isPending && !pos}
+                offline={!online}
+                error={dashboard.error}
+                retry={() => void dashboard.refetch()}
+              />
+            ) : null}
+            {showHistory ? (
+              <>
+                <Text accessibilityRole="header" style={font.heading}>POS sales</Text>
+                <Segments options={['Today', 'Last 7 days']} value={period} onChange={setPeriod} />
+              </>
+            ) : null}
+          </View>
+        }
+        renderItem={({ item }) => {
+          if ('docType' in item) {
+            return <SalesDocumentRow item={item} />;
+          }
+
+          return pos ? <SaleRow sale={item} online={online} onDismiss={pos.dismissSale} /> : null;
+        }}
+        ListEmptyComponent={showHistory && (!remote || server) && !history.hasNextPage && !pos?.storageWarning ? (
+          <ScreenState icon="receipt-outline" title="No POS sales" detail="No sales for this period." />
+        ) : undefined}
+        ListFooterComponent={remote ? (
+          <View style={styles.footer}>
+            <QueryState
+              busy={history.isPending && rows.length === 0}
+              error={history.error}
+              retry={history.isFetchNextPageError ? loadMore : () => void history.refetch()}
+            />
+            {history.hasNextPage && !history.error ? (
+              <Button label="Load more" tone="secondary" busy={history.isFetchingNextPage} onPress={loadMore} />
+            ) : null}
+          </View>
+        ) : undefined}
+      />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  body: { padding: space.lg, gap: space.lg },
+  body: { padding: space.lg },
+  head: { gap: space.lg, paddingBottom: space.xs },
   header: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' },
-  actions: { flexDirection: 'row', gap: space.md },
-  newSale: { flex: 3 },
-  scan: { flex: 2 },
-  history: { paddingTop: space.sm, gap: space.xs },
+  footer: { paddingVertical: space.lg },
 });

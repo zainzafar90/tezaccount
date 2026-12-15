@@ -1,8 +1,11 @@
 import { createContext, useContext, type ReactNode } from 'react';
-import type { Organization } from './session.types';
+import type { Organization, Session } from './session.types';
 
 export interface Workspace {
   organization: Organization;
+  session: Session;
+  scope: string;
+  online: boolean;
   userName: string;
   offline: boolean;
 }

@@ -4,8 +4,17 @@ export const sessionSchema = z.object({
   authenticated: z.boolean(),
   hasOrganization: z.boolean(),
   user: z.object({ id: z.string(), email: z.string(), name: z.string() }),
-  organization: z.object({ id: z.string().uuid(), name: z.string(), baseCurrency: z.string() }).nullable(),
-  actorRole: z.string().nullable(),
+  organization: z.object({
+    id: z.string().uuid(),
+    name: z.string(),
+    baseCurrency: z.string(),
+    reviewAsOf: z.string().optional(),
+    isolatedDemo: z.boolean().optional(),
+  }).nullable(),
+  actorRole: z.enum(['owner', 'manager', 'clerk', 'viewer']).nullable(),
+  isOrgAdmin: z.boolean().default(false),
+  canViewCost: z.boolean().default(false),
+  permissions: z.record(z.string(), z.array(z.string())).default({}),
 });
 
 export type Session = z.infer<typeof sessionSchema>;

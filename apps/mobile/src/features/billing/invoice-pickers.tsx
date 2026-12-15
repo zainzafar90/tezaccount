@@ -1,0 +1,126 @@
+import { useDeferredValue, useMemo, useState, type Dispatch } from 'react';
+import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { isAccessFailure } from '../../core/api-error';
+import { Button } from '../../design/button';
+import { formatRupees } from '../../design/money';
+import { QueryState, RegisterRow } from '../../design/register';
+import { ScreenState } from '../../design/screen-state';
+import { TextField } from '../../design/text-field';
+import { colors, font, space } from '../../design/tokens';
+import { useWorkspace } from '../auth/workspace-context';
+import { CatalogEmpty } from '../catalog/catalog-empty';
+import { searchCatalog } from '../catalog/catalog-search';
+import { useCatalog } from '../catalog/use-catalog';
+import { cartItemCount, type CartAction, type CartLine } from '../pos/pos-cart';
+import { priceCart } from '../pos/pos-quote';
+import { ProductRow } from '../pos/product-row';
+import { useCustomerChoices } from './billing.api';
+import type { CustomerChoice } from './billing-responses';
+
+interface ProductsProps {
+  lines: CartLine[];
+  dispatch: Dispatch<CartAction>;
+  onDone: () => void;
+}
+
+const PAGE_SIZE = 25;
+
+export function InvoiceCustomers({ onChoose }: { onChoose: (customer: CustomerChoice) => void }) {
+  const [search, setSearch] = useState('');
+  const customers = useCustomerChoices(useDeferredValue(search));
+  const items = customers.data?.pages.flatMap((page) => page.items).filter((row) => row.status === 'active') ?? [];
+  const denied = isAccessFailure(customers.error);
+
+  return (
+    <>
+      <View style={styles.search}>
+        <TextField label="Choose a customer" icon="search" value={search} onChangeText={setSearch}
+          maxLength={100} autoCorrect={false} placeholder="Name, phone or number" />
+      </View>
+      <FlatList
+        data={denied ? [] : items}
+        keyExtractor={(row) => row.id}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        contentContainerStyle={styles.customers}
+        refreshControl={<RefreshControl refreshing={customers.isRefetching} onRefresh={() => void customers.refetch()} />}
+        renderItem={({ item }) => (
+          <RegisterRow title={item.businessName} detail={[item.phone, item.accountNumber].filter(Boolean).join(' · ')}
+            onPress={() => onChoose(item)} />
+        )}
+        ListEmptyComponent={!customers.error && !customers.isPending ? (
+          <ScreenState icon="people-outline" title={search.trim() ? 'No matching customers' : 'No active customers'} />
+        ) : undefined}
+        ListFooterComponent={
+          <View>
+            <QueryState busy={customers.isPending} error={customers.error} retry={() => void customers.refetch()} />
+            {customers.hasNextPage && !denied ? (
+              <Button label="Load more" tone="quiet" busy={customers.isFetchingNextPage} onPress={() => void customers.fetchNextPage()} />
+            ) : null}
+          </View>
+        }
+      />
+    </>
+  );
+}
+
+export function InvoiceProducts({ lines, dispatch, onDone }: ProductsProps) {
+  const { organization } = useWorkspace();
+  const catalog = useCatalog(organization.id);
+  const [search, setSearch] = useState('');
+  const [limit, setLimit] = useState(PAGE_SIZE);
+  const results = useMemo(() => searchCatalog(catalog.index, search, limit + 1), [catalog.index, search, limit]);
+  const selected = new Map(lines.map((line) => [line.productId, line.qty]));
+  const count = cartItemCount(lines);
+  const estimate = priceCart(lines);
+  const denied = isAccessFailure(catalog.error);
+
+  const find = (value: string) => {
+    setSearch(value);
+    setLimit(PAGE_SIZE);
+  };
+
+  return (
+    <>
+      <View style={styles.search}>
+        <TextField label="Add products" icon="search" value={search} onChangeText={find}
+          autoCorrect={false} placeholder="Name, code or barcode" />
+      </View>
+      {catalog.error ? <QueryState error={catalog.error} retry={() => void catalog.refetch()} /> : null}
+      <FlatList
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        data={denied ? [] : results.slice(0, limit)}
+        keyExtractor={(product) => product.id}
+        refreshControl={<RefreshControl refreshing={catalog.isFetching} onRefresh={() => void catalog.refetch()} />}
+        renderItem={({ item }) => (
+          <ProductRow product={item} qtyInCart={selected.get(item.id) ?? 0}
+            onAdd={(product) => dispatch({ type: 'add', product })}
+            onRemove={(productId) => dispatch({ type: 'step', productId, delta: -1 })} />
+        )}
+        ListEmptyComponent={!catalog.error ? (
+          <CatalogEmpty catalog={catalog} searching={Boolean(search.trim())} onClear={() => find('')} />
+        ) : undefined}
+        ListFooterComponent={!denied && results.length > limit ? (
+          <Button label="Load more" tone="quiet" onPress={() => setLimit(limit + PAGE_SIZE)} />
+        ) : undefined}
+      />
+      <View style={styles.footer}>
+        {count > 0 ? (
+          <View style={styles.estimate}>
+            <Text style={font.small}>Catalog estimate · {count} {count === 1 ? 'item' : 'items'}</Text>
+            <Text style={font.money}>{formatRupees(estimate.totalMinor)}</Text>
+          </View>
+        ) : null}
+        <Button label={count ? 'Review invoice' : 'Back to invoice'} onPress={onDone} />
+      </View>
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  search: { paddingHorizontal: space.lg, paddingBottom: space.sm },
+  customers: { paddingHorizontal: space.lg },
+  footer: { padding: space.lg, gap: space.md, borderTopWidth: 1, borderTopColor: colors.border },
+  estimate: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: space.sm },
+});

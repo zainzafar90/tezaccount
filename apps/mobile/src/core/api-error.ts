@@ -80,3 +80,47 @@ export function isTransientFailure(error: unknown): boolean {
 
   return error.status === 408 || error.status === 429 || error.status >= 500;
 }
+
+export function isAccessFailure(error: unknown): boolean {
+  return error instanceof ApiError && (error.status === 401 || error.status === 403);
+}
+
+export function userMessage(error: unknown): string {
+  if (!(error instanceof ApiError)) {
+    return 'Something went wrong. Please try again.';
+  }
+
+  if (error.status === 403) {
+    return 'You don’t have access. Ask your owner for permission.';
+  }
+
+  if (error.status === 401) {
+    return 'Please sign in again.';
+  }
+
+  if (error.kind === 'invalid_response' || error.status >= 500) {
+    return 'The server couldn’t complete this request. Please try again.';
+  }
+
+  return error.message;
+}
+
+interface FailureEntry {
+  action: string;
+  at: number;
+  status: number;
+  kind: ApiFailureKind | 'local';
+}
+
+const failures: FailureEntry[] = [];
+
+export function logFailure(action: string, error: unknown): void {
+  const api = error instanceof ApiError ? error : null;
+
+  failures.unshift({ action, at: Date.now(), status: api?.status ?? 0, kind: api?.kind ?? 'local' });
+  failures.length = Math.min(failures.length, 20);
+}
+
+export function recentFailures(): readonly FailureEntry[] {
+  return failures.slice();
+}

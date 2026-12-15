@@ -21,7 +21,7 @@ export interface ApiResponse {
 
 let baseUrl: string | null = null;
 
-function apiBaseUrl(): string {
+export function apiBaseUrl(): string {
   baseUrl ??= resolveApiUrl(Constants.expoConfig?.extra?.apiUrl);
 
   return baseUrl;
@@ -42,7 +42,7 @@ async function buildHeaders(request: ApiRequest): Promise<Record<string, string>
   return headers;
 }
 
-export async function sendRequest(path: string, request: ApiRequest = {}): Promise<ApiResponse> {
+async function readResponse<T>(path: string, request: ApiRequest, read: (response: Response) => Promise<T>): Promise<T> {
   const url = `${apiBaseUrl()}${path}`;
   const headers = await buildHeaders(request);
   const controller = new AbortController();
@@ -56,18 +56,35 @@ export async function sendRequest(path: string, request: ApiRequest = {}): Promi
       credentials: 'omit',
       signal: controller.signal,
     });
-    const raw = await response.text();
 
     if (!response.ok) {
-      throw apiErrorFromResponse(raw, response.status);
+      throw apiErrorFromResponse(await response.text(), response.status);
     }
 
-    return { status: response.status, headers: response.headers, raw };
+    return await read(response);
   } catch (error) {
     throw toApiError(error);
   } finally {
     clearTimeout(timer);
   }
+}
+
+export function sendRequest(path: string, request: ApiRequest = {}): Promise<ApiResponse> {
+  return readResponse(path, request, async (response) => ({
+    status: response.status, headers: response.headers, raw: await response.text(),
+  }));
+}
+
+export function requestPdf(path: string): Promise<Uint8Array> {
+  return readResponse(path, { headers: { Accept: 'application/pdf' }, timeoutMs: 30_000 }, async (response) => {
+    const bytes = new Uint8Array(await response.arrayBuffer());
+
+    if (String.fromCharCode(...bytes.subarray(0, 5)) !== '%PDF-') {
+      throw new ApiError('Invalid PDF', { kind: 'invalid_response', status: response.status });
+    }
+
+    return bytes;
+  });
 }
 
 export function parseJson<T>(response: ApiResponse, schema: z.ZodType<T>, label: string): T {

@@ -39,7 +39,7 @@ export function SaleRow({ sale, online, onDismiss }: SaleRowProps) {
         <Text style={styles.amount}>{formatRupees(sale.totalMinor)}</Text>
       </View>
       <Text style={font.small}>{cartSummary(sale.lines)}</Text>
-      <Text style={font.small}>{formatClock(sale.createdAt)}</Text>
+      <Text style={font.small}>{sale.payload.saleDate} · {formatClock(sale.createdAt)}</Text>
       {status.detail && (online || sale.status === 'rejected') ? <Text style={[font.small, status.tone === 'bad' && styles.bad]}>{status.detail}</Text> : null}
       {sale.status === 'rejected' ? (
         <Button label="Dismiss" tone="quiet" onPress={() => onDismiss(sale.id)} style={styles.dismiss} />

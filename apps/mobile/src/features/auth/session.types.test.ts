@@ -7,6 +7,9 @@ const session: Session = {
   user: { id: 'u1', email: 'owner@shop.pk', name: 'Owner' },
   organization: { id: '0f8fad5b-d9cb-469f-a165-70867728950e', name: 'Ali Solar', baseCurrency: 'PKR' },
   actorRole: 'owner',
+  isOrgAdmin: true,
+  canViewCost: true,
+  permissions: {},
 };
 
 describe('toSessionState', () => {

@@ -1,0 +1,60 @@
+import { describe, expect, it } from 'vitest';
+import { sessionSchema } from '../auth/session.types';
+import { webAppUrl, webAreas } from './web-areas';
+
+const session = sessionSchema.parse({
+  authenticated: true,
+  hasOrganization: true,
+  user: { id: 'u1', email: 'manager@shop.pk', name: 'Manager' },
+  organization: { id: '0f8fad5b-d9cb-469f-a165-70867728950e', name: 'Ali Solar', baseCurrency: 'PKR' },
+  actorRole: 'manager',
+  canViewCost: true,
+});
+
+describe('web areas', () => {
+  it('lists all requested paths for an owner', () => {
+    expect(webAreas({ ...session, actorRole: 'owner' }).map((area) => area.path)).toEqual([
+      '/settings', '/settings?settingsTab=users-roles', '/reports', '/accounts/fixed-assets',
+      '/inventory/manufacturing', '/accounts/staff', '/accounts/tax', '/accounts/cash-bank/reconcile',
+      '/accounts/journals', '/accounts/chart', '/inventory/warehouses', '/inventory/price-lists',
+      '/sales/quotations', '/purchases/orders', '/purchases/bills/new',
+    ]);
+  });
+
+  it('requires resource access, including for the users tab and reconciliation', () => {
+    expect(webAreas(session)).toEqual([]);
+
+    const permissions = { org_profile: ['view'], bank_accounts: ['view'], products: ['view'], sales_reports: ['view'] };
+
+    expect(webAreas({ ...session, permissions }).map((area) => area.path)).toEqual(['/settings', '/reports', '/inventory/price-lists']);
+    expect(webAreas({ ...session, permissions: { roles_rbac: ['view'] } })).toHaveLength(2);
+  });
+
+  it('protects bill entry with cost, view and add access and excludes viewers', () => {
+    const permissions = { supplier_bills: ['view', 'add'], cost_visibility: ['view'] };
+    const enabled = { ...session, permissions };
+
+    expect(webAreas(enabled)).toMatchObject([{ path: '/purchases/bills/new' }]);
+    expect(webAreas({ ...enabled, actorRole: 'viewer' })).toEqual([]);
+    expect(webAreas({ ...enabled, canViewCost: false })).toEqual([]);
+    expect(webAreas({ ...enabled, permissions: { ...permissions, supplier_bills: ['view'] } })).toEqual([]);
+  });
+});
+
+describe('web app URL', () => {
+  const api = 'https://api.shop.pk/';
+  const path = '/settings?settingsTab=users-roles';
+
+  it('uses an explicit web origin and falls back to the API origin', () => {
+    expect(webAppUrl(path, ' http://localhost:5173/ ', api)).toBe(`http://localhost:5173${path}`);
+    expect(webAppUrl(path, undefined, api)).toBe(`https://api.shop.pk${path}`);
+    expect(webAppUrl(path, ' ', api)).toBe(`https://api.shop.pk${path}`);
+  });
+
+  it('rejects malformed, credential-bearing or non-web addresses and unlisted paths', () => {
+    expect(() => webAppUrl(path, 'https://', api)).toThrow();
+    expect(() => webAppUrl(path, 'https://user@shop.pk', api)).toThrow();
+    expect(() => webAppUrl(path, 'javascript:alert(1)', api)).toThrow();
+    expect(() => webAppUrl('/other', undefined, api)).toThrow();
+  });
+});

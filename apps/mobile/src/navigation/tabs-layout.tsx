@@ -3,6 +3,8 @@ import { Tabs } from 'expo-router';
 import type { ComponentProps } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '../design/tokens';
+import { accessFor } from '../features/auth/permissions';
+import { useWorkspace } from '../features/auth/workspace-context';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -17,6 +19,8 @@ function tabIcon(name: IconName, selected: IconName) {
 
 export function TabsLayout() {
   const insets = useSafeAreaInsets();
+  const { session } = useWorkspace();
+  const access = accessFor(session);
 
   return (
     <Tabs
@@ -25,7 +29,7 @@ export function TabsLayout() {
         tabBarHideOnKeyboard: true,
         tabBarActiveTintColor: colors.accent,
         tabBarInactiveTintColor: colors.muted,
-        tabBarLabelStyle: { fontSize: 12, fontWeight: '600' },
+        tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
         tabBarStyle: {
           height: TAB_BAR_HEIGHT + insets.bottom,
           paddingTop: TAB_BAR_PADDING,
@@ -36,8 +40,16 @@ export function TabsLayout() {
       }}
     >
       <Tabs.Screen name="index" options={{ title: 'Home', tabBarIcon: tabIcon('home-outline', 'home') }} />
-      <Tabs.Screen name="sale" options={{ title: 'Sale', tabBarIcon: tabIcon('cart-outline', 'cart') }} />
-      <Tabs.Screen name="khata" options={{ title: 'Khata', tabBarIcon: tabIcon('book-outline', 'book') }} />
+      <Tabs.Protected guard={access.pos}>
+        <Tabs.Screen name="sale" options={{ title: 'Sale', tabBarIcon: tabIcon('cart-outline', 'cart') }} />
+      </Tabs.Protected>
+      <Tabs.Protected guard={access.customers}>
+        <Tabs.Screen name="customers" options={{ title: 'Customers', tabBarIcon: tabIcon('people-outline', 'people') }} />
+      </Tabs.Protected>
+      <Tabs.Protected guard={access.invoices || access.receipts}>
+        <Tabs.Screen name="invoices" options={{ title: 'Invoices', tabBarIcon: tabIcon('receipt-outline', 'receipt') }} />
+      </Tabs.Protected>
+      <Tabs.Screen name="more" options={{ title: 'More', tabBarIcon: tabIcon('ellipsis-horizontal-circle-outline', 'ellipsis-horizontal-circle') }} />
     </Tabs>
   );
 }

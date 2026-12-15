@@ -21,6 +21,7 @@ const config: ExpoConfig = {
   ],
   extra: {
     apiUrl: process.env.EXPO_PUBLIC_API_URL ?? '',
+    webUrl: process.env.EXPO_PUBLIC_WEB_URL ?? '',
   },
 };
 
