@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { Button } from '../../design/button';
 import { Card } from '../../design/card';
 import { formatRupees, readMinor } from '../../design/money';
+import { savedData } from '../../core/saved-data';
 import { PageHeader, QueryState } from '../../design/register';
 import { Screen } from '../../design/screen';
 import { ScreenState } from '../../design/screen-state';
@@ -78,7 +79,7 @@ export function CustomerDetailScreen() {
   const params = useLocalSearchParams<{ customerId?: string }>();
   const customerId = z.string().uuid().safeParse(params.customerId).data;
   const query = useCustomer(customerId ?? '');
-  const customer = online && !query.error ? query.data : undefined;
+  const customer = savedData(query.data, query.error);
 
   const refresh = () => void query.refetch();
   const edit = () => router.push({ pathname: '/edit-customer', params: { customerId } });
@@ -95,7 +96,7 @@ export function CustomerDetailScreen() {
         refreshControl={online && customerId ? <RefreshControl refreshing={query.isRefetching} onRefresh={refresh} tintColor={colors.accent} /> : undefined}
       >
         {customerId ? (
-          <QueryState busy={query.isPending} offline={!online} error={query.error} retry={refresh} />
+          <QueryState busy={query.isPending} offline={!online} cached={Boolean(customer)} error={query.error} retry={refresh} />
         ) : <ScreenState title="Customer not found" detail="Choose a customer from the list." />}
         {customer ? <PartyHeader customer={customer} /> : null}
         {customer ? <CustomerActivity customer={customer} /> : null}

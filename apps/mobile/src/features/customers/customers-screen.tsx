@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { useDeferredValue, useMemo, useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import { isAccessFailure } from '../../core/api-error';
+import { savedData } from '../../core/saved-data';
 import { Button, IconButton } from '../../design/button';
 import { CardBottom, CardCell, CardTop } from '../../design/card-list';
 import { formatRupees } from '../../design/money';
@@ -58,7 +59,7 @@ export function CustomersScreen() {
   const khata = mode === 'Khata' && access.khata;
   const query = useCustomers(q, khata);
   const denied = isAccessFailure(query.error);
-  const pages = online && !denied ? query.data?.pages : undefined;
+  const pages = savedData(query.data, query.error)?.pages;
   const balances = useMemo(() => {
     const first = pages?.[0];
 
@@ -115,8 +116,8 @@ export function CustomersScreen() {
           <View>
             {balances ? <CardBottom /> : null}
             <View style={styles.footer}>
-              <QueryState offline={!online} busy={query.isPending} error={query.error} retry={query.isFetchNextPageError ? loadMore : refresh} />
-              {balances && query.hasNextPage && !query.error ? (
+              <QueryState offline={!online} cached={Boolean(balances)} busy={query.isPending} error={query.error} retry={query.isFetchNextPageError ? loadMore : refresh} />
+              {online && balances && query.hasNextPage && !query.error ? (
                 <Button label="Load more" tone="secondary" busy={query.isFetching} onPress={loadMore} />
               ) : null}
             </View>

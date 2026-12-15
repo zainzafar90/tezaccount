@@ -5,6 +5,7 @@ import { Button } from '../../design/button';
 import { Card } from '../../design/card';
 import { friendlyDate } from '../../design/friendly-date';
 import { formatRupees, readMinor } from '../../design/money';
+import { savedData } from '../../core/saved-data';
 import { PageHeader, QueryState, RegisterRow, SectionTitle } from '../../design/register';
 import { Screen } from '../../design/screen';
 import { ScreenState } from '../../design/screen-state';
@@ -97,7 +98,7 @@ export function InvoiceDetailScreen() {
   const { invoiceId } = useLocalSearchParams<{ invoiceId?: string }>();
   const validId = z.string().uuid().safeParse(invoiceId).data;
   const query = useInvoiceDetail(validId ?? '');
-  const detail = online && !query.error ? query.data : undefined;
+  const detail = savedData(query.data, query.error);
 
   const refresh = () => void query.refetch();
 
@@ -109,7 +110,7 @@ export function InvoiceDetailScreen() {
         refreshControl={online && validId ? <RefreshControl refreshing={query.isRefetching} onRefresh={refresh} tintColor={colors.accent} /> : undefined}
       >
         {!validId ? <ScreenState title="Invoice unavailable" detail="Choose a Sales Invoice from the list." /> : null}
-        {validId ? <QueryState offline={!online} busy={query.isPending} error={query.error} retry={refresh} /> : null}
+        {validId ? <QueryState offline={!online} cached={Boolean(detail)} busy={query.isPending} error={query.error} retry={refresh} /> : null}
         {detail ? <InvoiceBody {...detail} /> : null}
       </ScrollView>
     </Screen>

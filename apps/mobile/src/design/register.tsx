@@ -6,6 +6,7 @@ import { ApiError, userMessage } from '../core/api-error';
 import { Button, IconButton } from './button';
 import { ScreenState } from './screen-state';
 import { StatusBadge, type Badge } from './status-badge';
+import { StaleNotice, SyncPill } from './sync-status';
 import { colors, font, space, typeface } from './tokens';
 
 export type RowTone = 'money' | 'positive' | 'credit' | 'danger' | 'muted';
@@ -33,6 +34,7 @@ interface StateProps {
   busy?: boolean;
   retry?: () => void;
   offline?: boolean;
+  cached?: boolean;
 }
 
 export function PageHeader({ title, back, children }: HeaderProps) {
@@ -50,6 +52,7 @@ export function PageHeader({ title, back, children }: HeaderProps) {
     <View style={[styles.header, back && styles.stacked]}>
       {back ? <IconButton icon="chevron-back" label="Go back" onPress={goBack} /> : null}
       <Text accessibilityRole="header" numberOfLines={1} style={[styles.title, back && styles.small]}>{title}</Text>
+      <SyncPill />
       {children}
     </View>
   );
@@ -111,7 +114,11 @@ export function RegisterRow(props: RowProps) {
   );
 }
 
-export function QueryState({ busy, error, retry, offline }: StateProps) {
+export function QueryState({ busy, error, retry, offline, cached }: StateProps) {
+  if (cached) {
+    return error && !offline ? <StaleNotice retry={retry} /> : null;
+  }
+
   if (offline) {
     return <ScreenState icon="cloud-offline-outline" title="Needs internet" detail="Reconnect to continue." />;
   }

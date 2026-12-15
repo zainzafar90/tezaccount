@@ -100,8 +100,8 @@ export function PurchaseList({ title, placeholder, action, children, tabs, tab, 
           <View>
             {first ? <CardBottom /> : null}
             <View style={styles.footer}>
-              <QueryState error={error} busy={query.isPending || (Boolean(error) && query.isFetching)} offline={!online} retry={retry} />
-              {first && query.hasNextPage && !error ? (
+              <QueryState error={error} busy={query.isPending || (Boolean(error) && query.isFetching)} offline={!online} cached={Boolean(first)} retry={retry} />
+              {online && first && query.hasNextPage && !error ? (
                 <Button tone="secondary" label="Load more" busy={query.isFetching} onPress={loadMore} />
               ) : null}
             </View>

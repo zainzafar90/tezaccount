@@ -5,6 +5,7 @@ import { accessFor, registerScope } from '../features/auth/permissions';
 import { useSessionQuery } from '../features/auth/use-session';
 import { WorkspaceProvider, type Workspace } from '../features/auth/workspace-context';
 import { PosProvider } from '../features/pos/pos-provider';
+import { SyncStatusProvider } from '../design/sync-status';
 
 const modal = { presentation: 'modal' } as const;
 
@@ -78,11 +79,13 @@ export function AppLayout() {
 
   return (
     <WorkspaceProvider value={workspace}>
-      {access.pos ? (
-        <PosProvider key={workspace.organization.id} organizationId={workspace.organization.id}>
-          {stack}
-        </PosProvider>
-      ) : stack}
+      <SyncStatusProvider online={online}>
+        {access.pos ? (
+          <PosProvider key={workspace.organization.id} organizationId={workspace.organization.id}>
+            {stack}
+          </PosProvider>
+        ) : stack}
+      </SyncStatusProvider>
     </WorkspaceProvider>
   );
 }

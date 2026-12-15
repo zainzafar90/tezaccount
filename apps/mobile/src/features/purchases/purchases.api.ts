@@ -36,8 +36,7 @@ export function usePurchaseRegister(filters: PurchaseFilters) {
   });
   const error = allowed ? query.error : new ApiError('Restricted', { kind: 'http', status: 403 });
   const denied = isAccessFailure(error);
-  const visible = online && !denied && (!error || query.isFetchNextPageError);
-  const pages = visible ? query.data?.pages : undefined;
+  const pages = denied ? undefined : query.data?.pages;
 
   return {
     query, error, online, denied,

@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
-import { isAccessFailure } from '../../core/api-error';
+import { savedData } from '../../core/saved-data';
 import { requestJson } from '../../core/http-client';
 import { queryKeys } from '../../core/query-keys';
 import { BrandMark } from '../../design/brand';
@@ -11,6 +11,7 @@ import { QueryState, SectionTitle } from '../../design/register';
 import { Screen } from '../../design/screen';
 import { ScreenState } from '../../design/screen-state';
 import { Segments } from '../../design/segments';
+import { SyncPill } from '../../design/sync-status';
 import { colors, font, space } from '../../design/tokens';
 import { accessFor } from '../auth/permissions';
 import { useWorkspace } from '../auth/workspace-context';
@@ -54,9 +55,10 @@ function HomeContent({ pos }: { pos?: ReturnType<typeof usePos> }) {
     enabled: online,
   });
   const history = useSalesRegister({ kind: 'invoices', pos: range });
-  const remote = online && accessFor(session).invoices;
-  const loaded = remote && !isAccessFailure(history.error) && (!history.error || history.isFetchNextPageError);
-  const server = loaded ? history.data?.pages.flatMap((page) => page.items) : undefined;
+  const canView = accessFor(session).invoices;
+  const server = canView ? savedData(history.data, history.error)?.pages.flatMap((page) => page.items) : undefined;
+  const remote = canView && (online || Boolean(server));
+  const summary = savedData(dashboard.data, dashboard.error);
   const rows = mergePosSales(pos?.sales ?? [], server, range);
   const refreshing = dashboard.isRefetching || history.isRefetching;
   const showHistory = Boolean(pos || remote);
@@ -85,11 +87,12 @@ function HomeContent({ pos }: { pos?: ReturnType<typeof usePos> }) {
                 <Text accessibilityRole="header" numberOfLines={1} style={font.heading}>{organization.name}</Text>
                 <Text numberOfLines={1} style={styles.role}>{session.user.name} · {session.actorRole}</Text>
               </View>
+              <SyncPill />
               {online ? <IconButton icon="refresh" label="Refresh Dashboard" onPress={refresh} disabled={refreshing} /> : null}
             </View>
-            <HomeSummary data={online && !dashboard.error ? dashboard.data : undefined} pos={pos} />
+            <HomeSummary data={summary} pos={pos} />
             {online || !pos ? (
-              <QueryState busy={dashboard.isPending && !pos} offline={!online} error={dashboard.error} retry={() => void dashboard.refetch()} />
+              <QueryState busy={dashboard.isPending && !pos} offline={!online} cached={Boolean(summary)} error={dashboard.error} retry={() => void dashboard.refetch()} />
             ) : null}
             {showHistory ? (
               <CardTop>
@@ -118,10 +121,11 @@ function HomeContent({ pos }: { pos?: ReturnType<typeof usePos> }) {
               <View style={styles.footer}>
                 <QueryState
                   busy={history.isPending && rows.length === 0}
+                  cached={Boolean(server)}
                   error={history.error}
                   retry={history.isFetchNextPageError ? loadMore : () => void history.refetch()}
                 />
-                {history.hasNextPage && !history.error ? (
+                {online && history.hasNextPage && !history.error ? (
                   <Button label="Load more" tone="secondary" busy={history.isFetchingNextPage} onPress={loadMore} />
                 ) : null}
               </View>

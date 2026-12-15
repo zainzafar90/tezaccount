@@ -25,6 +25,7 @@ export const queryClient: QueryClient = new QueryClient({
     queries: {
       retry: (failureCount, error) => failureCount < 2 && isTransientFailure(error),
       staleTime: 30_000,
+      gcTime: 24 * 60 * 60_000,
       networkMode: 'always',
     },
   },

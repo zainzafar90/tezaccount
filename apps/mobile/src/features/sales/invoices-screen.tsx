@@ -2,7 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useDeferredValue, useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import { z } from 'zod';
-import { isAccessFailure } from '../../core/api-error';
+import { savedData } from '../../core/saved-data';
 import { Button, IconButton } from '../../design/button';
 import { CardBottom, CardCell, CardTop } from '../../design/card-list';
 import { formatRupees } from '../../design/money';
@@ -28,9 +28,9 @@ export function InvoicesScreen() {
   const receipts = access.receipts && (tab === 'receipts' || !access.invoices);
   const filterId = z.string().uuid().safeParse(customerId).data;
   const query = useSalesRegister({ kind: receipts ? 'receipts' : 'invoices', customerId: filterId, q, status: receipts ? undefined : status });
-  const visible = online && !isAccessFailure(query.error) && (!query.error || query.isFetchNextPageError);
-  const first = visible ? query.data?.pages[0] : undefined;
-  const rows = first ? query.data?.pages.flatMap((page) => page.items) : [];
+  const pages = savedData(query.data, query.error)?.pages;
+  const first = pages?.[0];
+  const rows = pages?.flatMap((page) => page.items) ?? [];
   const title = access.invoices ? 'Sales Invoices' : 'Receipts';
   const showSummary = first && first.count > 0 && (receipts || status !== 'Paid');
   const summary = receipts ? 'collected' : 'still to collect';
@@ -98,8 +98,8 @@ export function InvoicesScreen() {
           <View>
             {first ? <CardBottom /> : null}
             <View style={styles.footer}>
-              <QueryState offline={!online} busy={query.isPending} error={query.error} retry={query.isFetchNextPageError ? loadMore : refresh} />
-              {first && query.hasNextPage && !query.error ? (
+              <QueryState offline={!online} cached={Boolean(first)} busy={query.isPending} error={query.error} retry={query.isFetchNextPageError ? loadMore : refresh} />
+              {online && first && query.hasNextPage && !query.error ? (
                 <Button label="Load more" tone="secondary" busy={query.isFetchingNextPage} onPress={loadMore} />
               ) : null}
             </View>

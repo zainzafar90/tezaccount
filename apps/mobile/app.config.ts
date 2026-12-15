@@ -27,6 +27,7 @@ const config: ExpoConfig = {
   extra: {
     apiUrl: process.env.EXPO_PUBLIC_API_URL ?? '',
     webUrl: process.env.EXPO_PUBLIC_WEB_URL ?? '',
+    buildId: process.env.EAS_BUILD_ID ?? '',
     eas: { projectId: '6b6912f0-cef0-47a3-b8c8-0337e9c478f7' },
   },
 };
