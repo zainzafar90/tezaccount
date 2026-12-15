@@ -7,16 +7,20 @@ const config: ExpoConfig = {
   version: '0.1.0',
   orientation: 'portrait',
   userInterfaceStyle: 'light',
+  icon: './assets/icon.png',
   ios: {
     bundleIdentifier: 'com.tezaccount.app',
     supportsTablet: false,
   },
   android: {
     package: 'com.tezaccount.app',
+    adaptiveIcon: { foregroundImage: './assets/adaptive-icon.png', backgroundColor: '#09090b' },
+    blockedPermissions: ['android.permission.RECORD_AUDIO'],
   },
   plugins: [
     'expo-router',
     'expo-secure-store',
+    ['expo-splash-screen', { image: './assets/splash-icon.png', imageWidth: 120, backgroundColor: '#fafafa' }],
     ['expo-camera', { cameraPermission: 'Scan product barcodes at the counter.', recordAudioAndroid: false }],
   ],
   extra: {
