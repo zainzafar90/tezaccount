@@ -77,3 +77,16 @@ export function totalFontSize(amount: string, preferred: number): number {
 
   return preferred;
 }
+
+/* Two cards share a 360dp row */
+export function compactAmountFontSize(amount: string): number {
+  if (amount.length > 15) {
+    return 13;
+  }
+
+  if (amount.length > 13) {
+    return 15;
+  }
+
+  return 17;
+}

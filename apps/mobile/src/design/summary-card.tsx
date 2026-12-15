@@ -1,6 +1,6 @@
 import { Children, isValidElement, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { cardShadow, colors, radius, space, totalFontSize, typeface } from './tokens';
+import { cardShadow, colors, compactAmountFontSize, radius, space, totalFontSize, typeface } from './tokens';
 
 export type AmountTone = 'neutral' | 'positive' | 'payable' | 'credit';
 
@@ -29,7 +29,8 @@ export function SummaryCard({ label, amount, detail, tone = 'neutral', large, on
       <Text
         numberOfLines={1}
         adjustsFontSizeToFit
-        style={[styles.amount, { color: TONE_COLORS[tone], fontSize: totalFontSize(amount, large ? 22 : 17) }]}
+        minimumFontScale={0.7}
+        style={[styles.amount, { color: TONE_COLORS[tone], fontSize: large ? totalFontSize(amount, 22) : compactAmountFontSize(amount) }]}
       >
         {amount}
       </Text>
