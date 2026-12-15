@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useMemo } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import { Button } from '../../design/button';
+import { StyleSheet, View } from 'react-native';
+import { Button, IconButton } from '../../design/button';
 import { formatRupees } from '../../design/money';
 import { colors, space } from '../../design/tokens';
 import { cartItemCount } from './pos-cart';
@@ -19,12 +19,14 @@ export function CartBar() {
   }
 
   return (
-    <View style={styles.bar}>
-      <View style={styles.summary}>
-        <Text style={styles.count}>{count} {count === 1 ? 'item' : 'items'}</Text>
-        <Text style={styles.clear} onPress={() => cartDispatch({ type: 'clear' })} accessibilityRole="button">Clear</Text>
-      </View>
-      <Button label={`Charge ${formatRupees(totalMinor)}`} onPress={() => router.push('/checkout')} style={styles.charge} />
+    <View style={styles.bar} accessibilityLiveRegion="polite">
+      <IconButton icon="trash-outline" label="Clear cart" onPress={() => cartDispatch({ type: 'clear' })} />
+      <Button
+        label={`Charge ${formatRupees(totalMinor)} · ${count} ${count === 1 ? 'item' : 'items'}`}
+        icon="cart-outline"
+        onPress={() => router.push('/checkout')}
+        style={styles.charge}
+      />
     </View>
   );
 }
@@ -33,14 +35,11 @@ const styles = StyleSheet.create({
   bar: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space.md,
+    gap: space.sm,
     padding: space.md,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.bg,
   },
-  summary: { gap: 2 },
-  count: { fontSize: 15, fontWeight: '700', color: colors.text },
-  clear: { fontSize: 13, fontWeight: '600', color: colors.danger, paddingVertical: 2 },
   charge: { flex: 1 },
 });

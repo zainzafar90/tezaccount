@@ -1,5 +1,6 @@
 import { Stack } from 'expo-router';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { ScreenState } from '../design/screen-state';
 import { Button } from '../design/button';
 import { colors, font, space } from '../design/tokens';
 import { useSessionQuery } from '../features/auth/use-session';
@@ -15,7 +16,7 @@ export function SessionGate() {
     if (session.error) {
       return (
         <Centered>
-          <Text style={font.heading}>Can’t reach TezAccount</Text>
+          <Text accessibilityRole="alert" style={font.heading}>Can’t reach TezAccount</Text>
           <Text style={[font.small, styles.message]}>{session.error.message}</Text>
           <Button label="Try again" onPress={() => void session.refetch()} busy={session.isFetching} />
         </Centered>
@@ -24,7 +25,7 @@ export function SessionGate() {
 
     return (
       <Centered>
-        <ActivityIndicator color={colors.accent} size="large" />
+        <ScreenState busy title="Opening TezAccount…" />
       </Centered>
     );
   }

@@ -1,48 +1,41 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { CameraView, useCameraPermissions, type BarcodeScanningResult, type BarcodeType } from 'expo-camera';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Button } from '../../design/button';
+import { Button, IconButton } from '../../design/button';
 import { formatRupees } from '../../design/money';
 import { Screen } from '../../design/screen';
+import { ScreenState } from '../../design/screen-state';
 import { colors, font, radius, space } from '../../design/tokens';
 import { useWorkspace } from '../auth/workspace-context';
+import { CatalogEmpty } from '../catalog/catalog-empty';
 import { findByScan } from '../catalog/catalog-search';
 import { useCatalog } from '../catalog/use-catalog';
 import { cartItemCount } from './pos-cart';
 import { usePos } from './pos-provider';
 import { priceCart } from './pos-quote';
+import { ScanFrame } from './scan-frame';
 import { gateScan } from './scan-gate';
-
-const BARCODE_TYPES: BarcodeType[] = ['ean13', 'ean8', 'upc_a', 'upc_e', 'code128', 'code39', 'code93', 'itf14', 'qr'];
 
 type Banner = { tone: 'ok' | 'miss'; text: string };
 
-function PermissionAsk({ canAskAgain, onAsk, onClose }: { canAskAgain: boolean; onAsk: () => void; onClose: () => void }) {
-  return (
-    <Screen edges={['top', 'bottom']}>
-      <View style={styles.ask}>
-        <Text style={font.heading}>Camera needed to scan</Text>
-        <Text style={font.small}>{canAskAgain ? 'Allow the camera to scan product barcodes.' : 'Turn on camera access for TezAccount in phone settings.'}</Text>
-        {canAskAgain ? <Button label="Allow camera" onPress={onAsk} /> : null}
-        <Button label="Close" tone="secondary" onPress={onClose} />
-      </View>
-    </Screen>
-  );
-}
+const BARCODE_TYPES: BarcodeType[] = ['ean13', 'ean8', 'upc_a', 'upc_e', 'code128', 'code39', 'code93', 'itf14', 'qr'];
 
 export function ScanScreen() {
   const router = useRouter();
   const [permission, requestPermission] = useCameraPermissions();
   const { organization } = useWorkspace();
-  const { index } = useCatalog(organization.id);
+  const catalog = useCatalog(organization.id);
   const { cart, cartDispatch } = usePos();
   const lastScan = useRef({ code: '', at: 0 });
   const [banner, setBanner] = useState<Banner | null>(null);
+  const [cameraFailed, setCameraFailed] = useState(false);
   const totalMinor = useMemo(() => priceCart(cart).totalMinor, [cart]);
+  const { index } = catalog;
+  const count = cartItemCount(cart);
 
   const onScan = useCallback(({ data }: BarcodeScanningResult) => {
     const gate = gateScan(lastScan.current, data, Date.now());
@@ -57,7 +50,7 @@ export function ScanScreen() {
 
     if (!product) {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-      setBanner({ tone: 'miss', text: `No product with code ${data.slice(0, 32)}` });
+      setBanner({ tone: 'miss', text: `No match for ${data.slice(0, 32)}` });
 
       return;
     }
@@ -67,30 +60,62 @@ export function ScanScreen() {
     setBanner({ tone: 'ok', text: `Added ${product.name}` });
   }, [index, cartDispatch]);
 
-  if (!permission) {
-    return <Screen><View /></Screen>;
-  }
+  const close = () => router.back();
 
-  if (!permission.granted) {
-    return <PermissionAsk canAskAgain={permission.canAskAgain} onAsk={() => void requestPermission()} onClose={() => router.back()} />;
+  if (!permission || !permission.granted || cameraFailed || !index.length) {
+    return (
+      <Screen edges={['top', 'bottom']}>
+        <ScrollView contentContainerStyle={styles.ask}>
+          {!permission ? <ScreenState busy title="Checking camera access…" /> : null}
+          {permission && !permission.granted ? (
+            <ScreenState
+              icon="camera-outline"
+              title="Camera access needed"
+              detail={permission.canAskAgain ? 'Allow TezAccount to scan product barcodes.' : 'Turn on camera access for TezAccount in your phone settings.'}
+            >
+              {permission.canAskAgain ? <Button label="Allow camera" onPress={() => void requestPermission()} /> : null}
+            </ScreenState>
+          ) : null}
+          {cameraFailed ? (
+            <ScreenState icon="videocam-off-outline" title="Camera unavailable" detail="Close the scanner and search by name or code on the Sale tab." />
+          ) : null}
+          {permission?.granted && !cameraFailed ? <CatalogEmpty catalog={catalog} /> : null}
+          <Button label="Close scanner" tone="secondary" onPress={close} />
+        </ScrollView>
+      </Screen>
+    );
   }
-
-  const count = cartItemCount(cart);
 
   return (
     <View style={styles.root}>
-      <CameraView style={StyleSheet.absoluteFill} facing="back" barcodeScannerSettings={{ barcodeTypes: BARCODE_TYPES }} onBarcodeScanned={onScan} />
+      <StatusBar style="light" />
+      <CameraView
+        style={StyleSheet.absoluteFill}
+        facing="back"
+        barcodeScannerSettings={{ barcodeTypes: BARCODE_TYPES }}
+        onBarcodeScanned={onScan}
+        onMountError={() => setCameraFailed(true)}
+      />
       <SafeAreaView style={styles.overlay} edges={['top', 'bottom']}>
         <View style={styles.top}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Close scanner" onPress={() => router.back()} style={styles.close}>
-            <Ionicons name="close" size={26} color="#ffffff" />
-          </Pressable>
-          {banner ? <Text style={[styles.banner, banner.tone === 'miss' && styles.miss]} numberOfLines={2}>{banner.text}</Text> : null}
+          <IconButton icon="close" label="Close scanner" inverse onPress={close} />
+          <Text accessibilityRole="header" style={styles.title}>Scan barcode</Text>
         </View>
-        <View style={styles.frame} />
+        <ScanFrame />
         <View style={styles.bottom}>
-          <Text style={styles.cart}>{count === 0 ? 'Point at a barcode' : `${count} items · ${formatRupees(totalMinor)}`}</Text>
-          <Button label={count > 0 ? 'Checkout' : 'Done'} onPress={() => (count > 0 ? router.replace('/checkout') : router.back())} />
+          <ScrollView style={styles.feedback}>
+            <Text accessibilityLiveRegion="polite" style={[styles.message, banner?.tone === 'miss' && styles.miss]}>
+              {banner?.text ?? 'Point at a barcode'}
+            </Text>
+            <Text style={styles.detail}>Keep the barcode inside the frame.</Text>
+          </ScrollView>
+          {count > 0 ? (
+            <View style={styles.cart}>
+              <Text style={font.label}>{count} {count === 1 ? 'item' : 'items'}</Text>
+              <Text style={font.money}>{formatRupees(totalMinor)}</Text>
+            </View>
+          ) : null}
+          <Button label={count > 0 ? 'Checkout' : 'Done'} onPress={() => (count > 0 ? router.replace('/checkout') : close())} />
         </View>
       </SafeAreaView>
     </View>
@@ -98,14 +123,15 @@ export function ScanScreen() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#000000' },
-  overlay: { flex: 1, justifyContent: 'space-between', padding: space.lg },
-  top: { gap: space.md },
-  close: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(0,0,0,0.5)', alignItems: 'center', justifyContent: 'center' },
-  banner: { alignSelf: 'center', backgroundColor: colors.accent, color: '#ffffff', fontSize: 15, fontWeight: '700', paddingHorizontal: space.lg, paddingVertical: space.sm, borderRadius: radius.pill, overflow: 'hidden' },
-  miss: { backgroundColor: colors.danger },
-  frame: { alignSelf: 'center', width: '80%', aspectRatio: 1.6, borderWidth: 3, borderColor: 'rgba(255,255,255,0.85)', borderRadius: radius.lg },
-  bottom: { gap: space.md, backgroundColor: 'rgba(0,0,0,0.55)', padding: space.lg, borderRadius: radius.lg },
-  cart: { color: '#ffffff', fontSize: 16, fontWeight: '600', textAlign: 'center' },
-  ask: { flex: 1, justifyContent: 'center', padding: space.xl, gap: space.lg },
+  root: { flex: 1, backgroundColor: colors.text },
+  overlay: { flex: 1, justifyContent: 'space-between', padding: space.lg, width: '100%', maxWidth: 640, alignSelf: 'center' },
+  top: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  title: { ...font.heading, color: colors.bg, backgroundColor: 'rgba(0,0,0,0.55)', padding: space.sm, borderRadius: radius.sm, overflow: 'hidden' },
+  bottom: { gap: space.md, backgroundColor: colors.bg, padding: space.lg, borderRadius: radius.lg },
+  feedback: { flexGrow: 0, maxHeight: 120 },
+  message: { ...font.heading, textAlign: 'center', color: colors.accentText },
+  miss: { color: colors.warn },
+  detail: { ...font.small, textAlign: 'center', paddingTop: space.xs },
+  cart: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: space.xs },
+  ask: { flexGrow: 1, justifyContent: 'center', padding: space.lg },
 });

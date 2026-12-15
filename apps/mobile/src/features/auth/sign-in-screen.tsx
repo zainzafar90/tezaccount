@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, StyleSheet, Text, View, type TextInputInstance } from 'react-native';
-import { Button } from '../../design/button';
+import { ScrollView, StyleSheet, Text, View, type TextInputInstance } from 'react-native';
+import { Brand } from '../../design/brand';
+import { Notice } from '../../design/screen-state';
+import { Button, IconButton } from '../../design/button';
 import { Screen } from '../../design/screen';
 import { TextField } from '../../design/text-field';
 import { colors, font, space } from '../../design/tokens';
@@ -9,6 +11,7 @@ import { useSignIn } from './use-session';
 export function SignInScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [visible, setVisible] = useState(false);
   const passwordRef = useRef<TextInputInstance>(null);
   const signIn = useSignIn();
   const canSubmit = email.includes('@') && password.length > 0 && !signIn.isPending;
@@ -21,14 +24,17 @@ export function SignInScreen() {
 
   return (
     <Screen edges={['top', 'bottom']}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.wrap}>
-        <View style={styles.brand}>
-          <Text style={styles.logo}>TezAccount</Text>
-          <Text style={font.small}>Sell, scan and keep your khata from your phone.</Text>
+      <ScrollView contentContainerStyle={styles.wrap} keyboardShouldPersistTaps="handled">
+        <Brand />
+        <View style={styles.intro}>
+          <Text accessibilityRole="header" style={font.title}>Sign in to your shop</Text>
+          <Text style={styles.detail}>Use your TezAccount email and password.</Text>
         </View>
         <View style={styles.form}>
           <TextField
             label="Email"
+            icon="mail-outline"
+            autoCorrect={false}
             value={email}
             onChangeText={setEmail}
             autoCapitalize="none"
@@ -43,24 +49,31 @@ export function SignInScreen() {
             label="Password"
             value={password}
             onChangeText={setPassword}
-            secureTextEntry
+            icon="lock-closed-outline"
+            secureTextEntry={!visible}
+            trailing={
+              <IconButton
+                icon={visible ? 'eye-off-outline' : 'eye-outline'}
+                label={visible ? 'Hide password' : 'Show password'}
+                onPress={() => setVisible(!visible)}
+              />
+            }
             autoComplete="current-password"
             textContentType="password"
             returnKeyType="go"
             onSubmitEditing={submit}
           />
-          {signIn.error ? <Text accessibilityRole="alert" style={styles.error}>{signIn.error.message}</Text> : null}
+          {signIn.error ? <Notice message={signIn.error.message} /> : null}
           <Button label="Sign in" onPress={submit} disabled={!canSubmit} busy={signIn.isPending} />
         </View>
-      </KeyboardAvoidingView>
+      </ScrollView>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { flex: 1, padding: space.xl, justifyContent: 'center', gap: space.xl + space.sm },
-  brand: { gap: space.xs },
-  logo: { fontSize: 30, fontWeight: '800', color: colors.accent },
+  wrap: { flexGrow: 1, width: '100%', maxWidth: 420, alignSelf: 'center', padding: space.xl, justifyContent: 'center', gap: space.xxl },
+  intro: { gap: space.sm },
+  detail: { ...font.body, color: colors.muted },
   form: { gap: space.lg },
-  error: { color: colors.danger, fontSize: 14 },
 });

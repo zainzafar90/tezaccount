@@ -2,10 +2,13 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { IconButton } from '../../design/button';
+import { TextField } from '../../design/text-field';
 import { Screen } from '../../design/screen';
-import { colors, radius, space, TOUCH_MIN } from '../../design/tokens';
+import { colors, font, radius, space, TOUCH_MIN } from '../../design/tokens';
 import { useWorkspace } from '../auth/workspace-context';
+import { CatalogEmpty } from '../catalog/catalog-empty';
 import { CatalogStatus } from '../catalog/catalog-status';
 import { findByScan, searchCatalog } from '../catalog/catalog-search';
 import type { CatalogProduct } from '../catalog/catalog.types';
@@ -28,6 +31,10 @@ export function SaleScreen() {
     cartDispatch({ type: 'add', product });
   }, [cartDispatch]);
 
+  const removeOne = useCallback((productId: string) => {
+    cartDispatch({ type: 'step', productId, delta: -1 });
+  }, [cartDispatch]);
+
   const addTypedCode = () => {
     const product = findByScan(catalog.index, query);
 
@@ -40,38 +47,59 @@ export function SaleScreen() {
   return (
     <Screen>
       <View style={styles.header}>
-        <View style={styles.search}>
-          <Ionicons name="search" size={18} color={colors.muted} />
-          <TextInput
-            value={query}
-            onChangeText={setQuery}
-            onSubmitEditing={addTypedCode}
-            placeholder="Search name, code or barcode"
-            placeholderTextColor={colors.disabled}
-            autoCorrect={false}
-            autoCapitalize="none"
-            returnKeyType="search"
-            style={styles.input}
-          />
+        <View style={styles.title}>
+          <Text accessibilityRole="header" style={font.title}>New sale</Text>
+          {catalog.snapshot && catalog.index.length > 0 ? (
+            <CatalogStatus
+              savedAt={catalog.snapshot.savedAt}
+              productCount={catalog.index.length}
+              isFetching={catalog.isFetching}
+              error={catalog.error}
+              onRetry={() => void catalog.refetch()}
+            />
+          ) : null}
         </View>
-        <Pressable accessibilityRole="button" accessibilityLabel="Scan barcode" onPress={() => router.push('/scan')} style={styles.scan}>
-          <Ionicons name="barcode-outline" size={24} color="#ffffff" />
-        </Pressable>
+        <View style={styles.controls}>
+          <View style={styles.search}>
+            <TextField
+              label="Search by name, code or barcode"
+              hideLabel
+              icon="search"
+              value={query}
+              onChangeText={setQuery}
+              onSubmitEditing={addTypedCode}
+              placeholder="Name, code or barcode"
+              autoCorrect={false}
+              autoCapitalize="none"
+              returnKeyType="search"
+              trailing={query ? <IconButton icon="close-circle" label="Clear search" onPress={() => setQuery('')} /> : null}
+            />
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Scan barcode"
+            onPress={() => router.push('/scan')}
+            style={({ pressed }) => [styles.scan, pressed && styles.pressed]}
+          >
+            <Ionicons name="barcode-outline" size={26} color={colors.accentText} />
+          </Pressable>
+        </View>
       </View>
-      <CatalogStatus
-        savedAt={catalog.snapshot?.savedAt}
-        productCount={catalog.index.length}
-        isFetching={catalog.isFetching}
-        error={catalog.error}
-        onRetry={() => void catalog.refetch()}
-      />
       <FlatList
         data={results}
         keyExtractor={(product) => product.id}
-        renderItem={({ item }) => <ProductRow product={item} qtyInCart={qtyById.get(item.id) ?? 0} onAdd={addProduct} />}
+        renderItem={({ item }) => (
+          <ProductRow product={item} qtyInCart={qtyById.get(item.id) ?? 0} onAdd={addProduct} onRemove={removeOne} />
+        )}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
-        ListEmptyComponent={<Text style={styles.empty}>{query ? `No product matches “${query.slice(0, 40)}”` : 'No products to sell yet. Add them on the web.'}</Text>}
+        ListEmptyComponent={
+          <CatalogEmpty
+            catalog={catalog}
+            searching={Boolean(query.trim())}
+            onClear={() => setQuery('')}
+          />
+        }
       />
       <CartBar />
     </Screen>
@@ -79,20 +107,10 @@ export function SaleScreen() {
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', gap: space.sm, padding: space.lg, paddingBottom: space.sm },
-  search: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-    minHeight: TOUCH_MIN,
-    paddingHorizontal: space.md,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  input: { flex: 1, fontSize: 16, color: colors.text },
-  scan: { width: TOUCH_MIN, height: TOUCH_MIN, borderRadius: radius.md, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
-  empty: { padding: space.xl, textAlign: 'center', color: colors.muted, fontSize: 15 },
+  header: { gap: space.md, padding: space.lg, borderBottomWidth: 1, borderBottomColor: colors.border },
+  title: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: space.xs },
+  controls: { flexDirection: 'row', gap: space.sm },
+  search: { flex: 1 },
+  scan: { width: TOUCH_MIN + 2, minHeight: TOUCH_MIN, borderRadius: radius.md, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' },
+  pressed: { backgroundColor: colors.mint },
 });

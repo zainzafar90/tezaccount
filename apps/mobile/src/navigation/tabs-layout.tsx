@@ -9,9 +9,9 @@ type IconName = ComponentProps<typeof Ionicons>['name'];
 const TAB_BAR_HEIGHT = 64;
 const TAB_BAR_PADDING = 4;
 
-function tabIcon(name: IconName) {
+function tabIcon(name: IconName, selected: IconName) {
   return function TabIcon({ focused, size }: { focused: boolean; size: number }) {
-    return <Ionicons name={name} color={focused ? colors.accent : colors.muted} size={size} />;
+    return <Ionicons name={focused ? selected : name} color={focused ? colors.accent : colors.muted} size={size} />;
   };
 }
 
@@ -22,6 +22,7 @@ export function TabsLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
+        tabBarHideOnKeyboard: true,
         tabBarActiveTintColor: colors.accent,
         tabBarInactiveTintColor: colors.muted,
         tabBarLabelStyle: { fontSize: 12, fontWeight: '600' },
@@ -29,14 +30,14 @@ export function TabsLayout() {
           height: TAB_BAR_HEIGHT + insets.bottom,
           paddingTop: TAB_BAR_PADDING,
           paddingBottom: TAB_BAR_PADDING + insets.bottom,
-          backgroundColor: colors.surface,
+          backgroundColor: colors.bg,
           borderTopColor: colors.border,
         },
       }}
     >
-      <Tabs.Screen name="index" options={{ title: 'Home', tabBarIcon: tabIcon('home-outline') }} />
-      <Tabs.Screen name="sale" options={{ title: 'Sale', tabBarIcon: tabIcon('cart-outline') }} />
-      <Tabs.Screen name="khata" options={{ title: 'Khata', tabBarIcon: tabIcon('book-outline') }} />
+      <Tabs.Screen name="index" options={{ title: 'Home', tabBarIcon: tabIcon('home-outline', 'home') }} />
+      <Tabs.Screen name="sale" options={{ title: 'Sale', tabBarIcon: tabIcon('cart-outline', 'cart') }} />
+      <Tabs.Screen name="khata" options={{ title: 'Khata', tabBarIcon: tabIcon('book-outline', 'book') }} />
     </Tabs>
   );
 }

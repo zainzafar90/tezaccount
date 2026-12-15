@@ -1,43 +1,29 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { Button } from '../../design/button';
 import { formatTimeAgo } from '../../design/time-ago';
-import { colors, space } from '../../design/tokens';
+import { colors, font, space } from '../../design/tokens';
 
 interface CatalogStatusProps {
-  savedAt: number | undefined;
+  savedAt: number;
   productCount: number;
   isFetching: boolean;
   error: Error | null;
   onRetry: () => void;
 }
 
-function statusCopy({ savedAt, productCount, isFetching, error }: Omit<CatalogStatusProps, 'onRetry'>): { text: string; tone: 'muted' | 'warn' } {
-  if (savedAt === undefined) {
-    return error ? { text: `Could not load products: ${error.message}`, tone: 'warn' } : { text: 'Loading products…', tone: 'muted' };
-  }
-
+export function CatalogStatus({ savedAt, productCount, isFetching, error, onRetry }: CatalogStatusProps) {
   const age = formatTimeAgo(savedAt, Date.now());
-
-  if (error) {
-    return { text: `Using saved products from ${age}`, tone: 'warn' };
-  }
-
-  return { text: isFetching ? 'Updating products…' : `${productCount} products · updated ${age}`, tone: 'muted' };
-}
-
-export function CatalogStatus(props: CatalogStatusProps) {
-  const copy = statusCopy(props);
+  const count = `${productCount} ${productCount === 1 ? 'product' : 'products'}`;
 
   return (
     <View style={styles.row}>
-      <Text style={[styles.text, copy.tone === 'warn' && styles.warn]} numberOfLines={1}>{copy.text}</Text>
-      {props.error ? <Text style={styles.retry} onPress={props.onRetry} accessibilityRole="button">Retry</Text> : null}
+      {isFetching ? <ActivityIndicator color={colors.accent} /> : null}
+      <Text style={font.small}>{error ? `Saved products · ${age}` : `${count} · updated ${age}`}</Text>
+      {error ? <Button label="Retry" tone="quiet" onPress={onRetry} disabled={isFetching} /> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg, paddingBottom: space.sm },
-  text: { flex: 1, fontSize: 12, color: colors.muted },
-  warn: { color: colors.warn },
-  retry: { fontSize: 13, fontWeight: '700', color: colors.accent, paddingVertical: space.xs },
+  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm },
 });

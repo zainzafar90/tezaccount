@@ -1,9 +1,17 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { StyleSheet, Text, View } from 'react-native';
+import { Button } from '../../design/button';
 import { formatRupees } from '../../design/money';
 import { formatClock } from '../../design/time-ago';
-import { colors, space } from '../../design/tokens';
+import { colors, font, space } from '../../design/tokens';
 import { cartSummary } from '../pos/pos-cart';
 import type { QueuedSale } from '../pos/pos-queue';
+
+interface SaleRowProps {
+  sale: QueuedSale;
+  online: boolean;
+  onDismiss: (id: string) => void;
+}
 
 function saleStatus(sale: QueuedSale): { title: string; detail: string | null; tone: 'ok' | 'wait' | 'bad' } {
   switch (sale.status) {
@@ -18,35 +26,34 @@ function saleStatus(sale: QueuedSale): { title: string; detail: string | null; t
   }
 }
 
-export function SaleRow({ sale, onDismiss }: { sale: QueuedSale; onDismiss: (id: string) => void }) {
+export function SaleRow({ sale, online, onDismiss }: SaleRowProps) {
   const status = saleStatus(sale);
 
   return (
     <View style={styles.row}>
-      <View style={styles.info}>
-        <Text style={[styles.title, status.tone === 'wait' && styles.wait, status.tone === 'bad' && styles.bad]}>{status.title}</Text>
-        <Text style={styles.items} numberOfLines={1}>{cartSummary(sale.lines)}</Text>
-        {status.detail ? <Text style={styles.detail} numberOfLines={2}>{status.detail}</Text> : null}
-        {sale.status === 'rejected' ? <Text style={styles.dismiss} onPress={() => onDismiss(sale.id)} accessibilityRole="button">Dismiss</Text> : null}
-      </View>
-      <View style={styles.right}>
+      <View style={styles.header}>
+        <View style={styles.info}>
+          <Ionicons name={status.tone === 'ok' ? 'receipt-outline' : 'phone-portrait-outline'} size={18} color={colors.muted} />
+          <Text style={[styles.title, status.tone === 'bad' && styles.bad]}>{status.title}</Text>
+        </View>
         <Text style={styles.amount}>{formatRupees(sale.totalMinor)}</Text>
-        <Text style={styles.time}>{formatClock(sale.createdAt)}</Text>
       </View>
+      <Text style={font.small}>{cartSummary(sale.lines)}</Text>
+      <Text style={font.small}>{formatClock(sale.createdAt)}</Text>
+      {status.detail && (online || sale.status === 'rejected') ? <Text style={[font.small, status.tone === 'bad' && styles.bad]}>{status.detail}</Text> : null}
+      {sale.status === 'rejected' ? (
+        <Button label="Dismiss" tone="quiet" onPress={() => onDismiss(sale.id)} style={styles.dismiss} />
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', gap: space.md, paddingVertical: space.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
-  info: { flex: 1, gap: 2 },
-  title: { fontSize: 15, fontWeight: '700', color: colors.text },
-  wait: { color: colors.warn },
+  row: { gap: space.xs, paddingVertical: space.lg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+  header: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, justifyContent: 'space-between', alignItems: 'center' },
+  info: { flexGrow: 1, flexBasis: '45%', flexDirection: 'row', gap: space.xs, alignItems: 'center' },
+  title: { ...font.label, flexShrink: 1 },
   bad: { color: colors.danger },
-  items: { fontSize: 13, color: colors.muted },
-  detail: { fontSize: 12, color: colors.subtle },
-  dismiss: { marginTop: space.xs, fontSize: 13, fontWeight: '700', color: colors.accent },
-  right: { alignItems: 'flex-end', gap: 2 },
-  amount: { fontSize: 15, fontWeight: '700', color: colors.text, fontVariant: ['tabular-nums'] },
-  time: { fontSize: 12, color: colors.muted },
+  amount: { ...font.money, marginLeft: 'auto', textAlign: 'right' },
+  dismiss: { alignSelf: 'flex-start' },
 });

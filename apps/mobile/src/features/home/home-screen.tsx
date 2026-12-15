@@ -1,13 +1,15 @@
 import { useRouter } from 'expo-router';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Brand } from '../../design/brand';
 import { Button } from '../../design/button';
 import { formatRupees } from '../../design/money';
 import { Screen } from '../../design/screen';
+import { Notice, ScreenState } from '../../design/screen-state';
+import { SummaryCard } from '../../design/summary-card';
 import { SyncPill } from '../../design/sync-pill';
-import { colors, font, radius, space } from '../../design/tokens';
+import { font, space } from '../../design/tokens';
 import { useSignOut } from '../auth/use-session';
 import { useWorkspace } from '../auth/workspace-context';
-import { unsyncedCount } from '../pos/pos-queue';
 import { usePos } from '../pos/pos-provider';
 import { summarizeToday } from '../pos/pos-sales-summary';
 import { SaleRow } from './sale-row';
@@ -20,10 +22,13 @@ export function HomeScreen() {
   const { sales, sync, syncNow, dismissSale, storageWarning } = usePos();
   const signOut = useSignOut();
   const today = summarizeToday(sales, Date.now());
-  const waiting = unsyncedCount(sales);
+  const { waiting, rejected, count } = today;
+  const salesLabel = `${count} ${count === 1 ? 'sale' : 'sales'}`;
 
   const confirmSignOut = () => {
-    const warning = waiting > 0 ? `${waiting} sales have not synced yet. They stay on this phone and sync after you sign in again.` : 'You can sign in again any time.';
+    const warning = waiting > 0
+      ? `Sales waiting to sync (${waiting}) will stay on this phone and sync after you sign in again.`
+      : 'You can sign in again any time.';
 
     Alert.alert('Sign out?', warning, [
       { text: 'Cancel', style: 'cancel' },
@@ -35,36 +40,45 @@ export function HomeScreen() {
     <Screen>
       <ScrollView contentContainerStyle={styles.body}>
         <View style={styles.header}>
-          <Text style={font.title} numberOfLines={1}>{organization.name}</Text>
-          <SyncPill online={sync.online} running={sync.running} waiting={waiting} onPress={() => void syncNow()} />
+          <Brand />
+          <Button label="Sign out" tone="quiet" onPress={confirmSignOut} busy={signOut.isPending} />
         </View>
-        {storageWarning ? <Text style={styles.warn}>{storageWarning}</Text> : null}
-        {sync.lastError ? <Text style={styles.warn}>{sync.lastError}</Text> : null}
-        <View style={styles.card}>
-          <Text style={font.small}>Today on this phone</Text>
-          <Text style={styles.total}>{formatRupees(today.totalMinor)}</Text>
-          <Text style={font.small}>{today.count} {today.count === 1 ? 'sale' : 'sales'}{today.rejected > 0 ? ` · ${today.rejected} need attention` : ''}</Text>
-        </View>
+        <Text accessibilityRole="header" style={font.title}>{organization.name}</Text>
+        <SummaryCard label="Today on this phone" amount={formatRupees(today.totalMinor)} detail={salesLabel}>
+          <SyncPill
+            online={sync.online}
+            running={sync.running}
+            waiting={waiting}
+            needsAttention={Boolean(rejected || storageWarning || sync.lastError)}
+            onPress={() => void syncNow()}
+          />
+        </SummaryCard>
+        {storageWarning ? <Notice message={storageWarning} /> : null}
+        {sync.lastError ? <Notice message={sync.lastError} /> : null}
+        {rejected > 0 ? <Notice message={`Sales to review (${rejected}) are excluded from the total.`} /> : null}
         <View style={styles.actions}>
-          <Button label="New sale" onPress={() => router.navigate('/sale')} style={styles.action} />
-          <Button label="Scan" tone="secondary" onPress={() => router.push('/scan')} style={styles.action} />
+          <Button label="New sale" icon="add" onPress={() => router.navigate('/sale')} style={styles.newSale} />
+          <Button label="Scan" icon="barcode-outline" tone="secondary" onPress={() => router.push('/scan')} style={styles.scan} />
         </View>
-        <Text style={font.heading}>Recent sales</Text>
-        {sales.length === 0 ? <Text style={font.small}>Sales you make on this phone show here.</Text> : null}
-        {sales.slice(0, RECENT_LIMIT).map((sale) => <SaleRow key={sale.id} sale={sale} onDismiss={dismissSale} />)}
-        <Button label="Sign out" tone="danger" onPress={confirmSignOut} busy={signOut.isPending} style={styles.signOut} />
+        <View style={styles.history}>
+          <Text accessibilityRole="header" style={font.heading}>Recent sales</Text>
+          {sales.length === 0 && !storageWarning ? (
+            <ScreenState icon="receipt-outline" title="No sales yet" detail="Sales you make on this phone will appear here." />
+          ) : null}
+          {sales.slice(0, RECENT_LIMIT).map((sale) => (
+            <SaleRow key={sale.id} sale={sale} online={sync.online} onDismiss={dismissSale} />
+          ))}
+        </View>
       </ScrollView>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  body: { padding: space.lg, gap: space.md },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md },
-  warn: { backgroundColor: colors.warnSoft, color: colors.warn, padding: space.md, borderRadius: radius.md, fontSize: 14 },
-  card: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: space.lg, gap: space.xs },
-  total: { fontSize: 32, fontWeight: '800', color: colors.text, fontVariant: ['tabular-nums'] },
+  body: { padding: space.lg, gap: space.lg },
+  header: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' },
   actions: { flexDirection: 'row', gap: space.md },
-  action: { flex: 1 },
-  signOut: { marginTop: space.xl },
+  newSale: { flex: 3 },
+  scan: { flex: 2 },
+  history: { paddingTop: space.sm, gap: space.xs },
 });

@@ -3,11 +3,13 @@ import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Button } from '../../design/button';
+import { Button, IconButton } from '../../design/button';
 import { formatRupees } from '../../design/money';
+import { Notice, ScreenState } from '../../design/screen-state';
 import { Screen } from '../../design/screen';
 import { useToast } from '../../design/toast';
-import { colors, font, space } from '../../design/tokens';
+import { colors, font, radius, space, totalFontSize } from '../../design/tokens';
+import { cashFeedback } from './cash-feedback';
 import { CartLineRow } from './cart-line-row';
 import { usePos } from './pos-provider';
 import { cashTenderOptions, parseCashInput, priceCart } from './pos-quote';
@@ -21,14 +23,6 @@ function tenderedAmount(customText: string, selected: MinorUnits | null, totalMi
   return selected ?? totalMinor;
 }
 
-function changeCopy(shortBy: MinorUnits | null): string {
-  if (shortBy === null) {
-    return 'Enter a valid amount';
-  }
-
-  return shortBy > 0n ? `Short by ${formatRupees(shortBy)}` : `Change ${formatRupees(-shortBy)}`;
-}
-
 export function CheckoutScreen() {
   const router = useRouter();
   const toast = useToast();
@@ -38,8 +32,10 @@ export function CheckoutScreen() {
   const [error, setError] = useState<string | null>(null);
   const submittedRef = useRef(false);
   const priced = useMemo(() => priceCart(cart), [cart]);
+  const total = formatRupees(priced.totalMinor);
   const tendered = tenderedAmount(customText, selected, priced.totalMinor);
   const shortBy = tendered === null ? null : priced.totalMinor - tendered;
+  const feedback = cashFeedback(shortBy);
   const canComplete = cart.length > 0 && shortBy !== null && shortBy <= 0n;
 
   const selectAmount = (amount: MinorUnits) => {
@@ -69,8 +65,9 @@ export function CheckoutScreen() {
     return (
       <Screen edges={['top', 'bottom']}>
         <View style={styles.empty}>
-          <Text style={font.heading}>Cart is empty</Text>
-          <Button label="Back to products" tone="secondary" onPress={() => router.back()} />
+          <ScreenState icon="cart-outline" title="Your cart is empty" detail="Add a product to start a sale.">
+            <Button label="Back to products" onPress={() => router.back()} />
+          </ScreenState>
         </View>
       </Screen>
     );
@@ -78,40 +75,59 @@ export function CheckoutScreen() {
 
   return (
     <Screen edges={['top', 'bottom']}>
-      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-        <View style={styles.titleRow}>
-          <Text style={font.title}>Checkout</Text>
-          <Text style={styles.close} onPress={() => router.back()} accessibilityRole="button">Close</Text>
+      <View style={styles.titleRow}>
+        <Text accessibilityRole="header" style={font.title}>Checkout</Text>
+        <IconButton icon="close" label="Close checkout" onPress={() => router.back()} />
+      </View>
+      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
+        <View>
+          {cart.map((line, index) => (
+            <CartLineRow
+              key={line.productId}
+              line={line}
+              lineTotalMinor={priced.quote.lines[index]?.lineTotalMinor ?? '0'}
+              onStep={(productId, delta) => cartDispatch({ type: 'step', productId, delta })}
+            />
+          ))}
         </View>
-        {cart.map((line, index) => (
-          <CartLineRow key={line.productId} line={line} lineTotalMinor={priced.quote.lines[index]?.lineTotalMinor ?? '0'} onStep={(productId, delta) => cartDispatch({ type: 'step', productId, delta })} />
-        ))}
-        <View style={styles.totalRow}>
-          <Text style={font.heading}>Total</Text>
-          <Text style={styles.total}>{formatRupees(priced.totalMinor)}</Text>
-        </View>
-        <TenderPicker options={cashTenderOptions(priced.totalMinor)} selected={selected} customText={customText} onSelect={selectAmount} onCustomChange={setCustomText} />
-        <Text style={[styles.change, shortBy !== null && shortBy > 0n && styles.short]}>
-          {changeCopy(shortBy)}
-        </Text>
-        {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
+        <TenderPicker
+          options={cashTenderOptions(priced.totalMinor)}
+          tendered={tendered}
+          selected={selected}
+          customText={customText}
+          onSelect={selectAmount}
+          onCustomChange={setCustomText}
+        />
       </ScrollView>
       <View style={styles.footer}>
-        <Button label={`Complete cash sale · ${formatRupees(priced.totalMinor)}`} onPress={complete} disabled={!canComplete} />
+        <View style={styles.pair}>
+          <Text style={font.heading}>Total</Text>
+          <Text style={[font.total, { fontSize: totalFontSize(total, 28) }]}>{total}</Text>
+        </View>
+        <View style={[styles.pair, styles.change, !canComplete && styles.short]} accessible accessibilityLiveRegion="polite">
+          <Text style={[font.label, styles.good, !canComplete && styles.bad]}>{feedback.label}</Text>
+          {feedback.amount ? (
+            <Text style={[styles.amount, { fontSize: totalFontSize(feedback.amount, 22) }, !canComplete && styles.bad]}>
+              {feedback.amount}
+            </Text>
+          ) : null}
+        </View>
+        {error ? <Notice message={error} /> : null}
+        <Button label="Complete cash sale" icon="checkmark-circle-outline" onPress={complete} disabled={!canComplete} />
       </View>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  body: { padding: space.lg, gap: space.md },
-  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  close: { fontSize: 16, fontWeight: '600', color: colors.accent, padding: space.sm },
-  totalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: space.sm },
-  total: { fontSize: 24, fontWeight: '800', color: colors.text, fontVariant: ['tabular-nums'] },
-  change: { fontSize: 17, fontWeight: '700', color: colors.accentText },
-  short: { color: colors.danger },
-  error: { color: colors.danger, fontSize: 14 },
-  empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.lg, padding: space.xl },
-  footer: { padding: space.lg, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, backgroundColor: colors.surface },
+  body: { paddingHorizontal: space.lg, paddingBottom: space.lg, gap: space.xl },
+  titleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingLeft: space.lg, paddingRight: space.sm, paddingTop: space.sm },
+  pair: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: space.xs },
+  change: { backgroundColor: colors.accentSoft, borderRadius: radius.md, padding: space.md },
+  short: { backgroundColor: colors.dangerSoft },
+  amount: { ...font.money, color: colors.accentText },
+  good: { color: colors.accentText },
+  bad: { color: colors.danger },
+  empty: { flex: 1, justifyContent: 'center' },
+  footer: { padding: space.lg, gap: space.md, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.bg },
 });

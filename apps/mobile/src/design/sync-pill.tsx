@@ -1,48 +1,48 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, radius, space } from './tokens';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { syncMessage, type SyncInfo } from './sync-message';
+import { colors, font, space, TOUCH_MIN } from './tokens';
 
-interface SyncPillProps {
-  online: boolean;
-  running: boolean;
-  waiting: number;
+interface SyncPillProps extends SyncInfo {
   onPress: () => void;
 }
 
-function pillCopy({ online, running, waiting }: Omit<SyncPillProps, 'onPress'>): { label: string; dot: string } {
-  if (!online) {
-    return { label: waiting > 0 ? `Offline · ${waiting} to sync` : 'Offline', dot: colors.warn };
-  }
-
-  if (running) {
-    return { label: 'Syncing…', dot: colors.accent };
-  }
-
-  return { label: waiting > 0 ? `${waiting} to sync` : 'All synced', dot: waiting > 0 ? colors.warn : colors.accent };
-}
-
 export function SyncPill(props: SyncPillProps) {
-  const copy = pillCopy(props);
+  const { title, detail, icon } = syncMessage(props);
+  const busy = props.online && props.running;
 
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${copy.label}. Tap to sync now`} onPress={props.onPress} hitSlop={8} style={styles.pill}>
-      <View style={[styles.dot, { backgroundColor: copy.dot }]} />
-      <Text style={styles.label}>{copy.label}</Text>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={[title, detail].join(' ').trim()}
+      accessibilityHint="Try syncing sales now"
+      accessibilityState={{ busy, disabled: busy }}
+      disabled={busy}
+      onPress={props.onPress}
+      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+    >
+      <Ionicons name={icon} size={20} color={colors.mint} />
+      <View style={styles.content}>
+        <Text style={styles.title}>{title}</Text>
+        {detail ? <Text style={styles.detail}>{detail}</Text> : null}
+      </View>
+      {busy ? <ActivityIndicator color={colors.bg} /> : <Ionicons name="refresh" size={18} color={colors.mint} />}
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  pill: {
+  row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space.xs + 2,
-    paddingHorizontal: space.md,
-    paddingVertical: space.xs + 2,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    minHeight: TOUCH_MIN,
+    gap: space.sm,
+    paddingVertical: space.md,
+    borderTopColor: 'rgba(255,255,255,0.2)',
+    borderTopWidth: 1,
   },
-  dot: { width: 8, height: 8, borderRadius: 4 },
-  label: { fontSize: 13, fontWeight: '600', color: colors.subtle },
+  content: { flex: 1, gap: 2 },
+  title: { ...font.label, fontSize: 14, color: colors.bg },
+  detail: { ...font.small, color: colors.mint },
+  pressed: { opacity: 0.65 },
 });

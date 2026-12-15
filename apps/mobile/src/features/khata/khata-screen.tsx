@@ -1,46 +1,72 @@
 import { useMemo } from 'react';
 import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
-import { formatMajorRupees } from '../../design/money';
+import { Button, IconButton } from '../../design/button';
+import { formatRupees } from '../../design/money';
 import { Screen } from '../../design/screen';
-import { colors, font, radius, space } from '../../design/tokens';
+import { Notice, ScreenState } from '../../design/screen-state';
+import { SummaryCard } from '../../design/summary-card';
+import { colors, font, space } from '../../design/tokens';
 import { useWorkspace } from '../auth/workspace-context';
+import { customerBalances } from './khata-balances';
 import { useKhataOverview } from './khata.api';
 
 export function KhataScreen() {
   const { organization } = useWorkspace();
   const khata = useKhataOverview(organization.id);
-  const owing = useMemo(
-    () => (khata.data?.customers ?? []).filter((c) => c.openReceivable > 0).sort((a, b) => b.openReceivable - a.openReceivable),
-    [khata.data]
-  );
+  const balances = useMemo(() => khata.data && customerBalances(khata.data), [khata.data]);
+
+  const refresh = () => void khata.refetch();
 
   return (
     <Screen>
       <FlatList
-        data={owing}
+        data={balances?.customers}
         keyExtractor={(customer) => customer.id}
-        refreshControl={<RefreshControl refreshing={khata.isRefetching} onRefresh={() => void khata.refetch()} tintColor={colors.accent} />}
+        refreshControl={<RefreshControl refreshing={khata.isRefetching} onRefresh={refresh} tintColor={colors.accent} />}
         contentContainerStyle={styles.body}
         ListHeaderComponent={
           <View style={styles.head}>
-            <Text style={font.title}>Khata</Text>
-            {khata.error ? <Text style={styles.warn}>Khata needs a connection. {khata.error.message}</Text> : null}
-            <View style={styles.card}>
-              <Text style={font.small}>You will get</Text>
-              <Text style={styles.total}>{khata.data ? formatMajorRupees(khata.data.summary.youWillGet) : '…'}</Text>
+            <View style={styles.header}>
+              <Text accessibilityRole="header" style={font.title}>Khata</Text>
+              <IconButton icon="refresh" label="Refresh balances" onPress={refresh} disabled={khata.isFetching} />
             </View>
+            {balances && khata.error ? <Notice message="Can’t refresh Khata. Showing the last balances we loaded." /> : null}
+            {balances ? (
+              <>
+                <SummaryCard
+                  label={balances.label}
+                  credit={balances.credit}
+                  amount={balances.amount}
+                  detail={balances.mixed ? 'Net balance after customer credit' : undefined}
+                />
+                <Text style={font.heading} accessibilityRole="header">Open balances · {balances.customers.length}</Text>
+              </>
+            ) : null}
           </View>
         }
         renderItem={({ item }) => (
-          <View style={styles.row}>
+          <View style={styles.row} accessible>
             <View style={styles.info}>
-              <Text style={styles.name} numberOfLines={1}>{item.businessName}</Text>
+              <Text style={font.label}>{item.businessName}</Text>
               {item.phone ? <Text style={font.small}>{item.phone}</Text> : null}
             </View>
-            <Text style={styles.amount}>{formatMajorRupees(item.openReceivable)}</Text>
+            <View style={styles.balance}>
+              <Text style={[styles.amount, item.credit && styles.credit]}>{formatRupees(item.amount)}</Text>
+              <Text style={[styles.direction, item.credit && styles.credit]}>{item.credit ? 'You owe' : 'Owes you'}</Text>
+            </View>
           </View>
         )}
-        ListEmptyComponent={khata.isPending ? undefined : <Text style={font.small}>Nobody owes you right now.</Text>}
+        ListEmptyComponent={
+          <View>
+            {balances ? <ScreenState icon="checkmark-circle-outline" title="All settled" detail="No open customer balances." /> : null}
+            {khata.isPending ? <ScreenState busy title="Loading balances…" /> : null}
+            {!balances && khata.error ? (
+              <ScreenState icon="cloud-offline-outline" title="Can’t load Khata" detail="Check your connection and try again.">
+                <Button label="Retry" tone="secondary" onPress={refresh} busy={khata.isFetching} />
+              </ScreenState>
+            ) : null}
+          </View>
+        }
       />
     </Screen>
   );
@@ -48,12 +74,20 @@ export function KhataScreen() {
 
 const styles = StyleSheet.create({
   body: { padding: space.lg },
-  head: { gap: space.md, marginBottom: space.sm },
-  warn: { backgroundColor: colors.warnSoft, color: colors.warn, padding: space.md, borderRadius: radius.md, fontSize: 14 },
-  card: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: space.lg, gap: space.xs },
-  total: { fontSize: 28, fontWeight: '800', color: colors.danger, fontVariant: ['tabular-nums'] },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
-  info: { flex: 1, gap: 2 },
-  name: { fontSize: 15, fontWeight: '600', color: colors.text },
-  amount: { fontSize: 15, fontWeight: '700', color: colors.danger, fontVariant: ['tabular-nums'] },
+  head: { gap: space.lg, paddingBottom: space.xs },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  row: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: space.sm,
+    paddingVertical: space.lg,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
+  },
+  info: { flexGrow: 1, flexBasis: '45%', gap: space.xs },
+  balance: { marginLeft: 'auto', gap: space.xs },
+  amount: { ...font.money, textAlign: 'right', color: colors.accentText },
+  direction: { ...font.small, textAlign: 'right', color: colors.accentText },
+  credit: { color: colors.danger },
 });
