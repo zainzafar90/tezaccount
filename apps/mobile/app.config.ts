@@ -5,7 +5,7 @@ const config: ExpoConfig = {
   slug: 'tezaccount',
   owner: 'zainzafar90',
   scheme: 'tezaccount',
-  version: '0.1.0',
+  version: '0.1.1',
   orientation: 'portrait',
   userInterfaceStyle: 'light',
   icon: './assets/icon.png',
