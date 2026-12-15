@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Button, IconButton } from '../../design/button';
+import { Card } from '../../design/card';
 import { formatRupees } from '../../design/money';
 import { Notice, ScreenState } from '../../design/screen-state';
 import { Screen } from '../../design/screen';
@@ -80,7 +81,7 @@ export function CheckoutScreen() {
         <IconButton icon="close" label="Close checkout" onPress={() => router.back()} />
       </View>
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
-        <View>
+        <Card>
           {cart.map((line, index) => (
             <CartLineRow
               key={line.productId}
@@ -89,20 +90,22 @@ export function CheckoutScreen() {
               onStep={(productId, delta) => cartDispatch({ type: 'step', productId, delta })}
             />
           ))}
-        </View>
-        <TenderPicker
+        </Card>
+        <Card>
+          <TenderPicker
           options={cashTenderOptions(priced.totalMinor)}
           tendered={tendered}
           selected={selected}
           customText={customText}
           onSelect={selectAmount}
           onCustomChange={setCustomText}
-        />
+          />
+        </Card>
       </ScrollView>
       <View style={styles.footer}>
         <View style={styles.pair}>
           <Text style={font.heading}>Total</Text>
-          <Text style={[font.total, { fontSize: totalFontSize(total, 28) }]}>{total}</Text>
+          <Text style={[font.total, { fontSize: totalFontSize(total, 24) }]}>{total}</Text>
         </View>
         <View style={[styles.pair, styles.change, !canComplete && styles.short]} accessible accessibilityLiveRegion="polite">
           <Text style={[font.label, styles.good, !canComplete && styles.bad]}>{feedback.label}</Text>
@@ -113,17 +116,17 @@ export function CheckoutScreen() {
           ) : null}
         </View>
         {error ? <Notice message={error} /> : null}
-        <Button label="Complete cash sale" icon="checkmark-circle-outline" onPress={complete} disabled={!canComplete} />
+        <Button label="Complete Sale" icon="checkmark" onPress={complete} disabled={!canComplete} />
       </View>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  body: { paddingHorizontal: space.lg, paddingBottom: space.lg, gap: space.xl },
+  body: { paddingHorizontal: space.lg, paddingBottom: space.lg, gap: space.md },
   titleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingLeft: space.lg, paddingRight: space.sm, paddingTop: space.sm },
   pair: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: space.xs },
-  change: { backgroundColor: colors.accentSoft, borderRadius: radius.md, padding: space.md },
+  change: { backgroundColor: colors.accentSoft, borderRadius: radius.lg, padding: space.md },
   short: { backgroundColor: colors.dangerSoft },
   amount: { ...font.money, color: colors.accentText },
   good: { color: colors.accentText },

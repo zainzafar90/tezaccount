@@ -57,14 +57,14 @@ describe('Sales register responses', () => {
     expect(nextSalesOffset(page, 1)).toBe(2);
     expect(nextSalesOffset(page, 2)).toBeUndefined();
     expect(nextSalesOffset({ ...page, items: [] }, 1)).toBeUndefined();
-    expect(invoiceStatus(invoice)).toEqual({ due: 5025n, open: true, total: 15025n, label: 'Rs 50.25 due' });
+    expect(invoiceStatus(invoice)).toEqual({ due: 5025n, open: true, total: 15025n, label: 'PKR 50.25 due', tone: 'warn' });
   });
 
   it('accepts major units and excludes paid and voided invoices from collection', () => {
     const paid = { ...invoice, balanceDue: 0, balanceDueMinor: undefined, totalMinor: null };
 
-    expect(invoiceStatus(paid)).toEqual({ due: 0n, open: false, total: 15000n, label: 'Paid' });
-    expect(invoiceStatus({ ...invoice, status: 'voided' })).toMatchObject({ open: false, label: 'Voided' });
+    expect(invoiceStatus(paid)).toEqual({ due: 0n, open: false, total: 15000n, label: 'Paid', tone: 'ok' });
+    expect(invoiceStatus({ ...invoice, status: 'voided' })).toMatchObject({ open: false, label: 'Voided', tone: 'danger' });
     expect(invoiceStatus({ ...invoice, status: 'approved' }).open).toBe(true);
     expect(invoiceStatus({ ...invoice, status: 'draft' }).open).toBe(false);
   });

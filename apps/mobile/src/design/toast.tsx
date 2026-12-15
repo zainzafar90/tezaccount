@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, radius, space } from './tokens';
+import { colors, radius, space, typeface } from './tokens';
 
 const TOAST_MS = 2_600;
 
@@ -52,7 +52,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.text,
     color: '#ffffff',
     fontSize: 15,
-    fontWeight: '600',
+    ...typeface.semibold,
     paddingHorizontal: space.lg,
     paddingVertical: space.md,
     borderRadius: radius.md,

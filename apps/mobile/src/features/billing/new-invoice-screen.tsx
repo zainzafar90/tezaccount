@@ -6,11 +6,12 @@ import { z } from 'zod';
 import { isAccessFailure, userMessage } from '../../core/api-error';
 import { businessDate } from '../../core/business-date';
 import { Button } from '../../design/button';
+import { Card } from '../../design/card';
+import { friendlyDate } from '../../design/friendly-date';
 import { formatRupees } from '../../design/money';
-import { PageHeader, QueryState, RegisterRow } from '../../design/register';
+import { PageHeader, QueryState, RegisterRow, SectionTitle } from '../../design/register';
 import { Screen } from '../../design/screen';
 import { Notice, ScreenState } from '../../design/screen-state';
-import { SummaryCard } from '../../design/summary-card';
 import { font, space } from '../../design/tokens';
 import { accessFor } from '../auth/permissions';
 import { useWorkspace } from '../auth/workspace-context';
@@ -116,52 +117,56 @@ function InvoiceEditor({ initialId, allowPayment }: { initialId?: string; allowP
       refreshControl={draft ? <RefreshControl refreshing={preview.isRefetching} onRefresh={() => void preview.refetch()} /> : undefined}
     >
       <View style={styles.bodyContent} pointerEvents={locked ? 'none' : 'auto'}>
-        <RegisterRow title={customer.businessName} detail={customer.phone || customer.accountNumber}
-          caption="Change" onPress={() => setPicker('customer')} />
-        {draft ? (
-          <View>
+        <Card>
+          <RegisterRow title={customer.businessName} detail={customer.phone || customer.accountNumber}
+            caption="Change" onPress={() => setPicker('customer')} />
+        </Card>
+        <Card>
+          <SectionTitle title="Items">
+            <Button size="sm" tone="secondary" icon="add" label="Add products" onPress={() => setPicker('products')} />
+          </SectionTitle>
+          {draft && (preview.isPending || preview.error) ? (
             <QueryState busy={preview.isPending} error={preview.error} retry={() => void preview.refetch()} />
-            {preview.error ? lines.map((line) => (
-              <RegisterRow
-                key={line.productId}
-                title={line.name}
-                detail={`Quantity ${line.qty}`}
-                caption="Remove"
-                onPress={() => dispatch({ type: 'replace', lines: lines.filter((item) => item.productId !== line.productId) })}
-              />
-            )) : null}
-            {quote?.lines.map((line) => (
-              <CartLineRow key={line.productId} line={line} lineTotalMinor={line.lineTotalMinor}
-                onStep={(productId, delta) => dispatch({ type: 'step', productId, delta })} />
-            ))}
-          </View>
-        ) : null}
-        <Button icon="add" label="Add products" tone="secondary" onPress={() => setPicker('products')} />
+          ) : null}
+          {draft && preview.error ? lines.map((line) => (
+            <RegisterRow
+              key={line.productId}
+              title={line.name}
+              detail={`Quantity ${line.qty}`}
+              caption="Remove"
+              onPress={() => dispatch({ type: 'replace', lines: lines.filter((item) => item.productId !== line.productId) })}
+            />
+          )) : null}
+          {draft ? quote?.lines.map((line) => (
+            <CartLineRow key={line.productId} line={line} lineTotalMinor={line.lineTotalMinor}
+              onStep={(productId, delta) => dispatch({ type: 'step', productId, delta })} />
+          )) : null}
+          {!lines.length ? <Text style={styles.empty}>No products yet</Text> : null}
+        </Card>
         {quote ? (
-          <>
-            <SummaryCard label="Invoice total" amount={formatRupees(total)} detail={quote.priceListName ?? date} />
+          <Card>
+            <RegisterRow title="Total" detail={quote.priceListName ?? friendlyDate(date)} amount={formatRupees(total)} strong />
             {allowPayment ? (
-              <BillingAmount label="Cash received (optional)" due={total} value={cash} onChange={setCash} />
-            ) : null}
-            {valid ? (
-              <View style={styles.due}>
-                <Text style={font.label}>Balance due</Text>
-                <Text style={font.money}>{formatRupees(total - received)}</Text>
+              <View style={styles.cash}>
+                <BillingAmount label="Cash received (optional)" due={total} value={cash} onChange={setCash} />
               </View>
-            ) : <Notice message="Enter a valid amount up to the invoice total." />}
-          </>
+            ) : null}
+            {valid ? <RegisterRow title="Balance due" amount={formatRupees(total - received)} tone="positive" strong /> : null}
+          </Card>
         ) : null}
+        {quote && !valid ? <Notice message="Enter a valid amount up to the invoice total." /> : null}
       </View>
       {save.error ? <Notice message={userMessage(save.error)} /> : null}
-      <Button label="Post Sales Invoice" icon="checkmark-circle-outline" onPress={submit} busy={locked}
+      <Button label="Post Sales Invoice" icon="checkmark" onPress={submit} busy={locked}
         disabled={!quote || !valid || preview.isFetching} />
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  header: { padding: space.lg },
-  body: { paddingHorizontal: space.lg, gap: space.lg, paddingBottom: space.lg },
-  bodyContent: { gap: space.lg },
-  due: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'space-between', gap: space.sm },
+  header: { paddingHorizontal: space.lg },
+  body: { paddingHorizontal: space.lg, gap: space.md, paddingBottom: space.lg },
+  bodyContent: { gap: space.md },
+  cash: { padding: space.lg },
+  empty: { ...font.small, paddingHorizontal: space.lg, paddingVertical: space.md },
 });

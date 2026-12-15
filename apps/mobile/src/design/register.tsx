@@ -5,23 +5,27 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ApiError, userMessage } from '../core/api-error';
 import { Button, IconButton } from './button';
 import { ScreenState } from './screen-state';
-import { colors, CONTROL_HEIGHT, font, radius, space, TOUCH_MIN } from './tokens';
+import { StatusBadge, type Badge } from './status-badge';
+import { colors, font, space, typeface } from './tokens';
+
+export type RowTone = 'money' | 'positive' | 'credit' | 'danger' | 'muted';
 
 interface RowProps {
   title: string;
   detail?: string;
   amount?: string;
   caption?: string;
+  badge?: Badge;
   tone?: RowTone;
+  strong?: boolean;
+  trailing?: ReactNode;
   onPress?: () => void;
 }
 
-export type RowTone = 'money' | 'danger' | 'muted';
-
-interface SegmentProps {
-  options: readonly string[];
-  value: string;
-  onChange: (value: string) => void;
+interface HeaderProps {
+  title: string;
+  back?: boolean;
+  children?: ReactNode;
 }
 
 interface StateProps {
@@ -31,7 +35,7 @@ interface StateProps {
   offline?: boolean;
 }
 
-export function PageHeader({ title, back, children }: { title: string; back?: boolean; children?: ReactNode }) {
+export function PageHeader({ title, back, children }: HeaderProps) {
   const router = useRouter();
 
   const goBack = () => {
@@ -43,28 +47,51 @@ export function PageHeader({ title, back, children }: { title: string; back?: bo
   };
 
   return (
-    <View style={styles.header}>
+    <View style={[styles.header, back && styles.stacked]}>
       {back ? <IconButton icon="chevron-back" label="Go back" onPress={goBack} /> : null}
-      <Text accessibilityRole="header" style={styles.title}>{title}</Text>
+      <Text accessibilityRole="header" numberOfLines={1} style={[styles.title, back && styles.small]}>{title}</Text>
       {children}
     </View>
   );
 }
 
-export function RegisterRow({ title, detail, amount, caption, tone = 'money', onPress }: RowProps) {
+export function SectionTitle({ title, detail, children }: { title: string; detail?: string; children?: ReactNode }) {
+  return (
+    <View style={styles.section}>
+      <View style={styles.info}>
+        <Text accessibilityRole="header" style={font.heading}>{title}</Text>
+        {detail ? <Text style={styles.sectionDetail}>{detail}</Text> : null}
+      </View>
+      {children}
+    </View>
+  );
+}
+
+function RowFigure({ amount, caption, badge, tone = 'money', strong }: RowProps) {
+  if (!amount && !caption && !badge) {
+    return null;
+  }
+
+  return (
+    <View style={styles.figure}>
+      {amount ? <Text style={[styles.amount, toneStyles[tone], strong && styles.strong]}>{amount}</Text> : null}
+      {badge ? <StatusBadge {...badge} /> : null}
+      {caption && !badge ? <Text style={[styles.caption, tone === 'danger' && toneStyles.danger]}>{caption}</Text> : null}
+    </View>
+  );
+}
+
+export function RegisterRow(props: RowProps) {
+  const { title, detail, amount, caption, badge, strong, trailing, onPress } = props;
   const content = (
     <>
       <View style={styles.info}>
-        <Text style={font.label}>{title}</Text>
-        {detail ? <Text style={font.small}>{detail}</Text> : null}
+        <Text numberOfLines={1} style={[styles.rowTitle, strong && styles.strong]}>{title}</Text>
+        {detail ? <Text numberOfLines={1} style={font.small}>{detail}</Text> : null}
       </View>
-      {amount || caption ? (
-        <View style={styles.figure}>
-          {amount ? <Text style={[styles.amount, toneStyles[tone]]}>{amount}</Text> : null}
-          {caption ? <Text style={[styles.caption, tone === 'danger' && toneStyles.danger]}>{caption}</Text> : null}
-        </View>
-      ) : null}
-      {onPress && !amount && !caption ? <Ionicons name="chevron-forward" size={19} color={colors.muted} /> : null}
+      <RowFigure {...props} />
+      {trailing}
+      {onPress && !amount && !caption && !badge && !trailing ? <Ionicons name="chevron-forward" size={16} color={colors.muted} /> : null}
     </>
   );
 
@@ -74,32 +101,13 @@ export function RegisterRow({ title, detail, amount, caption, tone = 'money', on
 
   return (
     <Pressable
-      accessibilityLabel={[title, detail, amount, caption].filter(Boolean).join(', ')}
+      accessibilityLabel={[title, detail, amount, badge?.label ?? caption].filter(Boolean).join(', ')}
       accessibilityRole="button"
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
       onPress={onPress}
     >
       {content}
     </Pressable>
-  );
-}
-
-export function Segments({ options, value, onChange }: SegmentProps) {
-  return (
-    <View style={styles.segments}>
-      {options.map((option) => (
-        <Pressable
-          key={option}
-          accessibilityRole="tab"
-          accessibilityLabel={option}
-          accessibilityState={{ selected: option === value }}
-          onPress={() => onChange(option)}
-          style={({ pressed }) => [styles.segment, option === value && styles.active, pressed && styles.pressed]}
-        >
-          <Text style={[styles.option, option === value && styles.accent]}>{option}</Text>
-        </Pressable>
-      ))}
-    </View>
   );
 }
 
@@ -126,32 +134,26 @@ export function QueryState({ busy, error, retry, offline }: StateProps) {
 }
 
 const styles = StyleSheet.create({
-  header: { minHeight: CONTROL_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  header: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  stacked: { marginLeft: -space.md, gap: 0 },
   title: { ...font.title, flex: 1 },
-  row: {
-    minHeight: TOUCH_MIN,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: space.sm,
-    alignItems: 'center',
-    paddingVertical: space.lg,
-    borderBottomColor: colors.border,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  info: { flexGrow: 1, flexBasis: '45%', gap: space.xs },
-  figure: { marginLeft: 'auto', maxWidth: '100%', gap: space.xs },
-  amount: { ...font.money, color: colors.accentText, textAlign: 'right' },
+  small: { fontSize: 18 },
+  section: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.md },
+  sectionDetail: { ...typeface.regular, fontSize: 13, lineHeight: 18, color: colors.subtle },
+  row: { minHeight: 56, flexDirection: 'row', gap: space.md, alignItems: 'center', paddingHorizontal: space.lg, paddingVertical: space.md },
+  info: { flex: 1, minWidth: 0, gap: 2 },
+  rowTitle: { ...font.label },
+  figure: { alignItems: 'flex-end', gap: 2, flexShrink: 0, maxWidth: '55%' },
+  amount: { ...font.money, textAlign: 'right' },
+  strong: { fontSize: 16, ...typeface.semibold },
   caption: { ...font.small, textAlign: 'right' },
-  segments: { flexDirection: 'row', padding: space.xs, backgroundColor: colors.surface, borderRadius: radius.md },
-  segment: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: TOUCH_MIN, borderRadius: radius.sm },
-  active: { backgroundColor: colors.bg },
-  option: { ...font.label, fontSize: 15, color: colors.subtle, textAlign: 'center' },
-  accent: { color: colors.accentText },
-  pressed: { backgroundColor: colors.accentSoft },
+  pressed: { backgroundColor: colors.surface },
 });
 
 const toneStyles = StyleSheet.create({
-  money: { color: colors.accentText },
+  money: { color: colors.text },
+  positive: { color: colors.accentText },
+  credit: { color: colors.credit },
   danger: { color: colors.danger },
   muted: { color: colors.muted },
 });

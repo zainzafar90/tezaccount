@@ -14,6 +14,6 @@ export function Screen({ children, edges = ['top'] }: { children: ReactNode; edg
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.bg },
+  root: { flex: 1, backgroundColor: colors.canvas },
   body: { flex: 1, width: '100%', maxWidth: 640, alignSelf: 'center' },
 });

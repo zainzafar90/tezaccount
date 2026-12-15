@@ -101,6 +101,9 @@ importers:
 
   apps/mobile:
     dependencies:
+      '@expo-google-fonts/inter':
+        specifier: ^0.4.3
+        version: 0.4.3
       '@expo/vector-icons':
         specifier: ^15.0.2
         version: 15.1.1(expo-font@58.0.12(expo@58.1.3)(react-native@0.88.2(@babel/core@7.29.17)(@react-native/metro-config@0.89.0(@babel/core@7.29.17))(@types/react@19.3.4)(react@19.3.0))(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.17)(@react-native/metro-config@0.89.0(@babel/core@7.29.17))(@types/react@19.3.4)(react@19.3.0))(react@19.3.0)
@@ -128,6 +131,9 @@ importers:
       expo-file-system:
         specifier: ~58.0.18
         version: 58.0.18(expo@58.1.3)(react-native@0.88.2(@babel/core@7.29.17)(@react-native/metro-config@0.89.0(@babel/core@7.29.17))(@types/react@19.3.4)(react@19.3.0))
+      expo-font:
+        specifier: ~58.0.12
+        version: 58.0.12(expo@58.1.3)(react-native@0.88.2(@babel/core@7.29.17)(@react-native/metro-config@0.89.0(@babel/core@7.29.17))(@types/react@19.3.4)(react@19.3.0))(react@19.3.0)
       expo-haptics:
         specifier: ~58.0.8
         version: 58.0.8(expo@58.1.3)
@@ -1144,6 +1150,9 @@ packages:
   '@eslint/plugin-kit@0.7.3':
     resolution: {integrity: sha512-IkO+/KEUvwbVpiURZg+P7zF74z5Jxe0UgJxVni+RtoHQ6IZieXaO02kmadomap/q+l6bc/jdPGGqTjhuZnuz1Q==}
     engines: {node: ^20.19.0 || ^22.13.0 || >=24}
+
+  '@expo-google-fonts/inter@0.4.3':
+    resolution: {integrity: sha512-wXmsU0xo/mE4B6MblYXLa0QAXbSnkHXqqaX31sXVbI2ZH9A+dMX7zukR+a0UeU3s46GdUt9ehZtsqKsJoDoptw==}
 
   '@expo/cli@58.1.25':
     resolution: {integrity: sha512-cyT4hGA4zYJ3i6Oh70vRvA6tkICQSctOwMazphWHbDkrrl3otZUw9qQfBm+04JlzO1xA/AxlUliVUe+DpPolHg==}
@@ -5493,6 +5502,8 @@ snapshots:
     dependencies:
       '@eslint/core': 1.2.1
       levn: 0.4.1
+
+  '@expo-google-fonts/inter@0.4.3': {}
 
   '@expo/cli@58.1.25(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.19)(expo-constants@58.0.16)(expo-font@58.0.12(expo@58.1.3)(react-native@0.88.2(@babel/core@7.29.17)(@react-native/metro-config@0.89.0(@babel/core@7.29.17))(@types/react@19.3.4)(react@19.3.0))(react@19.3.0))(expo-router@58.1.0)(expo@58.1.3)(react-dom@19.3.0(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.17)(@react-native/metro-config@0.89.0(@babel/core@7.29.17))(@types/react@19.3.4)(react@19.3.0))(react@19.3.0)(typescript@5.9.3)':
     dependencies:

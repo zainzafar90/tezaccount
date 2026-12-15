@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { documentStatusLabel, paymentModeLabel } from './document-labels';
+import { documentStatusLabel, documentStatusTone, paymentModeLabel } from './document-labels';
 
 describe('documentStatusLabel', () => {
   it('maps known statuses to shop-friendly words', () => {
@@ -22,5 +22,15 @@ describe('paymentModeLabel', () => {
 
   it('sentence-cases unknown modes', () => {
     expect(paymentModeLabel('crypto_wallet')).toBe('Crypto wallet');
+  });
+});
+
+describe('documentStatusTone', () => {
+  it('uses the web status colours', () => {
+    expect(documentStatusTone('paid')).toBe('ok');
+    expect(documentStatusTone('partially_paid')).toBe('warn');
+    expect(documentStatusTone('overdue')).toBe('danger');
+    expect(documentStatusTone('voided')).toBe('danger');
+    expect(documentStatusTone('draft')).toBe('neutral');
   });
 });

@@ -21,7 +21,7 @@ describe('Customer directory and Khata', () => {
     const page = customerDirectorySchema.parse(directory);
     const view = customerBalances(page, true);
 
-    expect(view).toMatchObject({ amount: 'Rs 20.05', credit: true });
+    expect(view).toMatchObject({ amount: 'PKR 20.05', credit: true });
     expect(view.customers).toMatchObject([{ id, credit: true, amount: 2005n }, { id: other, amount: 0n }]);
     expect(view.mixed).toBe(false);
     expect(customerBalances(page).customers).toHaveLength(1);
@@ -52,7 +52,7 @@ describe('Customer directory and Khata', () => {
     const detail = customerDetailSchema.parse({ customer });
 
     expect(page.customers).toEqual([party]);
-    expect(customerBalances(page).amount).toBe('Rs 20.05');
+    expect(customerBalances(page).amount).toBe('PKR 20.05');
     expect(detail.customer.invoices[0]?.invoiceNumber).toBe('SI-1');
     expect(detail.customer.receipts[0]?.totalSettled).toBe(31.05);
     expect(detail.customer).not.toHaveProperty('claims');

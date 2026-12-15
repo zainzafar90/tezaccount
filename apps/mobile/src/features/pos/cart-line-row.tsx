@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { formatRupees } from '../../design/money';
-import { colors, font, space } from '../../design/tokens';
+import { colors, font, space, typeface } from '../../design/tokens';
 import type { CartLine } from './pos-cart';
 import { QuantityStepper } from './quantity-stepper';
 import { unitPriceLabel } from './unit-price';
@@ -29,10 +29,10 @@ export function CartLineRow({ line, lineTotalMinor, onStep }: CartLineRowProps) 
 }
 
 const styles = StyleSheet.create({
-  row: { paddingVertical: space.md, gap: space.xs, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+  row: { paddingHorizontal: space.lg, paddingVertical: space.md, gap: space.xs },
   pair: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: space.sm },
   name: { ...font.label, flexBasis: '45%', flexGrow: 1 },
   total: { ...font.money, textAlign: 'right', marginLeft: 'auto' },
   unit: { ...font.small, flex: 1 },
-  discount: { fontWeight: '600', color: colors.accentText },
+  discount: { ...typeface.semibold, color: colors.accentText },
 });

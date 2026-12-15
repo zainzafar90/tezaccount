@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { formatRupees } from '../../design/money';
-import { colors, font, radius, space } from '../../design/tokens';
+import { colors, font, radius, space, typeface } from '../../design/tokens';
 import type { CatalogProduct } from '../catalog/catalog.types';
 import { MAX_LINE_QTY } from './pos-cart';
 import { QuantityStepper } from './quantity-stepper';
@@ -49,7 +49,7 @@ export const ProductRow = memo(function ProductRow({ product, qtyInCart, onAdd, 
         {selected ? null : (
           <>
             <Text style={styles.price}>{price}</Text>
-            <View style={styles.plus}><Ionicons name="add" size={22} color={colors.accentText} /></View>
+            <View style={styles.plus}><Ionicons name="add" size={20} color={colors.bg} /></View>
           </>
         )}
       </Pressable>
@@ -65,17 +65,11 @@ export const ProductRow = memo(function ProductRow({ product, qtyInCart, onAdd, 
 });
 
 const styles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingRight: space.lg,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-  },
+  row: { flexDirection: 'row', alignItems: 'center', paddingRight: space.lg },
   selected: { backgroundColor: colors.selected },
   add: {
     flex: 1,
-    minHeight: 72,
+    minHeight: 64,
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.sm,
@@ -84,8 +78,8 @@ const styles = StyleSheet.create({
   },
   info: { flex: 1, minWidth: 0, gap: 3, paddingRight: space.xs },
   pressed: { backgroundColor: colors.accentSoft },
-  warn: { color: colors.warn, fontWeight: '600' },
-  price: { ...font.money, maxWidth: '43%', textAlign: 'right' },
-  unit: { ...font.money, fontSize: 14, color: colors.accentText },
-  plus: { backgroundColor: colors.accentSoft, borderRadius: radius.pill, width: 34, height: 34, justifyContent: 'center', alignItems: 'center' },
+  warn: { color: colors.warn, ...typeface.semibold },
+  price: { ...font.money, ...typeface.semibold, color: colors.accentText, maxWidth: '43%', textAlign: 'right' },
+  unit: { ...font.money, fontSize: 13, color: colors.accentText },
+  plus: { backgroundColor: colors.accent, borderRadius: radius.pill, width: 34, height: 34, justifyContent: 'center', alignItems: 'center' },
 });

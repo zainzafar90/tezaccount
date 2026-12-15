@@ -13,10 +13,11 @@ interface SharePdfProps {
   kind: DocumentKind;
   id: string;
   compact?: boolean;
+  size?: 'sm' | 'md';
   label?: string;
 }
 
-export function SharePdf({ kind, id, compact, label = `Share ${kind} PDF` }: SharePdfProps) {
+export function SharePdf({ kind, id, compact, size = 'sm', label = `Share ${kind} PDF` }: SharePdfProps) {
   const toast = useToast();
   const { session, online } = useWorkspace();
   const share = useMutation({
@@ -41,7 +42,7 @@ export function SharePdf({ kind, id, compact, label = `Share ${kind} PDF` }: Sha
 
   return (
     <Button
-      label={label} icon="share-outline" tone="secondary"
+      label={label} icon="share-outline" tone="secondary" size={size}
       disabled={!online} busy={share.isPending} onPress={() => share.mutate()}
     />
   );
@@ -65,7 +66,7 @@ export function ShareKhataLink({ token }: { token?: string | null }) {
 
   return (
     <Button
-      label="Share public Khata link" icon="link-outline" tone="quiet"
+      label="Live Khata link" icon="link-outline" tone="secondary" size="sm"
       disabled={!online} busy={share.isPending} onPress={() => share.mutate()}
     />
   );

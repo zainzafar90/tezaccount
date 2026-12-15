@@ -5,10 +5,12 @@ import { useRouter } from 'expo-router';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { logFailure } from '../../core/api-error';
 import { Button } from '../../design/button';
-import { PageHeader } from '../../design/register';
+import { BrandMark } from '../../design/brand';
+import { Card } from '../../design/card';
+import { PageHeader, SectionTitle } from '../../design/register';
 import { Screen } from '../../design/screen';
 import { useToast } from '../../design/toast';
-import { colors, font, radius, space } from '../../design/tokens';
+import { colors, font, radius, space, typeface } from '../../design/tokens';
 import { accessFor } from '../auth/permissions';
 import { useSignOut } from '../auth/use-session';
 import { useWorkspace } from '../auth/workspace-context';
@@ -39,7 +41,7 @@ function SignOut({ waiting = 0 }: { waiting?: number }) {
     ]);
   };
 
-  return <Button label="Sign out" tone="quiet" onPress={confirm} busy={signOut.isPending} />;
+  return <Button label="Sign out" icon="log-out-outline" tone="danger" onPress={confirm} busy={signOut.isPending} />;
 }
 
 function PosSignOut() {
@@ -68,7 +70,7 @@ function AreaLink({ title, description, onPress, external }: AreaLinkProps) {
         <Text style={font.label}>{title}</Text>
         <Text style={font.small}>{description}</Text>
       </View>
-      <Ionicons name={external ? 'open-outline' : 'chevron-forward'} size={20} color={colors.accentText} />
+      <Ionicons name={external ? 'open-outline' : 'chevron-forward'} size={16} color={colors.muted} />
     </Pressable>
   );
 }
@@ -100,55 +102,62 @@ export function MoreScreen() {
   return (
     <Screen>
       <ScrollView contentContainerStyle={styles.body}>
-        <PageHeader title="More">
-          {access.pos ? <PosSignOut /> : <SignOut />}
-        </PageHeader>
-        <View style={styles.account} accessible>
-          <Text style={font.heading}>{organization.name}</Text>
-          <Text style={font.body}>{session.user.name}</Text>
-          <Text style={font.small}>{session.user.email}</Text>
-          <Text style={styles.role}>{session.actorRole} · {organization.baseCurrency}</Text>
-        </View>
+        <PageHeader title="More" />
+        <Card>
+          <View style={styles.account} accessible>
+            <BrandMark size={40} />
+            <View style={styles.label}>
+              <Text style={font.heading}>{organization.name}</Text>
+              <Text style={font.small}>{session.user.name} · {session.user.email}</Text>
+            </View>
+            <Text style={styles.role}>{session.actorRole}</Text>
+          </View>
+        </Card>
         {access.suppliers || access.bills || access.payments ? (
-          <View>
-            <Text accessibilityRole="header" style={font.heading}>Purchases</Text>
+          <Card>
+            <SectionTitle title="Purchases" />
             {access.suppliers ? (
               <AreaLink title="Suppliers" description="Find a supplier by name or phone" onPress={() => router.push('/suppliers')} />
             ) : null}
             {access.bills ? (
-              <AreaLink title="Supplier bills" description="Review open and paid bills" onPress={() => router.push('/purchases?tab=bills')} />
+              <AreaLink title="Supplier Bills" description="Review open and paid bills" onPress={() => router.push('/purchases?tab=bills')} />
             ) : null}
             {access.payments ? (
-              <AreaLink title="Supplier payments" description="Review payments to suppliers" onPress={() => router.push('/purchases?tab=payments')} />
+              <AreaLink title="Supplier Payments" description="Review payments to suppliers" onPress={() => router.push('/purchases?tab=payments')} />
             ) : null}
-          </View>
+          </Card>
         ) : null}
         {links.length > 0 ? (
-          <View>
-            <Text accessibilityRole="header" style={font.heading}>Use the web app</Text>
-            {!online ? <Text style={font.small}>Connect to the internet to open these links.</Text> : null}
+          <Card>
+            <SectionTitle title="Open in web app" detail={online ? 'Bigger settings and reports live on the web.' : 'Connect to the internet to open these links.'} />
             {links.map(({ path, title, description }) => (
               <AreaLink key={path} title={title} description={description} external onPress={() => void open(path)} />
             ))}
-          </View>
+          </Card>
         ) : null}
+        {access.pos ? <PosSignOut /> : <SignOut />}
       </ScrollView>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  body: { padding: space.lg, gap: space.lg },
-  account: { padding: space.lg, backgroundColor: colors.accentSoft, borderRadius: radius.lg, gap: space.xs },
-  role: { ...font.small, fontWeight: '600', textTransform: 'capitalize', color: colors.accentText },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-    paddingVertical: space.lg,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+  body: { paddingHorizontal: space.lg, paddingBottom: space.xl, gap: space.md },
+  account: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg },
+  role: {
+    fontSize: 12,
+    ...typeface.medium,
+    textTransform: 'capitalize',
+    color: colors.subtle,
+    backgroundColor: colors.surface,
     borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    overflow: 'hidden',
   },
-  label: { flex: 1, gap: space.xs },
-  pressed: { backgroundColor: colors.selected },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg, paddingVertical: space.md },
+  label: { flex: 1, minWidth: 0, gap: 2 },
+  pressed: { backgroundColor: colors.surface },
 });

@@ -1,42 +1,69 @@
-import type { TextStyle } from 'react-native';
+import type { TextStyle, ViewStyle } from 'react-native';
 
+/* Mirrors apps/web/src/styles/ui-tokens.css light theme */
 export const colors = {
   bg: '#ffffff',
-  surface: '#f3f6f6',
-  border: 'rgba(18, 45, 49, 0.12)',
-  outline: '#cad4d5',
-  text: '#112428',
-  subtle: '#41565b',
-  muted: '#5c7075',
-  accent: '#00765b',
-  accentPressed: '#005443',
-  selected: '#f5fcf9',
-  accentSoft: '#e2f6ee',
-  accentText: '#00634c',
-  ink: '#064f42',
-  mint: '#c0efe0',
-  danger: '#b32941',
-  creditInk: '#79233c',
-  dangerSoft: '#ffeff1',
-  warn: '#915006',
-  warnSoft: '#fff4de',
+  canvas: '#fafafa',
+  surface: '#f4f4f5',
+  pressedBg: '#e4e4e7',
+  border: '#e4e4e7',
+  outline: '#d4d4d8',
+  text: '#18181b',
+  subtle: '#52525b',
+  muted: '#6b6b74',
+  disabled: '#a1a1aa',
+  accent: '#059669',
+  accentPressed: '#047857',
+  accentText: '#047857',
+  accentSoft: '#ecfdf5',
+  selected: '#ecfdf5',
+  mint: '#d1fae5',
+  inverted: '#27272a',
+  invertedPressed: '#3f3f46',
+  credit: '#1e40af',
+  danger: '#e11d48',
+  dangerText: '#be123c',
+  dangerSoft: '#ffe4e6',
+  warn: '#9a3412',
+  warnSoft: '#ffedd5',
+  dot: { ok: '#10b981', warn: '#f97316', danger: '#f43f5e', neutral: '#a1a1aa', info: '#60a5fa' },
 } as const;
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
-export const radius = { sm: 10, md: 14, lg: 20, pill: 999 } as const;
+export const radius = { sm: 4, md: 6, lg: 8, pill: 999 } as const;
 export const TOUCH_MIN = 48;
-export const CONTROL_HEIGHT = 54;
+export const CONTROL_HEIGHT = 40;
+export const FIELD_HEIGHT = 44;
 
-const numbers: TextStyle = { fontVariant: ['tabular-nums'], fontWeight: '700', color: colors.text };
+export const cardShadow: ViewStyle = {
+  borderWidth: 1,
+  borderColor: 'rgba(0, 0, 0, 0.08)',
+  shadowColor: '#000000',
+  shadowOpacity: 0.05,
+  shadowRadius: 3,
+  shadowOffset: { width: 0, height: 1 },
+  elevation: 1,
+};
+
+/* Web uses Inter; weights are separate families */
+export const typeface = {
+  regular: { fontFamily: 'Inter_400Regular' },
+  medium: { fontFamily: 'Inter_500Medium' },
+  semibold: { fontFamily: 'Inter_600SemiBold' },
+  bold: { fontFamily: 'Inter_700Bold' },
+} as const satisfies Record<string, TextStyle>;
+
+const numbers: TextStyle = { ...typeface.medium, fontVariant: ['tabular-nums'], color: colors.text };
 
 export const font = {
-  title: { fontSize: 26, letterSpacing: -0.8, fontWeight: '700', color: colors.text },
-  heading: { fontSize: 18, fontWeight: '600', letterSpacing: -0.3, color: colors.text },
-  body: { fontSize: 16, lineHeight: 22, color: colors.text },
-  label: { fontSize: 16, fontWeight: '600', color: colors.text },
-  small: { fontSize: 13, lineHeight: 18, color: colors.muted },
-  money: { ...numbers, fontSize: 16, letterSpacing: -0.3 },
-  total: { ...numbers, fontSize: 34, letterSpacing: -1 },
+  title: { ...typeface.semibold, fontSize: 20, lineHeight: 28, letterSpacing: -0.2, color: colors.text },
+  heading: { ...typeface.medium, fontSize: 16, lineHeight: 24, color: colors.text },
+  section: { ...typeface.semibold, fontSize: 11, letterSpacing: 0.3, textTransform: 'uppercase', color: colors.muted },
+  body: { ...typeface.regular, fontSize: 14, lineHeight: 20, color: colors.text },
+  label: { ...typeface.medium, fontSize: 14, lineHeight: 20, color: colors.text },
+  small: { ...typeface.regular, fontSize: 12, lineHeight: 16, color: colors.muted },
+  money: { ...numbers, fontSize: 14, lineHeight: 20 },
+  total: { ...numbers, fontSize: 24, lineHeight: 30 },
 } as const;
 
 export function totalFontSize(amount: string, preferred: number): number {

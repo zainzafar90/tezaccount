@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, Text } from 'react-native';
 import { Button } from '../../design/button';
 import { Screen } from '../../design/screen';
 import { TextField } from '../../design/text-field';
-import { colors, font, space } from '../../design/tokens';
+import { colors, font, space, typeface } from '../../design/tokens';
 import { useCreateOrganization, useSignOut } from './use-session';
 
 const MIN_NAME = 2;
@@ -38,5 +38,5 @@ export function SetupScreen() {
 
 const styles = StyleSheet.create({
   wrap: { flexGrow: 1, padding: space.xl, justifyContent: 'center', gap: space.lg },
-  error: { color: colors.danger, fontSize: 14 },
+  error: { ...typeface.regular, color: colors.danger, fontSize: 14 },
 });

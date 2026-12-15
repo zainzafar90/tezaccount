@@ -1,9 +1,11 @@
 import { createSupplierSchema } from '@tezaccount/shared';
 import { z } from 'zod';
 import { ApiError } from '../../core/api-error';
-import { documentStatusLabel, paymentModeLabel } from '../../design/document-labels';
+import { documentStatusLabel, documentStatusTone, paymentModeLabel } from '../../design/document-labels';
+import { friendlyDate } from '../../design/friendly-date';
 import { formatRupees, readMinor } from '../../design/money';
 import type { RowTone } from '../../design/register';
+import type { Badge } from '../../design/status-badge';
 
 export interface PurchaseEntry {
   id: string;
@@ -11,6 +13,7 @@ export interface PurchaseEntry {
   detail: string;
   amount?: string;
   caption?: string;
+  badge?: Badge;
   tone?: RowTone;
 }
 
@@ -105,12 +108,13 @@ export function billPage(data: z.infer<typeof billsSchema>): PurchasePage {
   const rows = data.bills.map((bill): PurchaseEntry => {
     const balance = readMinor(bill.balanceDue, bill.balanceDueMinor);
     const open = balance > 0n && bill.status !== 'voided' && bill.status !== 'draft';
-    const caption = open ? `${formatRupees(balance)} due` : documentStatusLabel(bill.status);
-    const tone: RowTone = bill.status === 'voided' ? 'muted' : 'money';
+    const badge: Badge = open
+      ? { label: `${formatRupees(balance)} due`, tone: 'warn' }
+      : { label: documentStatusLabel(bill.status), tone: documentStatusTone(bill.status) };
 
     return {
-      id: bill.id, title: bill.supplierName, detail: `${bill.billNumber} · ${bill.billDate}`,
-      amount: formatRupees(readMinor(bill.total, bill.totalMinor)), caption, tone: open ? 'danger' : tone,
+      id: bill.id, title: bill.supplierName, detail: `${bill.billNumber} · ${friendlyDate(bill.billDate)}`,
+      amount: formatRupees(readMinor(bill.total, bill.totalMinor)), badge, tone: bill.status === 'voided' ? 'muted' : 'money',
     };
   });
 
@@ -123,9 +127,9 @@ export function paymentPage(data: z.infer<typeof paymentsSchema>): PurchasePage 
   }
 
   const rows = data.payments.map((item): PurchaseEntry => ({
-    id: item.id, title: item.supplierName, detail: `${item.voucherNo} · ${item.paymentDate}`,
+    id: item.id, title: item.supplierName, detail: `${item.voucherNo} · ${friendlyDate(item.paymentDate)}`,
     amount: formatRupees(readMinor(item.totalSettled, item.totalSettledMinor)),
-    caption: item.status === 'voided' ? 'Voided' : paymentModeLabel(item.paymentMode),
+    badge: item.status === 'voided' ? { label: 'Voided', tone: 'danger' } : { label: paymentModeLabel(item.paymentMode), tone: 'ok' },
     tone: item.status === 'voided' ? 'muted' : 'money',
   }));
 

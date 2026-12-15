@@ -10,18 +10,18 @@ it('prefers exact signed minor units and converts major units only as a fallback
 });
 
 describe('formatRupees', () => {
-  it('drops zero paisa and groups thousands', () => {
-    expect(formatRupees(125_000n)).toBe('Rs 1,250');
-    expect(formatRupees('24800000')).toBe('Rs 248,000');
+  it('matches the web PKR format with paisa and grouped thousands', () => {
+    expect(formatRupees(125_000n)).toBe('PKR 1,250.00');
+    expect(formatRupees('24800000')).toBe('PKR 248,000.00');
+    expect(formatRupees(125_050n)).toBe('PKR 1,250.50');
   });
 
-  it('keeps paisa when present and handles negatives', () => {
-    expect(formatRupees(125_050n)).toBe('Rs 1,250.50');
-    expect(formatRupees(-4_200_000n)).toBe('Rs -42,000');
+  it('handles negatives', () => {
+    expect(formatRupees(-4_200_000n)).toBe('PKR -42,000.00');
   });
 
   it('formats major-unit numbers from the khata API exactly', () => {
-    expect(formatMajorRupees(18500)).toBe('Rs 18,500');
-    expect(formatMajorRupees(0.1 + 0.2)).toBe('Rs 0.30');
+    expect(formatMajorRupees(18500)).toBe('PKR 18,500.00');
+    expect(formatMajorRupees(0.1 + 0.2)).toBe('PKR 0.30');
   });
 });

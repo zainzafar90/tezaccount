@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -5,13 +6,16 @@ import { z } from 'zod';
 import { isAccessFailure, userMessage } from '../../core/api-error';
 import { businessDate } from '../../core/business-date';
 import { Button } from '../../design/button';
+import { Card } from '../../design/card';
+import { friendlyDate } from '../../design/friendly-date';
 import { formatRupees, readMinor } from '../../design/money';
-import { PageHeader, QueryState, RegisterRow, Segments } from '../../design/register';
+import { PageHeader, QueryState, RegisterRow, SectionTitle } from '../../design/register';
 import { Screen } from '../../design/screen';
 import { Notice, ScreenState } from '../../design/screen-state';
 import { SummaryCard } from '../../design/summary-card';
+import { Segments } from '../../design/segments';
 import { TextField } from '../../design/text-field';
-import { font, space } from '../../design/tokens';
+import { colors, font, space } from '../../design/tokens';
 import { accessFor } from '../auth/permissions';
 import { useWorkspace } from '../auth/workspace-context';
 import { useCustomer } from '../customers/customer.api';
@@ -72,36 +76,48 @@ function PaymentForm({ customerId, name, due, invoiceId, invoiceNumber }: Paymen
   return (
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
       <View style={styles.fields} pointerEvents={locked ? 'none' : 'auto'}>
-        <SummaryCard label={due < 0n ? 'Customer credit' : 'Balance due'} credit={due < 0n}
-          amount={formatRupees(due < 0n ? -due : due)} detail={[name, invoiceNumber].filter(Boolean).join(' · ')} />
-        <BillingAmount label="Amount received" due={due} value={amount} onChange={setAmount} />
-        {amount.trim() && !valid ? <Notice message={message} /> : null}
-        {!invoiceId ? (
-          <Text style={font.small}>Pays the oldest open invoices first. Any extra becomes customer credit.</Text>
-        ) : null}
-        <Segments options={Object.keys(receiptModes)} value={mode} onChange={changeMode} />
+        <SummaryCard
+          label={due < 0n ? 'Customer advance' : 'Balance due'}
+          tone={due < 0n ? 'credit' : 'positive'}
+          large
+          amount={formatRupees(due < 0n ? -due : due)}
+          detail={[name, invoiceNumber].filter(Boolean).join(' · ')}
+        />
+        <Card>
+          <View style={styles.form}>
+            <BillingAmount label="Amount received" due={due} value={amount} onChange={setAmount} />
+            {amount.trim() && !valid ? <Notice message={message} /> : null}
+            {!invoiceId ? <Text style={font.small}>Pays the oldest open invoices first. Any extra becomes customer advance.</Text> : null}
+            <Text style={font.label}>Payment method</Text>
+            <Segments options={Object.keys(receiptModes)} value={mode} onChange={changeMode} />
+          </View>
+          <RegisterRow title="Payment date" amount={friendlyDate(date)} />
+        </Card>
         {mode !== 'Cash' ? (
-          <>
-            <View>
-              <Text style={font.label}>{mode === 'Bank' ? 'Bank transfer to' : 'Deposit cheque in'}</Text>
-              <QueryState error={banks.error} busy={banks.isPending} retry={() => void banks.refetch()} />
-              {accounts.map((bank) => (
-                <RegisterRow key={bank.code} title={bank.name}
-                  caption={bank.code === account ? '✓ Selected' : 'Select'} onPress={() => setAccount(bank.code)} />
-              ))}
-              {banks.data && !banks.error && !accounts.length ? (
-                <ScreenState title="No bank accounts" detail="Add a payment-enabled bank account on the web app." />
-              ) : null}
+          <Card>
+            <SectionTitle title={mode === 'Bank' ? 'Bank transfer to' : 'Deposit cheque in'} />
+            {banks.isPending || banks.error ? <QueryState error={banks.error} busy={banks.isPending} retry={() => void banks.refetch()} /> : null}
+            {accounts.map((bank) => (
+              <RegisterRow
+                key={bank.code}
+                title={bank.name}
+                onPress={() => setAccount(bank.code)}
+                trailing={<Ionicons name={bank.code === account ? 'radio-button-on' : 'radio-button-off'} size={20} color={bank.code === account ? colors.accent : colors.outline} />}
+              />
+            ))}
+            {banks.data && !banks.error && !accounts.length ? (
+              <ScreenState title="No bank accounts" detail="Add a payment-enabled bank account on the web app." />
+            ) : null}
+            <View style={styles.form}>
+              <TextField label={mode === 'Bank' ? 'Reference (optional)' : 'Cheque number (optional)'}
+                value={reference} onChangeText={setReference} maxLength={120} />
+              {mode === 'Cheque' ? <Text style={font.small}>Record Post-Dated Cheques on the web app.</Text> : null}
             </View>
-            <TextField label={mode === 'Bank' ? 'Reference (optional)' : 'Cheque number (optional)'}
-              value={reference} onChangeText={setReference} maxLength={120} />
-            {mode === 'Cheque' ? <Text style={font.small}>Record Post-Dated Cheques on the web app.</Text> : null}
-          </>
+          </Card>
         ) : null}
-        <RegisterRow title="Payment date" caption={date} />
       </View>
       {save.error ? <Notice message={userMessage(save.error)} /> : null}
-      <Button icon="checkmark-circle-outline" label="Save Receipt" onPress={submit} busy={locked} disabled={!valid || !bankReady} />
+      <Button icon="checkmark" label="Save Receipt" onPress={submit} busy={locked} disabled={!valid || !bankReady} />
     </ScrollView>
   );
 }
@@ -135,7 +151,7 @@ export function ReceivePaymentScreen() {
 
   return (
     <Screen edges={['top', 'bottom']}>
-      <View style={styles.header}><PageHeader title="Receive payment" back /></View>
+      <View style={styles.header}><PageHeader title="Receive Payment" back /></View>
       {unavailable || closed ? (
         <ScreenState title="Payment unavailable" detail="Choose a customer or an open Sales Invoice." />
       ) : null}
@@ -148,7 +164,8 @@ export function ReceivePaymentScreen() {
 }
 
 const styles = StyleSheet.create({
-  header: { padding: space.lg },
-  body: { paddingHorizontal: space.lg, gap: space.lg, paddingBottom: space.lg },
-  fields: { gap: space.lg },
+  header: { paddingHorizontal: space.lg },
+  body: { paddingHorizontal: space.lg, gap: space.md, paddingBottom: space.lg },
+  fields: { gap: space.md },
+  form: { padding: space.lg, gap: space.md },
 });

@@ -3,6 +3,7 @@ import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { isAccessFailure } from '../../core/api-error';
 import { Button } from '../../design/button';
 import { formatRupees } from '../../design/money';
+import { CardBottom, CardCell, CardTop } from '../../design/card-list';
 import { QueryState, RegisterRow } from '../../design/register';
 import { ScreenState } from '../../design/screen-state';
 import { TextField } from '../../design/text-field';
@@ -34,8 +35,8 @@ export function InvoiceCustomers({ onChoose }: { onChoose: (customer: CustomerCh
   return (
     <>
       <View style={styles.search}>
-        <TextField label="Choose a customer" icon="search" value={search} onChangeText={setSearch}
-          maxLength={100} autoCorrect={false} placeholder="Name, phone or number" />
+        <TextField label="Choose a customer" hideLabel icon="search" value={search} onChangeText={setSearch}
+          maxLength={100} autoCorrect={false} placeholder="Search customer name, phone or number" />
       </View>
       <FlatList
         data={denied ? [] : items}
@@ -44,15 +45,19 @@ export function InvoiceCustomers({ onChoose }: { onChoose: (customer: CustomerCh
         keyboardDismissMode="on-drag"
         contentContainerStyle={styles.customers}
         refreshControl={<RefreshControl refreshing={customers.isRefetching} onRefresh={() => void customers.refetch()} />}
-        renderItem={({ item }) => (
-          <RegisterRow title={item.businessName} detail={[item.phone, item.accountNumber].filter(Boolean).join(' · ')}
-            onPress={() => onChoose(item)} />
+        ListHeaderComponent={items.length ? <CardTop /> : undefined}
+        renderItem={({ item, index }) => (
+          <CardCell divider={index > 0}>
+            <RegisterRow title={item.businessName} detail={[item.phone, item.accountNumber].filter(Boolean).join(' · ')}
+              onPress={() => onChoose(item)} />
+          </CardCell>
         )}
         ListEmptyComponent={!customers.error && !customers.isPending ? (
           <ScreenState icon="people-outline" title={search.trim() ? 'No matching customers' : 'No active customers'} />
         ) : undefined}
         ListFooterComponent={
           <View>
+            {items.length ? <CardBottom /> : null}
             <QueryState busy={customers.isPending} error={customers.error} retry={() => void customers.refetch()} />
             {customers.hasNextPage && !denied ? (
               <Button label="Load more" tone="quiet" busy={customers.isFetchingNextPage} onPress={() => void customers.fetchNextPage()} />
@@ -83,8 +88,8 @@ export function InvoiceProducts({ lines, dispatch, onDone }: ProductsProps) {
   return (
     <>
       <View style={styles.search}>
-        <TextField label="Add products" icon="search" value={search} onChangeText={find}
-          autoCorrect={false} placeholder="Name, code or barcode" />
+        <TextField label="Add products" hideLabel icon="search" value={search} onChangeText={find}
+          autoCorrect={false} placeholder="Search product name, code or barcode" />
       </View>
       {catalog.error ? <QueryState error={catalog.error} retry={() => void catalog.refetch()} /> : null}
       <FlatList
@@ -92,18 +97,27 @@ export function InvoiceProducts({ lines, dispatch, onDone }: ProductsProps) {
         keyboardDismissMode="on-drag"
         data={denied ? [] : results.slice(0, limit)}
         keyExtractor={(product) => product.id}
+        contentContainerStyle={styles.customers}
+        ListHeaderComponent={results.length ? <CardTop /> : undefined}
         refreshControl={<RefreshControl refreshing={catalog.isFetching} onRefresh={() => void catalog.refetch()} />}
-        renderItem={({ item }) => (
-          <ProductRow product={item} qtyInCart={selected.get(item.id) ?? 0}
-            onAdd={(product) => dispatch({ type: 'add', product })}
-            onRemove={(productId) => dispatch({ type: 'step', productId, delta: -1 })} />
+        renderItem={({ item, index }) => (
+          <CardCell divider={index > 0}>
+            <ProductRow product={item} qtyInCart={selected.get(item.id) ?? 0}
+              onAdd={(product) => dispatch({ type: 'add', product })}
+              onRemove={(productId) => dispatch({ type: 'step', productId, delta: -1 })} />
+          </CardCell>
         )}
         ListEmptyComponent={!catalog.error ? (
           <CatalogEmpty catalog={catalog} searching={Boolean(search.trim())} onClear={() => find('')} />
         ) : undefined}
-        ListFooterComponent={!denied && results.length > limit ? (
-          <Button label="Load more" tone="quiet" onPress={() => setLimit(limit + PAGE_SIZE)} />
-        ) : undefined}
+        ListFooterComponent={
+          <View>
+            {results.length ? <CardBottom /> : null}
+            {!denied && results.length > limit ? (
+              <Button label="Load more" tone="quiet" onPress={() => setLimit(limit + PAGE_SIZE)} />
+            ) : null}
+          </View>
+        }
       />
       <View style={styles.footer}>
         {count > 0 ? (
@@ -121,6 +135,6 @@ export function InvoiceProducts({ lines, dispatch, onDone }: ProductsProps) {
 const styles = StyleSheet.create({
   search: { paddingHorizontal: space.lg, paddingBottom: space.sm },
   customers: { paddingHorizontal: space.lg },
-  footer: { padding: space.lg, gap: space.md, borderTopWidth: 1, borderTopColor: colors.border },
+  footer: { padding: space.lg, gap: space.md, backgroundColor: colors.bg, borderTopWidth: 1, borderTopColor: colors.border },
   estimate: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: space.sm },
 });

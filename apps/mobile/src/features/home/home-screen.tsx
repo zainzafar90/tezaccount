@@ -4,11 +4,13 @@ import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { isAccessFailure } from '../../core/api-error';
 import { requestJson } from '../../core/http-client';
 import { queryKeys } from '../../core/query-keys';
-import { Brand } from '../../design/brand';
+import { BrandMark } from '../../design/brand';
 import { Button, IconButton } from '../../design/button';
-import { QueryState, Segments } from '../../design/register';
+import { CardBottom, CardCell, CardTop } from '../../design/card-list';
+import { QueryState, SectionTitle } from '../../design/register';
 import { Screen } from '../../design/screen';
 import { ScreenState } from '../../design/screen-state';
+import { Segments } from '../../design/segments';
 import { colors, font, space } from '../../design/tokens';
 import { accessFor } from '../auth/permissions';
 import { useWorkspace } from '../auth/workspace-context';
@@ -44,8 +46,8 @@ export function HomeScreen() {
 
 function HomeContent({ pos }: { pos?: ReturnType<typeof usePos> }) {
   const { organization, session, scope, online } = useWorkspace();
-  const [period, setPeriod] = useState('Last 7 days');
-  const range = posWindow(new Date(), period === 'Last 7 days');
+  const [period, setPeriod] = useState('7 days');
+  const range = posWindow(new Date(), period === '7 days');
   const dashboard = useQuery({
     queryKey: queryKeys.salesRegister(scope, 'dashboard', range.dateTo),
     queryFn: () => requestJson('/api/dashboard/overview?role=sales&period=week', dashboardSchema),
@@ -74,63 +76,69 @@ function HomeContent({ pos }: { pos?: ReturnType<typeof usePos> }) {
         contentContainerStyle={styles.body}
         data={rows}
         keyExtractor={(item) => item.id}
-        refreshControl={online ? (
-          <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accent} />
-        ) : undefined}
+        refreshControl={online ? <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accent} /> : undefined}
         ListHeaderComponent={
           <View style={styles.head}>
             <View style={styles.header}>
-              <Brand />
-              {online ? <IconButton icon="refresh" label="Refresh Home" onPress={refresh} disabled={refreshing} /> : null}
+              <BrandMark size={36} />
+              <View style={styles.org}>
+                <Text accessibilityRole="header" numberOfLines={1} style={font.heading}>{organization.name}</Text>
+                <Text numberOfLines={1} style={styles.role}>{session.user.name} · {session.actorRole}</Text>
+              </View>
+              {online ? <IconButton icon="refresh" label="Refresh Dashboard" onPress={refresh} disabled={refreshing} /> : null}
             </View>
-            <Text accessibilityRole="header" style={font.title}>{organization.name}</Text>
             <HomeSummary data={online && !dashboard.error ? dashboard.data : undefined} pos={pos} />
             {online || !pos ? (
-              <QueryState
-                busy={dashboard.isPending && !pos}
-                offline={!online}
-                error={dashboard.error}
-                retry={() => void dashboard.refetch()}
-              />
+              <QueryState busy={dashboard.isPending && !pos} offline={!online} error={dashboard.error} retry={() => void dashboard.refetch()} />
             ) : null}
             {showHistory ? (
-              <>
-                <Text accessibilityRole="header" style={font.heading}>POS sales</Text>
-                <Segments options={['Today', 'Last 7 days']} value={period} onChange={setPeriod} />
-              </>
+              <CardTop>
+                <SectionTitle title="POS sales">
+                  <View style={styles.period}>
+                    <Segments options={['Today', '7 days']} value={period} onChange={setPeriod} />
+                  </View>
+                </SectionTitle>
+              </CardTop>
             ) : null}
           </View>
         }
-        renderItem={({ item }) => {
-          if ('docType' in item) {
-            return <SalesDocumentRow item={item} />;
-          }
-
-          return pos ? <SaleRow sale={item} online={online} onDismiss={pos.dismissSale} /> : null;
-        }}
+        renderItem={({ item }) => (
+          <CardCell divider>
+            {'docType' in item ? <SalesDocumentRow item={item} /> : null}
+            {!('docType' in item) && pos ? <SaleRow sale={item} online={online} onDismiss={pos.dismissSale} /> : null}
+          </CardCell>
+        )}
         ListEmptyComponent={showHistory && (!remote || server) && !history.hasNextPage && !pos?.storageWarning ? (
-          <ScreenState icon="receipt-outline" title="No POS sales" detail="No sales for this period." />
+          <CardCell divider><ScreenState icon="receipt-outline" title="No POS sales" detail="No sales for this period." /></CardCell>
         ) : undefined}
-        ListFooterComponent={remote ? (
-          <View style={styles.footer}>
-            <QueryState
-              busy={history.isPending && rows.length === 0}
-              error={history.error}
-              retry={history.isFetchNextPageError ? loadMore : () => void history.refetch()}
-            />
-            {history.hasNextPage && !history.error ? (
-              <Button label="Load more" tone="secondary" busy={history.isFetchingNextPage} onPress={loadMore} />
+        ListFooterComponent={
+          <View>
+            {showHistory ? <CardBottom /> : null}
+            {remote ? (
+              <View style={styles.footer}>
+                <QueryState
+                  busy={history.isPending && rows.length === 0}
+                  error={history.error}
+                  retry={history.isFetchNextPageError ? loadMore : () => void history.refetch()}
+                />
+                {history.hasNextPage && !history.error ? (
+                  <Button label="Load more" tone="secondary" busy={history.isFetchingNextPage} onPress={loadMore} />
+                ) : null}
+              </View>
             ) : null}
           </View>
-        ) : undefined}
+        }
       />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  body: { padding: space.lg },
-  head: { gap: space.lg, paddingBottom: space.xs },
-  header: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' },
-  footer: { paddingVertical: space.lg },
+  body: { paddingHorizontal: space.lg, paddingBottom: space.lg },
+  head: { gap: space.md },
+  header: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingTop: space.sm },
+  org: { flex: 1, minWidth: 0 },
+  role: { ...font.small, textTransform: 'capitalize' },
+  period: { width: 150 },
+  footer: { paddingVertical: space.md, gap: space.md },
 });

@@ -6,7 +6,8 @@ import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { IconButton } from '../../design/button';
 import { TextField } from '../../design/text-field';
 import { Screen } from '../../design/screen';
-import { colors, font, radius, space, TOUCH_MIN } from '../../design/tokens';
+import { CardBottom, CardCell, CardTop } from '../../design/card-list';
+import { cardShadow, colors, font, radius, space } from '../../design/tokens';
 import { useWorkspace } from '../auth/workspace-context';
 import { CatalogEmpty } from '../catalog/catalog-empty';
 import { CatalogStatus } from '../catalog/catalog-status';
@@ -48,7 +49,7 @@ export function SaleScreen() {
     <Screen>
       <View style={styles.header}>
         <View style={styles.title}>
-          <Text accessibilityRole="header" style={font.title}>New sale</Text>
+          <Text accessibilityRole="header" style={font.title}>Point of Sale</Text>
           {catalog.snapshot && catalog.index.length > 0 ? (
             <CatalogStatus
               savedAt={catalog.snapshot.savedAt}
@@ -68,7 +69,7 @@ export function SaleScreen() {
               value={query}
               onChangeText={setQuery}
               onSubmitEditing={addTypedCode}
-              placeholder="Name, code or barcode"
+              placeholder="Search product name, code or barcode"
               autoCorrect={false}
               autoCapitalize="none"
               returnKeyType="search"
@@ -81,15 +82,20 @@ export function SaleScreen() {
             onPress={() => router.push('/scan')}
             style={({ pressed }) => [styles.scan, pressed && styles.pressed]}
           >
-            <Ionicons name="barcode-outline" size={26} color={colors.accentText} />
+            <Ionicons name="barcode-outline" size={22} color={colors.text} />
           </Pressable>
         </View>
       </View>
       <FlatList
         data={results}
         keyExtractor={(product) => product.id}
-        renderItem={({ item }) => (
-          <ProductRow product={item} qtyInCart={qtyById.get(item.id) ?? 0} onAdd={addProduct} onRemove={removeOne} />
+        contentContainerStyle={styles.list}
+        ListHeaderComponent={results.length ? <CardTop /> : undefined}
+        ListFooterComponent={results.length ? <CardBottom /> : undefined}
+        renderItem={({ item, index }) => (
+          <CardCell divider={index > 0}>
+            <ProductRow product={item} qtyInCart={qtyById.get(item.id) ?? 0} onAdd={addProduct} onRemove={removeOne} />
+          </CardCell>
         )}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
@@ -107,10 +113,11 @@ export function SaleScreen() {
 }
 
 const styles = StyleSheet.create({
-  header: { gap: space.md, padding: space.lg, borderBottomWidth: 1, borderBottomColor: colors.border },
+  header: { gap: space.md, paddingHorizontal: space.lg, paddingTop: space.sm, paddingBottom: space.md },
+  list: { paddingHorizontal: space.lg, paddingBottom: space.lg },
   title: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: space.xs },
   controls: { flexDirection: 'row', gap: space.sm },
   search: { flex: 1 },
-  scan: { width: TOUCH_MIN + 2, minHeight: TOUCH_MIN, borderRadius: radius.md, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' },
-  pressed: { backgroundColor: colors.mint },
+  scan: { width: 44, minHeight: 44, borderRadius: radius.md, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', ...cardShadow, elevation: 0 },
+  pressed: { backgroundColor: colors.surface },
 });

@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Tabs } from 'expo-router';
 import type { ComponentProps } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors } from '../design/tokens';
+import { colors, typeface } from '../design/tokens';
 import { accessFor } from '../features/auth/permissions';
 import { useWorkspace } from '../features/auth/workspace-context';
 
@@ -13,7 +13,7 @@ const TAB_BAR_PADDING = 4;
 
 function tabIcon(name: IconName, selected: IconName) {
   return function TabIcon({ focused, size }: { focused: boolean; size: number }) {
-    return <Ionicons name={focused ? selected : name} color={focused ? colors.accent : colors.muted} size={size} />;
+    return <Ionicons name={focused ? selected : name} color={focused ? colors.accentText : colors.muted} size={size - 2} />;
   };
 }
 
@@ -27,9 +27,9 @@ export function TabsLayout() {
       screenOptions={{
         headerShown: false,
         tabBarHideOnKeyboard: true,
-        tabBarActiveTintColor: colors.accent,
+        tabBarActiveTintColor: colors.accentText,
         tabBarInactiveTintColor: colors.muted,
-        tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
+        tabBarLabelStyle: { fontSize: 12, ...typeface.medium },
         tabBarStyle: {
           height: TAB_BAR_HEIGHT + insets.bottom,
           paddingTop: TAB_BAR_PADDING,
@@ -39,17 +39,17 @@ export function TabsLayout() {
         },
       }}
     >
-      <Tabs.Screen name="index" options={{ title: 'Home', tabBarIcon: tabIcon('home-outline', 'home') }} />
+      <Tabs.Screen name="index" options={{ title: 'Dashboard', tabBarIcon: tabIcon('grid-outline', 'grid-outline') }} />
       <Tabs.Protected guard={access.pos}>
-        <Tabs.Screen name="sale" options={{ title: 'Sale', tabBarIcon: tabIcon('cart-outline', 'cart') }} />
+        <Tabs.Screen name="sale" options={{ title: 'POS', tabBarIcon: tabIcon('storefront-outline', 'storefront-outline') }} />
       </Tabs.Protected>
       <Tabs.Protected guard={access.customers}>
-        <Tabs.Screen name="customers" options={{ title: 'Customers', tabBarIcon: tabIcon('people-outline', 'people') }} />
+        <Tabs.Screen name="customers" options={{ title: 'Customers', tabBarIcon: tabIcon('people-outline', 'people-outline') }} />
       </Tabs.Protected>
       <Tabs.Protected guard={access.invoices || access.receipts}>
-        <Tabs.Screen name="invoices" options={{ title: 'Invoices', tabBarIcon: tabIcon('receipt-outline', 'receipt') }} />
+        <Tabs.Screen name="invoices" options={{ title: 'Invoices', tabBarIcon: tabIcon('receipt-outline', 'receipt-outline') }} />
       </Tabs.Protected>
-      <Tabs.Screen name="more" options={{ title: 'More', tabBarIcon: tabIcon('ellipsis-horizontal-circle-outline', 'ellipsis-horizontal-circle') }} />
+      <Tabs.Screen name="more" options={{ title: 'More', tabBarIcon: tabIcon('ellipsis-horizontal', 'ellipsis-horizontal') }} />
     </Tabs>
   );
 }

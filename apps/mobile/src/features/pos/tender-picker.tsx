@@ -59,7 +59,7 @@ export function TenderPicker({ options, tendered, selected, customText, onSelect
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: space.md },
+  wrap: { gap: space.md, padding: space.lg },
   heading: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: space.xs },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   chip: {
@@ -72,11 +72,12 @@ const styles = StyleSheet.create({
     padding: space.sm,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.outline,
+    borderColor: colors.border,
+    backgroundColor: colors.bg,
     justifyContent: 'center',
   },
   chipActive: { backgroundColor: colors.accentSoft, borderColor: colors.accent },
-  pressed: { backgroundColor: colors.mint },
-  chipText: { ...font.money, fontSize: 15, flexShrink: 1, textAlign: 'center' },
+  pressed: { backgroundColor: colors.surface },
+  chipText: { ...font.money, flexShrink: 1, textAlign: 'center' },
   chipTextActive: { color: colors.accentText },
 });

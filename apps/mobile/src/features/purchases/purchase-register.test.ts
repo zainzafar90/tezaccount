@@ -17,8 +17,8 @@ describe('supplier register', () => {
     expect(supplierPage(register, true)).toMatchObject({
       total: 2, payable: 5025n,
       rows: [
-        { detail: 'A · 03', amount: 'Rs 100.25', caption: 'You owe' },
-        { detail: 'B · Inactive', amount: 'Rs 50', caption: 'In credit' },
+        { detail: 'A · 03', amount: 'PKR 100.25', caption: 'You owe' },
+        { detail: 'B · Inactive', amount: 'PKR 50.00', caption: 'In credit' },
       ],
     });
   });
@@ -54,13 +54,15 @@ describe('purchase registers', () => {
   const payments = paymentsSchema.parse({ payments: [payment], totalPayments: 1, hideCostAndMargin: false });
 
   it('displays due balances and avoids marking voided bills as open', () => {
-    expect(billPage(bills).rows[0]).toMatchObject({ amount: 'Rs 1,200.10', caption: 'Rs 700.25 due' });
-    expect(billPage({ ...bills, bills: [{ ...bill, status: 'voided' }] }).rows[0]).toMatchObject({ caption: 'Voided', tone: 'muted' });
+    expect(billPage(bills).rows[0]).toMatchObject({
+      amount: 'PKR 1,200.10', detail: expect.stringMatching(/^VI-9 · 1 Jun/), badge: { label: 'PKR 700.25 due', tone: 'warn' },
+    });
+    expect(billPage({ ...bills, bills: [{ ...bill, status: 'voided' }] }).rows[0]).toMatchObject({ badge: { label: 'Voided', tone: 'danger' }, tone: 'muted' });
   });
 
   it('shows the settled amount for payments and labels voided entries', () => {
-    expect(paymentPage(payments).rows[0]).toMatchObject({ amount: 'Rs 499.85', caption: 'Bank transfer' });
-    expect(paymentPage({ ...payments, payments: [{ ...payment, status: 'voided' }] }).rows[0]).toMatchObject({ caption: 'Voided', tone: 'muted' });
+    expect(paymentPage(payments).rows[0]).toMatchObject({ amount: 'PKR 499.85', badge: { label: 'Bank transfer', tone: 'ok' } });
+    expect(paymentPage({ ...payments, payments: [{ ...payment, status: 'voided' }] }).rows[0]).toMatchObject({ badge: { label: 'Voided', tone: 'danger' }, tone: 'muted' });
   });
 
   it('blocks redacted registers if the server denies cost access', () => {

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { isAccessFailure, logFailure, userMessage } from '../../core/api-error';
 import { Button } from '../../design/button';
+import { Panel } from '../../design/card';
 import { QueryState } from '../../design/register';
 import { Notice } from '../../design/screen-state';
 import { TextField } from '../../design/text-field';
@@ -56,23 +57,25 @@ export function CustomerForm({ customer }: FormProps) {
 
   return (
     <View style={styles.form}>
-      <TextField
-        label="Business name" value={name} onChangeText={setName} maxLength={255}
-        editable={!save.isPending} autoCapitalize="words" autoCorrect={false}
-      />
-      {name && !valid ? <Notice message="Enter at least two characters for the business name." /> : null}
-      <TextField
-        label="Phone (optional)" value={phone} onChangeText={setPhone} maxLength={40}
-        editable={!save.isPending} keyboardType="phone-pad" onSubmitEditing={submit}
-      />
+      <Panel>
+        <TextField
+            label="Business name" value={name} onChangeText={setName} maxLength={255}
+          editable={!save.isPending} autoCapitalize="words" autoCorrect={false}
+        />
+        {name && !valid ? <Notice message="Enter at least two characters for the business name." /> : null}
+        <TextField
+          label="Phone (optional)" value={phone} onChangeText={setPhone} maxLength={40}
+          editable={!save.isPending} keyboardType="phone-pad" onSubmitEditing={submit}
+        />
+      </Panel>
       {save.error ? <Notice message={userMessage(save.error)} /> : null}
       <QueryState offline={!online} />
       <Button
-        label={customer ? 'Save changes' : 'Save customer'} icon="checkmark-circle-outline"
+        label={customer ? 'Save Changes' : 'Save Customer'} icon="checkmark"
         onPress={submit} busy={save.isPending} disabled={!allowed}
       />
     </View>
   );
 }
 
-const styles = StyleSheet.create({ form: { gap: space.lg } });
+const styles = StyleSheet.create({ form: { gap: space.md } });

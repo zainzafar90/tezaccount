@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 import { ApiError, logFailure, userMessage } from '../../core/api-error';
 import { Button } from '../../design/button';
+import { Panel } from '../../design/card';
 import { PageHeader, QueryState } from '../../design/register';
 import { Screen } from '../../design/screen';
 import { Notice } from '../../design/screen-state';
@@ -49,9 +50,10 @@ export function NewSupplierScreen() {
   return (
     <Screen edges={['top', 'bottom']}>
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-        <PageHeader title="New supplier" back />
+        <PageHeader title="New Supplier" back />
         {denied ? <Notice message="You don’t have access. Ask your owner for permission." /> : (
           <>
+            <Panel>
             <TextField
               label="Business name"
               value={name}
@@ -69,13 +71,14 @@ export function NewSupplierScreen() {
               editable={!create.isPending}
               maxLength={40}
             />
+            </Panel>
             {create.error ? <Notice message={userMessage(create.error)} /> : null}
             <QueryState offline={!online} />
             <Button
-              label="Save supplier"
+              label="Save Supplier"
               disabled={!online || !input.success}
               busy={create.isPending}
-              icon="checkmark-circle-outline"
+              icon="checkmark"
               onPress={save}
             />
           </>
@@ -86,5 +89,5 @@ export function NewSupplierScreen() {
 }
 
 const styles = StyleSheet.create({
-  body: { gap: space.lg, padding: space.lg },
+  body: { gap: space.md, paddingHorizontal: space.lg, paddingBottom: space.lg },
 });

@@ -17,8 +17,8 @@ export function EditCustomerScreen() {
 
   return (
     <Screen edges={['top', 'bottom']}>
-      <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.lg }} keyboardShouldPersistTaps="handled">
-        <PageHeader title="Edit customer" back />
+      <ScrollView contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: space.lg, gap: space.md }} keyboardShouldPersistTaps="handled">
+        <PageHeader title="Edit Customer" back />
         {!valid ? <ScreenState title="Customer not found" /> : null}
         {valid && query.data && !query.error ? <CustomerForm customer={query.data} /> : null}
         {valid && (!query.data || query.error) ? (

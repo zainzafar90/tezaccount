@@ -32,3 +32,19 @@ export function documentStatusLabel(status: string): string {
 export function paymentModeLabel(mode: string): string {
   return paymentModeLabels[mode] ?? sentenceCase(mode);
 }
+
+export type BadgeTone = 'ok' | 'warn' | 'danger' | 'neutral' | 'info';
+
+const statusTones: Record<string, BadgeTone> = {
+  paid: 'ok',
+  posted: 'ok',
+  approved: 'warn',
+  partially_paid: 'warn',
+  pending_approval: 'warn',
+  overdue: 'danger',
+  voided: 'danger',
+};
+
+export function documentStatusTone(status: string): BadgeTone {
+  return statusTones[status] ?? 'neutral';
+}

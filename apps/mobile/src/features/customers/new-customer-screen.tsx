@@ -7,8 +7,8 @@ import { CustomerForm } from './customer-form';
 export function NewCustomerScreen() {
   return (
     <Screen edges={['top', 'bottom']}>
-      <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.lg }} keyboardShouldPersistTaps="handled">
-        <PageHeader title="New customer" back />
+      <ScrollView contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: space.lg, gap: space.md }} keyboardShouldPersistTaps="handled">
+        <PageHeader title="New Customer" back />
         <CustomerForm />
       </ScrollView>
     </Screen>

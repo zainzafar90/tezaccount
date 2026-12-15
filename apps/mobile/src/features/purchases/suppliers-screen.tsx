@@ -21,7 +21,7 @@ export function SuppliersScreen() {
       title="Suppliers"
       placeholder="Supplier name, code or phone"
       onSelect={access.bills || access.payments ? openSupplier : undefined}
-      action={access.newSupplier ? <Button tone="secondary" icon="add" label="New supplier" onPress={() => router.push('/new-supplier')} /> : null}
+      action={access.newSupplier ? <Button size="sm" icon="add" label="New" onPress={() => router.push('/new-supplier')} /> : null}
     />
   );
 }

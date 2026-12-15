@@ -15,7 +15,7 @@ export function BillingAmount({ label, value, onChange, due }: BillingAmountProp
       label={label}
       value={value}
       onChangeText={onChange}
-      placeholder="Rs 0"
+      placeholder="PKR 0.00"
       keyboardType="decimal-pad"
       icon="cash-outline"
       maxLength={25}

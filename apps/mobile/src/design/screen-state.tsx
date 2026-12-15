@@ -15,8 +15,8 @@ export function ScreenState({ title, detail, icon, busy, children }: ScreenState
   return (
     <View style={styles.state}>
       {busy ? <ActivityIndicator color={colors.accent} /> : null}
-      {icon ? <Ionicons name={icon} size={32} color={colors.accent} accessible={false} /> : null}
-      <Text accessibilityLiveRegion="polite" style={[font.heading, styles.center]}>{title}</Text>
+      {icon ? <Ionicons name={icon} size={24} color={colors.muted} accessible={false} /> : null}
+      <Text accessibilityLiveRegion="polite" style={[font.label, styles.center]}>{title}</Text>
       {detail ? <Text style={styles.detail}>{detail}</Text> : null}
       {children}
     </View>
@@ -30,6 +30,6 @@ export function Notice({ message }: { message: string }) {
 const styles = StyleSheet.create({
   state: { padding: space.xl, alignItems: 'center', gap: space.sm },
   center: { textAlign: 'center' },
-  detail: { ...font.body, color: colors.muted, textAlign: 'center' },
-  notice: { ...font.body, fontSize: 15, backgroundColor: colors.warnSoft, color: colors.warn, padding: space.md, borderRadius: radius.md },
+  detail: { ...font.body, fontSize: 13, color: colors.muted, textAlign: 'center' },
+  notice: { ...font.body, fontSize: 13, backgroundColor: colors.warnSoft, color: colors.warn, padding: space.md, borderRadius: radius.lg },
 });

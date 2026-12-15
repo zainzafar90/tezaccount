@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Segments } from '../../design/register';
+import { FilterChips, Segments } from '../../design/segments';
 import { accessFor } from '../auth/permissions';
 import { useWorkspace } from '../auth/workspace-context';
 import { PurchaseList } from './purchase-list';
@@ -13,7 +13,7 @@ export function PurchasesScreen() {
   const access = accessFor(session);
   const bills = tab === 'bills' || (!tab && access.bills);
   const both = access.bills && access.payments;
-  const title = bills ? 'Supplier bills' : 'Supplier payments';
+  const title = bills ? 'Supplier Bills' : 'Supplier Payments';
   const filters = bills ? ['All', 'Open', 'Paid'] : ['All', 'Posted', 'Voided'];
 
   const changeTab = (value: string) => {
@@ -31,7 +31,7 @@ export function PurchasesScreen() {
       clearSupplier={() => router.setParams({ supplierId: '' })}
       tabs={both ? <Segments options={['Bills', 'Payments']} value={bills ? 'Bills' : 'Payments'} onChange={changeTab} /> : null}
     >
-      <Segments options={filters} value={status} onChange={setStatus} />
+      <FilterChips options={filters} value={status} onChange={setStatus} />
     </PurchaseList>
   );
 }

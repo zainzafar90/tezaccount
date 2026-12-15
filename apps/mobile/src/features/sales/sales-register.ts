@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { documentStatusLabel } from '../../design/document-labels';
+import { type BadgeTone, documentStatusLabel, documentStatusTone } from '../../design/document-labels';
 import { formatRupees, readMinor } from '../../design/money';
 
 export interface SalesFilters {
@@ -130,8 +130,14 @@ export function invoiceStatus(row: z.infer<typeof invoice>) {
   const due = readMinor(row.balanceDue, row.balanceDueMinor);
   const open = due > 0n && (row.status === 'approved' || row.status === 'partially_paid');
   const total = readMinor(row.total, row.totalMinor);
-  const settled = due <= 0n ? 'Paid' : documentStatusLabel(row.status);
-  const label = open ? `${formatRupees(due)} due` : settled;
 
-  return { due, open, total, label: row.status === 'voided' ? 'Voided' : label };
+  if (open) {
+    return { due, open, total, label: `${formatRupees(due)} due`, tone: 'warn' as BadgeTone };
+  }
+
+  if (row.status === 'voided' || due > 0n) {
+    return { due, open, total, label: documentStatusLabel(row.status), tone: documentStatusTone(row.status) };
+  }
+
+  return { due, open, total, label: 'Paid', tone: 'ok' as BadgeTone };
 }

@@ -2,118 +2,73 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { z } from 'zod';
 import { Button } from '../../design/button';
+import { Card } from '../../design/card';
 import { formatRupees, readMinor } from '../../design/money';
-import { paymentModeLabel } from '../../design/document-labels';
-import { PageHeader, QueryState, RegisterRow } from '../../design/register';
+import { PageHeader, QueryState } from '../../design/register';
 import { Screen } from '../../design/screen';
 import { ScreenState } from '../../design/screen-state';
-import { SummaryCard } from '../../design/summary-card';
-import { colors, font, space } from '../../design/tokens';
+import { colors, font, space, typeface } from '../../design/tokens';
 import { accessFor } from '../auth/permissions';
 import { useWorkspace } from '../auth/workspace-context';
 import { ShareKhataLink, SharePdf } from '../sharing/share-pdf';
+import { CustomerActivity } from './customer-activity';
 import type { CustomerDetail } from './customer-register';
 import { useCustomer } from './customer.api';
 
-const RECENT = 5;
+function balanceText(balance: bigint) {
+  if (balance === 0n) {
+    return { label: 'Open Ledger Balance', amount: formatRupees(0n), style: styles.settled };
+  }
 
-function CustomerActivity({ customer }: { customer: CustomerDetail }) {
-  const router = useRouter();
-  const { session } = useWorkspace();
-  const access = accessFor(session);
-  const invoices = customer.invoices.slice(-RECENT).reverse();
-  const receipts = customer.receipts.slice(0, RECENT);
+  return balance < 0n
+    ? { label: 'Customer advance', amount: formatRupees(-balance), style: styles.credit }
+    : { label: 'Open Ledger Balance', amount: formatRupees(balance), style: styles.due };
+}
 
-  const showAll = (tab: 'invoices' | 'receipts') => {
-    router.push({ pathname: '/invoices', params: { tab, customerId: customer.id } });
-  };
+/* Mirrors web Khata PartyHeader */
+function PartyHeader({ customer }: { customer: CustomerDetail }) {
+  const balance = balanceText(readMinor(customer.openReceivable, customer.openReceivableMinor));
+  const billed = formatRupees(readMinor(customer.totalBilled, customer.totalBilledMinor));
+  const paid = formatRupees(readMinor(customer.totalCollected, customer.totalCollectedMinor));
 
   return (
-    <>
-      {access.invoices ? (
-        <View>
-          <Text accessibilityRole="header" style={font.heading}>Sales invoices</Text>
-          {invoices.map((invoice) => {
-            const due = readMinor(invoice.balanceDue, invoice.balanceDueMinor);
-
-            return (
-              <RegisterRow
-                key={invoice.id}
-                title={invoice.invoiceNumber}
-                detail={invoice.invoiceDate}
-                amount={formatRupees(readMinor(invoice.total, invoice.totalMinor))}
-                caption={due > 0n ? `${formatRupees(due)} due` : 'Paid'}
-                onPress={() => router.push({ pathname: '/invoice-detail', params: { invoiceId: invoice.id } })}
-              />
-            );
-          })}
-          {!invoices.length ? <Text style={styles.empty}>No sales invoices yet</Text> : null}
-          {customer.invoices.length > RECENT ? (
-            <Button label="View all invoices" tone="quiet" onPress={() => showAll('invoices')} />
-          ) : null}
-        </View>
-      ) : null}
-      {access.receipts ? (
-        <View>
-          <Text accessibilityRole="header" style={font.heading}>Receipts</Text>
-          {receipts.map((receipt) => (
-            <View key={receipt.id} style={styles.row}>
-              <View style={styles.item}>
-                <RegisterRow
-                  title={receipt.voucherNo}
-                  detail={receipt.paymentDate}
-                  amount={formatRupees(readMinor(receipt.totalSettled, receipt.totalSettledMinor))}
-                  caption={paymentModeLabel(receipt.paymentMode)}
-                />
-              </View>
-              <SharePdf kind="receipt" id={receipt.id} label={`Share Receipt ${receipt.voucherNo}`} compact />
-            </View>
-          ))}
-          {!receipts.length ? <Text style={styles.empty}>No receipts yet</Text> : null}
-          {customer.receipts.length > RECENT ? (
-            <Button label="View all receipts" tone="quiet" onPress={() => showAll('receipts')} />
-          ) : null}
-        </View>
-      ) : null}
-    </>
+    <Card>
+      <View style={styles.party} accessible>
+        <Text accessibilityRole="header" style={font.title}>{customer.businessName}</Text>
+        <Text style={styles.subtle}>{[customer.phone, `Billed ${billed}`, `Paid ${paid}`].filter(Boolean).join(' · ')}</Text>
+        <Text style={[styles.subtle, styles.gap]}>{balance.label}</Text>
+        <Text style={[styles.balance, balance.style]}>{balance.amount}</Text>
+      </View>
+      <View style={styles.actions}>
+        <SharePdf kind="statement" id={customer.id} label="Monthly Ledger" />
+        <ShareKhataLink token={customer.liveKhataToken} />
+      </View>
+    </Card>
   );
 }
 
-function CustomerBody({ customer }: { customer: CustomerDetail }) {
+/* Web keeps these pinned above the nav */
+function PartyActions({ customerId }: { customerId: string }) {
   const router = useRouter();
   const { session } = useWorkspace();
   const access = accessFor(session);
-  const balance = readMinor(customer.openReceivable, customer.openReceivableMinor);
-  const credit = balance < 0n;
-  const params = { customerId: customer.id };
+  const params = { customerId };
+
+  if (!access.receive && !access.newInvoice) {
+    return null;
+  }
 
   return (
-    <>
-      <View style={styles.info}>
-        <Text accessibilityRole="header" style={font.title}>{customer.businessName}</Text>
-        {customer.phone ? <Text style={font.small}>{customer.phone}</Text> : null}
-      </View>
-      <SummaryCard
-        label={credit ? 'Customer credit' : 'Open balance'}
-        amount={formatRupees(credit ? -balance : balance)}
-        credit={credit}
-      />
+    <View style={styles.bar}>
       {access.receive ? (
-        <Button label="Receive payment" icon="cash-outline" onPress={() => router.push({ pathname: '/receive-payment', params })} />
+        <Button icon="arrow-down" label="Receive Payment" style={styles.grow}
+          onPress={() => router.push({ pathname: '/receive-payment', params })} />
       ) : null}
       {access.newInvoice ? (
-        <Button label="New invoice" tone="secondary" icon="add" onPress={() => router.push({ pathname: '/new-invoice', params })} />
+        <Button tone="dark" icon="add" label="New Invoice" style={styles.grow}
+          onPress={() => router.push({ pathname: '/new-invoice', params })} />
       ) : null}
-      <View>
-        <RegisterRow title="Total billed" amount={formatRupees(readMinor(customer.totalBilled, customer.totalBilledMinor))} />
-        <RegisterRow title="Total collected" amount={formatRupees(readMinor(customer.totalCollected, customer.totalCollectedMinor))} />
-      </View>
-      <View>
-        <SharePdf kind="statement" id={customer.id} />
-        <ShareKhataLink token={customer.liveKhataToken} />
-      </View>
-      <CustomerActivity customer={customer} />
-    </>
+    </View>
   );
 }
 
@@ -126,37 +81,49 @@ export function CustomerDetailScreen() {
   const customer = online && !query.error ? query.data : undefined;
 
   const refresh = () => void query.refetch();
+  const edit = () => router.push({ pathname: '/edit-customer', params: { customerId } });
 
   return (
     <Screen edges={['top', 'bottom']}>
       <View style={styles.header}>
         <PageHeader title="Khata" back>
-          {customer && accessFor(session).editCustomer ? (
-            <Button label="Edit" tone="quiet" icon="create-outline"
-              onPress={() => router.push({ pathname: '/edit-customer', params: { customerId: customer.id } })} />
-          ) : null}
+          {customer && accessFor(session).editCustomer ? <Button size="sm" tone="secondary" icon="create-outline" label="Edit" onPress={edit} /> : null}
         </PageHeader>
       </View>
       <ScrollView
         contentContainerStyle={styles.body}
-        refreshControl={online && customerId ? (
-          <RefreshControl refreshing={query.isRefetching} onRefresh={refresh} tintColor={colors.accent} />
-        ) : undefined}
+        refreshControl={online && customerId ? <RefreshControl refreshing={query.isRefetching} onRefresh={refresh} tintColor={colors.accent} /> : undefined}
       >
         {customerId ? (
           <QueryState busy={query.isPending} offline={!online} error={query.error} retry={refresh} />
         ) : <ScreenState title="Customer not found" detail="Choose a customer from the list." />}
-        {customer ? <CustomerBody customer={customer} /> : null}
+        {customer ? <PartyHeader customer={customer} /> : null}
+        {customer ? <CustomerActivity customer={customer} /> : null}
       </ScrollView>
+      {customer ? <PartyActions customerId={customer.id} /> : null}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  header: { padding: space.lg },
-  body: { paddingHorizontal: space.lg, paddingBottom: space.xl, gap: space.lg },
-  info: { gap: space.xs },
-  item: { flex: 1 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
-  empty: { ...font.small, paddingVertical: space.md },
+  header: { paddingHorizontal: space.lg },
+  body: { paddingHorizontal: space.lg, paddingBottom: space.xl, gap: space.md },
+  party: { padding: space.lg, gap: 2 },
+  subtle: { ...typeface.regular, fontSize: 13, lineHeight: 18, color: colors.subtle },
+  gap: { marginTop: space.md },
+  balance: { fontSize: 22, lineHeight: 28, ...typeface.medium, fontVariant: ['tabular-nums'] },
+  due: { color: colors.accentText },
+  credit: { color: colors.credit },
+  settled: { color: colors.muted },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, paddingHorizontal: space.lg, paddingVertical: space.md },
+  bar: {
+    flexDirection: 'row',
+    gap: space.sm,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.md,
+    backgroundColor: colors.bg,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  grow: { flex: 1 },
 });

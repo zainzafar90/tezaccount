@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, Text, View, type TextInputInstance } from 'reac
 import { Brand } from '../../design/brand';
 import { Notice } from '../../design/screen-state';
 import { Button, IconButton } from '../../design/button';
+import { Panel } from '../../design/card';
 import { Screen } from '../../design/screen';
 import { TextField } from '../../design/text-field';
 import { colors, font, space } from '../../design/tokens';
@@ -30,7 +31,7 @@ export function SignInScreen() {
           <Text accessibilityRole="header" style={font.title}>Sign in to your shop</Text>
           <Text style={styles.detail}>Use your TezAccount email and password.</Text>
         </View>
-        <View style={styles.form}>
+        <Panel>
           <TextField
             label="Email"
             icon="mail-outline"
@@ -65,15 +66,14 @@ export function SignInScreen() {
           />
           {signIn.error ? <Notice message={signIn.error.message} /> : null}
           <Button label="Sign in" onPress={submit} disabled={!canSubmit} busy={signIn.isPending} />
-        </View>
+        </Panel>
       </ScrollView>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { flexGrow: 1, width: '100%', maxWidth: 420, alignSelf: 'center', padding: space.xl, justifyContent: 'center', gap: space.xxl },
+  wrap: { flexGrow: 1, width: '100%', maxWidth: 420, alignSelf: 'center', padding: space.xl, justifyContent: 'center', gap: space.xl },
   intro: { gap: space.sm },
   detail: { ...font.body, color: colors.muted },
-  form: { gap: space.lg },
 });

@@ -21,12 +21,12 @@ export function SyncPill(props: SyncPillProps) {
       onPress={props.onPress}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
-      <Ionicons name={icon} size={20} color={colors.mint} />
+      <Ionicons name={icon} size={18} color={props.needsAttention ? colors.warn : colors.accentText} />
       <View style={styles.content}>
         <Text style={styles.title}>{title}</Text>
         {detail ? <Text style={styles.detail}>{detail}</Text> : null}
       </View>
-      {busy ? <ActivityIndicator color={colors.bg} /> : <Ionicons name="refresh" size={18} color={colors.mint} />}
+      {busy ? <ActivityIndicator size="small" color={colors.muted} /> : <Ionicons name="refresh" size={16} color={colors.muted} />}
     </Pressable>
   );
 }
@@ -37,12 +37,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     minHeight: TOUCH_MIN,
     gap: space.sm,
-    paddingVertical: space.md,
-    borderTopColor: 'rgba(255,255,255,0.2)',
-    borderTopWidth: 1,
+    paddingVertical: space.sm,
+    paddingHorizontal: space.lg,
   },
   content: { flex: 1, gap: 2 },
-  title: { ...font.label, fontSize: 14, color: colors.bg },
-  detail: { ...font.small, color: colors.mint },
-  pressed: { opacity: 0.65 },
+  title: { ...font.label, fontSize: 13 },
+  detail: { ...font.small },
+  pressed: { backgroundColor: colors.surface },
 });
