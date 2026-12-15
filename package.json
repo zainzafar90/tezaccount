@@ -7,6 +7,7 @@
     "node": ">=22.0.0"
   },
   "scripts": {
+    "release:android": "bash ops/mobile-release.sh",
     "dev": "turbo run dev --parallel",
     "dev:api": "pnpm --filter @tezaccount/api dev",
     "dev:web": "pnpm --filter @tezaccount/web dev",
