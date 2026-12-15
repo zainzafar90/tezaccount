@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
-import { twoFactor } from 'better-auth/plugins';
+import { bearer, twoFactor } from 'better-auth/plugins';
 import {
   authAccounts,
   authSessions,
@@ -79,7 +79,7 @@ export function createAuth(options: {
       enabled: true,
       requireEmailVerification: false,
     },
-    plugins: [twoFactor({ issuer: 'TezAccount' })],
+    plugins: [twoFactor({ issuer: 'TezAccount' }), bearer()],
   });
 
   return {

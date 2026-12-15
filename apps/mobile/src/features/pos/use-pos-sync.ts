@@ -1,0 +1,75 @@
+import { useNetworkState } from 'expo-network';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState } from 'react-native';
+import { submitCheckout } from './pos-checkout.api';
+import type { QueueEvent, QueuedSale } from './pos-queue';
+import { flushQueue } from './pos-sync';
+
+const SYNC_INTERVAL_MS = 30_000;
+
+interface SyncDeps {
+  getSales: () => QueuedSale[];
+  dispatch: (event: QueueEvent) => void;
+  onSignedOut: () => void;
+}
+
+export interface SyncStatus {
+  online: boolean;
+  running: boolean;
+  lastError: string | null;
+}
+
+export function usePosSync({ getSales, dispatch, onSignedOut }: SyncDeps) {
+  const network = useNetworkState();
+  const online = network.isConnected !== false && network.isInternetReachable !== false;
+  const runningRef = useRef(false);
+  const [state, setState] = useState<{ running: boolean; lastError: string | null }>({ running: false, lastError: null });
+
+  const syncNow = useCallback(async () => {
+    if (runningRef.current) {
+      return;
+    }
+
+    runningRef.current = true;
+    setState((current) => ({ ...current, running: true }));
+
+    try {
+      const result = await flushQueue({ getSales, dispatch, submit: submitCheckout, now: Date.now });
+      const signedOut = result.stoppedBy === 'signed_out';
+
+      setState({ running: false, lastError: signedOut ? 'Sign in again to sync sales' : null });
+
+      if (signedOut) {
+        onSignedOut();
+      }
+    } catch (error) {
+      setState({ running: false, lastError: error instanceof Error ? error.message : 'Sync failed' });
+    } finally {
+      runningRef.current = false;
+    }
+  }, [getSales, dispatch, onSignedOut]);
+
+  useEffect(() => {
+    if (online) {
+      void syncNow();
+    }
+  }, [online, syncNow]);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (next) => {
+      if (next === 'active') {
+        void syncNow();
+      }
+    });
+    const timer = setInterval(() => void syncNow(), SYNC_INTERVAL_MS);
+
+    return () => {
+      subscription.remove();
+      clearInterval(timer);
+    };
+  }, [syncNow]);
+
+  const status = useMemo<SyncStatus>(() => ({ online, ...state }), [online, state]);
+
+  return { status, syncNow };
+}
