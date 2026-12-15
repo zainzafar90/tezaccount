@@ -3,6 +3,7 @@ import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native
 import { z } from 'zod';
 import { Button } from '../../design/button';
 import { formatRupees, readMinor } from '../../design/money';
+import { paymentModeLabel } from '../../design/document-labels';
 import { PageHeader, QueryState, RegisterRow } from '../../design/register';
 import { Screen } from '../../design/screen';
 import { ScreenState } from '../../design/screen-state';
@@ -62,7 +63,7 @@ function CustomerActivity({ customer }: { customer: CustomerDetail }) {
                   title={receipt.voucherNo}
                   detail={receipt.paymentDate}
                   amount={formatRupees(readMinor(receipt.totalSettled, receipt.totalSettledMinor))}
-                  caption={receipt.paymentMode.replaceAll('_', ' ')}
+                  caption={paymentModeLabel(receipt.paymentMode)}
                 />
               </View>
               <SharePdf kind="receipt" id={receipt.id} label={`Share Receipt ${receipt.voucherNo}`} compact />

@@ -1,7 +1,9 @@
 import { createSupplierSchema } from '@tezaccount/shared';
 import { z } from 'zod';
 import { ApiError } from '../../core/api-error';
+import { documentStatusLabel, paymentModeLabel } from '../../design/document-labels';
 import { formatRupees, readMinor } from '../../design/money';
+import type { RowTone } from '../../design/register';
 
 export interface PurchaseEntry {
   id: string;
@@ -9,7 +11,7 @@ export interface PurchaseEntry {
   detail: string;
   amount?: string;
   caption?: string;
-  danger?: boolean;
+  tone?: RowTone;
 }
 
 export interface PurchasePage {
@@ -63,9 +65,17 @@ export const paymentsSchema = z.object({
   })),
 });
 
+function payableTone(balance: bigint): RowTone {
+  if (balance === 0n) {
+    return 'muted';
+  }
+
+  return balance > 0n ? 'danger' : 'money';
+}
+
 export function supplierPage(data: z.infer<typeof suppliersSchema>, canViewCost: boolean): PurchasePage {
   const show = canViewCost && data.showBalance;
-  const rows = data.suppliers.map((item) => {
+  const rows = data.suppliers.map((item): PurchaseEntry => {
     const contact = item.phone || item.mobile;
     const detail = [item.accountNumber, contact, item.status === 'inactive' && 'Inactive'].filter(Boolean).join(' · ');
     const entry = { id: item.id, title: item.businessName, detail };
@@ -78,7 +88,7 @@ export function supplierPage(data: z.infer<typeof suppliersSchema>, canViewCost:
     const amount = formatRupees(balance < 0n ? -balance : balance);
     const direction = balance > 0n ? 'You owe' : 'In credit';
 
-    return { ...entry, amount, caption: balance === 0n ? 'Settled' : direction, danger: balance > 0n };
+    return { ...entry, amount, caption: balance === 0n ? 'Settled' : direction, tone: payableTone(balance) };
   });
 
   return {
@@ -92,14 +102,15 @@ export function billPage(data: z.infer<typeof billsSchema>): PurchasePage {
     throw new ApiError('Supplier bills restricted', { kind: 'http', status: 403 });
   }
 
-  const rows = data.bills.map((bill) => {
+  const rows = data.bills.map((bill): PurchaseEntry => {
     const balance = readMinor(bill.balanceDue, bill.balanceDueMinor);
     const open = balance > 0n && bill.status !== 'voided' && bill.status !== 'draft';
-    const caption = open ? `${formatRupees(balance)} due` : bill.status.replaceAll('_', ' ');
+    const caption = open ? `${formatRupees(balance)} due` : documentStatusLabel(bill.status);
+    const tone: RowTone = bill.status === 'voided' ? 'muted' : 'money';
 
     return {
       id: bill.id, title: bill.supplierName, detail: `${bill.billNumber} · ${bill.billDate}`,
-      amount: formatRupees(readMinor(bill.total, bill.totalMinor)), caption, danger: open,
+      amount: formatRupees(readMinor(bill.total, bill.totalMinor)), caption, tone: open ? 'danger' : tone,
     };
   });
 
@@ -111,11 +122,11 @@ export function paymentPage(data: z.infer<typeof paymentsSchema>): PurchasePage 
     throw new ApiError('Supplier payments restricted', { kind: 'http', status: 403 });
   }
 
-  const rows = data.payments.map((item) => ({
+  const rows = data.payments.map((item): PurchaseEntry => ({
     id: item.id, title: item.supplierName, detail: `${item.voucherNo} · ${item.paymentDate}`,
     amount: formatRupees(readMinor(item.totalSettled, item.totalSettledMinor)),
-    caption: item.status === 'voided' ? 'Voided' : item.paymentMode.replaceAll('_', ' '),
-    danger: item.status === 'voided',
+    caption: item.status === 'voided' ? 'Voided' : paymentModeLabel(item.paymentMode),
+    tone: item.status === 'voided' ? 'muted' : 'money',
   }));
 
   return { rows, total: data.totalPayments };

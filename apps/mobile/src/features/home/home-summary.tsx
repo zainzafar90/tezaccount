@@ -74,7 +74,7 @@ export function HomeSummary({ data, pos }: SummaryProps) {
             />
           ) : null}
           {access.bills && data.payables != null ? (
-            <RegisterRow title="Open supplier bills" amount={formatRupees(data.payables)} danger onPress={viewBills} />
+            <RegisterRow title="Open supplier bills" amount={formatRupees(data.payables)} tone="danger" onPress={viewBills} />
           ) : null}
         </View>
       ) : null}

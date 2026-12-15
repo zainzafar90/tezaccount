@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ComponentProps } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
-import { colors, font, radius, space, TOUCH_MIN } from './tokens';
+import { colors, CONTROL_HEIGHT, font, radius, space, TOUCH_MIN } from './tokens';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 type ButtonTone = 'primary' | 'secondary' | 'quiet';
@@ -74,7 +74,7 @@ export function IconButton({ label, icon, onPress, inverse, disabled }: IconButt
 
 const styles = StyleSheet.create({
   base: {
-    minHeight: 54,
+    minHeight: CONTROL_HEIGHT,
     borderRadius: radius.md,
     paddingHorizontal: space.md,
     paddingVertical: space.sm,

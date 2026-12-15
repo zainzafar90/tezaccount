@@ -25,6 +25,7 @@ export const colors = {
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
 export const radius = { sm: 10, md: 14, lg: 20, pill: 999 } as const;
 export const TOUCH_MIN = 48;
+export const CONTROL_HEIGHT = 54;
 
 const numbers: TextStyle = { fontVariant: ['tabular-nums'], fontWeight: '700', color: colors.text };
 

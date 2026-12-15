@@ -55,12 +55,12 @@ describe('purchase registers', () => {
 
   it('displays due balances and avoids marking voided bills as open', () => {
     expect(billPage(bills).rows[0]).toMatchObject({ amount: 'Rs 1,200.10', caption: 'Rs 700.25 due' });
-    expect(billPage({ ...bills, bills: [{ ...bill, status: 'voided' }] }).rows[0]?.caption).toBe('voided');
+    expect(billPage({ ...bills, bills: [{ ...bill, status: 'voided' }] }).rows[0]).toMatchObject({ caption: 'Voided', tone: 'muted' });
   });
 
   it('shows the settled amount for payments and labels voided entries', () => {
-    expect(paymentPage(payments).rows[0]).toMatchObject({ amount: 'Rs 499.85', caption: 'bank transfer' });
-    expect(paymentPage({ ...payments, payments: [{ ...payment, status: 'voided' }] }).rows[0]?.caption).toBe('Voided');
+    expect(paymentPage(payments).rows[0]).toMatchObject({ amount: 'Rs 499.85', caption: 'Bank transfer' });
+    expect(paymentPage({ ...payments, payments: [{ ...payment, status: 'voided' }] }).rows[0]).toMatchObject({ caption: 'Voided', tone: 'muted' });
   });
 
   it('blocks redacted registers if the server denies cost access', () => {

@@ -4,7 +4,7 @@ import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import { isAccessFailure } from '../../core/api-error';
 import { Button, IconButton } from '../../design/button';
 import { formatRupees } from '../../design/money';
-import { PageHeader, QueryState, RegisterRow, Segments } from '../../design/register';
+import { type RowTone, PageHeader, QueryState, RegisterRow, Segments } from '../../design/register';
 import { Screen } from '../../design/screen';
 import { ScreenState } from '../../design/screen-state';
 import { SummaryCard } from '../../design/summary-card';
@@ -16,6 +16,14 @@ import { customerBalances } from '../khata/khata-balances';
 import { useCustomers } from './customer.api';
 
 type CustomerRow = ReturnType<typeof customerBalances>['customers'][number];
+
+function rowTone(row: CustomerRow): RowTone {
+  if (row.amount === 0n) {
+    return 'muted';
+  }
+
+  return row.credit ? 'danger' : 'money';
+}
 
 function CustomerBalanceRow({ row }: { row: CustomerRow }) {
   const router = useRouter();
@@ -32,7 +40,7 @@ function CustomerBalanceRow({ row }: { row: CustomerRow }) {
       detail={row.phone}
       amount={formatRupees(row.amount)}
       caption={row.amount === 0n ? 'Settled' : direction}
-      danger={row.credit}
+      tone={rowTone(row)}
       onPress={access.khata || access.editCustomer ? open : undefined}
     />
   );

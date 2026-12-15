@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
+import { paymentModeLabel } from '../../design/document-labels';
 import { formatRupees, readMinor } from '../../design/money';
 import { RegisterRow } from '../../design/register';
 import { space } from '../../design/tokens';
@@ -18,8 +19,8 @@ export function SalesDocumentRow({ item }: { item: SalesRow }) {
             title={item.voucherNo}
             detail={`${item.customerName} · ${item.receiptDate}`}
             amount={formatRupees(readMinor(item.cashAmount, item.cashAmountMinor))}
-            caption={voided ? 'Voided' : item.paymentMode.replaceAll('_', ' ')}
-            danger={voided}
+            caption={voided ? 'Voided' : paymentModeLabel(item.paymentMode)}
+            tone={voided ? 'muted' : 'money'}
           />
         </View>
         <SharePdf kind="receipt" id={item.id} label={`Share Receipt ${item.voucherNo}`} compact />
@@ -35,7 +36,7 @@ export function SalesDocumentRow({ item }: { item: SalesRow }) {
       detail={`${item.customerName} · ${item.invoiceDate}`}
       amount={formatRupees(total)}
       caption={label}
-      danger={voided}
+      tone={voided ? 'muted' : 'money'}
       onPress={() => router.push({ pathname: '/invoice-detail', params: { invoiceId: item.id } })}
     />
   );

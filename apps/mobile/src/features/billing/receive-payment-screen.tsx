@@ -86,7 +86,7 @@ function PaymentForm({ customerId, name, due, invoiceId, invoiceNumber }: Paymen
               <Text style={font.label}>{mode === 'Bank' ? 'Bank transfer to' : 'Deposit cheque in'}</Text>
               <QueryState error={banks.error} busy={banks.isPending} retry={() => void banks.refetch()} />
               {accounts.map((bank) => (
-                <RegisterRow key={bank.code} title={bank.name} detail={bank.code}
+                <RegisterRow key={bank.code} title={bank.name}
                   caption={bank.code === account ? '✓ Selected' : 'Select'} onPress={() => setAccount(bank.code)} />
               ))}
               {banks.data && !banks.error && !accounts.length ? (
