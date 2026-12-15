@@ -1,6 +1,23 @@
 import type { CreatePdcInput, DocumentDraftRef } from '@tezaccount/shared';
 import { requestJson } from '../../app/http-client';
-import type { ClaimResolutionKind, ClaimSurplusMode, TrancheMode } from './khata.types';
+import type {
+  ClaimResolutionKind, ClaimSurplusMode, CustomerKhataView, KhataOverviewResponse, PartyTimelineResponse, TrancheMode,
+} from './khata.types';
+
+export interface KhataOverviewParams {
+  limit?: number;
+  offset?: number;
+  q?: string;
+  slim?: boolean;
+  customerId?: string;
+  showZero?: boolean;
+}
+
+export interface PartyTimelineParams {
+  fromDate?: string;
+  toDate?: string;
+  limit?: number;
+}
 
 export interface CreateCombinedInvoicePayload {
   customerId: string;
@@ -54,47 +71,78 @@ export interface LogClaimPayload {
   idempotencyKey?: string;
 }
 
-function buildIdempotencyHeaders(key: string | undefined): Record<string, string> {
-  if (!key) {
-    return {};
+function withQuery(path: string, entries: Array<[string, string | false | undefined]>): string {
+  const qs = new URLSearchParams();
+
+  for (const [key, value] of entries) {
+    if (value) {
+      qs.set(key, value);
+    }
   }
 
-  return { 'Idempotency-Key': key };
+  const search = qs.toString();
+
+  return search ? `${path}?${search}` : path;
+}
+
+function postWithKey<T>(path: string, payload: { idempotencyKey?: string }): Promise<T> {
+  const { idempotencyKey, ...body } = payload;
+
+  return requestJson(path, {
+    method: 'POST',
+    headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {},
+    body: JSON.stringify(body),
+  });
+}
+
+export function fetchKhataOverview(params?: KhataOverviewParams, signal?: AbortSignal): Promise<KhataOverviewResponse> {
+  const query = withQuery('/api/khata/overview', [
+    ['limit', params?.limit !== undefined && String(params.limit)],
+    ['offset', (params?.offset ?? 0) > 0 && String(params?.offset)],
+    ['q', params?.q?.trim()],
+    ['slim', params?.slim && '1'],
+    ['customerId', params?.customerId],
+    ['showZero', params?.showZero && '1'],
+  ]);
+
+  return requestJson<KhataOverviewResponse>(query, { signal });
+}
+
+export function fetchKhataCustomerDetail(customerId: string, signal?: AbortSignal): Promise<{ customer: CustomerKhataView }> {
+  return requestJson<{ customer: CustomerKhataView }>(`/api/khata/customers/${encodeURIComponent(customerId)}`, { signal });
+}
+
+export function fetchPartyTimeline(
+  customerId: string,
+  params?: PartyTimelineParams,
+  signal?: AbortSignal
+): Promise<PartyTimelineResponse> {
+  const query = withQuery(`/api/khata/customers/${encodeURIComponent(customerId)}/timeline`, [
+    ['fromDate', params?.fromDate],
+    ['toDate', params?.toDate],
+    ['limit', params?.limit ? String(params.limit) : undefined],
+  ]);
+
+  return requestJson<PartyTimelineResponse>(query, { signal });
 }
 
 export function postCombinedInvoice(
   payload: CreateCombinedInvoicePayload
 ): Promise<{ ok: boolean; invoiceNumber: string; invoiceId: string }> {
-  const { idempotencyKey, ...body } = payload;
-
-  return requestJson('/api/sales/invoices', {
-    method: 'POST',
-    headers: buildIdempotencyHeaders(idempotencyKey),
-    body: JSON.stringify(body),
-  });
+  return postWithKey('/api/sales/invoices', payload);
 }
 
 export function postTranchePayment(
   payload: RecordTranchePayload
 ): Promise<{ ok: boolean; voucherNo: string; receiptId: string }> {
-  const { idempotencyKey, ...body } = payload;
-
-  return requestJson('/api/sales/tranches', {
-    method: 'POST',
-    headers: buildIdempotencyHeaders(idempotencyKey),
-    body: JSON.stringify(body),
-  });
+  return postWithKey('/api/sales/tranches', payload);
 }
 
 export function postReceivePdc(
   payload: CreatePdcInput & { draft?: DocumentDraftRef },
   idempotencyKey: string
 ): Promise<{ ok: boolean; pdc: { chequeNumber: string } }> {
-  return requestJson('/api/banking/pdcs', {
-    method: 'POST',
-    headers: buildIdempotencyHeaders(idempotencyKey),
-    body: JSON.stringify(payload),
-  });
+  return postWithKey('/api/banking/pdcs', { ...payload, idempotencyKey });
 }
 
 export function postAllocateReceiptAdvance(
@@ -106,36 +154,18 @@ export function postAllocateReceiptAdvance(
     idempotencyKey?: string;
   }
 ): Promise<{ ok: boolean; allocation: { appliedAmount: number; remainingAdvance: number } }> {
-  const { idempotencyKey, ...body } = payload;
-
-  return requestJson(`/api/sales/receipts/${encodeURIComponent(receiptId)}/allocate`, {
-    method: 'POST',
-    headers: buildIdempotencyHeaders(idempotencyKey),
-    body: JSON.stringify(body),
-  });
+  return postWithKey(`/api/sales/receipts/${encodeURIComponent(receiptId)}/allocate`, payload);
 }
 
 export function postOffsetSalesCredit(
   creditId: string,
   payload: { offsetDate: string; targetInvoiceId: string; amountMajor?: string | number; idempotencyKey?: string }
 ): Promise<{ ok: boolean; offset: { appliedAmount: number; invoiceBalanceDue: number; remainingCredit: number } }> {
-  const { idempotencyKey, ...body } = payload;
-
-  return requestJson(`/api/sales/credits/${encodeURIComponent(creditId)}/offset`, {
-    method: 'POST',
-    headers: buildIdempotencyHeaders(idempotencyKey),
-    body: JSON.stringify(body),
-  });
+  return postWithKey(`/api/sales/credits/${encodeURIComponent(creditId)}/offset`, payload);
 }
 
 export function postWarrantyClaim(
   payload: LogClaimPayload
 ): Promise<{ ok: boolean; claimNumber: string; eligibilityStatus: string }> {
-  const { idempotencyKey, ...body } = payload;
-
-  return requestJson('/api/claims', {
-    method: 'POST',
-    headers: buildIdempotencyHeaders(idempotencyKey),
-    body: JSON.stringify(body),
-  });
+  return postWithKey('/api/claims', payload);
 }

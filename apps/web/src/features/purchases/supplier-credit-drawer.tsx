@@ -55,13 +55,7 @@ export function SupplierCreditDrawer({ isOpen, data, onClose }: SupplierCreditDr
         method: 'POST',
         headers: { 'Idempotency-Key': idemKeyRef.current },
         body: JSON.stringify({
-          supplierId,
-          billId: billId || undefined,
-          creditDate,
-          productId,
-          qty: Number(qty),
-          taxRatePct: Number(taxRatePct) || 0,
-          reason: reason.trim(),
+          supplierId, billId: billId || undefined, creditDate, productId, qty: Number(qty), taxRatePct: Number(taxRatePct) || 0, reason: reason.trim(),
         }),
       });
 
@@ -82,8 +76,7 @@ export function SupplierCreditDrawer({ isOpen, data, onClose }: SupplierCreditDr
     <SheetDialog isOpen={isOpen} onClose={onClose} size="md" title={t('credit.title')} subtitle={t('credit.subtitle')}>
       <form {...formProps} className="space-y-4">
         <Combobox
-          label={t('common:fields.supplier')}
-          value={supplierId}
+          label={t('common:fields.supplier')} value={supplierId}
           options={data.suppliers.map((s) => ({ value: s.id, label: s.businessName, description: s.accountNumber }))}
           onChange={(id) => {
             setSupplierId(id);
@@ -91,22 +84,14 @@ export function SupplierCreditDrawer({ isOpen, data, onClose }: SupplierCreditDr
           }}
         />
         <Select
-          searchable
-          label={t('credit.linkBill')}
-          placeholder={t('credit.searchBill')}
-          value={billId}
-          onChange={setBillId}
+          searchable label={t('credit.linkBill')} placeholder={t('credit.searchBill')} value={billId} onChange={setBillId}
           options={[
             { value: '', label: t('credit.generalReturn') },
             ...supplierBills.map((b) => ({ value: b.id, label: t('credit.billOption', { number: b.billNumber, balance: formatDisplayCurrency(b.balanceDue, currencyPrefix) }) })),
           ]}
         />
-        <Combobox
-          label={t('credit.productReturned')}
-          value={productId}
-          options={data.products.map((p) => ({ value: p.id, label: `${p.code} · ${p.name}` }))}
-          onChange={setProductId}
-        />
+        <Combobox label={t('credit.productReturned')} value={productId} onChange={setProductId}
+          options={data.products.map((p) => ({ value: p.id, label: `${p.code} · ${p.name}` }))} />
         <div className="grid grid-cols-3 gap-3">
           <Input type="date" label={t('credit.returnDate')} value={creditDate} onChange={(e) => setCreditDate(e.target.value)} required />
           <Input type="number" min="1" step="1" inputMode="numeric" label={t('credit.qtyReturned')} value={qty} onChange={(e) => setQty(e.target.value)} isMono required />

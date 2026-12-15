@@ -2,8 +2,7 @@ import { resolveReportVariant, toMinor } from '@tezaccount/shared';
 import type { TezAccountTx } from '@tezaccount/db';
 import { loadNoteLines } from './fulfillment-lines.query.js';
 import { runOrderReport } from './order-report.js';
-import { groupDetailRows } from './report-groups.js';
-import { groupRows, reportTable, sumMinor } from './report-table.js';
+import { groupDetailRows, groupRows, reportTable, sumMinor } from './report-table.js';
 import type { ReportExecutionResult, ReportRunRequest } from './report-types.js';
 
 export async function runOrdersAndFulfillmentEngine(

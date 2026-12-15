@@ -6,21 +6,21 @@ import { Trans, useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
-import { AnalyticalFilters } from './analytical-filters';
-import { ReportBudgetFilter } from './report-budget-filter';
+import { AnalyticalFilters, ReportBudgetFilter } from './analytical-filters';
 import { ReportPartyOptions } from './report-party-options';
 import { ReportFilters } from './report-filters';
 import { Select } from '../../components/ui/select';
 import { BranchFilterSelect } from '../../app/branch-filter-select';
 import { useLocale } from '../../app/locale-context';
 import { useUrlParam } from '../../app/url-state';
-import { downloadReportExport, runReportEngineApi, type RunReportPayload } from './reports.api';
-import { reportSupportsBranch } from './report-branch-support';
-import { useReportLabels } from './report-labels';
+import { downloadReportExport, runReportEngineApi, type ReportEngineItem, type RunReportPayload } from './reports.api';
+import { reportSupportsBranch, useReportLabels } from './report-labels';
 import { useReportPaper } from './report-print-controls';
 import { ReportResultView } from './report-result-view';
-import type { ReportEngineItem } from './reports.types';
 import { apiErrorMessage } from '../../app/api-error-message';
+
+const ALERT = 'text-sm text-rose-600 dark:text-rose-400';
+const EXPORTS = [['pdf', FileText, 'runner.exportPdf'], ['xlsx', Download, 'runner.exportExcel'], ['csv', Download, 'runner.exportCsv']] as const;
 
 export interface ReportRunnerDrawerProps {
   engine: ReportEngineItem;
@@ -64,9 +64,8 @@ export function ReportRunnerDrawer({ engine, initialPreset }: ReportRunnerDrawer
   const result = JSON.stringify(payload) === JSON.stringify(run.variables) ? run.data?.report : undefined;
 
   function update(patch: Partial<RunReportPayload>) {
-    if ((fields.datedBalance && 'fromDate' in patch) || 'includePdc' in patch || 'accountRole' in patch
-      || 'varianceDetail' in patch || 'laterPayments' in patch || 'bankGroup' in patch || 'bankDisplay' in patch || 'includePending' in patch || 'includeOpening' in patch
-      || 'groupBy' in patch || 'measureOne' in patch || 'measureTwo' in patch || 'year' in patch) {
+    if ((fields.datedBalance && 'fromDate' in patch) || 'includePdc' in patch || 'accountRole' in patch || 'varianceDetail' in patch || 'laterPayments' in patch
+      || 'bankGroup' in patch || 'bankDisplay' in patch || 'includePending' in patch || 'includeOpening' in patch || 'groupBy' in patch || 'measureOne' in patch || 'measureTwo' in patch || 'year' in patch) {
       setSort(undefined);
     }
 
@@ -93,35 +92,27 @@ export function ReportRunnerDrawer({ engine, initialPreset }: ReportRunnerDrawer
       memberName: undefined, salePriceMode: undefined, zeroOutstanding: undefined, laterPayments: undefined, varianceDetail: undefined,
       status: undefined, auditType: undefined, auditEntityType: undefined, auditUserId: undefined,
       budgetId: target.project === fields.project ? values.budgetId : undefined, budgetIds: undefined,
-      rateCode: target.rateCode ? values.rateCode : undefined,
-      regionCode: target.regionCode ? values.regionCode : undefined,
+      rateCode: target.rateCode ? values.rateCode : undefined, regionCode: target.regionCode ? values.regionCode : undefined,
       salespersonId: target.workforce ? values.salespersonId : undefined, groupField: undefined,
       groupBy: undefined, compareFromDate: undefined, compareToDate: undefined,
       masterFields: target.fieldSource === fields.fieldSource ? values.masterFields : undefined,
       partyId: target.party === fields.party && !target.bills && !target.sales ? values.partyId : undefined,
-      accountRole: target.combined ? values.accountRole : undefined,
+      accountRole: target.combined ? values.accountRole : undefined, activityRows: target.partyActivity ? values.activityRows : undefined,
       includePdc: target.includePdc && fields.party === target.party ? values.includePdc : undefined,
-      activityRows: target.partyActivity ? values.activityRows : undefined,
       customerIds: target.sales || target.combined ? values.customerIds : undefined,
+      supplierIds: target.bills || target.combined ? values.supplierIds : undefined,
       measureOne: undefined, measureTwo: undefined, sectionIds: undefined, nominalIds: undefined,
-      projectId: target.project ? values.projectId : undefined,
-      movementType: target.assemblyMovement ? values.movementType : undefined,
+      projectId: target.project ? values.projectId : undefined, movementType: target.assemblyMovement ? values.movementType : undefined,
       includeOpening: target.includeOpening ? values.includeOpening : undefined,
       excludeZero: target.excludeZero && fields.variance === target.variance ? values.excludeZero : undefined,
-      bankAccountIds: target.bank ? values.bankAccountIds : undefined,
-      bankGroup: undefined, bankDisplay: undefined, includePending: undefined,
-      supplierIds: target.bills || target.combined ? values.supplierIds : undefined,
+      bankAccountIds: target.bank ? values.bankAccountIds : undefined, bankGroup: undefined, bankDisplay: undefined, includePending: undefined,
       docType: target.saleType ? values.docType : undefined,
       docTypes: target.docType && target.bills === fields.bills ? values.docTypes : undefined,
-      productIds: target.product ? values.productIds : undefined,
-      categoryIds: target.inventory ? values.categoryIds : undefined,
-      warehouseId: target.warehouse ? values.warehouseId : undefined,
-      serialNumber: target.serial ? values.serialNumber : undefined,
-      toDate: target.dates ? values.toDate : undefined,
-      businessUnitId: target.businessUnit ? values.businessUnitId : undefined,
+      productIds: target.product ? values.productIds : undefined, categoryIds: target.inventory ? values.categoryIds : undefined,
+      warehouseId: target.warehouse ? values.warehouseId : undefined, serialNumber: target.serial ? values.serialNumber : undefined,
+      toDate: target.dates ? values.toDate : undefined, businessUnitId: target.businessUnit ? values.businessUnitId : undefined,
       fromDate: (target.asOf && !target.datedBalance) || !target.dates ? undefined : values.fromDate,
-      numberFrom: keepNumbers ? values.numberFrom : undefined,
-      numberTo: keepNumbers ? values.numberTo : undefined,
+      numberFrom: keepNumbers ? values.numberFrom : undefined, numberTo: keepNumbers ? values.numberTo : undefined,
     });
   }
 
@@ -147,17 +138,13 @@ export function ReportRunnerDrawer({ engine, initialPreset }: ReportRunnerDrawer
       ) : (
         <div className="flex flex-wrap items-center gap-1.5">
           {engine.samplePresets.map(p => (
-            <Button key={p} size="xs" variant={presetName === p ? 'dark' : 'outline'} onClick={() => choosePreset(p)}>
-              {labels.presetLabel(engine.id, p)}
-            </Button>
+            <Button key={p} size="xs" variant={presetName === p ? 'dark' : 'outline'} onClick={() => choosePreset(p)}>{labels.presetLabel(engine.id, p)}</Button>
           ))}
         </div>
       )}
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {engine.id === 'budget_variance' && (
-          <ReportBudgetFilter variant={fields.variant} values={values} onChange={update} />
-        )}
+        {engine.id === 'budget_variance' && <ReportBudgetFilter variant={fields.variant} values={values} onChange={update} />}
         <ReportFilters fields={fields} values={values} invalidRange={invalidRange} onChange={update} />
         {(fields.includePdc || fields.excludeZero) && <ReportPartyOptions fields={fields} values={values} onChange={update} />}
         {fields.comparative && (
@@ -179,41 +166,31 @@ export function ReportRunnerDrawer({ engine, initialPreset }: ReportRunnerDrawer
           <Input type="number" label={t('runner.yearOptional')} value={year} onChange={(e) => setYear(e.target.value)} placeholder={t('runner.yearPlaceholder')} isMono />
         )}
       </div>
-      {invalidRange && <p role="alert" className="text-sm text-rose-600 dark:text-rose-400">{fields.sales ? t('runner.invalidRange') : t('runner.invalidNumbers')}</p>}
-      {invalidComparison && <p role="alert" className="text-sm text-rose-600 dark:text-rose-400">{t('runner.invalidComparison')}</p>}
-      {invalidDate && <p role="alert" className="text-sm text-rose-600 dark:text-rose-400">{t('runner.invalidDate')}</p>}
-
-      <div className="flex flex-wrap items-center gap-3">
-        {engine.supportsCashBasis && (
-          <div className="flex items-center gap-1.5">
-            <span className="text-xs font-medium text-ui-fg-muted">{t('runner.basis')}</span>
-            <Button size="xs" variant={basis === 'accrual' ? 'dark' : 'outline'} onClick={() => setBasis('accrual')}>{t('runner.accrual')}</Button>
-            <Button size="xs" variant={basis === 'cash' ? 'dark' : 'outline'} onClick={() => setBasis('cash')}>{t('runner.cash')}</Button>
-          </div>
-        )}
-      </div>
-
+      {invalidRange && <p role="alert" className={ALERT}>{fields.sales ? t('runner.invalidRange') : t('runner.invalidNumbers')}</p>}
+      {invalidComparison && <p role="alert" className={ALERT}>{t('runner.invalidComparison')}</p>}
+      {invalidDate && <p role="alert" className={ALERT}>{t('runner.invalidDate')}</p>}
+      {engine.supportsCashBasis && (
+        <div className="flex items-center gap-1.5">
+          <span className="text-xs font-medium text-ui-fg-muted">{t('runner.basis')}</span>
+          <Button size="xs" variant={basis === 'accrual' ? 'dark' : 'outline'} onClick={() => setBasis('accrual')}>{t('runner.accrual')}</Button>
+          <Button size="xs" variant={basis === 'cash' ? 'dark' : 'outline'} onClick={() => setBasis('cash')}>{t('runner.cash')}</Button>
+        </div>
+      )}
       <div className="grid grid-cols-2 gap-2 max-sm:[&>button]:min-h-12 sm:flex sm:flex-wrap sm:items-center">
         <Button size="sm" variant="primary" disabled={disabled} onClick={() => submit('run')}>
           <Play className="size-3.5" /> {run.isPending ? t('runner.generating') : t('runner.run')}
         </Button>
-        <Button size="sm" variant="outline" disabled={disabled} onClick={() => submit('pdf')}>
-          <FileText className="size-3.5" /> {t('runner.exportPdf')}
-        </Button>
-        <Button size="sm" variant="outline" disabled={disabled} onClick={() => submit('xlsx')}>
-          <Download className="size-3.5" /> {t('runner.exportExcel')}
-        </Button>
-        <Button size="sm" variant="outline" disabled={disabled} onClick={() => submit('csv')}>
-          <Download className="size-3.5" /> {t('runner.exportCsv')}
-        </Button>
+        {EXPORTS.map(([action, Icon, label]) => (
+          <Button key={action} size="sm" variant="outline" disabled={disabled} onClick={() => submit(action)}>
+            <Icon className="size-3.5" /> {t(label)}
+          </Button>
+        ))}
       </div>
-
       {!engine.entitled && (
         <div className="rounded-lg border border-amber-500/20 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-300">
           <Trans t={t} i18nKey="runner.planRequired" values={{ plan: labels.planLabel(engine.planRequired) }} components={{ strong: <strong /> }} />
         </div>
       )}
-
       {result && <ReportResultView variance={fields.variance && !values.varianceDetail ? payload : undefined} result={result} sort={sort} onSort={setSort} />}
     </div>
   );

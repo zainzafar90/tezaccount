@@ -46,18 +46,12 @@ export interface PosOfflineQueue {
   remove(clientOfflineId: string): void;
   removeIfMatch(clientOfflineId: string, expectedFingerprint: string): boolean;
   markFailed(
-    clientOfflineId: string,
-    message: string,
-    reviewPrices?: boolean,
-    stripOverridesOnReview?: boolean,
-    stripDiscountOnReview?: boolean,
-    expectedFingerprint?: string
+    clientOfflineId: string, message: string, reviewPrices?: boolean,
+    stripOverridesOnReview?: boolean, stripDiscountOnReview?: boolean, expectedFingerprint?: string
   ): boolean;
 }
 
-export function posQueuePrefix(orgId: string, userId: string): string {
-  return `tezaccount_pos_offline_v3:${orgId}:${userId}:`;
-}
+export const LEGACY_POS_QUEUE_KEY = 'tezaccount_pos_offline_queue_v2';
 
 function parseQueuedOrder(raw: string | null): QueuedPosOrder | null {
   try {
@@ -93,23 +87,17 @@ function migrateArrayQueue(storage: PosQueueStorage, orgId: string, userId: stri
   }
 }
 
-export function createPosOfflineQueue(
-  orgId: string,
-  userId: string,
-  storage: PosQueueStorage = window.localStorage
-): PosOfflineQueue {
-  const prefix = posQueuePrefix(orgId, userId);
+export function createPosOfflineQueue(orgId: string, userId: string, storage: PosQueueStorage = window.localStorage): PosOfflineQueue {
+  const prefix = `tezaccount_pos_offline_v3:${orgId}:${userId}:`;
   const keyOf = (id: string) => `${prefix}${id}`;
 
   migrateArrayQueue(storage, orgId, userId, prefix);
 
   function list(): QueuedPosOrder[] {
-    const keys = Array.from({ length: storage.length }, (_, i) => storage.key(i)).filter(
-      (k): k is string => k !== null && k.startsWith(prefix)
-    );
-    const orders = keys.map((k) => parseQueuedOrder(storage.getItem(k)));
+    const keys = Array.from({ length: storage.length }, (_, i) => storage.key(i)).filter((k): k is string => k !== null && k.startsWith(prefix));
 
-    return orders
+    return keys
+      .map((k) => parseQueuedOrder(storage.getItem(k)))
       .filter((o): o is QueuedPosOrder => o !== null)
       .sort((a, b) => a.queuedAt.localeCompare(b.queuedAt) || a.clientOfflineId.localeCompare(b.clientOfflineId));
   }
@@ -153,15 +141,48 @@ export function createPosOfflineQueue(
       const nextReviewPrices = current.pendingAdjustment ? true : reviewPrices;
 
       storage.setItem(keyOf(id), JSON.stringify({
-        ...current,
-        revision: (current.revision ?? 0) + 1,
-        failedMessage: message,
-        reviewPrices: nextReviewPrices,
-        stripOverridesOnReview,
-        stripDiscountOnReview,
+        ...current, revision: (current.revision ?? 0) + 1, failedMessage: message,
+        reviewPrices: nextReviewPrices, stripOverridesOnReview, stripDiscountOnReview,
       }));
 
       return true;
     },
   };
+}
+
+function readLegacy(storage: Storage): QueuedPosOrder[] {
+  try {
+    const parsed: unknown = JSON.parse(storage.getItem(LEGACY_POS_QUEUE_KEY) ?? '[]');
+
+    return Array.isArray(parsed) ? (parsed as QueuedPosOrder[]).filter((o) => typeof o?.clientOfflineId === 'string' && o.payload) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function listLegacyPosOrders(storage: Storage = window.localStorage): QueuedPosOrder[] {
+  return readLegacy(storage);
+}
+
+export function discardLegacyPosOrder(clientOfflineId: string, storage: Storage = window.localStorage): void {
+  const remaining = readLegacy(storage).filter((o) => o.clientOfflineId !== clientOfflineId);
+
+  if (remaining.length === 0) {
+    storage.removeItem(LEGACY_POS_QUEUE_KEY);
+  } else {
+    storage.setItem(LEGACY_POS_QUEUE_KEY, JSON.stringify(remaining));
+  }
+}
+
+export function adoptLegacyPosOrder(queue: PosOfflineQueue, clientOfflineId: string, storage: Storage = window.localStorage): void {
+  const found = readLegacy(storage).find((o) => o.clientOfflineId === clientOfflineId);
+
+  if (!found) {
+    return;
+  }
+
+  const { failedMessage: _dropped, ...fresh } = found;
+
+  queue.enqueue(fresh);
+  discardLegacyPosOrder(clientOfflineId, storage);
 }

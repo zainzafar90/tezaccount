@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { todayPktIsoDate } from '../../app/format-date';
-import type { BillingDetails } from './quotation-billing.queries';
+import type { BillingDetails } from './quotations.queries';
 
 interface Props {
   data: BillingDetails;

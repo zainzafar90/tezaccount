@@ -4,8 +4,7 @@ import type { RunReportInput } from '@tezaccount/shared';
 import { customers, journalEntries, salesReceipts, supplierPayments, suppliers, type TezAccountTx } from '@tezaccount/db';
 
 export async function queryWithholdingTx(
-  tx: TezAccountTx,
-  side: 'supplier' | 'customer',
+  tx: TezAccountTx, side: 'supplier' | 'customer',
   period: Pick<RunReportInput, 'fromDate' | 'toDate' | 'partyId' | 'rateCode' | 'customerIds' | 'supplierIds' | 'branchId'>
     & { organizationId: string }
 ) {

@@ -1,9 +1,7 @@
-import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
+import { OpenAPIHono } from '@hono/zod-openapi';
 import { and, asc, eq } from 'drizzle-orm';
 import {
-  orgMemberPolicies,
-  organizations,
-  roles,
+  orgMemberPolicies, organizations, roles,
   type TezAccountDb,
 } from '@tezaccount/db';
 import { switchActiveOrganizationSchema } from '@tezaccount/shared';
@@ -12,6 +10,7 @@ import { UnauthorizedError } from '../../infra/errors.js';
 import type { ApiEnv, AuthenticatedContext } from '../../infra/tenant-context.js';
 import { outsideReview, selectableOrganization, sessionMembership, switchSessionOrganization } from './session-organization-access.js';
 import { resolveActiveMembershipTx } from './session-membership.helper.js';
+import { apiRoute } from '../../infra/route-helpers.js';
 
 export interface SessionOrgRoutesOptions {
   auth: TezAccountAuth | null;
@@ -24,10 +23,8 @@ export function createSessionOrganizationRoutes(options: SessionOrgRoutesOptions
   const router = new OpenAPIHono<ApiEnv>();
 
   router.openapi(
-    createRoute({
-      method: 'get',
-      path: '/api/session/organizations',
-      tags: ['Session'],
+    apiRoute({
+      method: 'get', path: '/api/session/organizations', tag: 'Session', summary: 'Organizations accessible to the current user',
       responses: {
         200: { description: 'Organizations accessible to the current user' },
         401: { description: 'Unauthenticated' },
@@ -47,12 +44,8 @@ export function createSessionOrganizationRoutes(options: SessionOrgRoutesOptions
         const activeOrgId = activeResolved?.membership.organizationId ?? null;
         const rows = await options.adminDb
           .select({
-            id: organizations.id,
-            name: organizations.name,
-            slug: organizations.slug,
-            baseCurrency: organizations.baseCurrency,
-            isOrgAdmin: orgMemberPolicies.isOrgAdmin,
-            roleName: roles.name,
+            id: organizations.id, name: organizations.name, slug: organizations.slug, baseCurrency: organizations.baseCurrency,
+            isOrgAdmin: orgMemberPolicies.isOrgAdmin, roleName: roles.name,
           })
           .from(orgMemberPolicies)
           .innerJoin(organizations, eq(organizations.id, orgMemberPolicies.organizationId))
@@ -62,13 +55,8 @@ export function createSessionOrganizationRoutes(options: SessionOrgRoutesOptions
 
         return c.json({
           organizations: rows.map((row) => ({
-            id: row.id,
-            name: row.name,
-            slug: row.slug,
-            baseCurrency: row.baseCurrency,
-            roleName: row.roleName ?? 'Member',
-            isOrgAdmin: row.isOrgAdmin,
-            isActive: row.id === activeOrgId,
+            id: row.id, name: row.name, slug: row.slug, baseCurrency: row.baseCurrency, roleName: row.roleName ?? 'Member',
+            isOrgAdmin: row.isOrgAdmin, isActive: row.id === activeOrgId,
           })),
         });
       }
@@ -84,13 +72,8 @@ export function createSessionOrganizationRoutes(options: SessionOrgRoutesOptions
           organizations: orgRow
             ? [
                 {
-                  id: orgRow.id,
-                  name: orgRow.name,
-                  slug: orgRow.slug,
-                  baseCurrency: orgRow.baseCurrency,
-                  roleName: 'Organization Owner',
-                  isOrgAdmin: true,
-                  isActive: true,
+                  id: orgRow.id, name: orgRow.name, slug: orgRow.slug, baseCurrency: orgRow.baseCurrency,
+                  roleName: 'Organization Owner', isOrgAdmin: true, isActive: true,
                 },
               ]
             : [],
@@ -102,11 +85,9 @@ export function createSessionOrganizationRoutes(options: SessionOrgRoutesOptions
   );
 
   router.openapi(
-    createRoute({
-      method: 'post',
-      path: '/api/session/active-organization',
-      tags: ['Session'],
-      request: { body: { content: { 'application/json': { schema: switchActiveOrganizationSchema } } } },
+    apiRoute({
+      method: 'post', path: '/api/session/active-organization', tag: 'Session', summary: 'Updated active organization on current session',
+      body: switchActiveOrganizationSchema,
       responses: {
         200: { description: 'Updated active organization on current session' },
         401: { description: 'Unauthenticated' },

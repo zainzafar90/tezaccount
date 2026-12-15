@@ -1,45 +1,8 @@
 import type { MiddlewareHandler } from 'hono';
-import { inferRoleFromPermissions } from '@tezaccount/shared';
 import { ForbiddenError } from './errors.js';
-import type { ActorRole, ApiEnv } from './tenant-context.js';
+import type { ActorRole, ApiEnv } from './tenant-types.js';
 
-const MANAGER_ROLE_NAMES = new Set([
-  'manager', 'branch manager', 'store / inventory manager', 'inventory manager',
-  'accountant', 'admin', 'owner', 'organization owner',
-]);
-const CLERK_ROLE_NAMES = new Set([
-  'clerk', 'cashier', 'counter cashier', 'pos cashier', 'salesperson', 'data entry', 'staff',
-]);
-
-export function mapRoleCapabilities(
-  roleName: string | undefined,
-  permissions?: Record<string, string[]>,
-  isSystemTemplate?: boolean
-): {
-  actorRole: ActorRole;
-  canOverrideWarranty: boolean;
-} {
-  const normalized = (roleName ?? '').trim().toLowerCase();
-  const hasPerms = permissions !== undefined;
-  const permWarranty = Boolean(permissions?.warranty_override?.includes('approve'));
-
-  /* Only genuine system roles map by built-in name; custom roles always infer strictly */
-  if (isSystemTemplate !== false) {
-    if (MANAGER_ROLE_NAMES.has(normalized)) {
-      return { actorRole: 'manager', canOverrideWarranty: hasPerms ? permWarranty : true };
-    }
-
-    if (CLERK_ROLE_NAMES.has(normalized)) {
-      return { actorRole: 'clerk', canOverrideWarranty: permWarranty };
-    }
-  }
-
-  if (hasPerms && permissions) {
-    return inferRoleFromPermissions(permissions);
-  }
-
-  return { actorRole: 'viewer', canOverrideWarranty: false };
-}
+export { mapRoleCapabilities } from './tenant-role-mapping.js';
 
 export function assertActorRole(role: ActorRole, ...allowed: ActorRole[]): void {
   if (!allowed.includes(role)) {
@@ -148,7 +111,7 @@ export function requirePermission(resourceKey: string, action: string): Middlewa
 
     const perms = c.get('permissions');
 
-    /* Enforce explicit role_permissions even when empty for custom roles */
+    /* Enforce role_permissions even when empty */
     if (perms !== undefined) {
       const allowed = perms[resourceKey] ?? [];
       const ok = allowed.includes(action) || (action === 'create' && allowed.includes('add'));

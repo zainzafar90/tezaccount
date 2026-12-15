@@ -8,12 +8,9 @@ import { apiErrorMessage } from '../../app/api-error-message';
 import { invalidateLedgerQueries } from '../../app/query-keys';
 import { beginWorkflow } from '../../app/workflow-events';
 import { postPosCheckout, type PosReceiptDto } from './pos.api';
-import type { PosCartLine } from './pos-cart-panel';
+import type { PosCartLine, PosLineDraft } from './pos-cart-lines';
 import { newSaleDraft, reuseOrCreateClientOfflineId, savePosCart, type PosCheckoutDraft, type SubmittedPosSale } from './pos-cart-storage';
-import type { PosLineDraft } from './pos-rapid-drafts';
-import {
-  buildPosCheckoutPayload, freezeSubmittedSale, isDefinitivePosClientError, offlineEnqueueErrorKey,
-} from './pos-checkout-payload';
+import { buildPosCheckoutPayload, freezeSubmittedSale, isDefinitivePosClientError, offlineEnqueueErrorKey } from './pos-checkout-payload';
 import { validateNewPosCheckoutDraft } from './pos-checkout-validation';
 import type { QueuedPosOrder } from './pos-offline-queue';
 
@@ -97,17 +94,13 @@ export function usePosCheckout(params: UsePosCheckoutParams) {
     }
 
     const clientOfflineId = reuseOrCreateClientOfflineId(clientOfflineIdRef.current);
-    const sale: SubmittedPosSale = freezeSubmittedSale(
-      submittedRef.current,
-      () => ({
-        payload: buildPosCheckoutPayload(
-          { ...params.draft, bankAccountCode: params.activeBankCode }, params.cart, params.today,
-          clientOfflineId, params.overrideCreditLimit, params.quote, params.isOffline
-        ),
-        summaryTotal: params.cartTotal,
-      }),
-      params.postingBranchId
-    );
+    const sale = freezeSubmittedSale(submittedRef.current, () => ({
+      payload: buildPosCheckoutPayload(
+        { ...params.draft, bankAccountCode: params.activeBankCode }, params.cart, params.today,
+        clientOfflineId, params.overrideCreditLimit, params.quote, params.isOffline
+      ),
+      summaryTotal: params.cartTotal,
+    }), params.postingBranchId);
 
     if (params.isOffline) {
       const blockKey = offlineEnqueueErrorKey(sale.payload, sale.summaryTotal);
@@ -180,19 +173,14 @@ export function usePosCheckout(params: UsePosCheckoutParams) {
       }
 
       if (isDefinitivePosClientError(error, Boolean(sale.ambiguous))) {
-        if (sale.ambiguous) {
-          clientOfflineIdRef.current = null;
-        }
+        const keptId = sale.ambiguous ? null : clientOfflineIdRef.current;
 
-        submittedRef.current = null;
-        setHasPendingRetry(false);
-        setPendingRetryIsCredit(false);
-        persistCart(clientOfflineIdRef.current, null);
+        clearSubmission();
+        clientOfflineIdRef.current = keptId;
+        persistCart(keptId, null);
       } else {
-        const ambiguousSale: SubmittedPosSale = { ...sale, ambiguous: true };
-
-        submittedRef.current = ambiguousSale;
-        persistCart(clientOfflineId, ambiguousSale);
+        submittedRef.current = { ...sale, ambiguous: true };
+        persistCart(clientOfflineId, submittedRef.current);
       }
 
       toast.error(apiErrorMessage(error));

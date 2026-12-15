@@ -87,8 +87,10 @@
   },
   "lines": {
     "title": "Products & Services",
+    "soleDivisionHint": "Division: {{division}}",
     "showAdvanced": "Batch & Division",
     "hideAdvanced": "Hide Batch / Division",
+    "hideBatchOnly": "Hide Batch / Lot",
     "addLine": "Add Line",
     "columns": {
       "batchLot": "Batch / lot",
@@ -186,6 +188,7 @@
     "subtitle_other": "{{total}} documents · Unpaid {{unpaid}}",
     "batchInvoices": "Batch Invoices",
     "returnClaim": "Return / Claim",
+    "payAction": "Pay",
     "recordReceipt": "Record Receipt",
     "createNew": "Create New",
     "menu": {

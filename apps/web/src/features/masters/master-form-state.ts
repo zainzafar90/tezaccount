@@ -1,12 +1,6 @@
 import type { WarrantyCapPolicy } from '@tezaccount/shared';
-import type { MasterEntityTab } from './master-create-drawer';
 import type {
-  BusinessUnitMasterDto,
-  CustomerMasterDto,
-  EditableMasterRecord,
-  MastersOverviewDto,
-  ProductMasterDto,
-  SupplierMasterDto,
+  BusinessUnitMasterDto, CustomerMasterDto, EditableMasterRecord, MasterEntityTab, MastersOverviewDto, ProductMasterDto, SupplierMasterDto,
 } from './masters.types';
 
 export interface MasterFormState {
@@ -53,7 +47,7 @@ export function buildInitialMasterState(
     defaultDiscountPct: '0', priceListId: '', termDays: '0', creditOrSale: '0', purchaseCost: '0',
     lowStockThreshold: '0', categoryId: '', brandId: '', productType: 'stock', barcode: '', hsCode: '',
     preferredSupplierId: '', trackShelfExpiry: false, trackSerials: false, supplierWarrantyDays: '90', customerWarrantyDays: '30',
-    unitId: data.businessUnits[0]?.id ?? '', cashAccountId: '', priorityRank: '100',
+    unitId: data.businessUnits.find((u) => u.status === 'active')?.id ?? '', cashAccountId: '', priorityRank: '100',
     colorHex: '#0F766E', capPolicy: 'capped_by_supplier',
   };
 
@@ -61,25 +55,20 @@ export function buildInitialMasterState(
     return base;
   }
 
-  if (entity === 'customers') {
+  if (entity === 'customers' || entity === 'suppliers') {
+    const party = rec as CustomerMasterDto | SupplierMasterDto;
+    const partyState = {
+      ...base, name: party.businessName, phone: party.phone ?? '', email: party.email ?? '',
+      billingAddress: party.billingAddress ?? '', ntn: party.ntn ?? '', stn: party.stn ?? '', termDays: String(party.termDays),
+    };
+
+    if (entity === 'suppliers') {
+      return { ...partyState, supplierWarrantyDays: String((rec as SupplierMasterDto).defaultSupplierWarrantyDays ?? 0) };
+    }
+
     const c = rec as CustomerMasterDto;
 
-    return {
-      ...base, name: c.businessName, phone: c.phone ?? '', email: c.email ?? '',
-      billingAddress: c.billingAddress ?? '', ntn: c.ntn ?? '', stn: c.stn ?? '',
-      defaultDiscountPct: String(c.defaultDiscountPct ?? 0), priceListId: c.priceListId ?? '',
-      termDays: String(c.termDays), creditOrSale: String(c.creditLimit),
-    };
-  }
-
-  if (entity === 'suppliers') {
-    const s = rec as SupplierMasterDto;
-
-    return {
-      ...base, name: s.businessName, phone: s.phone ?? '', email: s.email ?? '',
-      billingAddress: s.billingAddress ?? '', ntn: s.ntn ?? '', stn: s.stn ?? '',
-      termDays: String(s.termDays), supplierWarrantyDays: String(s.defaultSupplierWarrantyDays ?? 0),
-    };
+    return { ...partyState, defaultDiscountPct: String(c.defaultDiscountPct ?? 0), priceListId: c.priceListId ?? '', creditOrSale: String(c.creditLimit) };
   }
 
   if (entity === 'products') {
@@ -91,7 +80,7 @@ export function buildInitialMasterState(
       preferredSupplierId: p.preferredSupplierId ?? '', trackShelfExpiry: Boolean(p.trackShelfExpiry), trackSerials: Boolean(p.trackSerials),
       creditOrSale: String(p.salePrice), purchaseCost: String(p.purchaseCost),
       lowStockThreshold: String(p.lowStockThreshold), categoryId: p.categoryId ?? '', brandId: p.brandId ?? '',
-      unitId: p.defaultBusinessUnitId ?? base.unitId, capPolicy: p.warrantyCapPolicy,
+      unitId: p.defaultBusinessUnitId ?? '', capPolicy: p.warrantyCapPolicy,
       supplierWarrantyDays: String(p.defaultSupplierWarrantyDays ?? 0), customerWarrantyDays: String(p.defaultCustomerWarrantyDays ?? 0),
     };
   }

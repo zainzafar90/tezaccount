@@ -29,7 +29,7 @@ export async function voidSalesReceipt(
           throw new NotFoundError('Sales receipt not found');
         }
 
-        /* Lock customer -> receipt -> invoices -> slices to eliminate deadlocks */
+        /* Lock order: customer, receipt, invoices, slices */
         await tx.select({ id: customers.id }).from(customers)
           .where(and(eq(customers.id, rcpMeta.customerId), eq(customers.organizationId, input.organizationId))).for('no key update');
         const [rcp] = await tx.select().from(salesReceipts)

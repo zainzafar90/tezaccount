@@ -1,6 +1,5 @@
-import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
+import { OpenAPIHono } from '@hono/zod-openapi';
 import { apiReference } from '@scalar/hono-api-reference';
-import { sql } from 'drizzle-orm';
 import { compress } from 'hono/compress';
 import { cors } from 'hono/cors';
 import type { TezAccountDb } from '@tezaccount/db';
@@ -11,6 +10,7 @@ import { createClientErrorRoutes } from './infra/client-error.routes.js';
 import { createClientEventRoutes } from './infra/client-event.routes.js';
 import { csrfOriginGuard } from './infra/csrf-origin.middleware.js';
 import { handleApiError } from './infra/errors.js';
+import { createHealthRoutes } from './infra/health.routes.js';
 import { configureLogger } from './infra/logger.js';
 import { enforceMigrationHold } from './infra/migration-hold.js';
 import { observePosting } from './infra/posting-observability.js';
@@ -113,16 +113,9 @@ export function createApp(options: CreateAppOptions) {
   app.use('/api/public/khata/*', createPublicRateLimiter());
   app.use('/api/*', csrfOriginGuard(allowedOrigins));
 
-  app.use(
-    '/api/*',
-    tenantContextMiddleware({
-      auth,
-      db: options.db,
-      adminDb: options.adminDb,
-      resolveSession: options.resolveSession,
-      devFallbackSession: options.devFallbackSession,
-    })
-  );
+  const { db, adminDb, resolveSession, devFallbackSession } = options;
+
+  app.use('/api/*', tenantContextMiddleware({ auth, db, adminDb, resolveSession, devFallbackSession }));
   app.use('/api/*', enforceRoutePermissions());
   app.use('/api/*', routeOrganizationReview(options.getReviewDb));
   app.use('/api/*', enforceMigrationHold(options.db));
@@ -131,33 +124,7 @@ export function createApp(options: CreateAppOptions) {
     app.on(['POST', 'GET'], '/api/auth/*', (c) => auth.handler(c.req.raw));
   }
 
-  app.openapi(
-    createRoute({
-      method: 'get',
-      path: '/api/health',
-      tags: ['System'],
-      responses: {
-        200: {
-          description: 'API health',
-          content: {
-            'application/json': {
-              schema: z.object({ ok: z.boolean(), db: z.string(), fiscalMode: z.string() }),
-            },
-          },
-        },
-      },
-    }),
-    async (c) => {
-      await Promise.all([options.adminDb.execute(sql`SELECT 1`), options.db.execute(sql`SELECT 1`)]);
-
-      if (options.releaseSha) {
-        c.header('X-TezAccount-Revision', options.releaseSha);
-      }
-
-      return c.json({ ok: true, db: 'up', fiscalMode: 'off' });
-    }
-  );
-
+  app.route('/', createHealthRoutes({ db: options.db, adminDb: options.adminDb, releaseSha: options.releaseSha }));
   app.route('/', createClientErrorRoutes());
   app.route('/', createClientEventRoutes());
   app.route('/', createSessionRoutes({ auth, adminDb: options.adminDb, devFallbackSession: options.devFallbackSession }));

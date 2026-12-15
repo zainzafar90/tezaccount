@@ -1,14 +1,5 @@
 import { and, asc, eq, gt, inArray, lte } from 'drizzle-orm';
-import {
-  accounts,
-  auditLogs,
-  businessUnits,
-  customers,
-  invoiceUnitSlices,
-  salesInvoices,
-  salesReceipts,
-  type TezAccountTx,
-} from '@tezaccount/db';
+import { accounts, auditLogs, businessUnits, customers, salesInvoices, salesReceipts, type TezAccountTx } from '@tezaccount/db';
 import type { RecordTranchePaymentInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
@@ -16,7 +7,7 @@ import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { buildTrancheJournalLines } from './tranche-journal.js';
-import { assertActiveUnitCashboxes, buildTranchePlan, resolveMoneyMinor } from './tranche-plan.js';
+import { assertActiveUnitCashboxes, buildTranchePlan, lockDocumentSlicesTx, resolveMoneyMinor } from './tranche-plan.js';
 import { applyPlannedSlicesTx } from './tranche-slice-writer.js';
 
 export interface RecordTrancheCommand extends RecordTranchePaymentInput {
@@ -50,7 +41,7 @@ export async function recordTranchePaymentInTx(tx: TezAccountTx, input: RecordTr
     throw new DomainError(`Account ${bankCode} is not an active payment-enabled bank or cash nominal`, 400, 'INVALID_BANK_NOMINAL');
   }
 
-  /* Lock customer BEFORE locking invoices to match refund/void/allocate lock order */
+  /* Lock customer before invoices, matching canonical lock order */
   const [cust] = await tx.select({ id: customers.id }).from(customers)
     .where(and(eq(customers.id, input.customerId), eq(customers.organizationId, input.organizationId))).for('no key update');
 
@@ -104,22 +95,7 @@ export async function recordTranchePaymentInTx(tx: TezAccountTx, input: RecordTr
   }
 
   const invoiceIds = targetInvoices.map((inv) => inv.id);
-  const allSlices = invoiceIds.length > 0
-    ? await tx
-        .select()
-        .from(invoiceUnitSlices)
-        .where(and(eq(invoiceUnitSlices.documentType, 'SI'), inArray(invoiceUnitSlices.documentId, invoiceIds)))
-        .orderBy(asc(invoiceUnitSlices.id))
-        .for('update')
-    : [];
-  const invoiceSlicesMap = new Map<string, Array<typeof invoiceUnitSlices.$inferSelect>>();
-
-  for (const slice of allSlices) {
-    const list = invoiceSlicesMap.get(slice.documentId) ?? [];
-
-    list.push(slice);
-    invoiceSlicesMap.set(slice.documentId, list);
-  }
+  const invoiceSlicesMap = await lockDocumentSlicesTx(tx, 'SI', invoiceIds);
 
   const { plans, unallocatedMinor } = !input.holdAsAdvance && (targetInvoices.length > 0 || requestedIds.length > 0)
     ? await buildTranchePlan(tx, input.paymentDate, {

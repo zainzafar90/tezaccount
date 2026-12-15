@@ -7,22 +7,10 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 function mapOrganizationProfile(org: typeof organizations.$inferSelect) {
   return {
-    id: org.id,
-    name: org.name,
-    slug: org.slug,
-    legalName: org.legalName ?? '',
-    ntn: org.ntn ?? '',
-    stn: org.stn ?? '',
-    address: org.address ?? '',
-    phone: org.phone ?? '',
-    email: org.email ?? '',
-    logoUrl: org.logoUrl ?? '',
-    baseCurrency: org.baseCurrency,
-    timezone: org.timezone,
-    fiscalYearEndMmdd: org.fiscalYearEndMmdd,
-    fiscalMode: org.fiscalMode as FiscalMode,
-    fbrPosId: org.fbrPosId ?? '',
-    businessUnitLabel: org.businessUnitLabel,
+    id: org.id, name: org.name, slug: org.slug, legalName: org.legalName ?? '', ntn: org.ntn ?? '', stn: org.stn ?? '',
+    address: org.address ?? '', phone: org.phone ?? '', email: org.email ?? '', logoUrl: org.logoUrl ?? '',
+    baseCurrency: org.baseCurrency, timezone: org.timezone, fiscalYearEndMmdd: org.fiscalYearEndMmdd,
+    fiscalMode: org.fiscalMode as FiscalMode, fbrPosId: org.fbrPosId ?? '', businessUnitLabel: org.businessUnitLabel,
   };
 }
 
@@ -46,8 +34,7 @@ export interface UpdateOrganizationProfileCommand extends UpdateOrganizationProf
 }
 
 export async function updateOrganizationProfile(
-  adminDb: TezAccountDb,
-  _appDb: TezAccountDb,
+  adminDb: TezAccountDb, _appDb: TezAccountDb,
   input: UpdateOrganizationProfileCommand
 ) {
   return withTenantTx(adminDb, input.organizationId, async (tx) => {
@@ -124,10 +111,7 @@ export async function updateOrganizationProfile(
     const actorUuid = input.actorId && UUID_RE.test(input.actorId) ? input.actorId : undefined;
 
     await tx.insert(auditLogs).values({
-      organizationId: input.organizationId,
-      actorId: actorUuid,
-      eventType: 'update',
-      entityType: 'organization',
+      organizationId: input.organizationId, actorId: actorUuid, eventType: 'update', entityType: 'organization',
       entityId: updated.id,
       diffJson: { name: updated.name, fiscalMode: updated.fiscalMode, ntn: updated.ntn, fbrPosId: updated.fbrPosId },
     });

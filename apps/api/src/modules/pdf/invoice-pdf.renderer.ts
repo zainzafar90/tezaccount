@@ -1,8 +1,4 @@
 import { formatDisplayDate } from '@tezaccount/shared';
-import {
-  printedLotCode, renderThermalSalesInvoicePdf,
-  type SalesInvoicePdfDetail,
-} from './invoice-thermal.renderer.js';
 import { A4_CONTENT_W, A4_MARGIN, formatMoney, renderPdfBuffer, safeText, taxLabel } from './pdf-core.helper.js';
 import {
   drawA4Letterhead,
@@ -10,7 +6,10 @@ import {
   drawTotalsAndSignatures,
   drawVectorTable,
   formatVoucherStatus,
+  partyLines,
+  rowsIf,
 } from './pdf-layout.helper.js';
+import { printedLotCode, renderThermalSalesInvoicePdf, type SalesInvoicePdfDetail } from './thermal-pdf.renderer.js';
 
 export type InvoicePdfTemplate = 'a4' | 'mini80mm' | 'urdu' | 'delivery_note' | 'journal_fifo';
 
@@ -61,18 +60,7 @@ export async function renderSalesInvoicePdf(d: SalesInvoicePdfDetail, template: 
       metaPairs.push(['FBR Invoice #', d.invoice.fbrInvoiceNumber]);
     }
 
-    y = drawPartyAndMetaBox(
-      doc,
-      y,
-      isUrdu ? 'Banaam / Customer' : 'Bill To Customer',
-      [
-        safeText(d.customer.name, d.customer.accountNumber),
-        `Account #: ${d.customer.accountNumber}`,
-        d.customer.phone ? `Phone: ${d.customer.phone}` : '',
-        d.customer.address,
-      ].filter(Boolean),
-      metaPairs
-    );
+    y = drawPartyAndMetaBox(doc, y, isUrdu ? 'Banaam / Customer' : 'Bill To Customer', partyLines(d.customer, d.customer.address), metaPairs);
 
     if (template === 'delivery_note') {
       y = drawVectorTable(
@@ -169,10 +157,10 @@ export async function renderSalesInvoicePdf(d: SalesInvoicePdfDetail, template: 
       doc, y,
       [
         { label: isUrdu ? 'Zaili Raqam' : 'Subtotal', value: formatMoney(d.invoice.subtotal, d.org.currency) },
-        ...(d.invoice.discount > 0 ? [{ label: 'Discount', value: `-${formatMoney(d.invoice.discount, d.org.currency)}` }] : []),
-        ...(d.invoice.tax > 0 ? [{ label: taxLabel(d.org, 'Sales Tax / GST'), value: formatMoney(d.invoice.tax, d.org.currency) }] : []),
+        ...rowsIf(d.invoice.discount > 0, { label: 'Discount', value: `-${formatMoney(d.invoice.discount, d.org.currency)}` }),
+        ...rowsIf(d.invoice.tax > 0, { label: taxLabel(d.org, 'Sales Tax / GST'), value: formatMoney(d.invoice.tax, d.org.currency) }),
         { label: isUrdu ? 'Kul Raqam' : 'Grand Total', value: formatMoney(d.invoice.total, d.org.currency), bold: true },
-        ...(!isSc ? [{ label: isUrdu ? 'Wasool Shuda' : 'Paid / Credited', value: formatMoney(d.invoice.paid + d.invoice.credited, d.org.currency) }] : []),
+        ...rowsIf(!isSc, { label: isUrdu ? 'Wasool Shuda' : 'Paid / Credited', value: formatMoney(d.invoice.paid + d.invoice.credited, d.org.currency) }),
         { label: isSc ? 'Credit Issued' : balanceLabel, value: formatMoney(isSc ? d.invoice.total : d.invoice.balanceDue, d.org.currency), bold: true, accent: true },
       ],
       [isUrdu ? 'Tayyar Kuninda' : 'Prepared By', isUrdu ? 'Khareedar' : 'Customer Signature'],

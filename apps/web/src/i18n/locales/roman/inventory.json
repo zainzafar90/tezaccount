@@ -221,10 +221,14 @@
     "locationCount_other": "{{count}} jaghein",
     "adjustmentCount_one": "{{count}} adjustment",
     "adjustmentCount_other": "{{count}} adjustments",
+    "adjustmentCountLoading": "adjustments load ho rahi hain...",
+    "adjustmentCountUnavailable": "adjustments available nahi",
     "labelCount_one": "{{count}} label",
     "labelCount_other": "{{count}} labels"
   },
   "adjustments": {
+    "loading": "Stock adjustments load ho rahi hain...",
+    "loadFailed": "Stock adjustments load nahi ho sakein",
     "empty": "Abhi tak koi stock adjustment post nahi hui.",
     "stockIn": "Stock In",
     "stockOut": "Stock Out",

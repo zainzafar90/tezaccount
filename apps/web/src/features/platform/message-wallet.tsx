@@ -6,7 +6,7 @@ import { PaginationBar } from '../../components/ui/pagination-bar';
 import { QueryErrorState } from '../../components/ui/query-error-state';
 import { Select } from '../../components/ui/select';
 import type { PreferencesProps } from './messaging-routing';
-import { messagePrice, useMessageHistory } from './messaging.queries';
+import { messagePrice, useMessageHistory } from './platform.queries';
 
 interface WalletProps extends PreferencesProps {
   center: MessagingCenter;

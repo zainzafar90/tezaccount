@@ -9,13 +9,7 @@ import {
 import { repriceQueuedOrder } from './pos-queue-review';
 
 export async function runLockedOrderReview(params: {
-  orgId: string;
-  userId: string;
-  id: string;
-  queue: PosOfflineQueue;
-  isSyncRunning: () => boolean;
-  onRefresh: () => void;
-  t: TFunction<'pos'>;
+  orgId: string; userId: string; id: string; queue: PosOfflineQueue; isSyncRunning: () => boolean; onRefresh: () => void; t: TFunction<'pos'>;
 }): Promise<QueuedPosOrder | null> {
   const { value } = await withCrossTabReviewLock(posOrderLockName(params.orgId, params.userId, params.id), async () => {
     const item = params.queue.list().find((order) => order.clientOfflineId === params.id && (order.reviewPrices || Boolean(order.pendingAdjustment)));
@@ -64,9 +58,7 @@ export async function runLockedOrderReview(params: {
 }
 
 export async function confirmAndRepriceQueuedOrder(
-  item: QueuedPosOrder,
-  t: TFunction<'pos'>,
-  isStillPending?: () => boolean,
+  item: QueuedPosOrder, t: TFunction<'pos'>, isStillPending?: () => boolean,
   persistOrder?: (order: QueuedPosOrder, expectedFingerprint: string) => boolean
 ): Promise<QueuedPosOrder | null> {
   const persist = persistOrder ?? (() => true);
@@ -75,11 +67,8 @@ export async function confirmAndRepriceQueuedOrder(
 
   if (item.pendingAdjustment) {
     const adj = item.pendingAdjustment;
-    const completed = window.confirm(t('attention.recoverAdjustment', {
-      action: adj.kind === 'collect' ? t('attention.adjustmentCollect') : t('attention.adjustmentRefund'),
-      amount: adj.amountMajor,
-      method: adj.paymentMode,
-    }));
+    const action = adj.kind === 'collect' ? t('attention.adjustmentCollect') : t('attention.adjustmentRefund');
+    const completed = window.confirm(t('attention.recoverAdjustment', { action, amount: adj.amountMajor, method: adj.paymentMode }));
 
     if (isStillPending && !isStillPending()) {
       return null;
@@ -87,10 +76,7 @@ export async function confirmAndRepriceQueuedOrder(
 
     const recoveredMinor = completed ? adj.targetCollectedMinor : adj.priorCollectedMinor;
     const recovered: QueuedPosOrder = {
-      ...item,
-      revision: (item.revision ?? 0) + 1,
-      originalCollectedMinor: recoveredMinor,
-      pendingAdjustment: undefined,
+      ...item, revision: (item.revision ?? 0) + 1, originalCollectedMinor: recoveredMinor, pendingAdjustment: undefined,
       payload: { ...item.payload, tenderedMajor: minorToDecimalString(minorStringToBigInt(recoveredMinor)) },
     };
 
@@ -115,11 +101,7 @@ export async function confirmAndRepriceQueuedOrder(
   }
 
   if (tenderShortfall && tenderShortfall.paymentMode !== 'cash') {
-    toast.error(t('attention.nonCashShortfall', {
-      method: tenderShortfall.paymentMode,
-      current: tenderShortfall.currentMajor,
-      required: tenderShortfall.requiredMajor,
-    }));
+    toast.error(t('attention.nonCashShortfall', { method: tenderShortfall.paymentMode, current: tenderShortfall.currentMajor, required: tenderShortfall.requiredMajor }));
 
     return null;
   }
@@ -127,10 +109,7 @@ export async function confirmAndRepriceQueuedOrder(
   const candidateTender = tenderShortfall?.requiredMajor ?? tenderRefund?.requiredMajor ?? revised.payload.tenderedMajor;
   const candidatePayload = { ...revised.payload, tenderedMajor: candidateTender };
 
-  if (
-    isPosQuoteOutOfRange(candidatePayload.acceptedQuote, candidatePayload.tenderedMajor, candidatePayload.lines)
-    || !posCheckoutSchema.safeParse(candidatePayload).success
-  ) {
+  if (isPosQuoteOutOfRange(candidatePayload.acceptedQuote, candidatePayload.tenderedMajor, candidatePayload.lines) || !posCheckoutSchema.safeParse(candidatePayload).success) {
     toast.error(t('cart.invalidAmountHint'));
 
     return null;
@@ -148,24 +127,13 @@ export async function confirmAndRepriceQueuedOrder(
   if (tenderShortfall || tenderRefund) {
     const requiredMajor = tenderShortfall ? tenderShortfall.requiredMajor : (tenderRefund?.requiredMajor ?? '0.00');
     const targetMinor = toMinor(requiredMajor).toString();
+    const amounts = { priorCollectedMinor: priorMinor, targetCollectedMinor: targetMinor };
     const pendingAdj: PendingPosCashAdjustment = tenderShortfall
-      ? {
-        kind: 'collect',
-        paymentMode: tenderShortfall.paymentMode,
-        amountMajor: minorToDecimalString(toMinor(tenderShortfall.requiredMajor) - toMinor(tenderShortfall.currentMajor)),
-        priorCollectedMinor: priorMinor,
-        targetCollectedMinor: targetMinor,
-      }
-      : {
-        kind: 'refund',
-        paymentMode: tenderRefund?.paymentMode ?? revised.payload.paymentMode,
-        amountMajor: tenderRefund?.refundMajor ?? '0.00',
-        priorCollectedMinor: priorMinor,
-        targetCollectedMinor: targetMinor,
-      };
+      ? { ...amounts, kind: 'collect', paymentMode: tenderShortfall.paymentMode, amountMajor: minorToDecimalString(toMinor(tenderShortfall.requiredMajor) - toMinor(tenderShortfall.currentMajor)) }
+      : { ...amounts, kind: 'refund', paymentMode: tenderRefund?.paymentMode ?? revised.payload.paymentMode, amountMajor: tenderRefund?.refundMajor ?? '0.00' };
     const walOrder: QueuedPosOrder = { ...workingItem, revision: nextRev, pendingAdjustment: pendingAdj };
 
-    /* Persist CAS write-ahead intent before requesting physical cash change */
+    /* Persist CAS intent before requesting cash change */
     if (!persist(walOrder, expectedFp)) {
       return null;
     }
@@ -176,10 +144,8 @@ export async function confirmAndRepriceQueuedOrder(
     const cashOk = tenderShortfall
       ? window.confirm(t('attention.confirmCashTender', { current: tenderShortfall.currentMajor, required: tenderShortfall.requiredMajor }))
       : window.confirm(t('attention.confirmRefund', {
-        method: tenderRefund?.paymentMode ?? revised.payload.paymentMode,
-        collected: tenderRefund?.collectedMajor ?? '0.00',
-        required: requiredMajor,
-        refund: tenderRefund?.refundMajor ?? '0.00',
+        method: tenderRefund?.paymentMode ?? revised.payload.paymentMode, collected: tenderRefund?.collectedMajor ?? '0.00',
+        required: requiredMajor, refund: tenderRefund?.refundMajor ?? '0.00',
       }));
 
     if (!cashOk || (isStillPending && !isStillPending())) {

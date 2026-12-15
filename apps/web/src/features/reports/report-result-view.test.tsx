@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { changeAppLocale } from '../../i18n';
 import { ReportResultView } from './report-result-view';
-import type { ReportRunResult } from './reports.types';
+import type { ReportRunResult } from './reports.api';
 
 const result: ReportRunResult = {
   engineId: 'financial_statements',

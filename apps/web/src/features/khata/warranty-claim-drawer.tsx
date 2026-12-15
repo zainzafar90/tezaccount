@@ -98,18 +98,10 @@ export function WarrantyClaimDrawer({ customerId, invoices, today, isSubmitting,
     const validMinor = /^\d+(\.\d{1,4})?$/.test(trimmed) ? toMinor(trimmed, digits).toString() : undefined;
 
     onSubmit({
-      customerId,
-      invoiceId: targetInvoice.id,
-      invoiceLineId: targetLine.id,
-      claimDate: today,
-      qty: 1,
-      resolution,
+      customerId, invoiceId: targetInvoice.id, invoiceLineId: targetLine.id, claimDate: today, qty: 1, resolution,
       approvedAmountMinor: resolution === 'direct_swap' ? undefined : validMinor,
       approvedAmountMajor: resolution === 'direct_swap' || validMinor ? undefined : trimmed,
-      surplusMode,
-      managerOverrideExpired: isOverrideExpired,
-      reason, notes: notes.trim() || undefined,
-      idempotencyKey,
+      surplusMode, managerOverrideExpired: isOverrideExpired, reason, notes: notes.trim() || undefined, idempotencyKey,
     });
   }
 
@@ -146,40 +138,24 @@ export function WarrantyClaimDrawer({ customerId, invoices, today, isSubmitting,
     <form {...formProps} className="space-y-4">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Select
-          searchable
-          clearable
-          label={t('claim.invoiceItem')}
-          placeholder={t('claim.searchInvoiceItem')}
-          value={targetInvoice && targetLine ? `${targetInvoice.id}::${targetLine.id}` : ''}
-          options={itemOptions}
-          onChange={handleTargetChange}
+          searchable clearable label={t('claim.invoiceItem')} placeholder={t('claim.searchInvoiceItem')}
+          value={targetInvoice && targetLine ? `${targetInvoice.id}::${targetLine.id}` : ''} options={itemOptions} onChange={handleTargetChange}
         />
 
-        <Select
-          label={t('claim.resolutionType')}
-          value={resolution}
-          options={resolutionOptions}
-          onChange={handleResolutionChange}
-        />
+        <Select label={t('claim.resolutionType')} value={resolution} options={resolutionOptions} onChange={handleResolutionChange} />
 
         {resolution !== 'direct_swap' && (
           <>
             <Input
               label={t('claim.approvedCredit', { currency: displayCurrency })}
               type="number" required min={stepStr} step={stepStr} max={targetLine ? minorToDecimalString(lineCreditMinor(targetLine), digits) : undefined}
-              isMono
-              value={amountInput}
+              isMono value={amountInput}
               onChange={(e) => {
                 setAmountInput(e.target.value);
                 setIdempotencyKey(crypto.randomUUID());
               }}
             />
-            <Select
-              label={t('claim.lateOverCredit')}
-              value={surplusMode}
-              options={surplusOptions}
-              onChange={handleSurplusModeChange}
-            />
+            <Select label={t('claim.lateOverCredit')} value={surplusMode} options={surplusOptions} onChange={handleSurplusModeChange} />
           </>
         )}
       </div>

@@ -66,16 +66,10 @@ async function settleCommission(tx: TezAccountTx, input: Payment) {
   const voucherNo = await nextDocumentNumberTx(tx, input.organizationId, defaults.branchId, 'EP', input.paidDate);
   const settledIso = `${input.paidDate}T00:00:00.000Z`;
   const journal = await postJournalInTx(tx, {
-    organizationId: input.organizationId,
-    branchId: defaults.branchId,
-    actorId: input.actorId,
-    voucherType: 'EP',
-    voucherNo,
-    entryDate: input.paidDate,
-    reference: payout.voucherNo,
+    organizationId: input.organizationId, branchId: defaults.branchId, actorId: input.actorId, voucherType: 'EP', voucherNo,
+    entryDate: input.paidDate, reference: payout.voucherNo,
     memo: input.notes ?? `Commission payout ${payout.voucherNo}`,
-    sourceEntityType: 'commission_payout',
-    sourceEntityId: payout.id,
+    sourceEntityType: 'commission_payout', sourceEntityId: payout.id,
     lines: [
       { accountCode: NOMINAL_CODES.COMMISSIONS_PAYABLE, description: `${voucherNo} settle commission`, debitBaseMinor: payout.commissionMinor, creditBaseMinor: 0n, businessUnitId, partyType: 'employee', partyId: payout.employeeId, cashSettledAt: settledIso },
       { accountCode: bank.code, description: `${voucherNo} bank/cash payout`, debitBaseMinor: 0n, creditBaseMinor: payout.commissionMinor, businessUnitId, partyType: 'employee', partyId: payout.employeeId, cashSettledAt: settledIso },

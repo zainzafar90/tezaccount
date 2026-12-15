@@ -44,7 +44,7 @@ export async function resolveOrgEntitlementsTx(
   const enabledAddons = addonRows.filter((a) => a.enabled).map((a) => a.addonKey);
   const sub = subRows[0];
 
-  /* Fail closed to Starter Khata when no active subscription row exists */
+  /* No active subscription fails closed to Starter Khata */
   if (!sub) {
     return {
       planCode: 'starter',

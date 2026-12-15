@@ -1,20 +1,8 @@
 import { historicalDocument } from '../ledger/historical-document.js';
 import { and, asc, eq, getTableColumns, inArray, ne, sql } from 'drizzle-orm';
 import {
-  accounts,
-  businessUnits,
-  claims,
-  costLayerConsumptions,
-  customers,
-  invoiceUnitSlices,
-  journalLines,
-  priceLists,
-  products,
-  salesInvoiceLines,
-  salesInvoices,
-  stockLots,
-  withTenantTx,
-  type TezAccountDb,
+  accounts, businessUnits, claims, costLayerConsumptions, customers, invoiceUnitSlices, journalLines,
+  priceLists, products, salesInvoiceLines, salesInvoices, stockLots, withTenantTx, type TezAccountDb,
 } from '@tezaccount/db';
 import { minorToNumber } from '@tezaccount/shared';
 import { ForbiddenError, NotFoundError } from '../../infra/errors.js';
@@ -22,7 +10,11 @@ import { canActorViewPublicKhata, hasActorPermission, type ActorRole } from '../
 import { COST_SENSITIVE_NOMINAL_CODES } from '../ledger/cost-mask.helper.js';
 import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
 import { loadOrgLetterheadTx } from '../pdf/pdf-letterhead.query.js';
-import { soldProductFields } from './sold-product-fields.js';
+
+export const soldProductFields = {
+  productCode: sql<string>`COALESCE(${salesInvoiceLines.soldProductCode}, ${products.code})`,
+  productName: sql<string>`COALESCE(${salesInvoiceLines.soldProductName}, ${products.name})`,
+};
 
 export interface InvoiceDetailActor {
   actorId?: string;

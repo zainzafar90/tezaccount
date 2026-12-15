@@ -71,6 +71,7 @@ test('Sales Orders keep scoped filters across reload, quotations and dispatch', 
   await page.getByLabel('Maximum amount').fill('102.01');
   await expect(page.getByLabel('Minimum balance')).toHaveCount(0);
   await page.getByRole('button', { name: 'Apply filters' }).click();
+  await expect(page.locator('tbody tr')).toHaveCount(1);
   await expect.poll(dispatches).toBe(1);
   await page.reload();
   await expect(customers).toContainText(name);

@@ -38,4 +38,3 @@ export const irisAnnexQuerySchema = z.object({
 export type CreateTaxRateInput = z.infer<typeof createTaxRateSchema>;
 export type RemitWhtPaymentInput = z.infer<typeof remitWhtPaymentSchema>;
 export type EnqueueFiscalOutboxInput = z.infer<typeof enqueueFiscalOutboxSchema>;
-export type IrisAnnexQueryInput = z.infer<typeof irisAnnexQuerySchema>;

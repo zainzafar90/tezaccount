@@ -2,6 +2,8 @@ import type { ReactNode } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { StatusDot, type BadgeColor } from '../../components/ui/badge';
 import { cn } from '../../components/ui/cn';
+import { useTranslation } from 'react-i18next';
+import { formatDisplayCurrency } from '../../app/format-currency';
 
 export interface DashboardCardLinkProps {
   label: string;
@@ -83,6 +85,49 @@ export function DashboardMeter({ segments, label, className }: DashboardMeterPro
           className={cn('h-full rounded-full transition-opacity', segment.className, segment.dimmed && 'opacity-25')}
         />
       ))}
+    </div>
+  );
+}
+
+export interface DashboardMaskedMoneyProps {
+  value: number | null;
+  currencyPrefix: string;
+}
+
+export function DashboardMaskedMoney({ value, currencyPrefix }: DashboardMaskedMoneyProps) {
+  const { t } = useTranslation('dashboard');
+
+  if (value === null) {
+    return <span className="text-sm font-normal text-ui-fg-muted">{t('hiddenForRole')}</span>;
+  }
+
+  return <>{formatDisplayCurrency(value, currencyPrefix)}</>;
+}
+
+export interface DashboardChartStatProps {
+  label: ReactNode;
+  value: string;
+  marker?: 'dot' | 'line';
+  markerClass?: string;
+  valueClass?: string;
+  ltr?: boolean;
+}
+
+export function DashboardChartStat({ label, value, marker, markerClass, valueClass, ltr = true }: DashboardChartStatProps) {
+  return (
+    <div className="min-w-0">
+      <p className="flex items-center gap-1.5 text-sm text-ui-fg-subtle">
+        {marker && (
+          <span
+            aria-hidden="true"
+            className={cn('shrink-0', marker === 'line' ? 'h-0.5 w-3 rounded-full' : 'size-1.5 rounded-[1.5px]', markerClass)}
+          />
+        )}
+        <span className="truncate">{label}</span>
+      </p>
+      <p className={cn('font-mono-num mt-0.5 break-words text-sm font-medium', valueClass ?? 'text-ui-fg-base')}>
+        {ltr ? <bdi dir="ltr">{value}</bdi> : value}
+      </p>
     </div>
   );
 }

@@ -12,7 +12,12 @@ import { StateConflictError } from '../../infra/errors.js';
 import { assertSettlementAvailableTx } from '../ledger/settlement-availability.js';
 import type { PlannedBillAllocation } from '../purchases/supplier-payment-plan.js';
 import type { PlannedInvoiceAllocation } from '../tranches/tranche-plan.js';
-import type { ContraClearingPair } from './contra-helpers.js';
+
+export interface ContraClearingPair {
+  fromUnitId: string;
+  toUnitId: string;
+  amountMinor: bigint;
+}
 
 export async function applyContraDocumentUpdatesTx(
   tx: TezAccountTx,

@@ -18,6 +18,7 @@ export interface QuotationListRow {
   status: QuotationStatus;
   billingState?: 'pending' | 'authorized' | null;
   version: number;
+  updatedAt?: string;
   notes: string;
   convertedInvoiceId: string | null;
   convertedInvoiceNumber: string | null;
@@ -160,22 +161,12 @@ export function updateQuotation(
     dueDate?: string | null;
     reference?: string | null;
     notes?: string | null;
-    lines: Array<{
-      productId: string;
-      businessUnitId?: string;
-      qty: number;
-      unitPriceMajor?: string | number;
-      discountPct: number;
-      taxRatePct: number;
-    }>;
+    lines: Array<{ productId: string; businessUnitId?: string; qty: number; unitPriceMajor?: string | number; discountPct: number; taxRatePct: number }>;
   }
 ) {
   return requestJson<{ ok: boolean; quotation: { id: string; docNumber: string; status: QuotationStatus; total: number; totalMinor?: string; version: number; lines?: SavedQuotationLineSnapshot[] } }>(
     `/api/sales/quotes/${encodeURIComponent(quoteId)}`,
-    {
-      method: 'PATCH',
-      body: JSON.stringify(payload),
-    }
+    { method: 'PATCH', body: JSON.stringify(payload) }
   );
 }
 
@@ -204,8 +195,5 @@ export function approveQuotationToInvoice(
 }
 
 export function runQuotationStatusAction(quoteId: string, action: 'reject' | 'reopen' | 'convert') {
-  return requestJson<{ ok: boolean }>(`/api/sales/quotes/${encodeURIComponent(quoteId)}/${action}`, {
-    method: 'POST',
-    body: JSON.stringify({}),
-  });
+  return requestJson<{ ok: boolean }>(`/api/sales/quotes/${encodeURIComponent(quoteId)}/${action}`, { method: 'POST', body: JSON.stringify({}) });
 }

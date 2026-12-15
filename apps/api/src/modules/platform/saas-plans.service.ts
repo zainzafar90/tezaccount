@@ -1,27 +1,13 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { desc, eq } from 'drizzle-orm';
 import {
-  auditLogs,
-  customers,
-  importBatches,
-  integrationConfigs,
-  orgAddons,
-  orgSubscriptions,
-  outboundMessages,
-  plans,
-  portalPaymentNotifications,
-  withTenantTx,
-  type TezAccountDb,
+  auditLogs, customers, importBatches, integrationConfigs, orgAddons, orgSubscriptions, outboundMessages, plans,
+  portalPaymentNotifications, withTenantTx, type TezAccountDb,
 } from '@tezaccount/db';
 import { minorToNumber } from '@tezaccount/shared';
 import { loadApiConfig } from '../../config/env.js';
 import { ForbiddenError, NotFoundError } from '../../infra/errors.js';
-import {
-  DEFAULT_SAAS_PLANS,
-  SAAS_PLAN_RANK,
-  ensureSaasPlansSeededTx,
-  resolveOrgEntitlementsTx,
-} from '../reports/report-entitlements.js';
+import { DEFAULT_SAAS_PLANS, SAAS_PLAN_RANK, ensureSaasPlansSeededTx, resolveOrgEntitlementsTx } from '../reports/report-entitlements.js';
 
 const SENSITIVE_CONFIG_KEY_RE = /secret|token|password|key|pass/i;
 
@@ -55,26 +41,11 @@ export async function getPlatformOverview(db: TezAccountDb, organizationId: stri
       tx.select().from(customers),
     ]);
     const custById = new Map(custRows.map((c) => [c.id, c.businessName]));
-    const planCatalog =
-      planRows.length > 0
-        ? planRows.map((p) => ({
-            id: p.id,
-            code: p.code,
-            name: p.name,
-            monthlyPrice: minorToNumber(BigInt(p.monthlyPriceMinor)),
-            annualPrice: minorToNumber(BigInt(p.annualPriceMinor)),
-            maxUsers: p.maxUsers,
-            maxLocations: p.maxLocations,
-          }))
-        : DEFAULT_SAAS_PLANS.map((p) => ({
-            id: p.code,
-            code: p.code,
-            name: p.name,
-            monthlyPrice: minorToNumber(BigInt(p.monthlyPriceMinor)),
-            annualPrice: minorToNumber(BigInt(p.annualPriceMinor)),
-            maxUsers: p.maxUsers,
-            maxLocations: p.maxLocations,
-          }));
+    const planSource = planRows.length > 0 ? planRows : DEFAULT_SAAS_PLANS.map((p) => ({ ...p, id: p.code }));
+    const planCatalog = planSource.map((p) => ({
+      id: p.id, code: p.code, name: p.name, maxUsers: p.maxUsers, maxLocations: p.maxLocations,
+      monthlyPrice: minorToNumber(BigInt(p.monthlyPriceMinor)), annualPrice: minorToNumber(BigInt(p.annualPriceMinor)),
+    }));
 
     return {
       subscription: entitlements, plans: planCatalog,
@@ -108,8 +79,7 @@ export function verifyBillingAdminToken(provided: string | undefined, expected: 
 }
 
 export async function updateOrganizationPlan(
-  adminDb: TezAccountDb,
-  db: TezAccountDb,
+  adminDb: TezAccountDb, db: TezAccountDb,
   params: { organizationId: string; planCode: string; billingCycle: 'monthly' | 'annual'; actorId?: string; billingAdminToken?: string }
 ) {
   const cfg = loadApiConfig();
@@ -119,7 +89,7 @@ export async function updateOrganizationPlan(
     throw new ForbiddenError('Enterprise All-Unlocked requires verified billing administration');
   }
 
-  /* Seed plan catalog via adminDb so tezaccount_app never needs INSERT on plans */
+  /* adminDb seeds plans; tezaccount_app lacks plans INSERT */
   await adminDb.transaction(async (adminTx) => {
     await ensureSaasPlansSeededTx(adminTx);
   });
@@ -141,23 +111,14 @@ export async function updateOrganizationPlan(
 
     await tx
       .insert(orgSubscriptions)
-      .values({
-        organizationId: params.organizationId,
-        planId: plan.id,
-        billingCycle: params.billingCycle,
-        status: 'active',
-        currentPeriodEnd: null,
-      })
+      .values({ organizationId: params.organizationId, planId: plan.id, billingCycle: params.billingCycle, status: 'active', currentPeriodEnd: null })
       .onConflictDoUpdate({
         target: orgSubscriptions.organizationId,
         set: { planId: plan.id, billingCycle: params.billingCycle, status: 'active', currentPeriodEnd: null },
       });
 
     await tx.insert(auditLogs).values({
-      organizationId: params.organizationId,
-      actorId: params.actorId,
-      eventType: 'update',
-      entityType: 'org_subscription',
+      organizationId: params.organizationId, actorId: params.actorId, eventType: 'update', entityType: 'org_subscription',
       diffJson: { planCode: plan.code, billingCycle: params.billingCycle },
     });
 
@@ -179,21 +140,11 @@ export async function toggleOrganizationAddon(
   return withTenantTx(db, params.organizationId, async (tx) => {
     await tx
       .insert(orgAddons)
-      .values({
-        organizationId: params.organizationId,
-        addonKey: params.addonKey,
-        enabled: params.enabled,
-      })
-      .onConflictDoUpdate({
-        target: [orgAddons.organizationId, orgAddons.addonKey],
-        set: { enabled: params.enabled },
-      });
+      .values({ organizationId: params.organizationId, addonKey: params.addonKey, enabled: params.enabled })
+      .onConflictDoUpdate({ target: [orgAddons.organizationId, orgAddons.addonKey], set: { enabled: params.enabled } });
 
     await tx.insert(auditLogs).values({
-      organizationId: params.organizationId,
-      actorId: params.actorId,
-      eventType: 'update',
-      entityType: 'org_addon',
+      organizationId: params.organizationId, actorId: params.actorId, eventType: 'update', entityType: 'org_addon',
       diffJson: { addonKey: params.addonKey, enabled: params.enabled },
     });
 

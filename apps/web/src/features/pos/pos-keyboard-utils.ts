@@ -1,12 +1,29 @@
 const MULTIPLIER_RE = /^(\d{1,3})\*(.*)$/;
 
+interface PosKeyLike {
+  key: string; keyCode: number; shiftKey?: boolean; metaKey?: boolean; ctrlKey?: boolean; altKey?: boolean;
+  preventDefault: () => void; nativeEvent: { isComposing?: boolean; keyCode?: number };
+}
+
 export type GridNavDirection = 'left' | 'right' | 'up' | 'down';
 
 export interface PosCatalogKeyboardHandle {
-  move: (dir: GridNavDirection) => void;
-  addHighlighted: () => void;
-  typeChar: (ch: string) => void;
-  hasSearchText: () => boolean;
+  move: (dir: GridNavDirection) => void; addHighlighted: () => void; typeChar: (ch: string) => void; hasSearchText: () => boolean;
+}
+
+export function isImeKey(e: Pick<PosKeyLike, 'keyCode' | 'nativeEvent'>): boolean {
+  return Boolean(e.nativeEvent.isComposing || e.keyCode === 229 || e.nativeEvent.keyCode === 229);
+}
+
+export function isPlainEnter(e: Pick<PosKeyLike, 'key' | 'shiftKey' | 'metaKey' | 'ctrlKey' | 'altKey'>): boolean {
+  return e.key === 'Enter' && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey;
+}
+
+export function submitOnEnterKeyDown(e: PosKeyLike, onSubmit?: () => void): void {
+  if (!isImeKey(e) && e.key === 'Enter' && onSubmit) {
+    e.preventDefault();
+    onSubmit();
+  }
 }
 
 export function isMacPlatform(): boolean {

@@ -1,14 +1,8 @@
-import { asc, desc, eq } from 'drizzle-orm';
+import { and, asc, count, desc, eq, or, sql } from 'drizzle-orm';
 import { computeMissedScheduledDates, type RecurrencePattern } from '@tezaccount/accounting-core';
 import {
-  accounts,
-  businessUnits,
-  customers,
-  products,
-  recurringExecutions,
-  recurringTemplates,
-  withTenantTx,
-  type TezAccountDb,
+  accounts, businessUnits, customers, products, recurringExecutions, recurringExecutions as runs, recurringTemplates,
+  recurringTemplates as templates, withTenantTx, type TezAccountDb,
 } from '@tezaccount/db';
 import { todayIsoDate } from '../../infra/tenant-context.js';
 
@@ -16,8 +10,7 @@ export async function getRecurringOverview(
   db: TezAccountDb, organizationId: string, access: { templates: boolean; missed: boolean }
 ) {
   return withTenantTx(
-    db,
-    organizationId,
+    db, organizationId,
     async (tx) => {
       const today = todayIsoDate();
       const tplRows = await tx.select({
@@ -47,15 +40,10 @@ export async function getRecurringOverview(
         .filter((t) => t.status === 'active' && t.nextRunDate && t.nextRunDate <= today)
         .flatMap((t) => {
           const dates = computeMissedScheduledDates({
-            nextRunDate: t.nextRunDate,
-            asOfDate: today,
+            nextRunDate: t.nextRunDate, asOfDate: today,
             rule: {
-              pattern: t.pattern as RecurrencePattern,
-              intervalCount: t.intervalCount,
-              ordinalWeek: t.ordinalWeek,
-              ordinalWeekday: t.ordinalWeekday,
-              endDate: t.endDate,
-              remainingOccurrences: t.remainingOccurrences,
+              pattern: t.pattern as RecurrencePattern, intervalCount: t.intervalCount, ordinalWeek: t.ordinalWeek,
+              ordinalWeekday: t.ordinalWeekday, endDate: t.endDate, remainingOccurrences: t.remainingOccurrences,
             },
             maxCount: limit + 1,
           });
@@ -63,49 +51,66 @@ export async function getRecurringOverview(
           moreDue ||= dates.length > limit;
 
           return dates.slice(0, limit).map((scheduledDate) => ({
-            pattern: t.pattern,
-            next: t.nextRunDate === scheduledDate,
-            templateId: t.id,
-            templateName: t.name,
-            templateType: t.templateType,
-            scheduledDate,
-            processAsDraft: t.processAsDraft,
+            pattern: t.pattern, next: t.nextRunDate === scheduledDate, templateId: t.id, templateName: t.name,
+            templateType: t.templateType, scheduledDate, processAsDraft: t.processAsDraft,
           }));
         }).sort((a, b) => a.scheduledDate.localeCompare(b.scheduledDate));
 
       return {
-        today,
-        missedCount: missedQueue.length,
-        moreDue,
-        queueLimit: limit,
-        missedQueue,
+        today, missedCount: missedQueue.length, moreDue, queueLimit: limit, missedQueue,
         templates: (access.templates ? tplRows : []).map((t) => ({
-          id: t.id,
-          name: t.name,
-          templateType: t.templateType,
-          processAsDraft: t.processAsDraft,
-          pattern: t.pattern,
-          intervalCount: t.intervalCount,
-          nextRunDate: t.nextRunDate,
-          lastRunDate: t.lastRunDate,
-          remainingOccurrences: t.remainingOccurrences,
-          status: t.status,
+          id: t.id, name: t.name, templateType: t.templateType, processAsDraft: t.processAsDraft, pattern: t.pattern,
+          intervalCount: t.intervalCount, nextRunDate: t.nextRunDate, lastRunDate: t.lastRunDate,
+          remainingOccurrences: t.remainingOccurrences, status: t.status,
         })),
         executions: execRows.map((e) => ({
-          id: e.id,
-          templateName: tplNameById.get(e.templateId) ?? 'Template',
-          scheduledDate: e.scheduledDate,
-          status: e.status,
-          generatedVoucherNo: e.generatedVoucherNo,
-          executedAt: e.executedAt?.toISOString() ?? null,
+          id: e.id, templateName: tplNameById.get(e.templateId) ?? 'Template', scheduledDate: e.scheduledDate, status: e.status,
+          generatedVoucherNo: e.generatedVoucherNo, executedAt: e.executedAt?.toISOString() ?? null,
         })),
         expenseAccounts: acctRows.filter((a) => a.category === 'expense' && a.status === 'active').map((a) => ({ code: a.code, name: a.name })),
         bankAccounts: acctRows.filter((a) => a.isBankOrCash && a.status === 'active').map((a) => ({ code: a.code, name: a.name })),
-        businessUnits: unitRows,
-        customers: custRows,
-        products: prodRows,
+        businessUnits: unitRows, customers: custRows, products: prodRows,
       };
     },
     { isolationLevel: 'repeatable read', accessMode: 'read only' }
   );
+}
+
+type HistoryFilters = {
+  limit: number;
+  offset: number;
+  q?: string;
+  status?: 'draft_created' | 'posted';
+};
+
+export function getRecurringHistory(db: TezAccountDb, organizationId: string, filters: HistoryFilters) {
+  return withTenantTx(db, organizationId, async tx => {
+    const link = and(eq(runs.templateId, templates.id), eq(templates.organizationId, organizationId));
+    const where = and(
+      eq(runs.organizationId, organizationId),
+      filters.status && eq(runs.status, filters.status),
+      filters.q ? or(
+        sql`strpos(lower(${templates.name}), lower(${filters.q})) > 0`,
+        sql`strpos(lower(${runs.generatedVoucherNo}), lower(${filters.q})) > 0`,
+        sql`strpos(${runs.scheduledDate}, ${filters.q}) > 0`
+      ) : undefined
+    );
+    const [summary] = await tx.select({ total: count() }).from(runs).innerJoin(templates, link).where(where);
+    const rows = await tx.select({
+      id: runs.id, templateId: templates.id, templateName: templates.name,
+      templateType: templates.templateType, pattern: templates.pattern,
+      scheduledDate: runs.scheduledDate, executedAt: runs.executedAt,
+      status: runs.status, generatedVoucherNo: runs.generatedVoucherNo,
+    }).from(runs).innerJoin(templates, link).where(where)
+      .orderBy(desc(runs.createdAt), desc(runs.id)).limit(filters.limit).offset(filters.offset);
+
+    return {
+      total: summary?.total ?? 0,
+      rows: rows.map(row => ({
+        id: row.id, templateId: row.templateId, templateName: row.templateName,
+        templateType: row.templateType, pattern: row.pattern, scheduledDate: row.scheduledDate,
+        executedAt: row.executedAt?.toISOString() ?? null, status: row.status, generatedVoucherNo: row.generatedVoucherNo,
+      })),
+    };
+  }, { accessMode: 'read only', isolationLevel: 'repeatable read' });
 }

@@ -7,6 +7,7 @@ import { ForbiddenError, UnauthorizedError } from './errors.js';
 import { assertOrgBranchTx, runWithRequestBranch } from './request-branch.js';
 import { authorizedReviewDay } from './review-database.js';
 import { resolveActiveMembershipTx } from '../modules/tenant/session-membership.helper.js';
+import type { ApiEnv, AuthenticatedContext } from './tenant-types.js';
 
 export {
   assertActorPermission,
@@ -29,26 +30,7 @@ export {
   type TenantDefaults,
 } from './tenant-defaults.helper.js';
 
-export type ActorRole = 'owner' | 'manager' | 'clerk' | 'viewer';
-
-export interface AuthenticatedContext {
-  organizationId: string;
-  actorId: string;
-  actorRole: ActorRole;
-  canOverrideWarranty: boolean;
-  isOrgAdmin?: boolean;
-  hideCostAndMargin?: boolean;
-  permissions?: Record<string, string[]>;
-  permissionAuthorized?: boolean;
-}
-
-export interface ApiEnv {
-  Variables: AuthenticatedContext & {
-    requestId?: string;
-    reviewAsOf?: string;
-    isolatedDemo?: boolean;
-  };
-}
+export type { ActorRole, ApiEnv, AuthenticatedContext } from './tenant-types.js';
 
 export type SessionResolver = (c: Context<ApiEnv>) => Promise<AuthenticatedContext | null>;
 
@@ -136,7 +118,7 @@ export function tenantContextMiddleware(options: TenantMiddlewareOptions): Middl
       }
     }
 
-    /* Never fall back when a real session exists without org membership */
+    /* Real session without membership never falls back */
     if (!resolved && !hasAuthenticatedSession && options.devFallbackSession) {
       resolved = options.devFallbackSession;
     }

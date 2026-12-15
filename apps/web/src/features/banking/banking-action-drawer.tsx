@@ -6,13 +6,16 @@ import { SheetDialog } from '../../components/ui/sheet-dialog';
 import { usePostingForm } from '../../components/ui/use-posting-form';
 import { useDocumentDraft } from '../drafts/use-document-draft';
 import { DocumentDraftPanel } from '../drafts/document-draft-panel';
-import { BankingEntryFields } from './banking-entry-fields';
-import { buildInitialEntryForm, isEntryFormComplete, type BankingEntryForm } from './banking-entry-form';
+import { BankingEntryFields, isDualForeignTransfer } from './banking-entry-fields';
 import { useBankingMutations } from './banking.queries';
-import type { BankingOverviewDto } from './banking.types';
+import {
+  buildInitialEntryForm,
+  isEntryFormComplete,
+  type BankingDrawerMode,
+  type BankingEntryForm,
+  type BankingOverviewDto,
+} from './banking.types';
 import { apiErrorMessage } from '../../app/api-error-message';
-
-export type BankingDrawerMode = 'pdc' | 'transfer' | 'expense' | 'receipt' | 'contra';
 
 const draftKind = {
   expense: 'bank_payment', receipt: 'bank_receipt', transfer: 'transfer', contra: null, pdc: null,
@@ -30,11 +33,7 @@ export function BankingActionDrawer({ isOpen, mode, data, onClose }: BankingActi
   const [form, setForm] = useState<BankingEntryForm>(() => buildInitialEntryForm(data));
 
   const mutations = useBankingMutations();
-  const isBusy =
-    mutations.createPdc.isPending ||
-    mutations.transfer.isPending ||
-    mutations.voucher.isPending ||
-    mutations.contra.isPending;
+  const isBusy = [mutations.createPdc, mutations.transfer, mutations.voucher, mutations.contra].some((m) => m.isPending);
 
   function updateField<K extends keyof BankingEntryForm>(key: K, value: BankingEntryForm[K]) {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -42,10 +41,7 @@ export function BankingActionDrawer({ isOpen, mode, data, onClose }: BankingActi
 
   const drafts = useDocumentDraft();
   const kind = draftKind[mode];
-  const fromCcy = (data.bankAccounts.find((b) => b.code === form.fromCode)?.currencyCode ?? 'PKR').toUpperCase();
-  const toCcy = (data.bankAccounts.find((b) => b.code === form.toCode)?.currencyCode ?? 'PKR').toUpperCase();
-  const dualForeignBlocked = mode === 'transfer' && fromCcy !== 'PKR' && toCcy !== 'PKR' && fromCcy !== toCcy;
-  const canSave = isEntryFormComplete(mode, form) && !dualForeignBlocked && !isBusy && !drafts.open;
+  const canSave = isEntryFormComplete(mode, form) && !(mode === 'transfer' && isDualForeignTransfer(data, form)) && !isBusy && !drafts.open;
   const { formProps, postButtonProps } = usePostingForm(() => handlePost());
 
   async function handlePost() {

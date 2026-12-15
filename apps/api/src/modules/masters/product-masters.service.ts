@@ -7,11 +7,7 @@ import { nextMasterCodeTx } from '../ledger/document-sequence.js';
 import { assertActiveBrand } from './product-brands.service.js';
 import { serializeProduct } from './masters.query.js';
 import {
-  assertCategoryTx,
-  assertSupplierTx,
-  resolveBaseUomIdTx,
-  resolveDefaultUnitIdTx,
-  resolveProductMinor,
+  assertCategoryTx, assertSupplierTx, resolveBaseUomIdTx, resolveDefaultUnitIdTx, resolveProductMinor,
 } from './product-masters.helpers.js';
 
 export async function createProduct(
@@ -21,10 +17,7 @@ export async function createProduct(
   return withTenantTx(db, input.organizationId, async (tx) => {
     const { organizationId, idempotencyKey, ...payload } = input;
     const { result, replayed } = await runIdempotentTx(tx, {
-      organizationId,
-      idempotencyKey,
-      scope: 'POST:/api/masters/products',
-      requestPayload: payload,
+      organizationId, idempotencyKey, scope: 'POST:/api/masters/products', requestPayload: payload,
       execute: async () => {
         const unitId = await resolveDefaultUnitIdTx(tx, organizationId, payload.defaultBusinessUnitId);
         const uomId = await resolveBaseUomIdTx(tx, organizationId, payload.baseUomId);
@@ -37,30 +30,17 @@ export async function createProduct(
         const [created] = await tx
           .insert(products)
           .values({
-            organizationId,
-            code,
-            sku: payload.sku ?? code,
-            barcode: payload.barcode ?? null,
-            hsCode: payload.hsCode ?? null,
-            customFields: payload.customFields,
-            name: payload.name,
-            productType: payload.productType,
-            categoryId: payload.categoryId ?? null,
-            brandId: payload.brandId,
-            defaultBusinessUnitId: unitId,
-            baseUomId: uomId,
+            organizationId, code, sku: payload.sku ?? code, barcode: payload.barcode ?? null, hsCode: payload.hsCode ?? null,
+            customFields: payload.customFields, name: payload.name, productType: payload.productType,
+            categoryId: payload.categoryId ?? null, brandId: payload.brandId, defaultBusinessUnitId: unitId, baseUomId: uomId,
             salePriceMinor: resolveProductMinor(payload.salePriceMinor, payload.salePriceMajor, 0n),
             purchaseCostMinor: resolveProductMinor(payload.purchaseCostMinor, payload.purchaseCostMajor, 0n),
-            lowStockThreshold: payload.lowStockThreshold,
-            preferredSupplierId: payload.preferredSupplierId ?? null,
-            trackLots: payload.trackLots,
-            trackSerials: payload.trackSerials,
-            trackShelfExpiry: payload.trackShelfExpiry,
+            lowStockThreshold: payload.lowStockThreshold, preferredSupplierId: payload.preferredSupplierId ?? null,
+            trackLots: payload.trackLots, trackSerials: payload.trackSerials, trackShelfExpiry: payload.trackShelfExpiry,
             defaultShelfLifeDays: payload.defaultShelfLifeDays ?? null,
             defaultSupplierWarrantyDays: payload.defaultSupplierWarrantyDays ?? null,
             defaultCustomerWarrantyDays: payload.defaultCustomerWarrantyDays ?? null,
-            warrantyCapPolicy: payload.warrantyCapPolicy,
-            supplierWarrantyBufferDays: payload.supplierWarrantyBufferDays,
+            warrantyCapPolicy: payload.warrantyCapPolicy, supplierWarrantyBufferDays: payload.supplierWarrantyBufferDays,
           })
           .returning();
 
@@ -82,13 +62,15 @@ export async function updateProduct(
 ) {
   return withTenantTx(db, input.organizationId, async (tx) => {
     const [existing] = await tx.select().from(products)
-      .where(and(eq(products.id, input.productId), eq(products.organizationId, input.organizationId))).limit(1);
+      .where(and(eq(products.id, input.productId), eq(products.organizationId, input.organizationId)))
+      .for('no key update');
 
     if (!existing) {
       throw new NotFoundError('Product not found');
     }
 
-    const unitId = input.defaultBusinessUnitId !== undefined
+    const unitChanged = input.defaultBusinessUnitId !== undefined && input.defaultBusinessUnitId !== existing.defaultBusinessUnitId;
+    const unitId = unitChanged
       ? await resolveDefaultUnitIdTx(tx, input.organizationId, input.defaultBusinessUnitId)
       : existing.defaultBusinessUnitId;
     const uomId = input.baseUomId !== undefined
@@ -105,23 +87,17 @@ export async function updateProduct(
     const [updated] = await tx
       .update(products)
       .set({
-        code: input.code ?? existing.code,
-        sku: input.sku ?? existing.sku,
-        barcode: input.barcode ?? existing.barcode,
-        hsCode: input.hsCode ?? existing.hsCode,
-        customFields: input.customFields,
-        name: input.name ?? existing.name,
-        productType: input.productType ?? existing.productType,
-        brandId: input.brandId,
+        code: input.code ?? existing.code, sku: input.sku ?? existing.sku, barcode: input.barcode ?? existing.barcode,
+        hsCode: input.hsCode ?? existing.hsCode, customFields: input.customFields, name: input.name ?? existing.name,
+        productType: input.productType ?? existing.productType, brandId: input.brandId,
         categoryId: input.categoryId !== undefined ? input.categoryId : existing.categoryId,
-        defaultBusinessUnitId: unitId,
+        ...(unitChanged ? { defaultBusinessUnitId: unitId } : {}),
         baseUomId: uomId,
         salePriceMinor: resolveProductMinor(input.salePriceMinor, input.salePriceMajor, existing.salePriceMinor),
         purchaseCostMinor: resolveProductMinor(input.purchaseCostMinor, input.purchaseCostMajor, existing.purchaseCostMinor),
         lowStockThreshold: input.lowStockThreshold ?? existing.lowStockThreshold,
         preferredSupplierId: input.preferredSupplierId !== undefined ? input.preferredSupplierId : existing.preferredSupplierId,
-        trackLots: input.trackLots ?? existing.trackLots,
-        trackSerials: input.trackSerials ?? existing.trackSerials,
+        trackLots: input.trackLots ?? existing.trackLots, trackSerials: input.trackSerials ?? existing.trackSerials,
         trackShelfExpiry: input.trackShelfExpiry ?? existing.trackShelfExpiry,
         defaultShelfLifeDays: input.defaultShelfLifeDays !== undefined ? input.defaultShelfLifeDays : existing.defaultShelfLifeDays,
         defaultSupplierWarrantyDays: input.defaultSupplierWarrantyDays !== undefined ? input.defaultSupplierWarrantyDays : existing.defaultSupplierWarrantyDays,

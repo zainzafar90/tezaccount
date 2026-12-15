@@ -1,4 +1,4 @@
-import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
+import { OpenAPIHono } from '@hono/zod-openapi';
 import { withTenantTx, type TezAccountDb } from '@tezaccount/db';
 import { createFixedAssetSchema, disposeFixedAssetSchema, runDepreciationSchema } from '@tezaccount/shared';
 import { ForbiddenError } from '../../infra/errors.js';
@@ -7,8 +7,7 @@ import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
 import { disposeFixedAsset } from './disposal.service.js';
 import { registerFixedAsset, runMonthlyDepreciation } from './fixed-asset.service.js';
 import { getFixedAssetsOverview } from './fixed-assets.query.js';
-
-const idParam = z.object({ id: z.string().uuid() });
+import { actorOf, apiRoute, idParamSchema, writeActorOf } from '../../infra/route-helpers.js';
 
 export function createFixedAssetsRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
@@ -18,57 +17,34 @@ export function createFixedAssetsRoutes(db: TezAccountDb) {
   router.post('/api/fixed-assets/*', requireRoles('owner', 'manager'));
 
   router.openapi(
-    createRoute({
-      method: 'get',
-      path: '/api/fixed-assets/overview',
-      tags: ['Fixed Assets'],
-      responses: { 200: { description: 'Fixed assets register, NBV summary, and depreciation history' } },
-    }),
+    apiRoute({ method: 'get', path: '/api/fixed-assets/overview', tag: 'Fixed Assets', summary: 'Fixed assets register, NBV summary, and depreciation history' }),
     async (c) =>
       c.json(
-        await getFixedAssetsOverview(db, c.get('organizationId'), {
-          actorId: c.get('actorId'),
-          actorRole: c.get('actorRole'),
-          isOrgAdmin: c.get('isOrgAdmin'),
-          hideCostAndMargin: c.get('hideCostAndMargin'),
-          permissions: c.get('permissions'),
-        })
+        await getFixedAssetsOverview(db, c.get('organizationId'), actorOf(c))
       )
   );
 
   router.openapi(
-    createRoute({
-      method: 'post',
-      path: '/api/fixed-assets',
-      tags: ['Fixed Assets'],
-      request: { body: { content: { 'application/json': { schema: createFixedAssetSchema } } } },
-      responses: { 201: { description: 'Registered fixed asset with optional capitalization journal' } },
+    apiRoute({
+      method: 'post', path: '/api/fixed-assets', tag: 'Fixed Assets', summary: 'Registered fixed asset with optional capitalization journal',
+      status: 201, body: createFixedAssetSchema,
     }),
     async (c) => {
-      const res = await registerFixedAsset(db, {
-        ...c.req.valid('json'),
-        organizationId: c.get('organizationId'),
-        actorId: c.get('actorId'),
-        idempotencyKey: c.req.header('Idempotency-Key'),
-      });
+      const res = await registerFixedAsset(db, { ...c.req.valid('json'), ...writeActorOf(c) });
 
       return c.json({ ok: true, ...res }, 201);
     }
   );
 
   router.openapi(
-    createRoute({
-      method: 'post',
-      path: '/api/fixed-assets/depreciation/run',
-      tags: ['Fixed Assets'],
-      request: { body: { content: { 'application/json': { schema: runDepreciationSchema } } } },
-      responses: { 201: { description: 'Posted monthly SLM/WDV depreciation run (DEP)' } },
+    apiRoute({
+      method: 'post', path: '/api/fixed-assets/depreciation/run', tag: 'Fixed Assets', summary: 'Posted monthly SLM/WDV depreciation run (DEP)',
+      status: 201, body: runDepreciationSchema,
     }),
     async (c) => {
       const orgId = c.get('organizationId');
       const hideCost = await withTenantTx(
-        db,
-        orgId,
+        db, orgId,
         (tx) => isCostHiddenForActorTx(tx, orgId, c.get('actorId'), c.get('actorRole'), c.get('permissions'), c.get('hideCostAndMargin')),
         { accessMode: 'read only' }
       );
@@ -79,8 +55,7 @@ export function createFixedAssetsRoutes(db: TezAccountDb) {
 
       const res = await runMonthlyDepreciation(db, {
         ...c.req.valid('json'),
-        organizationId: orgId,
-        actorId: c.get('actorId'),
+        organizationId: orgId, actorId: c.get('actorId'), idempotencyKey: c.req.header('Idempotency-Key'),
       });
 
       return c.json({ ok: true, ...res }, 201);
@@ -88,18 +63,14 @@ export function createFixedAssetsRoutes(db: TezAccountDb) {
   );
 
   router.openapi(
-    createRoute({
-      method: 'post',
-      path: '/api/fixed-assets/{id}/dispose',
-      tags: ['Fixed Assets'],
-      request: { params: idParam, body: { content: { 'application/json': { schema: disposeFixedAssetSchema } } } },
-      responses: { 200: { description: 'Disposed fixed asset with gain/loss journal' } },
+    apiRoute({
+      method: 'post', path: '/api/fixed-assets/{id}/dispose', tag: 'Fixed Assets', summary: 'Disposed fixed asset with gain/loss journal',
+      params: idParamSchema, body: disposeFixedAssetSchema,
     }),
     async (c) => {
       const orgId = c.get('organizationId');
       const hideCost = await withTenantTx(
-        db,
-        orgId,
+        db, orgId,
         (tx) => isCostHiddenForActorTx(tx, orgId, c.get('actorId'), c.get('actorRole'), c.get('permissions'), c.get('hideCostAndMargin')),
         { accessMode: 'read only' }
       );
@@ -110,9 +81,8 @@ export function createFixedAssetsRoutes(db: TezAccountDb) {
 
       const res = await disposeFixedAsset(db, {
         ...c.req.valid('json'),
-        fixedAssetId: c.req.valid('param').id,
-        organizationId: orgId,
-        actorId: c.get('actorId'),
+        fixedAssetId: c.req.valid('param').id, organizationId: orgId, actorId: c.get('actorId'),
+        idempotencyKey: c.req.header('Idempotency-Key'),
       });
 
       return c.json({ ok: true, ...res });

@@ -60,9 +60,6 @@
     "copied": "Live statement link copy ho gaya",
     "openStatement": "Live Statement kholein"
   },
-  "whatsapp": {
-    "message": "Assalam-o-Alaikum {{name}},\n{{org}} ke saath aap ka maujooda Khata balance {{amount}} hai.\n{{breakdown}}\nLive Khata Statement: {{url}}"
-  },
   "sale": {
     "fiscal": {
       "live": "FBR Fiscal Mode: LIVE",
@@ -160,6 +157,18 @@
     "split": "Divisions mein taqseem",
     "splitProportional": "Baqi ke hisaab se",
     "splitPriority": "Division ki tarteeb se",
+    "splitManual": "Manual taqseem",
+    "singleOrgDivisionNote": "Division: {{division}} — payment taqseem karne ke liye Settings mein aur division shamil karein.",
+    "singleBillDivisionNote": "Sirf {{division}} mein jama ho raha hai — division taqseem tab aati hai jab bills aik se zyada divisions par hon.",
+    "manualInvoice": "Manual taqseem ke liye invoice",
+    "manualInvoicePick": "Invoice chunein...",
+    "manualBillSummary": "Aap ki manual division taqseem ke mutabiq {{number}} par lagega",
+    "manualSingleBill": "Manual division raqam dalne ke liye aik invoice chunein.",
+    "divisionDue": "Baqaya {{amount}}",
+    "manualUnitAmount": "{{division}} ki raqam",
+    "manualInvalid": "Har division ki raqam durust honi chahiye aur baqaya se zyada nahi ho sakti.",
+    "manualRemaining": "Payment ke barabar karne ke liye divisions mein {{amount}} mazeed darj karein.",
+    "manualOver": "Divisions ki raqam payment se {{amount}} zyada hai.",
     "pickBills": "Bills chunein",
     "applyTo": "Bill {{number}} ki raqam",
     "billFull": "Poora",

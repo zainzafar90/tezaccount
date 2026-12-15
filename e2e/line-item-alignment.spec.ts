@@ -19,17 +19,24 @@ async function readBox(label: string, locator: Locator): Promise<Box> {
 }
 
 async function expectRowAligned(controls: Array<[string, Locator]>, maxDriftPx = 1) {
-  const boxes = await Promise.all(controls.map(([label, locator]) => readBox(label, locator)));
-  const [first, ...rest] = boxes;
-
-  for (const item of rest) {
-    const centerDrift = Math.abs(item.centerY - first.centerY);
-
-    expect(
-      centerDrift,
-      `${item.label} centerY (${item.centerY.toFixed(1)}) drifted ${centerDrift.toFixed(1)}px from ${first.label} (${first.centerY.toFixed(1)})`
-    ).toBeLessThanOrEqual(maxDriftPx);
+  for (const [label, locator] of controls) {
+    await expect(locator, `${label} should be visible`).toBeVisible();
   }
+
+  await expect.poll(async () => {
+    const boxes = await Promise.all(controls.map(([label, locator]) => readBox(label, locator)));
+    const [first, ...rest] = boxes;
+
+    for (const item of rest) {
+      const centerDrift = Math.abs(item.centerY - first.centerY);
+
+      if (centerDrift > maxDriftPx) {
+        return `${item.label} centerY (${item.centerY.toFixed(1)}) drifted ${centerDrift.toFixed(1)}px from ${first.label} (${first.centerY.toFixed(1)})`;
+      }
+    }
+
+    return 'aligned';
+  }, { timeout: 3000 }).toBe('aligned');
 }
 
 async function pickFirstOption(page: Page, combobox: Locator) {

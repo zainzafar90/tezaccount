@@ -5,19 +5,23 @@ import type { ParseKeys } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { StatusDot, type BadgeColor } from '../../components/ui/badge';
+import { Button } from '../../components/ui/button';
+import { Input } from '../../components/ui/input';
 import { PaginationBar } from '../../components/ui/pagination-bar';
 import { RowActionMenu } from '../../components/ui/row-action-menu';
+import { SheetDialog } from '../../components/ui/sheet-dialog';
 import {
   Table, TableActionsCell, TableActionsHeaderCell, TableBody, TableCell, TableEmptyRow, TableHead, TableHeaderCell, TableRow,
 } from '../../components/ui/table';
 import { TableContainer } from '../../components/ui/table-container';
 import { useSessionQuery } from '../auth/auth.queries';
-import { ApprovalDecisionDialog, type ApprovalDecision } from './approval-decision-dialog';
 import type { GovernanceApprovalDto } from './governance.api';
+import { formatEntity } from './audit-filters';
 import { DocumentReviewDialog } from './document-review';
 import { useGovernanceMutations } from './governance.queries';
 import { apiErrorMessage } from '../../app/api-error-message';
 
+type ApprovalDecision = 'approved' | 'rejected';
 type ApprovalStatusKey = 'pending' | 'approved' | 'rejected';
 
 const PAGE_SIZE = 25;
@@ -32,16 +36,53 @@ export interface ApprovalsPanelProps {
   approvals: GovernanceApprovalDto[];
 }
 
-function formatEntity(raw: string): string {
-  return raw.replace(/_/g, ' ').replace(/\b\w/g, (ch) => ch.toUpperCase());
+const REVIEW_TYPES: Record<string, ReviewTarget['type']> = { [documentReviewTypes.PO]: 'PO', [documentReviewTypes.SQ]: 'SQ' };
+
+interface ApprovalDecisionDialogProps {
+  decision: ApprovalDecision;
+  itemLabel: string;
+  pending: boolean;
+  onConfirm: (notes: string) => void;
+  onClose: () => void;
 }
 
-function reviewType(name: string): ReviewTarget['type'] {
-  if (name === documentReviewTypes.PO) {
-    return 'PO';
-  }
+function ApprovalDecisionDialog({ decision, itemLabel, pending, onConfirm, onClose }: ApprovalDecisionDialogProps) {
+  const { t } = useTranslation(['governance', 'common']);
+  const [notes, setNotes] = useState('');
+  const approving = decision === 'approved';
 
-  return name === documentReviewTypes.SQ ? 'SQ' : 'SO';
+  return (
+    <SheetDialog
+      isOpen
+      size="md"
+      title={approving ? t('approvals.dialog.approveTitle') : t('approvals.dialog.rejectTitle')}
+      subtitle={itemLabel}
+      onClose={() => !pending && onClose()}
+    >
+      <form
+        className="space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          onConfirm(notes);
+        }}
+      >
+        <Input
+          id="approval-note"
+          label={t('approvals.dialog.note')}
+          value={notes}
+          maxLength={500}
+          placeholder={t('approvals.notePlaceholder')}
+          onChange={(e) => setNotes(e.target.value)}
+        />
+        <div className="flex justify-end gap-2">
+          <Button type="button" size="sm" variant="outline" disabled={pending} onClick={onClose}>{t('common:actions.cancel')}</Button>
+          <Button type="submit" size="sm" variant={approving ? 'primary' : 'danger'} disabled={pending}>
+            {approving ? t('approvals.approve') : t('approvals.reject')}
+          </Button>
+        </div>
+      </form>
+    </SheetDialog>
+  );
 }
 
 export function ApprovalsPanel({ approvals }: ApprovalsPanelProps) {
@@ -108,7 +149,7 @@ export function ApprovalsPanel({ approvals }: ApprovalsPanelProps) {
                     <RowActionMenu
                       groups={[
                         [pending && document && {
-                          label: tc('review.title'), icon: <FileSearch />, onClick: () => setReviewing({ type: reviewType(a.entityType), id: a.entityId }),
+                          label: tc('review.title'), icon: <FileSearch />, onClick: () => setReviewing({ type: REVIEW_TYPES[a.entityType] ?? 'SO', id: a.entityId }),
                         }],
                         [decidable && { label: t('approvals.approve'), icon: <Check />, onClick: () => setDeciding({ approval: a, decision: 'approved' }) }],
                         [decidable && { label: t('approvals.reject'), icon: <X />, danger: true, onClick: () => setDeciding({ approval: a, decision: 'rejected' }) }],

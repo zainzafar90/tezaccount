@@ -3,12 +3,6 @@ import { requestJson } from '../../app/http-client';
 export type DashboardPeriod = 'week' | 'last_week' | 'month' | 'last_month' | 'q1' | 'q2' | 'q3' | 'q4' | 'fy' | 'all';
 
 export interface AgingSummary {
-  undated: number;
-  current: number;
-  d1To30: number;
-  d31To60: number;
-  d61To90: number;
-  d90Plus: number;
   total: number;
 }
 
@@ -71,14 +65,10 @@ export interface ExpenseBreakdownItem {
 
 export interface DashboardOverviewResponse {
   today: string;
-  period: string;
-  roleView: string;
   orgName: string;
   baseCurrency: string;
-  fiscalMode: string;
   branchScoped?: boolean;
   kpis: {
-    cashAndBank: number | null;
     cashInHand: number | null;
     receivablesOpen: number | null;
     netDebtorsGl?: number | null;
@@ -86,18 +76,12 @@ export interface DashboardOverviewResponse {
     netCreditorsGl: number | null;
     stockValuation: number | null;
     revenue: number;
-    costOfSales?: number | null;
-    operatingExpenses?: number | null;
-    grossProfit?: number | null;
     expenses: number | null;
     netProfit: number | null;
     trialBalanceBalanced: boolean;
-    trialBalanceTotal: number;
     atRiskLots: number;
-    lowStockCount: number;
     pendingPdcr: number | null;
     pendingPdcp: number | null;
-    openOrdersCount: number;
     openClaimsCount: number | null;
     todaySalesCount: number;
     todaySalesAmount: number;
@@ -115,8 +99,6 @@ export interface DashboardOverviewResponse {
   unitSummary: Array<{ id: string; code: string; name: string; collected: number; receivable: number }>;
   topCustomers: TopPartyRow[];
   topSuppliers: TopPartyRow[];
-  topOverdueDebtors: Array<{ invoiceNumber: string; customerName: string; dueDate: string | null; balanceDue: number }>;
-  topOpenBills: Array<{ billNumber: string; supplierName: string; dueDate: string | null; balanceDue: number }>;
 }
 
 export function fetchDashboardOverview(

@@ -35,13 +35,7 @@ export function allocateWhtShares(amounts: MinorUnits[], totalWht: MinorUnits): 
   });
   let left = cappedWht - rows.reduce((sum, row) => sum + row.share, 0n);
 
-  rows.sort((a, b) => {
-    if (b.rem !== a.rem) {
-      return b.rem > a.rem ? 1 : -1;
-    }
-
-    return a.index - b.index;
-  });
+  rows.sort((a, b) => (b.rem === a.rem ? a.index - b.index : Number(b.rem > a.rem) * 2 - 1));
 
   for (const row of rows) {
     if (left <= 0n) {
@@ -76,141 +70,60 @@ export function allocateSettlementWht(amounts: bigint[], totalWht: bigint, advan
 
 export function buildTrancheJournalLines(params: BuildTrancheJournalParams): JournalLineInput[] {
   const settledIso = `${params.paymentDate}T00:00:00.000Z`;
+  const line = (accountCode: string, description: string, debitBaseMinor: MinorUnits, creditBaseMinor: MinorUnits, businessUnitId?: string): JournalLineInput => ({
+    accountCode, description, debitBaseMinor, creditBaseMinor,
+    ...(businessUnitId ? { businessUnitId } : {}),
+    partyType: 'customer', partyId: params.customerId, cashSettledAt: settledIso,
+  });
   const flatAllocs = params.plans.flatMap((plan) =>
     plan.allocation.allocations
       .filter((alloc) => alloc.allocatedMinor > 0n)
       .map((alloc) => ({ invoiceNumber: plan.invoice.invoiceNumber, alloc }))
   );
-
-  const whtShares = allocateSettlementWht(
-    flatAllocs.map((item) => item.alloc.allocatedMinor),
-    params.whtMinor,
-    params.unallocatedMinor
-  );
-  const distributedWht = whtShares.reduce((sum, share) => sum + share, 0n);
-  const unallocatedWht = params.whtMinor - distributedWht;
+  const whtShares = allocateSettlementWht(flatAllocs.map((item) => item.alloc.allocatedMinor), params.whtMinor, params.unallocatedMinor);
+  const unallocatedWht = params.whtMinor - whtShares.reduce((sum, share) => sum + share, 0n);
   const unallocatedCash = params.unallocatedMinor - unallocatedWht;
-
+  const allowDirectUnitCash = (params.paymentMode ?? 'cash') === 'cash';
   const lines: JournalLineInput[] = [];
   let sharedTillCashMinor = 0n;
 
-  for (let index = 0; index < flatAllocs.length; index += 1) {
-    const item = flatAllocs[index];
-
-    if (!item) {
-      continue;
-    }
-
-    const { alloc, invoiceNumber } = item;
+  flatAllocs.forEach(({ alloc, invoiceNumber }, index) => {
+    const unitId = alloc.businessUnitId;
     const unitWht = whtShares[index] ?? 0n;
     const unitCash = alloc.allocatedMinor - unitWht;
-    const unit = params.unitById.get(alloc.businessUnitId);
-    const allowDirectUnitCash = (params.paymentMode ?? 'cash') === 'cash';
-    const directCashCode =
-      allowDirectUnitCash && unit?.defaultCashAccountId
-        ? params.accountCodeById.get(unit.defaultCashAccountId)
-        : undefined;
+    const cashAccountId = allowDirectUnitCash ? params.unitById.get(unitId)?.defaultCashAccountId : undefined;
+    const directCashCode = cashAccountId ? params.accountCodeById.get(cashAccountId) : undefined;
 
-    if (unitCash > 0n) {
-      if (directCashCode) {
-        lines.push({
-          accountCode: directCashCode,
-          description: `${params.voucherNo} direct unit receipt`,
-          debitBaseMinor: unitCash,
-          creditBaseMinor: 0n,
-          businessUnitId: alloc.businessUnitId,
-          partyType: 'customer',
-          partyId: params.customerId,
-          cashSettledAt: settledIso,
-        });
-      } else {
-        sharedTillCashMinor += unitCash;
-        lines.push({
-          accountCode: NOMINAL_CODES.INTER_UNIT_CLEARING,
-          description: `${params.voucherNo} till due to unit`,
-          debitBaseMinor: unitCash,
-          creditBaseMinor: 0n,
-          businessUnitId: alloc.businessUnitId,
-          partyType: 'customer',
-          partyId: params.customerId,
-          cashSettledAt: settledIso,
-        });
-      }
+    if (unitCash > 0n && directCashCode) {
+      lines.push(line(directCashCode, `${params.voucherNo} direct unit receipt`, unitCash, 0n, unitId));
+    } else if (unitCash > 0n) {
+      sharedTillCashMinor += unitCash;
+      lines.push(line(NOMINAL_CODES.INTER_UNIT_CLEARING, `${params.voucherNo} till due to unit`, unitCash, 0n, unitId));
     }
 
     if (unitWht > 0n) {
-      lines.push({
-        accountCode: NOMINAL_CODES.CUSTOMER_WHT,
-        description: `${params.voucherNo} customer WHT`,
-        debitBaseMinor: unitWht,
-        creditBaseMinor: 0n,
-        businessUnitId: alloc.businessUnitId,
-        partyType: 'customer',
-        partyId: params.customerId,
-        cashSettledAt: settledIso,
-      });
+      lines.push(line(NOMINAL_CODES.CUSTOMER_WHT, `${params.voucherNo} customer WHT`, unitWht, 0n, unitId));
     }
 
-    lines.push({
-      accountCode: NOMINAL_CODES.DEBTORS,
-      description: `${params.voucherNo} ${invoiceNumber}`,
-      debitBaseMinor: 0n,
-      creditBaseMinor: alloc.allocatedMinor,
-      businessUnitId: alloc.businessUnitId,
-      partyType: 'customer',
-      partyId: params.customerId,
-      cashSettledAt: settledIso,
-    });
-  }
+    lines.push(line(NOMINAL_CODES.DEBTORS, `${params.voucherNo} ${invoiceNumber}`, 0n, alloc.allocatedMinor, unitId));
+  });
 
   const sharedBankDebit = sharedTillCashMinor + (unallocatedCash > 0n ? unallocatedCash : 0n);
 
   if (sharedBankDebit > 0n) {
-    lines.unshift({
-      accountCode: params.bankCode,
-      description: `Customer Receipt ${params.voucherNo}`,
-      debitBaseMinor: sharedBankDebit,
-      creditBaseMinor: 0n,
-      partyType: 'customer',
-      partyId: params.customerId,
-      cashSettledAt: settledIso,
-    });
+    lines.unshift(line(params.bankCode, `Customer Receipt ${params.voucherNo}`, sharedBankDebit, 0n));
   }
 
   if (unallocatedWht > 0n) {
-    lines.push({
-      accountCode: NOMINAL_CODES.CUSTOMER_WHT,
-      description: `Customer WHT advance ${params.voucherNo}`,
-      debitBaseMinor: unallocatedWht,
-      creditBaseMinor: 0n,
-      partyType: 'customer',
-      partyId: params.customerId,
-      cashSettledAt: settledIso,
-    });
+    lines.push(line(NOMINAL_CODES.CUSTOMER_WHT, `Customer WHT advance ${params.voucherNo}`, unallocatedWht, 0n));
   }
 
   if (sharedTillCashMinor > 0n) {
-    lines.push({
-      accountCode: NOMINAL_CODES.INTER_UNIT_CLEARING,
-      description: `${params.voucherNo} shared till liability`,
-      debitBaseMinor: 0n,
-      creditBaseMinor: sharedTillCashMinor,
-      partyType: 'customer',
-      partyId: params.customerId,
-      cashSettledAt: settledIso,
-    });
+    lines.push(line(NOMINAL_CODES.INTER_UNIT_CLEARING, `${params.voucherNo} shared till liability`, 0n, sharedTillCashMinor));
   }
 
   if (params.unallocatedMinor > 0n) {
-    lines.push({
-      accountCode: NOMINAL_CODES.DEBTORS,
-      description: `On-account customer credit ${params.voucherNo}`,
-      debitBaseMinor: 0n,
-      creditBaseMinor: params.unallocatedMinor,
-      partyType: 'customer',
-      partyId: params.customerId,
-      cashSettledAt: settledIso,
-    });
+    lines.push(line(NOMINAL_CODES.DEBTORS, `On-account customer credit ${params.voucherNo}`, 0n, params.unallocatedMinor));
   }
 
   return lines;

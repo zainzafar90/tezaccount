@@ -43,8 +43,7 @@ function scaleSideBalanced(amounts: MinorUnits[], targetSum: MinorUnits, sideTot
 
     return { index, share: num / sideTotal, rem: num % sideTotal };
   });
-  let sum = rows.reduce((acc, row) => acc + row.share, 0n);
-  let left = targetSum - sum;
+  let left = targetSum - rows.reduce((acc, row) => acc + row.share, 0n);
 
   rows.sort((a, b) => {
     if (b.rem !== a.rem) {
@@ -61,7 +60,6 @@ function scaleSideBalanced(amounts: MinorUnits[], targetSum: MinorUnits, sideTot
 
     row.share += 1n;
     left -= 1n;
-    sum += 1n;
   }
 
   const out: MinorUnits[] = new Array<MinorUnits>(amounts.length).fill(0n);
@@ -75,6 +73,10 @@ function scaleSideBalanced(amounts: MinorUnits[], targetSum: MinorUnits, sideTot
 
 type SettledLine<T> = (line: T, debit: MinorUnits, credit: MinorUnits) => void;
 
+function sideTotals(lines: JournalLineInput[]): [dr: MinorUnits, cr: MinorUnits] {
+  return [lines.reduce((acc, line) => acc + line.debitBaseMinor, 0n), lines.reduce((acc, line) => acc + line.creditBaseMinor, 0n)];
+}
+
 function scaleBalancedSubset<T extends JournalLineInput>(
   subset: T[],
   settledMinor: MinorUnits,
@@ -85,8 +87,7 @@ function scaleBalancedSubset<T extends JournalLineInput>(
     return;
   }
 
-  const entryDr = subset.reduce((acc, line) => acc + line.debitBaseMinor, 0n);
-  const entryCr = subset.reduce((acc, line) => acc + line.creditBaseMinor, 0n);
+  const [entryDr, entryCr] = sideTotals(subset);
 
   if (entryDr <= 0n && entryCr <= 0n) {
     return;
@@ -98,22 +99,15 @@ function scaleBalancedSubset<T extends JournalLineInput>(
   const scaledDr = scaleSideBalanced(subset.map((line) => line.debitBaseMinor), targetDr, entryDr);
   const scaledCr = scaleSideBalanced(subset.map((line) => line.creditBaseMinor), targetCr, entryCr);
 
-  for (let index = 0; index < subset.length; index += 1) {
-    const line = subset[index];
-
-    if (!line) {
-      continue;
-    }
-
+  subset.forEach((line, index) => {
     emit(line, scaledDr[index] ?? 0n, scaledCr[index] ?? 0n);
-  }
+  });
 }
 
 function isBalanced(subset: JournalLineInput[]): boolean {
-  return (
-    subset.reduce((acc, line) => acc + line.debitBaseMinor, 0n) ===
-    subset.reduce((acc, line) => acc + line.creditBaseMinor, 0n)
-  );
+  const [dr, cr] = sideTotals(subset);
+
+  return dr === cr;
 }
 
 function scaleSettlement<T extends JournalLineInput>(
@@ -123,17 +117,7 @@ function scaleSettlement<T extends JournalLineInput>(
   businessUnitId?: string,
   projectId?: string
 ): void {
-  const scoped = lines.filter((line) => {
-    if (businessUnitId && line.businessUnitId !== businessUnitId) {
-      return false;
-    }
-
-    if (projectId && line.projectId !== projectId) {
-      return false;
-    }
-
-    return true;
-  });
+  const scoped = lines.filter((line) => (!businessUnitId || line.businessUnitId === businessUnitId) && (!projectId || line.projectId === projectId));
 
   if (scoped.length === 0) {
     return;
@@ -165,15 +149,11 @@ function scaleSettlement<T extends JournalLineInput>(
       continue;
     }
 
-    /* Scale revenue/AR and COGS/stock blocks independently to prevent cross-block penny drift */
+    /* Scale blocks independently to prevent cross-block penny drift */
     const revenueLines = unitLines.filter((line) => !INVENTORY_COGS_CODES.has(line.accountCode));
     const cogsLines = unitLines.filter((line) => INVENTORY_COGS_CODES.has(line.accountCode));
-    const revDr = revenueLines.reduce((acc, line) => acc + line.debitBaseMinor, 0n);
-    const revCr = revenueLines.reduce((acc, line) => acc + line.creditBaseMinor, 0n);
-    const cogsDr = cogsLines.reduce((acc, line) => acc + line.debitBaseMinor, 0n);
-    const cogsCr = cogsLines.reduce((acc, line) => acc + line.creditBaseMinor, 0n);
 
-    if (revDr === revCr && cogsDr === cogsCr) {
+    if (isBalanced(revenueLines) && isBalanced(cogsLines)) {
       scaleBalancedSubset(revenueLines, ratio.settledMinor, ratio.totalMinor, emit);
       scaleBalancedSubset(cogsLines, ratio.settledMinor, ratio.totalMinor, emit);
     } else {
@@ -207,11 +187,7 @@ export function forEachSettledCashLine<T extends JournalLineInput>(
 }
 
 export function applySettledCashLines(
-  lines: JournalLineInput[],
-  settlement: CashBasisSettlementLink,
-  totals: Map<string, { dr: MinorUnits; cr: MinorUnits }>,
-  businessUnitId?: string,
-  projectId?: string
+  lines: JournalLineInput[], settlement: CashBasisSettlementLink, totals: Map<string, { dr: MinorUnits; cr: MinorUnits }>, businessUnitId?: string, projectId?: string
 ) {
   forEachSettledCashLine(lines, settlement, (line, dr, cr) => {
     addAccountTotals(totals, line.accountCode, dr, cr);

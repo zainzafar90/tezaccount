@@ -6,7 +6,7 @@ import { StatusDot } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Container, ContainerHeader } from '../../components/ui/container';
 import { DATASET_LABEL_KEYS } from './octal-import-datasets';
-import type { PlatformOverviewResponse } from './platform.api';
+import type { PlatformOverviewResponse } from './platform.queries';
 
 type PlatformKey = ParseKeys<'platform'>;
 

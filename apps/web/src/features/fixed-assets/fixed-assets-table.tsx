@@ -1,28 +1,27 @@
+import { useState, type FormEvent } from 'react';
 import { HandCoins, Printer } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { toast } from 'sonner';
+import { apiErrorMessage } from '../../app/api-error-message';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import { Badge, StatusDot } from '../../components/ui/badge';
+import { Button } from '../../components/ui/button';
 import { DateText } from '../../components/ui/date-text';
+import { Input } from '../../components/ui/input';
 import { RowActionMenu } from '../../components/ui/row-action-menu';
+import { SheetDialog } from '../../components/ui/sheet-dialog';
 import { StatusBadge } from '../../components/ui/status-badge';
 import {
-  Table,
-  TableActionsCell,
-  TableActionsHeaderCell,
-  TableBody,
-  TableCell,
-  TableEmptyRow,
-  TableHead,
-  TableHeaderCell,
-  TableRow,
+  Table, TableActionsCell, TableActionsHeaderCell, TableBody, TableCell, TableEmptyRow, TableHead, TableHeaderCell, TableRow,
 } from '../../components/ui/table';
 import { TableContainer } from '../../components/ui/table-container';
-import type { FixedAssetRow } from './fixed-asset-dispose-dialog';
+import type { FixedAssetRow } from './fixed-assets.api';
+import { useFixedAssetsMutations } from './fixed-assets.queries';
 
 const MONEY = 'w-40 min-w-40';
 
-export interface FixedAssetsTableProps {
+interface FixedAssetsTableProps {
   assets: FixedAssetRow[];
   emptyMessage: string;
   hideCost: boolean;
@@ -30,6 +29,54 @@ export interface FixedAssetsTableProps {
   canDispose: boolean;
   onPrint: (asset: FixedAssetRow) => void;
   onDispose: (asset: FixedAssetRow) => void;
+}
+
+export function FixedAssetDisposeDialog({ asset, today, onClose }: { asset: FixedAssetRow; today: string; onClose: () => void }) {
+  const { t } = useTranslation(['fixed-assets', 'common']);
+  const { currencyPrefix } = useLocale();
+  const { dispose } = useFixedAssetsMutations();
+  const [disposalDate, setDisposalDate] = useState(today);
+  const [proceedsMajor, setProceedsMajor] = useState(String(asset.netBookValue));
+
+  async function submitDispose(e: FormEvent) {
+    e.preventDefault();
+
+    try {
+      const res = await dispose.mutateAsync({
+        id: asset.id,
+        body: { disposalDate: disposalDate || today, proceedsMajor: proceedsMajor.trim() || '0' },
+      });
+
+      toast.success(t('toast.disposed', { assetCode: res.asset.assetCode }));
+      onClose();
+    } catch (error) {
+      toast.error(apiErrorMessage(error));
+    }
+  }
+
+  return (
+    <SheetDialog
+      isOpen onClose={onClose} size="md"
+      title={t('disposeDialog.title', { assetCode: asset.assetCode, name: asset.name })} subtitle={t('disposeDialog.subtitle')}
+    >
+      <form className="space-y-4" onSubmit={(e) => void submitDispose(e)}>
+        <div className="grid grid-cols-2 gap-3">
+          <Input type="date" label={t('disposeDialog.date')} value={disposalDate} onChange={(e) => setDisposalDate(e.target.value)} required />
+          <Input
+            label={t('disposeDialog.proceeds', { currency: currencyPrefix })} value={proceedsMajor}
+            onChange={(e) => setProceedsMajor(e.target.value)} isMono required
+          />
+        </div>
+        <p className="rounded-lg bg-ui-bg-subtle px-3 py-2 font-mono-num text-xs text-ui-fg-subtle">
+          {t('disposeDialog.currentNbv', { amount: formatDisplayCurrency(asset.netBookValue, currencyPrefix) })}
+        </p>
+        <div className="flex justify-end gap-2 pt-2">
+          <Button type="button" variant="outline" onClick={onClose}>{t('common:actions.cancel')}</Button>
+          <Button type="submit" variant="danger" disabled={dispose.isPending}>{dispose.isPending ? t('common:states.saving') : t('dispose')}</Button>
+        </div>
+      </form>
+    </SheetDialog>
+  );
 }
 
 function AssetStatus({ status }: { status: string }) {

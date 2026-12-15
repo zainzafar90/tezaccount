@@ -8,7 +8,7 @@ import { DatePicker } from '../../components/ui/date-picker';
 import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
 import type { SalesReceiptsRegisterResponse } from './sales-activity.api';
-import { paymentModeKey } from './sales-payment-modes';
+import { paymentModeKey } from './sales-activity.api';
 import type { useSalesRegisterFilters } from './use-sales-register-filters';
 
 interface SalesRegisterFiltersProps {

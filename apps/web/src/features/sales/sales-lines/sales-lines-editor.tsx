@@ -14,7 +14,7 @@ export interface SalesLinesEditorProps {
   lines: SalesDraftLine[];
   selectedProducts: ReadonlyMap<string, SearchProductHit & PricedSalesProduct>;
   fallbackProductOptions?: ReadonlyMap<string, ComboboxOption>;
-  businessUnits?: Array<{ id: string; code: string; name: string }>;
+  businessUnits?: Array<{ id: string; code: string; name: string; status?: string }>;
   currencyPrefix: string;
   defaultCustomerDiscountPct?: number;
   roundOffSales?: boolean;
@@ -34,27 +34,9 @@ export interface SalesLinesEditorProps {
 }
 
 export function SalesLinesEditor({
-  kind,
-  lines,
-  selectedProducts,
-  fallbackProductOptions,
-  businessUnits = [],
-  currencyPrefix,
-  defaultCustomerDiscountPct = 0,
-  roundOffSales = false,
-  preview,
-  persistedDocument,
-  readOnly = false,
-  warnOnOversale = false,
-  canViewCost = false,
-  customerId,
-  showDiscount = true,
-  showTax = true,
-  onCreateProduct,
-  onAddLine,
-  onSelectProduct,
-  onUpdateLine,
-  onRemoveLine,
+  kind, lines, selectedProducts, fallbackProductOptions, businessUnits = [], currencyPrefix, defaultCustomerDiscountPct = 0,
+  roundOffSales = false, preview, persistedDocument, readOnly = false, warnOnOversale = false, canViewCost = false, customerId,
+  showDiscount = true, showTax = true, onCreateProduct, onAddLine, onSelectProduct, onUpdateLine, onRemoveLine,
 }: SalesLinesEditorProps) {
   const { t } = useTranslation(['sales', 'common']);
   const [showAdvancedCols, setShowAdvancedCols] = useState(false);
@@ -115,15 +97,30 @@ export function SalesLinesEditor({
   const estimate = roundOffSales ? Math.round(totals.estimatedTotal) : totals.estimatedTotal;
   const displayTotal = persistedDocument?.total ?? preview?.total ?? (canEstimate ? estimate : undefined);
   const displayQty = persistedDocument?.totalQty ?? totals.totalQty;
+  const activeUnits = businessUnits.filter((u) => u.status !== 'inactive');
+  const showDivisionCol = showAdvancedCols || activeUnits.length > 1;
+  const soleDivision = kind === 'invoice' && activeUnits.length === 1 ? activeUnits[0] : undefined;
+  let advancedLabel = t('lines.showAdvanced');
+
+  if (showAdvancedCols) {
+    advancedLabel = activeUnits.length > 1 ? t('lines.hideBatchOnly') : t('lines.hideAdvanced');
+  }
 
   return (
     <div className="ui-card overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ui-border-base)] px-4 py-2.5">
-        <h3 className="text-sm font-medium text-[var(--ui-fg-base)]">{t('lines.title')}</h3>
+        <div className="flex flex-wrap items-center gap-2">
+          <h3 className="text-sm font-medium text-[var(--ui-fg-base)]">{t('lines.title')}</h3>
+          {soleDivision && (
+            <span className="text-xs text-[var(--ui-fg-muted)]">
+              {t('lines.soleDivisionHint', { division: soleDivision.name })}
+            </span>
+          )}
+        </div>
         <div className="flex items-center gap-2">
           {kind === 'invoice' && (
             <Button type="button" size="xs" variant="outline" onClick={() => setShowAdvancedCols((v) => !v)}>
-              <SlidersHorizontal className="size-3.5" /> {showAdvancedCols ? t('lines.hideAdvanced') : t('lines.showAdvanced')}
+              <SlidersHorizontal className="size-3.5" /> {advancedLabel}
             </Button>
           )}
           {!readOnly && (
@@ -140,7 +137,7 @@ export function SalesLinesEditor({
             <tr className="border-b border-[var(--ui-border-base)] bg-[var(--ui-bg-subtle)] text-xs font-medium text-[var(--ui-fg-muted)]">
               <th className="min-w-[260px] whitespace-nowrap px-3 py-2 text-start">{t('common:fields.product')}</th>
               {kind === 'invoice' && showAdvancedCols && <th className="min-w-[130px] whitespace-nowrap px-2 py-2 text-start">{t('lines.columns.batchLot')}</th>}
-              {kind === 'invoice' && showAdvancedCols && <th className="min-w-[120px] whitespace-nowrap px-2 py-2 text-start">{t('lines.columns.division')}</th>}
+              {kind === 'invoice' && showDivisionCol && <th className="min-w-[120px] whitespace-nowrap px-2 py-2 text-start">{t('lines.columns.division')}</th>}
               <th className="w-20 whitespace-nowrap px-2 py-2 text-end">{t('lines.columns.qty')}</th>
               <th className="w-28 whitespace-nowrap px-2 py-2 text-end">{t('common:fields.rate')}</th>
               {showDiscount && <th className="w-20 whitespace-nowrap px-2 py-2 text-end">{t('lines.columns.discPct')}</th>}
@@ -155,25 +152,13 @@ export function SalesLinesEditor({
 
               return (
                 <SalesLineRow
-                  key={line.key}
-                  index={idx}
-                  isLastRow={idx === lines.length - 1}
-                  kind={kind}
-                  line={line}
-                  product={selectedProducts.get(line.productId)}
-                  fallbackOption={fallbackProductOptions?.get(line.productId)}
-                  businessUnits={businessUnits}
-                  currencyPrefix={currencyPrefix}
+                  key={line.key} index={idx} isLastRow={idx === lines.length - 1} line={line}
+                  product={selectedProducts.get(line.productId)} fallbackOption={fallbackProductOptions?.get(line.productId)}
                   previewLine={validIdx !== undefined ? preview?.lines[validIdx] : undefined}
                   fallbackTotal={persistedDocument?.lineTotalsByKey.get(line.key) ?? (canEstimate ? totals.lineTotals[idx] : undefined)}
-                  showAdvancedCols={showAdvancedCols}
-                  warnOnOversale={warnOnOversale}
-                  canViewCost={canViewCost}
-                  canRemove={!readOnly && lines.length > 1}
-                  readOnly={readOnly}
-                  customerId={customerId}
-                  showDiscount={showDiscount}
-                  showTax={showTax}
+                  canRemove={!readOnly && lines.length > 1} onAdvanceNextRow={() => handleAdvanceNextRow(idx)}
+                  {...{ kind, businessUnits, currencyPrefix, showAdvancedCols, showDivisionCol, warnOnOversale, canViewCost, readOnly, customerId, showDiscount, showTax }}
+                  {...{ onCreateProduct, onSelectProduct, onUpdateLine, onRemoveLine }}
                   registerProductInput={(el) => {
                     if (el) {
                       productRefs.current.set(idx, el);
@@ -181,11 +166,6 @@ export function SalesLinesEditor({
                       productRefs.current.delete(idx);
                     }
                   }}
-                  onAdvanceNextRow={() => handleAdvanceNextRow(idx)}
-                  onCreateProduct={onCreateProduct}
-                  onSelectProduct={onSelectProduct}
-                  onUpdateLine={onUpdateLine}
-                  onRemoveLine={onRemoveLine}
                 />
               );
             })}

@@ -22,9 +22,7 @@ function r(method: string, regex: string, ...anyOf: ReadonlyArray<readonly [stri
   return { method, pattern: new RegExp(regex), anyOf };
 }
 
-/* Maps every state-changing tenant endpoint to catalog RBAC scopes */
 const WRITE_ROUTE_RULES: readonly RoutePermRule[] = [
-  /* Sales & Tranches */
   r('POST', '^/api/sales/invoices$', ['sales_invoices', 'add']),
   r('POST', '^/api/drafts/[^/]+$', ...Object.values(DOCUMENT_DRAFT_RESOURCES).map(scope => [scope, 'add'] as const)),
   r('DELETE', '^/api/drafts/[^/]+/[^/]+$', ...Object.values(DOCUMENT_DRAFT_RESOURCES).map(scope => [scope, 'add'] as const)),
@@ -49,7 +47,6 @@ const WRITE_ROUTE_RULES: readonly RoutePermRule[] = [
   r('POST', '^/api/sales/receipts/[^/]+/allocate$', ['tranche_receipts', 'add']),
   r('POST', '^/api/sales/receipts/[^/]+/void$', ['tranche_receipts', 'void']),
   r('POST', '^/api/sales/receipts/[^/]+/refund$', ['customer_refunds', 'add']),
-  /* Purchases & Payables */
   r('POST', '^/api/purchases/goods-receipts$', ['grn', 'add']),
   r('POST', '^/api/purchases/goods-receipts/[^/]+/void$', ['grn', 'void']),
   r('POST', '^/api/purchases/orders$', ['purchase_orders', 'add']),
@@ -58,7 +55,6 @@ const WRITE_ROUTE_RULES: readonly RoutePermRule[] = [
   r('POST', '^/api/purchases/payments$', ['supplier_payments', 'add']),
   r('POST', '^/api/purchases/payments/[^/]+/void$', ['supplier_payments', 'void']),
   r('POST', '^/api/purchases/credits$', ['supplier_credits', 'add']),
-  /* Banking & PDC */
   r('POST', '^/api/banking/vouchers$', ['expense_vouchers', 'add'], ['other_receipts', 'add']),
   r('POST', '^/api/banking/transfers$', ['bank_transfers', 'add']),
   r('POST', '^/api/banking/contra$', ['contra_payments', 'add']),
@@ -67,7 +63,6 @@ const WRITE_ROUTE_RULES: readonly RoutePermRule[] = [
   r('POST', '^/api/banking/pdcs/[^/]+/transition$', ['pdc_receivable', 'modify'], ['pdc_payable', 'modify'], ['pdc_receivable', 'void'], ['pdc_payable', 'void']),
   r('POST', '^/api/banking/cheque-books$', ['cheque_books', 'add']),
   r('POST', '^/api/banking/reconciliations$', ['bank_reconciliation', 'add']),
-  /* Inventory, Warehouses, Price Lists & Claims */
   r('POST', '^/api/inventory/adjustments$', ['stock_adjust_in', 'add'], ['stock_adjust_out', 'add']),
   r('POST', '^/api/inventory/warehouses$', ['warehouses', 'add']),
   r('PATCH', '^/api/inventory/warehouses/[^/]+$', ['warehouses', 'modify']),
@@ -81,12 +76,10 @@ const WRITE_ROUTE_RULES: readonly RoutePermRule[] = [
   r('POST', '^/api/claims$', ['customer_claims', 'add']),
   r('POST', '^/api/claims/settle-rma$', ['supplier_rma', 'approve']),
   r('POST', '^/api/claims/settle-quarantine-lot$', ['supplier_rma', 'approve']),
-  /* Accounting & Ledger */
   r('POST', '^/api/accounting/accounts$', ['coa_nominals', 'add'], ['bank_accounts', 'add']),
   r('PATCH', '^/api/accounting/accounts/[^/]+$', ['coa_nominals', 'modify'], ['bank_accounts', 'modify']),
   r('POST', '^/api/accounting/journals$', ['manual_journals', 'add']),
   r('POST', '^/api/accounting/journals/[^/]+/reverse$', ['journal_reversals', 'add']),
-  /* Masters & POS */
   r('POST', '^/api/masters/customers$', ['customers', 'add']),
   r('PATCH', '^/api/masters/customers/[^/]+$', ['customers', 'modify']),
   r('POST', '^/api/masters/suppliers$', ['suppliers', 'add']),
@@ -101,7 +94,6 @@ const WRITE_ROUTE_RULES: readonly RoutePermRule[] = [
   r('POST', '^/api/masters/categories/split-flat$', ['categories', 'modify']),
   r('PATCH', '^/api/masters/categories/[^/]+$', ['categories', 'modify']),
   r('POST', '^/api/pos/checkout$', ['pos_counter', 'add']),
-  /* Governance, Tasks & Settings */
   r('POST', '^/api/governance/approvals$', ['approvals_config', 'add']),
   r('POST', '^/api/governance/approvals/[^/]+/decide$', ['approvals_config', 'modify']),
   r('POST', '^/api/governance/tasks$', ['task_center', 'add']),
@@ -115,7 +107,6 @@ const WRITE_ROUTE_RULES: readonly RoutePermRule[] = [
   r('PATCH', '^/api/settings/organization$', ['org_profile', 'modify']),
   r('POST', '^/api/organization/branches$', ['branches', 'add']),
   r('PATCH', '^/api/organization/branches/[^/]+$', ['branches', 'modify']),
-  /* Tax, FX, Fixed Assets, Projects, Workforce, Recurring, Manufacturing, Platform */
   r('POST', '^/api/tax/rates$', ['tax_rates', 'add']),
   r('PATCH', '^/api/tax/rates/[^/]+$', ['tax_rates', 'modify']),
   r('POST', '^/api/tax/wht-payments$', ['wht_remittances', 'add']),
@@ -155,46 +146,33 @@ const WRITE_ROUTE_RULES: readonly RoutePermRule[] = [
   r('POST', '^/api/platform/messages$', ['whatsapp_reminders', 'add']),
 ];
 
+function isExempt(method: string, path: string): boolean {
+  return !STATE_CHANGING.has(method) || EXEMPT_EXACT.has(`${method}:${path}`) || EXEMPT_PREFIXES.some((p) => path.startsWith(p));
+}
+
+function findRule(method: string, path: string): RoutePermRule | undefined {
+  return WRITE_ROUTE_RULES.find((item) => item.method === method && item.pattern.test(path));
+}
+
 export function isWriteRouteCovered(method: string, path: string): boolean {
   const upper = method.toUpperCase();
 
-  if (!STATE_CHANGING.has(upper)) {
-    return true;
-  }
-
-  if (EXEMPT_EXACT.has(`${upper}:${path}`) || EXEMPT_PREFIXES.some((p) => path.startsWith(p))) {
-    return true;
-  }
-
-  return WRITE_ROUTE_RULES.some((item) => item.method === upper && item.pattern.test(path));
+  return isExempt(upper, path) || findRule(upper, path) !== undefined;
 }
 
 export function enforceRoutePermissions(): MiddlewareHandler<ApiEnv> {
   return async (c, next) => {
     const method = c.req.method;
     const path = c.req.path;
-
-    if (!STATE_CHANGING.has(method) || c.get('isOrgAdmin')) {
-      await next();
-
-      return;
-    }
-
-    if (EXEMPT_EXACT.has(`${method}:${path}`) || EXEMPT_PREFIXES.some((p) => path.startsWith(p))) {
-      await next();
-
-      return;
-    }
-
     const perms = c.get('permissions');
 
-    if (perms === undefined) {
+    if (c.get('isOrgAdmin') || isExempt(method, path) || perms === undefined) {
       await next();
 
       return;
     }
 
-    const rule = WRITE_ROUTE_RULES.find((item) => item.method === method && item.pattern.test(path));
+    const rule = findRule(method, path);
 
     if (!rule) {
       throw new ForbiddenError(`Role permissions do not allow ${method} ${path}`);

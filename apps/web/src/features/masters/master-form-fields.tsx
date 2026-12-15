@@ -4,14 +4,11 @@ import { AsyncEntityCombobox } from '../../components/ui/async-entity-combobox';
 import type { ComboboxOption } from '../../components/ui/combobox';
 import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
-import { ProductBrandSelect } from './product-brand-select';
 import { categoryOptionLabel, orderedCategoriesOf } from './category-options';
-import type { MasterEntityTab } from './master-create-drawer';
 import type { MasterFormState } from './master-form-state';
 import { useMastersSearch, type SearchPartyHit } from './masters-search.api';
-import type { MastersOverviewDto } from './masters.types';
-
-export { buildInitialMasterState, type MasterFormState } from './master-form-state';
+import type { MasterEntityTab, MastersOverviewDto } from './masters.types';
+import { useProductBrands } from './masters.queries';
 
 const CAP_POLICIES: WarrantyCapPolicy[] = ['capped_by_supplier', 'sale_relative', 'lot_fixed', 'none'];
 const PRODUCT_TYPES: Array<MasterFormState['productType']> = ['stock', 'service', 'assembly'];
@@ -24,27 +21,47 @@ export interface MasterFormFieldsProps {
 }
 
 const mapSupplierOption = (s: SearchPartyHit): ComboboxOption => ({
-  value: s.id,
-  label: s.businessName,
-  description: s.accountNumber,
-  keywords: `${s.accountNumber} ${s.phone}`,
+  value: s.id, label: s.businessName, description: s.accountNumber, keywords: `${s.accountNumber} ${s.phone}`,
 });
+
+function ProductBrandSelect({ value, onChange }: { value: string; onChange: (id: string) => void }) {
+  const { t } = useTranslation('masters');
+  const { data, isError, refetch } = useProductBrands();
+  const available = data?.brands.filter(item => item.status === 'active' || item.id === value) ?? [];
+
+  if (isError && !data) {
+    return <button type="button" onClick={() => void refetch()}>{t('brands.retry')}</button>;
+  }
+
+  if (!available.length) {
+    return null;
+  }
+
+  return (
+    <Select
+      searchable label={t('brands.brand')} value={value} onChange={onChange}
+      options={[
+        { value: '', label: t('brands.none') },
+        ...available.map(b => ({ value: b.id, label: b.status === 'active' ? b.name : t('brands.archived', { name: b.name }) })),
+      ]}
+    />
+  );
+}
 
 export function MasterFormFields({ entity, data, form, onChange }: MasterFormFieldsProps) {
   const { t } = useTranslation(['masters', 'common']);
   const localSupplier = data.suppliers.find((s) => s.id === form.preferredSupplierId);
   const missingSupQuery = useMastersSearch<SearchPartyHit>(
-    'suppliers',
-    '',
-    entity === 'products' && Boolean(form.preferredSupplierId) && !localSupplier,
-    1,
+    'suppliers', '', entity === 'products' && Boolean(form.preferredSupplierId) && !localSupplier, 1,
     { ids: form.preferredSupplierId ? [form.preferredSupplierId] : undefined }
   );
   const resolvedSup = localSupplier ?? missingSupQuery.data?.items[0];
   const supplierFallback: ComboboxOption | undefined = resolvedSup
     ? { value: resolvedSup.id, label: resolvedSup.businessName, description: resolvedSup.accountNumber }
     : undefined;
-  const unitOptions = data.businessUnits.map((u) => ({ value: u.id, label: `${u.code} · ${u.name}` }));
+  const unitOptions = data.businessUnits
+    .filter((u) => u.status === 'active' || u.id === form.unitId)
+    .map((u) => ({ value: u.id, label: `${u.code} · ${u.name}` }));
   const categoryOptions = [
     { value: '', label: t('masters:form.uncategorized') },
     ...orderedCategoriesOf(data.categories ?? [])
@@ -70,19 +87,14 @@ export function MasterFormFields({ entity, data, form, onChange }: MasterFormFie
       {(entity === 'products' || entity === 'units') && (
         <div className={entity === 'products' ? 'grid grid-cols-1 gap-3 sm:grid-cols-2' : 'grid grid-cols-2 gap-3'}>
           <Input
-            id="master-code"
-            label={entity === 'units' ? t('masters:form.shortCode') : t('masters:form.itemCode')}
-            value={form.code}
-            onChange={(e) => onChange('code', e.target.value)}
-            required={entity === 'units'}
+            id="master-code" label={entity === 'units' ? t('masters:form.shortCode') : t('masters:form.itemCode')}
+            value={form.code} onChange={(e) => onChange('code', e.target.value)} required={entity === 'units'}
           />
           {entity === 'products' && (
             <>
               <Select
-                label={t('masters:form.itemType')}
-                value={form.productType}
+                label={t('masters:form.itemType')} value={form.productType} onChange={(v) => onChange('productType', v as MasterFormState['productType'])}
                 options={PRODUCT_TYPES.map((type) => ({ value: type, label: t(`masters:form.types.${type}`) }))}
-                onChange={(v) => onChange('productType', v as MasterFormState['productType'])}
               />
               <ProductBrandSelect value={form.brandId} onChange={v => onChange('brandId', v)} />
               <Select searchable label={t('masters:form.category')} placeholder={t('masters:form.categoryPlaceholder')} value={form.categoryId} options={categoryOptions} onChange={(v) => onChange('categoryId', v)} />
@@ -111,12 +123,7 @@ export function MasterFormFields({ entity, data, form, onChange }: MasterFormFie
           <Input id="master-credit" label={t('masters:form.creditLimit')} value={form.creditOrSale} onChange={(e) => onChange('creditOrSale', e.target.value)} isMono />
           <Input id="master-disc" type="number" min={0} max={100} step="0.1" label={t('masters:form.defaultDiscount')} value={form.defaultDiscountPct} onChange={(e) => onChange('defaultDiscountPct', e.target.value)} isMono />
           {(data.priceLists?.length ?? 0) > 0 && (
-            <Select
-              label={t('masters:form.priceTier')}
-              value={form.priceListId}
-              options={priceListOptions}
-              onChange={(v) => onChange('priceListId', v)}
-            />
+            <Select label={t('masters:form.priceTier')} value={form.priceListId} options={priceListOptions} onChange={(v) => onChange('priceListId', v)} />
           )}
         </div>
       )}
@@ -140,13 +147,9 @@ export function MasterFormFields({ entity, data, form, onChange }: MasterFormFie
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <AsyncEntityCombobox<SearchPartyHit>
-                label={t('masters:form.preferredSupplier')}
-                entityType="suppliers"
-                value={form.preferredSupplierId}
-                fallbackOption={supplierFallback}
-                placeholder={t('masters:form.supplierPlaceholder')}
-                mapOption={mapSupplierOption}
-                onSelect={(v) => onChange('preferredSupplierId', v)}
+                label={t('masters:form.preferredSupplier')} entityType="suppliers" value={form.preferredSupplierId}
+                fallbackOption={supplierFallback} placeholder={t('masters:form.supplierPlaceholder')}
+                mapOption={mapSupplierOption} onSelect={(v) => onChange('preferredSupplierId', v)}
               />
             </div>
             <Select label={t('masters:form.warrantyRule')} value={form.capPolicy} options={capPolicyOptions} onChange={(v) => onChange('capPolicy', v as WarrantyCapPolicy)} />

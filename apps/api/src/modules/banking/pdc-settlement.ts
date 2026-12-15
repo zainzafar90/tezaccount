@@ -73,7 +73,7 @@ export async function settleClearedPdcInTx(
     });
   }
 
-  /* Lock customer BEFORE locking invoices to match canonical lock order */
+  /* Lock customer before invoices, matching canonical lock order */
   await tx
     .select({ id: customers.id })
     .from(customers)

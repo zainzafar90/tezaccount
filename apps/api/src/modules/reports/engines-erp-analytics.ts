@@ -1,22 +1,115 @@
-import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
-import { workforceReport } from './workforce-report.js';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { computeProfitAndLoss, type LedgerAccount } from '@tezaccount/accounting-core';
-import {
-  accounts,
-  journalEntries,
-  journalLines,
-  projects,
-  type TezAccountTx,
-} from '@tezaccount/db';
+import { accounts, journalEntries as entry, journalLines as line, projects, type TezAccountTx } from '@tezaccount/db';
 import { minorToNumber, resolveReportVariant, type AccountCategory } from '@tezaccount/shared';
+import { assertOrgBranchTx } from '../../infra/request-branch.js';
+import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
 import { assembleJournalEntries } from '../ledger/accounting-rows.helper.js';
 import { buildCashSettlementLinksTx } from '../ledger/cash-basis-links.js';
-import { assertOrgBranchTx } from '../../infra/request-branch.js';
 import { runAssemblyReport } from './assembly-report.js';
 import { runAssetReport } from './asset-report.js';
-import { runProjectReport } from './project-report.js';
+import { matchesSelection } from './report-selection.js';
+import { groupRows, reportPeriod, reportResult, reportTable, sumMinor } from './report-table.js';
 import type { ReportExecutionResult, ReportRunRequest } from './report-types.js';
+import { workforceReport } from './workforce-report.js';
+
+const projectColumns = [{ key: 'code', label: 'Code' }, { key: 'project', label: 'Project' }];
+
+async function runProjectReport(tx: TezAccountTx, req: ReportRunRequest, variant: string, canViewBanks: boolean) {
+  const org = req.organizationId;
+  const { baseDigits } = await resolveOrgBaseCurrencyTx(tx, org);
+  const scope = and(eq(projects.organizationId, org), req.projectId ? eq(projects.id, req.projectId) : undefined);
+
+  if (variant === 'project_listing') {
+    const list = await tx.select().from(projects).where(scope).orderBy(projects.code);
+
+    return reportTable(req, [
+      ...projectColumns, { key: 'start', label: 'Start Date' }, { key: 'end', label: 'End Date' },
+      { key: 'budget', label: 'Budget', type: 'number' }, { key: 'status', label: 'Status' },
+    ], list.map(p => ({
+      code: p.code, project: p.name, start: p.startDate, end: p.endDate, budget: minorToNumber(p.budgetMinor, baseDigits), status: p.status,
+    })), { projects: list.length });
+  }
+
+  const nominal = variant === 'project_activity';
+  const opening = Boolean(req.includeOpening && req.fromDate);
+  const account = nominal && canViewBanks ? undefined : eq(accounts.isBankOrCash, !nominal);
+  const data = await tx.select({
+    projectId: projects.id, code: projects.code, project: projects.name, date: entry.entryDate, voucher: entry.voucherNo,
+    accountId: accounts.id, accountCode: accounts.code, account: accounts.name, description: line.description,
+    debit: line.debitBaseMinor, credit: line.creditBaseMinor,
+  }).from(line)
+    .innerJoin(projects, and(scope, eq(projects.id, line.projectId)))
+    .innerJoin(entry, and(eq(entry.organizationId, org), eq(entry.id, line.journalEntryId)))
+    .innerJoin(accounts, and(eq(accounts.organizationId, org), eq(accounts.id, line.accountId)))
+    .where(and(
+      eq(line.organizationId, org), inArray(entry.status, ['posted', 'reversed']), account,
+      reportPeriod(entry.entryDate, opening ? { ...req, fromDate: undefined } : req),
+      req.branchId ? eq(line.branchId, req.branchId) : undefined,
+      matchesSelection(accounts.id, req.bankAccountId, req.bankAccountIds),
+      matchesSelection(accounts.sectionId, req.sectionId, req.sectionIds), matchesSelection(accounts.id, req.nominalId, req.nominalIds)
+    )).orderBy(projects.code, accounts.code, entry.entryDate, entry.createdAt, entry.id, line.lineNo);
+  const amounts = [
+    nominal ? { key: 'debit', label: 'Debit', type: 'number' } : { key: 'debit', label: 'Money In', type: 'number' },
+    nominal ? { key: 'credit', label: 'Credit', type: 'number' } : { key: 'credit', label: 'Money Out', type: 'number' },
+  ] as const;
+  const direction = (r: typeof data[number]) =>
+    (variant !== 'project_payments' || r.credit > 0n) && (variant !== 'project_receipts' || r.debit > 0n);
+  const selected = data.filter(r => direction(r) && (!req.fromDate || r.date >= req.fromDate));
+  const totals = { debit: sumMinor(selected, r => r.debit, baseDigits), credit: sumMinor(selected, r => r.credit, baseDigits) };
+
+  if (variant === 'project_cash_summary') {
+    const rows = groupRows(selected, r => r.projectId).map(g => ({
+      code: g[0].code, project: g[0].project,
+      debit: sumMinor(g, r => r.debit, baseDigits), credit: sumMinor(g, r => r.credit, baseDigits), net: sumMinor(g, r => r.debit - r.credit, baseDigits),
+    }));
+
+    return reportTable(req, [...projectColumns, ...amounts, { key: 'net', label: 'Net', type: 'number' }], rows, totals);
+  }
+
+  const rows: ReportExecutionResult['rows'] = [];
+
+  for (const group of groupRows(data, r => r.projectId + r.accountId)) {
+    const { code, project, accountCode, account: name } = group[0];
+    const identity = { code, project, accountCode, account: name };
+    let balance = 0n;
+
+    for (const r of group) {
+      if (req.fromDate && r.date < req.fromDate) {
+        balance += r.debit - r.credit;
+      }
+    }
+
+    if (opening && balance !== 0n) {
+      rows.push({
+        ...identity, date: null, voucher: null, description: null, opening: minorToNumber(balance, baseDigits),
+        debit: null, credit: null, balance: minorToNumber(balance, baseDigits),
+      });
+    }
+
+    for (const r of group) {
+      if (req.fromDate && r.date < req.fromDate) {
+        continue;
+      }
+
+      balance += r.debit - r.credit;
+
+      if (direction(r)) {
+        rows.push({
+          ...identity, date: r.date, voucher: r.voucher, description: r.description, ...opening ? { opening: null } : {},
+          debit: minorToNumber(r.debit, baseDigits), credit: minorToNumber(r.credit, baseDigits), balance: minorToNumber(balance, baseDigits),
+        });
+      }
+    }
+  }
+
+  return reportTable(req, [
+    ...projectColumns, { key: 'accountCode', label: 'Nominal Code' }, { key: 'account', label: 'Account' },
+    { key: 'date', label: 'Date' }, { key: 'voucher', label: 'Voucher #' }, { key: 'description', label: 'Description' },
+    ...opening ? [{ key: 'opening', label: 'Brought Forward', type: 'number' as const }] : [],
+    ...amounts, { key: 'balance', label: 'Running Balance', type: 'number' },
+  ], rows, totals);
+}
 
 export async function runErpAndAnalyticsEngine(
   tx: TezAccountTx,
@@ -43,8 +136,8 @@ export async function runErpAndAnalyticsEngine(
     const [projRows, acctRows, entryRows, lineRows] = await Promise.all([
       tx.select().from(projects).where(and(eq(projects.organizationId, org), req.projectId ? eq(projects.id, req.projectId) : undefined)),
       tx.select().from(accounts).where(eq(accounts.organizationId, org)),
-      tx.select().from(journalEntries).where(eq(journalEntries.organizationId, org)),
-      tx.select().from(journalLines).where(and(eq(journalLines.organizationId, org), req.branchId ? eq(journalLines.branchId, req.branchId) : undefined)),
+      tx.select().from(entry).where(eq(entry.organizationId, org)),
+      tx.select().from(line).where(and(eq(line.organizationId, org), req.branchId ? eq(line.branchId, req.branchId) : undefined)),
     ]);
     const codeById = new Map(acctRows.map((a) => [a.id, a.code]));
     const catalog = new Map<string, LedgerAccount>(
@@ -57,48 +150,29 @@ export async function runErpAndAnalyticsEngine(
         : undefined;
     const rows = projRows.map((p) => {
       const pnl = computeProfitAndLoss(entries, catalog, {
-        projectId: p.id,
-        fromDate: req.fromDate,
-        toDate: req.toDate,
-        basis: req.basis,
-        cashSettlements,
+        projectId: p.id, fromDate: req.fromDate, toDate: req.toDate, basis: req.basis, cashSettlements,
       });
 
       return {
-        code: p.code,
-        project: p.name,
-        status: p.status,
-        budget: minorToNumber(p.budgetMinor, baseDigits),
+        code: p.code, project: p.name, status: p.status, budget: minorToNumber(p.budgetMinor, baseDigits),
         revenue: minorToNumber(pnl.revenueMinor, baseDigits),
         expense: minorToNumber(pnl.costOfSalesMinor + pnl.operatingExpensesMinor, baseDigits),
         netProfit: minorToNumber(pnl.netProfitMinor, baseDigits),
       };
     });
-
     const setup = !rows.length && !req.projectId;
-    const fallback = rows.length ? 'ok' : 'empty_period';
 
-    return {
-      engineId: req.engineId,
-      title: 'Project Accounting & Profitability',
-      presetName: req.presetName ?? 'Project Profit & Loss Account',
-      basis: req.basis,
-      generatedAt: new Date().toISOString(),
-      emptyReason: setup ? 'missing_prerequisite' : fallback,
-      nextStepHint: setup ? 'Create a project in Projects & Budgets first.' : undefined,
-      hintCode: setup ? 'projects_setup' : undefined,
-      columns: [
-        { key: 'code', label: 'Code', type: 'string' },
-        { key: 'project', label: 'Project', type: 'string' },
-        { key: 'status', label: 'Status', type: 'string' },
-        { key: 'budget', label: 'Budget', type: 'number' },
-        { key: 'revenue', label: 'Revenue', type: 'number' },
-        { key: 'expense', label: 'Expense', type: 'number' },
-        { key: 'netProfit', label: 'Net Profit', type: 'number' },
-      ],
-      rows,
-      totals: { projects: rows.length },
-    };
+    return reportResult(req, {
+      title: 'Project Accounting & Profitability', presetName: req.presetName ?? 'Project Profit & Loss Account',
+      ...setup ? {
+        emptyReason: 'missing_prerequisite', nextStepHint: 'Create a project in Projects & Budgets first.', hintCode: 'projects_setup',
+      } as const : {},
+    }, [
+      { key: 'code', label: 'Code', type: 'string' }, { key: 'project', label: 'Project', type: 'string' },
+      { key: 'status', label: 'Status', type: 'string' }, { key: 'budget', label: 'Budget', type: 'number' },
+      { key: 'revenue', label: 'Revenue', type: 'number' }, { key: 'expense', label: 'Expense', type: 'number' },
+      { key: 'netProfit', label: 'Net Profit', type: 'number' },
+    ], rows, { projects: rows.length });
   }
 
   if (req.engineId === 'manufacturing_costing') {

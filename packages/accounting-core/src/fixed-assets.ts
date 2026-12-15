@@ -51,7 +51,7 @@ export function computeMonthlyDepreciation(input: FixedAssetDepreciationInput): 
       throw new AccountingValidationError('WDV annual rate (bps) must be between 1 and 10000', 'INVALID_WDV_RATE');
     }
 
-    /* Monthly WDV = NBV * (rateBps / 10000) / 12 */
+    /* Monthly WDV = NBV*rateBps/10000/12 */
     raw = (nbvBefore * BigInt(rateBps) + 60_000n) / 120_000n;
   } else {
     const life = BigInt(input.usefulLifeMonths);

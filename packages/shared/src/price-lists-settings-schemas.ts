@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { barcodeTemplatesSchema } from './barcode-templates.js';
-import { reportPrintPreferences } from './report-paper.js';
+import { reportPrintPreferences } from './report-schemas.js';
 import { printTemplatesSchema } from './print-templates.js';
 import { createCombinedInvoiceSchema, positiveMoneySchema } from './schemas.js';
 
@@ -90,7 +90,7 @@ export const smartPreferencesSchema = z.object({
   allowPosCreditSales: smartPreferencesBaseShape.allowPosCreditSales.default(true),
 });
 
-/* Patch schema MUST NOT carry .default() or omitted keys wipe previously toggled flags */
+/* Patch defaults overwrite omitted fields; forbid .default() */
 export const updateSmartSettingsSchema = z.object({
   modules: z.object(smartModulesBaseShape).partial().optional(),
   preferences: z.object(smartPreferencesBaseShape).partial().optional(),
@@ -140,8 +140,6 @@ export const dashboardPeriodSchema = z
   .enum(['week', 'last_week', 'month', 'last_month', 'q1', 'q2', 'q3', 'q4', 'fy', 'all'])
   .default('fy');
 
-export type SmartModulesInput = z.infer<typeof smartModulesSchema>;
-export type SmartPreferencesInput = z.infer<typeof smartPreferencesSchema>;
 export type UpdateSmartSettingsInput = z.infer<typeof updateSmartSettingsSchema>;
 export type CreatePriceListInput = z.infer<typeof createPriceListSchema>;
 export type UpdatePriceListInput = z.infer<typeof updatePriceListSchema>;

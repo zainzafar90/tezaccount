@@ -9,10 +9,7 @@ export interface PdcGuardContext {
   readonly clearedSettlementId?: string;
 }
 
-/**
- * Off-ledger Post-Dated Cheque (PDCR / PDCP) lifecycle.
- * Ledger receipt/payment posts EXCLUSIVELY on presented --(CLEAR)--> cleared.
- */
+/* Ledger posts only on presented -> cleared */
 export const pdcMachine: StateMachineDef<PdcStatus, PdcEvent, PdcGuardContext, PdcEffect> = {
   name: 'PostDatedCheque',
   initial: 'received',

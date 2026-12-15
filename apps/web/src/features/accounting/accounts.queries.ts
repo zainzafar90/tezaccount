@@ -1,12 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { CreateAccountInput, UpdateAccountInput } from '@tezaccount/shared';
+import { useIdempotentMutation } from '../../app/idempotent-mutation';
 import { invalidateLedgerQueries, queryKeys } from '../../app/query-keys';
 import {
   fetchActiveBankAccounts,
   fetchChartOfAccounts,
   patchUpdateAccount,
   postCreateAccount,
-} from './accounts.api';
+} from './accounting.api';
 
 export function useChartOfAccounts() {
   return useQuery({
@@ -34,8 +35,9 @@ export function useAccountMutations() {
   }
 
   return {
-    createAccount: useMutation({
-      mutationFn: (payload: CreateAccountInput & { idempotencyKey?: string }) => postCreateAccount(payload),
+    createAccount: useIdempotentMutation({
+      idempotencyScope: 'accounts:create',
+      mutationFn: (payload: CreateAccountInput & { idempotencyKey?: string }, key: string) => postCreateAccount(payload, key),
       onSuccess: refreshAll,
     }),
     updateAccount: useMutation({

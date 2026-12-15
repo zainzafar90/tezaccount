@@ -1,6 +1,5 @@
 import { toMinor, type MinorUnits } from '@tezaccount/shared';
 import { AccountingValidationError } from './errors.js';
-import type { CostLayer } from './fifo.js';
 
 const QTY_SCALE = 10_000n;
 
@@ -16,6 +15,22 @@ function exactLayerCost(qty: number, unitCostMinor: MinorUnits): MinorUnits {
   const scaledQty = toScaledQty(qty);
 
   return (scaledQty * unitCostMinor + QTY_SCALE / 2n) / QTY_SCALE;
+}
+
+export interface CostLayer {
+  id: string;
+  productId: string;
+  warehouseId: string;
+  lotId?: string;
+  layerDate: string;
+  shelfExpiryDate?: string | null;
+  supplierWarrantyUntil?: string | null;
+  qtyIn: number;
+  qtyRemaining: number;
+  reservedQtyScaled?: bigint;
+  unitCostMinor: MinorUnits;
+  landedCostPerUnitMinor: MinorUnits;
+  remainingCostMinor?: MinorUnits;
 }
 
 export type LandedCostMethod = 'by_value' | 'by_qty' | 'exact';

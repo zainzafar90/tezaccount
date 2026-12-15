@@ -1,23 +1,20 @@
-import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
+import { OpenAPIHono } from '@hono/zod-openapi';
 import type { TezAccountDb } from '@tezaccount/db';
 import { reviewCommand, reviewParams } from '@tezaccount/shared';
 import { DomainError } from '../../infra/errors.js';
 import type { ApiEnv } from '../../infra/tenant-context.js';
 import { documentReview } from './document-review.query.js';
 import { decideDocument } from './document-review.service.js';
+import { apiRoute } from '../../infra/route-helpers.js';
 
 export function createDocumentReviewRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
   const path = '/api/document-reviews/{type}/{id}';
 
-  router.openapi(createRoute({
-    method: 'get', path, tags: ['Orders'], request: { params: reviewParams },
-    responses: { 200: { description: 'Original document awaiting review or decision' } },
-  }), async c => c.json(await documentReview(db, c.var, c.req.valid('param'))));
-  router.openapi(createRoute({
-    method: 'post', path, tags: ['Orders'],
-    request: { params: reviewParams, body: { required: true, content: { 'application/json': { schema: reviewCommand } } } },
-    responses: { 200: { description: 'Record a review decision or Customer acceptance' } },
+  router.openapi(apiRoute({ method: 'get', path, tag: 'Orders', summary: 'Original document awaiting review or decision', params: reviewParams }), async c => c.json(await documentReview(db, c.var, c.req.valid('param'))));
+  router.openapi(apiRoute({
+    method: 'post', path, tag: 'Orders', summary: 'Record a review decision or Customer acceptance', params: reviewParams, body: reviewCommand,
+    bodyRequired: true,
   }), async c => {
     const key = c.req.header('Idempotency-Key')?.trim();
 

@@ -1,6 +1,8 @@
-import { forwardRef, type FormEvent } from 'react';
+import type { FormEvent, RefObject } from 'react';
 import { Plus, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { toast } from 'sonner';
+import { apiErrorMessage } from '../../app/api-error-message';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { cn } from '../../components/ui/cn';
@@ -8,28 +10,46 @@ import { Container, ContainerHeader, ContainerSection } from '../../components/u
 import { Input } from '../../components/ui/input';
 import { PaginationBar } from '../../components/ui/pagination-bar';
 import { StatusBadge } from '../../components/ui/status-badge';
-import type { PriceListPage } from './use-price-list-page';
 import type { PriceListDto } from './price-lists.api';
+import { useCreatePriceListMutation, type PriceListPage } from './price-lists.queries';
 
 export interface PriceListsSidebarProps {
+  formRef: RefObject<HTMLFormElement | null>;
   priceLists: PriceListDto[];
   paging: PriceListPage;
   total: number;
   activeId: string | undefined;
+  onSelect: (id: string) => void;
   newName: string;
   newDesc: string;
-  isCreating: boolean;
-  onNameChange: (value: string) => void;
-  onDescChange: (value: string) => void;
-  onCreate: (e: FormEvent) => void;
-  onSelect: (id: string) => void;
+  onNewNameChange: (name: string) => void;
+  onNewDescChange: (desc: string) => void;
 }
 
-export const PriceListsSidebar = forwardRef<HTMLFormElement, PriceListsSidebarProps>(function PriceListsSidebar(
-  { priceLists, paging, total, activeId, newName, newDesc, isCreating, onNameChange, onDescChange, onCreate, onSelect },
-  ref
-) {
+export function PriceListsSidebar({
+  formRef, priceLists, paging, total, activeId, onSelect, newName, newDesc, onNewNameChange, onNewDescChange,
+}: PriceListsSidebarProps) {
   const { t } = useTranslation(['inventory', 'common']);
+  const createMut = useCreatePriceListMutation();
+
+  async function handleCreateList(e: FormEvent) {
+    e.preventDefault();
+
+    if (!newName.trim()) {
+      return;
+    }
+
+    try {
+      const res = await createMut.mutateAsync({ name: newName.trim(), description: newDesc.trim() || undefined, isDefault: false });
+
+      onSelect(res.priceList.id);
+      onNewNameChange('');
+      onNewDescChange('');
+      toast.success(t('priceLists.toast.created', { name: res.priceList.name }));
+    } catch (err) {
+      toast.error(apiErrorMessage(err));
+    }
+  }
 
   return (
     <div className="min-w-0 space-y-3 lg:col-span-4">
@@ -38,14 +58,8 @@ export const PriceListsSidebar = forwardRef<HTMLFormElement, PriceListsSidebarPr
         <ContainerSection>
           <div className="relative">
             <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-ui-fg-muted" />
-            <Input
-              aria-label={t('priceLists.searchLists')}
-              placeholder={t('priceLists.searchLists')}
-              maxLength={120}
-              value={paging.search}
-              onChange={(e) => paging.onSearch(e.target.value)}
-              hasLeadingIcon
-            />
+            <Input aria-label={t('priceLists.searchLists')} placeholder={t('priceLists.searchLists')} maxLength={120}
+              value={paging.search} onChange={(e) => paging.onSearch(e.target.value)} hasLeadingIcon />
           </div>
         </ContainerSection>
         {priceLists.length === 0 && (
@@ -83,11 +97,11 @@ export const PriceListsSidebar = forwardRef<HTMLFormElement, PriceListsSidebarPr
       <Container>
         <ContainerHeader title={t('priceLists.create.heading')} />
         <ContainerSection>
-          <form ref={ref} onSubmit={onCreate} className="space-y-3">
-            <Input label={t('priceLists.create.name')} placeholder={t('priceLists.create.namePlaceholder')} value={newName} onChange={(e) => onNameChange(e.target.value)} required />
-            <Input label={t('priceLists.create.description')} placeholder={t('priceLists.create.descriptionPlaceholder')} value={newDesc} onChange={(e) => onDescChange(e.target.value)} />
+          <form ref={formRef} onSubmit={(e) => void handleCreateList(e)} className="space-y-3">
+            <Input label={t('priceLists.create.name')} placeholder={t('priceLists.create.namePlaceholder')} value={newName} onChange={(e) => onNewNameChange(e.target.value)} required />
+            <Input label={t('priceLists.create.description')} placeholder={t('priceLists.create.descriptionPlaceholder')} value={newDesc} onChange={(e) => onNewDescChange(e.target.value)} />
             <div className="flex justify-end">
-              <Button type="submit" size="sm" variant="primary" disabled={isCreating}>
+              <Button type="submit" size="sm" variant="primary" disabled={createMut.isPending}>
                 <Plus className="size-4" /> {t('priceLists.create.submit')}
               </Button>
             </div>
@@ -96,4 +110,4 @@ export const PriceListsSidebar = forwardRef<HTMLFormElement, PriceListsSidebarPr
       </Container>
     </div>
   );
-});
+}

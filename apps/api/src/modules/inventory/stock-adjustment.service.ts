@@ -1,22 +1,17 @@
 import { and, eq, isNotNull, notInArray } from 'drizzle-orm';
-import { addDaysIso } from '@tezaccount/accounting-core';
 import {
-  accounts, auditLogs, claims, costLayerConsumptions, inventoryCostLayers,
-  products, stockLots, warehouses, withTenantTx, type TezAccountDb,
+  accounts, claims, costLayerConsumptions, products, warehouses, withTenantTx, type TezAccountDb,
 } from '@tezaccount/db';
-import {
-  minorStringToBigInt,
-  minorToNumber,
-  toMinor,
-  type StockAdjustmentInput,
-} from '@tezaccount/shared';
+import { minorToNumber, type StockAdjustmentInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
+import { assertActiveBusinessUnitsTx } from '../ledger/journal-dimensions.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { consumeInventoryTx } from './lot-consumption.js';
+import { postStockAdjustmentInTx } from './stock-adjustment-in.js';
 
 export interface StockAdjustmentCommand extends StockAdjustmentInput {
   organizationId: string;
@@ -58,15 +53,14 @@ export async function recordStockAdjustment(db: TezAccountDb, input: StockAdjust
         }
 
         const unitId = product.defaultBusinessUnitId ?? undefined;
+
+        await assertActiveBusinessUnitsTx(tx, input.organizationId, [unitId]);
+
         const offsetCode = input.offsetAccountCode ?? NOMINAL_CODES.SUPPLIES_EXPENSE;
         const [offsetAcct] = await tx.select().from(accounts).where(eq(accounts.code, offsetCode));
 
         if (!offsetAcct || offsetAcct.status !== 'active' || offsetAcct.isBankOrCash || offsetAcct.isControlAccount) {
-          throw new DomainError(
-            `Account ${offsetCode} is not allowed as a stock adjustment offset`,
-            400,
-            'INVALID_OFFSET_NOMINAL'
-          );
+          throw new DomainError(`Account ${offsetCode} is not allowed as a stock adjustment offset`, 400, 'INVALID_OFFSET_NOMINAL');
         }
 
         const targetWhId = input.warehouseId ?? defaults.mainWarehouseId;
@@ -82,80 +76,9 @@ export async function recordStockAdjustment(db: TezAccountDb, input: StockAdjust
             throw new DomainError('Use a Claim or return for Quarantine Stock', 400, 'INVALID_WAREHOUSE');
           }
 
-          const voucherNo = await nextDocumentNumberTx(tx, input.organizationId, defaults.branchId, 'ADI', input.date);
-          let unitCostMinor = product.purchaseCostMinor;
-
-          if (input.unitCostMinor !== undefined) {
-            unitCostMinor = minorStringToBigInt(input.unitCostMinor);
-          } else if (input.unitCostMajor !== undefined) {
-            unitCostMinor = toMinor(input.unitCostMajor);
-          }
-
-          const qtyScaled = BigInt(Math.max(1, Math.round(input.qty * 10000)));
-          const totalCostMinor = (unitCostMinor * qtyScaled + 5000n) / 10000n;
-          const warrantyDays = input.supplierWarrantyDays ?? product.defaultSupplierWarrantyDays;
-
-          const [lot] = await tx
-            .insert(stockLots)
-            .values({
-              organizationId: input.organizationId,
-              productId: product.id,
-              warehouseId: targetWh.id,
-              supplierId: product.preferredSupplierId,
-              serialNumber: input.serialNumber,
-              lotCode: input.lotCode ?? `ADI-${voucherNo}`,
-              receivedDate: input.date,
-              shelfExpiryDate: input.shelfExpiryDate ?? null,
-              supplierWarrantyUntil: warrantyDays != null ? addDaysIso(input.date, warrantyDays) : null,
-              sourceDocType: 'ADI',
-              qtyReceivedBase: String(input.qty),
-              qtyRemainingBase: String(input.qty),
-            })
-            .returning();
-
-          if (!lot) {
-            throw new DomainError('Failed to create stock lot', 500, 'LOT_INSERT_FAILED');
-          }
-
-          const journal = await postJournalInTx(tx, {
-            organizationId: input.organizationId,
-            branchId: defaults.branchId,
-            actorId: input.actorId,
-            voucherType: 'ADI',
-            voucherNo,
-            entryDate: input.date,
-            reference: input.reference ?? voucherNo,
-            memo: `Stock Adjustment In: ${product.name}`,
-            lines: [
-              { accountCode: NOMINAL_CODES.STOCK, description: `${voucherNo} ${product.name}`, debitBaseMinor: totalCostMinor, creditBaseMinor: 0n, businessUnitId: unitId, productId: product.id },
-              { accountCode: offsetCode, description: `${voucherNo} offset`, debitBaseMinor: 0n, creditBaseMinor: totalCostMinor, businessUnitId: unitId, productId: product.id },
-            ],
+          return postStockAdjustmentInTx(tx, {
+            input, branchId: defaults.branchId, product, warehouseId: targetWh.id, offsetCode, unitId,
           });
-
-          await tx.insert(inventoryCostLayers).values({
-            organizationId: input.organizationId,
-            productId: product.id,
-            warehouseId: targetWh.id,
-            lotId: lot.id,
-            layerDate: input.date,
-            sourceType: 'ADI',
-            sourceId: journal.id,
-            qtyInBase: String(input.qty),
-            qtyRemainingBase: String(input.qty),
-            unitCostMinor,
-            remainingCostMinor: totalCostMinor,
-          });
-
-          await tx.insert(auditLogs).values({
-            organizationId: input.organizationId,
-            actorId: input.actorId,
-            eventType: 'post',
-            entityType: 'stock_adjustment',
-            entityId: journal.id,
-            diffJson: { voucherNo, direction: 'in', qty: input.qty, totalCost: minorToNumber(totalCostMinor) },
-          });
-
-          return { voucherNo, totalCost: minorToNumber(totalCostMinor), splitCount: 1 };
         }
 
         const voucherNo = await nextDocumentNumberTx(tx, input.organizationId, defaults.branchId, 'ADO', input.date);

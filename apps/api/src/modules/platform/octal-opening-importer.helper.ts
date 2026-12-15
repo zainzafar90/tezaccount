@@ -1,9 +1,6 @@
 import { and, asc, eq } from 'drizzle-orm';
 import {
-  businessUnits,
-  inventoryCostLayers,
-  products,
-  stockLots,
+  businessUnits, inventoryCostLayers, products, stockLots,
   type TezAccountTx,
 } from '@tezaccount/db';
 import { mulQtyMinor } from '@tezaccount/shared';
@@ -13,12 +10,9 @@ import { postJournalInTx } from '../ledger/journal-writer.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { sanitizeMoneyCsv } from './csv-parser.helper.js';
 
-export { importOpeningBalancesTx } from './octal-balances-importer.helper.js';
+import type { ImportRowError } from './octal-balances-importer.helper.js';
 
-export interface ImportRowError {
-  row: number;
-  reason: string;
-}
+export { importOpeningBalancesTx, type ImportRowError } from './octal-balances-importer.helper.js';
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -48,12 +42,15 @@ export async function importProductsOpeningStockTx(
   }
 ): Promise<{ importedRows: number; skippedRows: number; errors: ImportRowError[] }> {
   const [unitRows, existingProds, existingLots] = await Promise.all([
-    tx.select().from(businessUnits).orderBy(asc(businessUnits.priorityRank)),
+    tx.select().from(businessUnits)
+      .where(and(eq(businessUnits.organizationId, params.organizationId), eq(businessUnits.status, 'active')))
+      .orderBy(asc(businessUnits.id)).for('share'),
     tx.select({ id: products.id, code: products.code }).from(products).where(eq(products.organizationId, params.organizationId)),
     tx.select({ productId: stockLots.productId, warehouseId: stockLots.warehouseId, lotCode: stockLots.lotCode })
       .from(stockLots).where(eq(stockLots.organizationId, params.organizationId)),
   ]);
-  const unit = unitRows[0];
+  const sortedUnits = [...unitRows].sort((a, b) => a.priorityRank - b.priorityRank);
+  const unit = sortedUnits.find((u) => u.isDefault) ?? sortedUnits[0];
   const prodIdByCode = new Map(existingProds.map((p) => [p.code.toUpperCase(), p.id]));
   const existingLotKeys = new Set(
     existingLots.filter((l) => l.warehouseId === params.warehouseId).map((l) => `${l.productId}::${l.lotCode.toUpperCase()}`)
@@ -62,7 +59,7 @@ export async function importProductsOpeningStockTx(
   const validRows: ValidOpeningStockRow[] = [];
   const errors: ImportRowError[] = [];
 
-  /* Phase 1: Validate entire batch atomically before writing any stock or GL */
+  /* Validate whole batch before any stock/GL write */
   for (let i = 0; i < params.parsed.length; i++) {
     const r = params.parsed[i] ?? {};
 
@@ -104,8 +101,7 @@ export async function importProductsOpeningStockTx(
 
     validRows.push({
       code, name, saleMinor, costMinor, qtyRounded, lotCode,
-      shelfExpiryDate: optionalDate(r.shelfexpirydate),
-      supplierWarrantyUntil: optionalDate(r.supplierwarrantyuntil),
+      shelfExpiryDate: optionalDate(r.shelfexpirydate), supplierWarrantyUntil: optionalDate(r.supplierwarrantyuntil),
     });
   }
 

@@ -5,7 +5,7 @@ import * as schema from '@tezaccount/db';
 import { createPgPool, organizations, withTenantTx, type TezAccountDb } from '@tezaccount/db';
 import { DomainError, ForbiddenError, NotFoundError } from './errors.js';
 import { logWarn } from './logger.js';
-import type { AuthenticatedContext } from './tenant-context.js';
+import type { AuthenticatedContext } from './tenant-types.js';
 
 export type ReviewDatabaseProvider = ((organizationId: string, mode?: 'demo') => TezAccountDb) & {
   close?: () => Promise<void>;

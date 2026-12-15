@@ -1,10 +1,6 @@
 import { and, eq } from 'drizzle-orm';
 import {
-  accounts,
-  auditLogs,
-  taxRates,
-  taxRegions,
-  withTenantTx,
+  accounts, auditLogs, taxRates, taxRegions, withTenantTx,
   type TezAccountDb,
 } from '@tezaccount/db';
 import { pctToBps, type CreateTaxRateInput, type RemitWhtPaymentInput } from '@tezaccount/shared';
@@ -12,6 +8,7 @@ import { DomainError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
+import { assertActiveBusinessUnitsTx } from '../ledger/journal-dimensions.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { resolveMoneyMinor } from '../tranches/tranche-plan.js';
@@ -19,9 +16,7 @@ import { resolveMoneyMinor } from '../tranches/tranche-plan.js';
 export { enqueueFiscalInvoiceOutbox } from './fiscal-outbox.service.js';
 
 const TAX_ACCOUNT_BY_TYPE: Record<CreateTaxRateInput['taxType'], string> = {
-  GST: NOMINAL_CODES.GST_CONTROL,
-  ADT: NOMINAL_CODES.ADT_CONTROL,
-  FED: NOMINAL_CODES.FED_CONTROL,
+  GST: NOMINAL_CODES.GST_CONTROL, ADT: NOMINAL_CODES.ADT_CONTROL, FED: NOMINAL_CODES.FED_CONTROL,
   WHT: NOMINAL_CODES.WHT_DEDUCTIONS,
 };
 
@@ -32,11 +27,7 @@ export async function createTaxRate(
   return withTenantTx(db, input.organizationId, async (tx) => {
     const { organizationId, actorId, idempotencyKey, ...payload } = input;
     const { result, replayed } = await runIdempotentTx(tx, {
-      organizationId,
-      scope: 'POST:/api/tax/rates',
-      idempotencyKey,
-      requestPayload: payload,
-      statusCode: 201,
+      organizationId, scope: 'POST:/api/tax/rates', idempotencyKey, requestPayload: payload, statusCode: 201,
       execute: async () => {
         let regionId: string | null = null;
 
@@ -69,15 +60,9 @@ export async function createTaxRate(
         const [rate] = await tx
           .insert(taxRates)
           .values({
-            organizationId,
-            taxType: payload.taxType,
-            regionId,
-            code: payload.code.toUpperCase(),
-            name: payload.name,
-            rateBps: pctToBps(payload.ratePct),
-            additionalRateBps: pctToBps(payload.additionalRatePct),
-            appliesToNonFiler: payload.appliesToNonFiler,
-            accountId: acct?.id ?? null,
+            organizationId, taxType: payload.taxType, regionId, code: payload.code.toUpperCase(), name: payload.name,
+            rateBps: pctToBps(payload.ratePct), additionalRateBps: pctToBps(payload.additionalRatePct),
+            appliesToNonFiler: payload.appliesToNonFiler, accountId: acct?.id ?? null,
             printLabel: payload.printLabel ?? payload.code.toUpperCase(),
           })
           .returning();
@@ -87,11 +72,7 @@ export async function createTaxRate(
         }
 
         await tx.insert(auditLogs).values({
-          organizationId,
-          actorId,
-          eventType: 'create',
-          entityType: 'tax_rate',
-          entityId: rate.id,
+          organizationId, actorId, eventType: 'create', entityType: 'tax_rate', entityId: rate.id,
           diffJson: { taxType: rate.taxType, code: rate.code, rateBps: rate.rateBps },
         });
 
@@ -110,11 +91,7 @@ export async function remitWhtToFbr(
   return withTenantTx(db, input.organizationId, async (tx) => {
     const { organizationId, actorId, idempotencyKey, ...payload } = input;
     const { result, replayed } = await runIdempotentTx(tx, {
-      organizationId,
-      scope: 'POST:/api/tax/wht-payments',
-      idempotencyKey,
-      requestPayload: payload,
-      statusCode: 201,
+      organizationId, scope: 'POST:/api/tax/wht-payments', idempotencyKey, requestPayload: payload, statusCode: 201,
       execute: async () => {
         const amountMinor = resolveMoneyMinor(payload.amountMinor, payload.amountMajor, 'WHT payment');
 
@@ -133,43 +110,30 @@ export async function remitWhtToFbr(
           throw new DomainError(`Invalid bank nominal ${payload.bankAccountCode}`, 400, 'INVALID_BANK_NOMINAL');
         }
 
+        await assertActiveBusinessUnitsTx(tx, organizationId, [payload.businessUnitId]);
+
         const voucherNo = await nextDocumentNumberTx(tx, organizationId, defaults.branchId, 'EP');
         const settledIso = `${payload.paymentDate}T00:00:00.000Z`;
         const journal = await postJournalInTx(tx, {
-          organizationId,
-          branchId: defaults.branchId,
-          actorId,
-          voucherType: 'EP',
-          voucherNo,
-          entryDate: payload.paymentDate,
+          organizationId, branchId: defaults.branchId, actorId, voucherType: 'EP', voucherNo, entryDate: payload.paymentDate,
           reference: payload.cprNumber,
           memo: payload.notes ?? `FBR WHT Remittance (${payload.taxPeriod}) CPR ${payload.cprNumber}`,
           lines: [
             {
               accountCode: NOMINAL_CODES.WHT_DEDUCTIONS,
               description: `FBR WHT remittance ${payload.taxPeriod} CPR ${payload.cprNumber}`,
-              debitBaseMinor: amountMinor,
-              creditBaseMinor: 0n,
-              businessUnitId: payload.businessUnitId,
-              cashSettledAt: settledIso,
+              debitBaseMinor: amountMinor, creditBaseMinor: 0n, businessUnitId: payload.businessUnitId, cashSettledAt: settledIso,
             },
             {
               accountCode: bankAcct.code,
               description: `FBR WHT payment CPR ${payload.cprNumber}`,
-              debitBaseMinor: 0n,
-              creditBaseMinor: amountMinor,
-              businessUnitId: payload.businessUnitId,
-              cashSettledAt: settledIso,
+              debitBaseMinor: 0n, creditBaseMinor: amountMinor, businessUnitId: payload.businessUnitId, cashSettledAt: settledIso,
             },
           ],
         });
 
         await tx.insert(auditLogs).values({
-          organizationId,
-          actorId,
-          eventType: 'post',
-          entityType: 'wht_remittance',
-          entityId: journal.id,
+          organizationId, actorId, eventType: 'post', entityType: 'wht_remittance', entityId: journal.id,
           diffJson: { voucherNo, cprNumber: payload.cprNumber, taxPeriod: payload.taxPeriod, amountMinor: amountMinor.toString() },
         });
 

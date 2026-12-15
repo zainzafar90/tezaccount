@@ -5,12 +5,22 @@ import { formatDisplayDate } from '../../app/format-date';
 import { useLocale } from '../../app/locale-context';
 import { useDateFormat } from '../../components/ui/date-text';
 import type { PosReceiptDto } from './pos.api';
-import { PAYMENT_MODE_KEYS } from './pos-payment-modes';
+import { PAYMENT_MODE_KEYS } from './pos-payment-section';
 
 export interface PosReceiptPreviewProps {
-  orgName: string;
-  branch?: BranchOption | null;
-  receipt: PosReceiptDto;
+  orgName: string; branch?: BranchOption | null; receipt: PosReceiptDto;
+}
+
+const MUTED_CLS = 'text-zinc-500 dark:text-zinc-400';
+const GREEN_CLS = 'text-emerald-600 dark:text-emerald-400';
+
+function SummaryRow({ label, amount, className = '' }: { label: string; amount: string; className?: string }) {
+  return (
+    <div className={`flex justify-between ${className}`}>
+      <span>{label}</span>
+      <span dir="ltr">{amount}</span>
+    </div>
+  );
 }
 
 export function PosReceiptPreview({ orgName, branch, receipt }: PosReceiptPreviewProps) {
@@ -22,6 +32,7 @@ export function PosReceiptPreview({ orgName, branch, receipt }: PosReceiptPrevie
   const balanceDue = receipt.balanceDue ?? 0;
   const isCreditReceipt = receipt.saleType === 'credit' || balanceDue > 0;
   const paidAmount = receipt.paid ?? receipt.total;
+  const money = (amount: number) => formatDisplayCurrency(amount, currencyPrefix);
 
   return (
     <div className="rounded-xl border border-dashed border-zinc-950/20 bg-white p-4 font-mono-num text-xs text-zinc-900 dark:border-white/20 dark:bg-zinc-900/70 dark:text-zinc-100">
@@ -69,7 +80,7 @@ export function PosReceiptPreview({ orgName, branch, receipt }: PosReceiptPrevie
                 </p>
               )}
             </div>
-            <span className="shrink-0 whitespace-nowrap font-semibold"><span dir="ltr">{formatDisplayCurrency(item.lineTotal, currencyPrefix)}</span></span>
+            <span className="shrink-0 whitespace-nowrap font-semibold"><span dir="ltr">{money(item.lineTotal)}</span></span>
           </div>
         ))}
       </div>
@@ -77,43 +88,20 @@ export function PosReceiptPreview({ orgName, branch, receipt }: PosReceiptPrevie
       <div className="mt-2 space-y-1">
         {receipt.discount > 0 && (
           <>
-            <div className="flex justify-between text-zinc-500 dark:text-zinc-400">
-              <span>{t('receipt.subtotal')}</span>
-              <span dir="ltr">{formatDisplayCurrency(receipt.subtotal, currencyPrefix)}</span>
-            </div>
-            <div className="flex justify-between text-emerald-600 dark:text-emerald-400">
-              <span>{t('receipt.discount')}</span>
-              <span dir="ltr">-{formatDisplayCurrency(receipt.discount, currencyPrefix)}</span>
-            </div>
+            <SummaryRow label={t('receipt.subtotal')} amount={money(receipt.subtotal)} className={MUTED_CLS} />
+            <SummaryRow label={t('receipt.discount')} amount={`-${money(receipt.discount)}`} className={GREEN_CLS} />
           </>
         )}
-        <div className="flex justify-between font-bold">
-          <span>{t('receipt.total')}</span>
-          <span dir="ltr">{formatDisplayCurrency(receipt.total, currencyPrefix)}</span>
-        </div>
+        <SummaryRow label={t('receipt.total')} amount={money(receipt.total)} className="font-bold" />
         {isCreditReceipt ? (
           <>
-            <div className="flex justify-between text-zinc-500 dark:text-zinc-400">
-              <span>
-                {paidAmount > 0 ? `${t('receipt.paidNow')} (${paymentModeLabel})` : t('receipt.paidNow')}
-              </span>
-              <span dir="ltr">{formatDisplayCurrency(paidAmount, currencyPrefix)}</span>
-            </div>
-            <div className="flex justify-between font-semibold text-amber-700 dark:text-amber-400">
-              <span>{t('receipt.onCredit')}</span>
-              <span dir="ltr">{formatDisplayCurrency(balanceDue, currencyPrefix)}</span>
-            </div>
+            <SummaryRow label={paidAmount > 0 ? `${t('receipt.paidNow')} (${paymentModeLabel})` : t('receipt.paidNow')} amount={money(paidAmount)} className={MUTED_CLS} />
+            <SummaryRow label={t('receipt.onCredit')} amount={money(balanceDue)} className="font-semibold text-amber-700 dark:text-amber-400" />
           </>
         ) : (
           <>
-            <div className="flex justify-between text-zinc-500 dark:text-zinc-400">
-              <span>{t('receipt.tendered')} ({paymentModeLabel})</span>
-              <span dir="ltr">{formatDisplayCurrency(receipt.tendered, currencyPrefix)}</span>
-            </div>
-            <div className="flex justify-between text-emerald-600 dark:text-emerald-400">
-              <span>{t('receipt.changeDue')}</span>
-              <span dir="ltr">{formatDisplayCurrency(receipt.change, currencyPrefix)}</span>
-            </div>
+            <SummaryRow label={`${t('receipt.tendered')} (${paymentModeLabel})`} amount={money(receipt.tendered)} className={MUTED_CLS} />
+            <SummaryRow label={t('receipt.changeDue')} amount={money(receipt.change)} className={GREEN_CLS} />
           </>
         )}
       </div>

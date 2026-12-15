@@ -1,19 +1,20 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { minorToDecimalString, toMinor, type SavedDocumentDraft } from '@tezaccount/shared';
 import { useDocumentDraft } from '../drafts/use-document-draft';
 import { apiErrorMessage } from '../../app/api-error-message';
 import { useActiveBankAccounts } from '../accounting/accounts.queries';
-import { useKhataOverview } from './khata.queries';
+import { useKhataOverview, useReceivePaymentMutation } from './khata.queries';
+import { describeDivisionStatus } from './receive-payment-manual';
 import {
-  buildReceivePlan, describeFullBalance, oldestFirst, parseMinorOrZero, resolveReceiptRoute, resolveSplitMode,
-  invalidInvoicePicks, selectableBankAccounts, sumOpenMinor, type SplitMode,
+  buildReceivePlan, describeFullBalance, invalidInvoicePicks, oldestFirst, parseMinorOrZero,
+  resolveReceiptRoute, resolveSplitMode, selectableBankAccounts, sumOpenMinor, toCoreSlices,
+  type AutoSplitMode, type SplitMode,
 } from './receive-payment-plan';
-import { isReceiveReady } from './receive-payment-ready';
-import { buildReceiveRequest, type ReceiveFormValues, type ReceiveRequest } from './receive-payment-request';
+import { buildReceiveRequest, isReceiveReady, type ReceiveFormValues, type ReceiveRequest } from './receive-payment-request';
 import { createPostingSession } from './receive-payment-session';
-import { useReceivePaymentMutation } from './receive-payment.queries';
+import { useReceiveAllocation } from './use-receive-allocation';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMPTY: ReceiveFormValues = {
@@ -24,14 +25,12 @@ const EMPTY: ReceiveFormValues = {
 export function useReceivePayment(params: { partyId?: string; invoiceId?: string; onClose: () => void }) {
   const { t } = useTranslation(['ledger', 'common']);
   const [values, setValues] = useState<ReceiveFormValues>({ ...EMPTY, customerId: params.partyId ?? '' });
-  const [picks, setPicks] = useState<Record<string, string>>({});
   const [keepAdvance, setKeepAdvance] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [splitChoice, setSplitChoice] = useState<SplitMode | undefined>();
   const [pending, setPending] = useState(false);
   const [session] = useState(() => createPostingSession<ReceiveRequest>());
   const drafts = useDocumentDraft();
-  const prefilled = useRef(false);
   const safeId = UUID_RE.test(values.customerId) ? values.customerId : undefined;
   const khata = useKhataOverview(true, { limit: 1, slim: true, customerId: safeId });
   const bankQuery = useActiveBankAccounts();
@@ -52,57 +51,65 @@ export function useReceivePayment(params: { partyId?: string; invoiceId?: string
   );
   const banks = selectableBankAccounts(bankQuery.data?.accounts ?? []);
   const splitMode = resolveSplitMode(khata.data?.org.trancheDefaultMode, splitChoice);
-  const full = describeFullBalance(sumOpenMinor(openInvoices), customer ? toMinor(customer.openReceivable.toFixed(2)) : 0n);
-  const hasPicks = Object.values(picks).some((v) => parseMinorOrZero(v) > 0n);
-  const stalePicks = invalidInvoicePicks(openInvoices, picks);
+  const autoFallback: AutoSplitMode = khata.data?.org.trancheDefaultMode === 'priority_waterfall' ? 'priority_waterfall' : 'pro_rata';
+  const divisionStatus = describeDivisionStatus({
+    hasCustomer: Boolean(customer),
+    orgUnits: khata.data?.businessUnits ?? [],
+    openInvoices,
+    openSlices: toCoreSlices,
+  });
+  const rawSplit: SplitMode = splitMode ?? values.splitMode;
+  const effectiveSplit: SplitMode = rawSplit === 'manual' && divisionStatus.kind !== 'multi_unit' ? autoFallback : rawSplit;
   const totalMinor = parseMinorOrZero(values.amount) + parseMinorOrZero(values.wht);
-  const plan = buildReceivePlan(openInvoices, totalMinor, splitMode ?? 'pro_rata', hasPicks ? picks : undefined);
-  const pdcBlocked = route === 'pdc' && (hasPicks || parseMinorOrZero(values.wht) > 0n);
-  const effective = { ...values, paymentDate: activePaymentDate, chequeDate: activeChequeDate, splitMode: splitMode ?? values.splitMode };
+  const onPrefillAmount = useCallback((amount: string) => setValues((v) => ({ ...v, amount })), []);
+  const onClearAdvance = useCallback(() => setKeepAdvance(false), []);
+  const alloc = useReceiveAllocation({
+    invoiceId: params.invoiceId, openInvoices, isFetching: khata.isFetching, totalMinor, effectiveSplit, autoFallback,
+    onPrefillAmount, onClearAdvance, onSplitChoice: setSplitChoice,
+  });
+  const full = describeFullBalance(sumOpenMinor(openInvoices), customer ? toMinor(customer.openReceivable.toFixed(2)) : 0n);
+  const stalePicks = invalidInvoicePicks(openInvoices, alloc.picks);
+  const plan = buildReceivePlan(openInvoices, totalMinor, effectiveSplit, alloc.hasPicks ? alloc.picks : undefined, alloc.manualSplits, alloc.manualTargetId);
+  const pdcBlocked = route === 'pdc' && (alloc.hasPicks || parseMinorOrZero(values.wht) > 0n);
+  const effective = { ...values, paymentDate: activePaymentDate, chequeDate: activeChequeDate, splitMode: effectiveSplit };
   const dateValid = route === 'pdc' || (activePaymentDate !== '' && activePaymentDate <= today);
-  const ready = isReceiveReady({ values: effective, plan, route, keepAdvance, hasPicks, splitKnown: splitMode !== undefined })
+  const ready = isReceiveReady({ values: effective, plan, route, keepAdvance, hasPicks: alloc.hasPicks, splitKnown: splitMode !== undefined })
     && today !== '' && dateValid && !mutation.isPending && !drafts.open && !stalePicks && Boolean(customer) && !khata.isFetching;
-  const unitCount = new Set(openInvoices.flatMap((inv) => inv.unitSlices.map((s) => s.businessUnitId))).size;
-
-  useEffect(() => {
-    const match = openInvoices.find((inv) => inv.id === params.invoiceId);
-
-    if (!params.invoiceId || prefilled.current || !match) {
-      return;
-    }
-
-    prefilled.current = true;
-    setValues((v) => ({ ...v, amount: match.balanceDue.toFixed(2) }));
-    setPicks({ [match.id]: match.balanceDue.toFixed(2) });
-  }, [params.invoiceId, openInvoices]);
 
   function patch(next: Partial<ReceiveFormValues>) {
+    const nextValues = { ...values, ...next };
+    const nextTotal = parseMinorOrZero(nextValues.amount) + parseMinorOrZero(nextValues.wht);
+    const nextSplit = next.splitMode ?? effectiveSplit;
+
     if (next.splitMode) {
       setSplitChoice(next.splitMode);
+
+      if (next.splitMode === 'manual') {
+        alloc.applyManualSeed(nextTotal);
+      }
     }
 
-    setValues((v) => ({ ...v, ...next }));
+    if (next.amount !== undefined || next.wht !== undefined) {
+      alloc.syncOnAmountChange(nextTotal, nextSplit === 'manual');
+    }
+
+    setValues(nextValues);
     setKeepAdvance(false);
   }
 
   function selectCustomer(id: string) {
-    setPicks({});
-    patch({ customerId: id, amount: '' });
+    alloc.resetPicks(true);
+    setValues((v) => ({ ...v, customerId: id, amount: '' }));
   }
 
   function changePaymentDate(paymentDate: string) {
-    setPicks({});
-    patch({ paymentDate });
+    alloc.resetPicks(effectiveSplit === 'manual');
+    setValues((v) => ({ ...v, paymentDate }));
   }
 
   function fillFullBalance() {
-    setPicks({});
-    patch({ amount: minorToDecimalString(full.amountMinor) });
-  }
-
-  function handlePick(id: string, value: string) {
-    setPicks((p) => ({ ...p, [id]: value }));
-    setKeepAdvance(false);
+    alloc.resetPicks(effectiveSplit === 'manual');
+    setValues((v) => ({ ...v, amount: minorToDecimalString(full.amountMinor) }));
   }
 
   function restore(row: SavedDocumentDraft) {
@@ -110,17 +117,11 @@ export function useReceivePayment(params: { partyId?: string; invoiceId?: string
       throw new Error('Receipt draft required');
     }
 
-    prefilled.current = true;
-    setPicks(row.payload.picks);
+    alloc.restorePicks(row.payload.picks, row.payload.manualSplits, row.payload.manualInvoiceId);
     setValues(row.payload.values);
     setSplitChoice(row.payload.values.splitMode);
     setKeepAdvance(false);
     setMoreOpen(true);
-  }
-
-  function clearPicks() {
-    setPicks({});
-    setKeepAdvance(false);
   }
 
   async function handlePost() {
@@ -156,10 +157,14 @@ export function useReceivePayment(params: { partyId?: string; invoiceId?: string
   }
 
   return {
-    drafts, restore, stalePicks, clearPicks,
-    values, effective, picks, keepAdvance, setKeepAdvance, moreOpen, setMoreOpen, pending,
-    khata, bankQuery, mutation, today, activePaymentDate, activeChequeDate, route, customer,
-    openInvoices, banks, full, hasPicks, plan, pdcBlocked, ready, unitCount,
-    patch, selectCustomer, changePaymentDate, fillFullBalance, handlePick, handlePost, startOver, retryLoad,
+    drafts, restore, stalePicks, clearPicks: () => alloc.resetPicks(effectiveSplit === 'manual'),
+    values, effective, picks: alloc.picks, manualSplits: alloc.manualSplits, manualInvoice: alloc.manualInvoice,
+    keepAdvance, setKeepAdvance, moreOpen, setMoreOpen, pending, khata, bankQuery, mutation, today,
+    activePaymentDate, activeChequeDate, route, customer, openInvoices, banks, full, hasPicks: alloc.hasPicks,
+    plan, pdcBlocked, ready, divisionStatus, patch, selectCustomer, changePaymentDate, fillFullBalance,
+    handlePick: alloc.handlePick, setManualSplit: alloc.setManualSplit, selectManualInvoice: alloc.selectManualInvoice,
+    handlePost, startOver, retryLoad,
   };
 }
+
+export type ReceivePaymentState = ReturnType<typeof useReceivePayment>;

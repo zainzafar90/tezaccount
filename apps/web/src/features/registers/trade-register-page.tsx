@@ -11,8 +11,7 @@ import { useRegisterColumns } from '../views/register-columns';
 import { StatusBadge } from '../../components/ui/status-badge';
 import { Table, TableBody, TableCell, TableEmptyRow, TableHead, TableRow } from '../../components/ui/table';
 import { TableContainer } from '../../components/ui/table-container';
-import { TradeRegisterFilters } from './trade-register-filters';
-import { useTradeRegister } from './use-trade-register';
+import { TradeRegisterFilters, useTradeRegister } from './trade-register-filters';
 
 const source: Record<TradeKind, AppSection> = {
   SI: 'sales-invoices', SC: 'sales-returns', SR: 'sales-receipts',

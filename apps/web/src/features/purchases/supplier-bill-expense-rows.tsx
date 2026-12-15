@@ -1,3 +1,4 @@
+import type { Dispatch, SetStateAction } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import type { SupplierBillLineRole } from '@tezaccount/shared';
 import { useTranslation } from 'react-i18next';
@@ -7,9 +8,7 @@ import { Input } from '../../components/ui/input';
 import { useLineEntryKeys } from '../../components/ui/line-entry-keys';
 import { Select } from '../../components/ui/select';
 import { TableContainer } from '../../components/ui/table-container';
-import { SupplierBillAssetFields } from './supplier-bill-asset-fields';
-import type { BillExpRow } from './supplier-bill-lines-section';
-import { isBillExpRowComplete } from './supplier-bill-row-validation';
+import { isBillExpRowComplete, type BillExpRow } from './supplier-bill-rows';
 
 export interface SupplierBillExpenseRowsProps {
   expAccounts: Array<{ id: string; code: string; name: string }>;
@@ -18,9 +17,7 @@ export interface SupplierBillExpenseRowsProps {
   expRows: BillExpRow[];
   showTax: boolean;
   allowRoles: boolean;
-  onAddExp: () => void;
-  onUpdateExp: (idx: number, patch: Partial<BillExpRow>) => void;
-  onRemoveExp: (idx: number) => void;
+  setExpRows: Dispatch<SetStateAction<BillExpRow[]>>;
 }
 
 const ROLE_OPTIONS: Array<{ value: SupplierBillLineRole; label: string }> = [
@@ -29,16 +26,41 @@ const ROLE_OPTIONS: Array<{ value: SupplierBillLineRole; label: string }> = [
   { value: 'fixed_asset', label: 'Fixed Asset' },
 ];
 
+const ASSET_CATEGORIES = ['Equipment', 'Vehicles', 'Furniture & Fixtures', 'Computers & IT', 'Machinery', 'Buildings'].map((c) => ({ value: c, label: c }));
+const METHOD_OPTIONS = [{ value: 'slm', label: 'Straight-Line (SLM)' }, { value: 'wdv', label: 'Written-Down (WDV)' }];
+
 const HEAD = 'h-10 px-2 text-start first:ps-4';
 const HEAD_NUM = 'h-10 px-2 text-end';
 const CELL = 'px-2 py-2 first:ps-4';
 
+function AssetFields({ row, onChange }: { row: BillExpRow; onChange: (patch: Partial<BillExpRow>) => void }) {
+  return (
+    <div className="grid min-w-[560px] grid-cols-5 gap-2 rounded-lg bg-ui-bg-subtle p-3">
+      <Input label="Asset Code" placeholder="e.g. FA-010" value={row.assetCode ?? ''} onChange={(e) => onChange({ assetCode: e.target.value })} isMono />
+      <Select label="Category" value={row.assetCategory ?? 'Equipment'} options={ASSET_CATEGORIES} onChange={(assetCategory) => onChange({ assetCategory })} />
+      <Input label="Life (Months)" type="number" min={1} max={600} value={row.usefulLifeMonths ?? '60'} onChange={(e) => onChange({ usefulLifeMonths: e.target.value })} isMono />
+      <Select
+        label="Method" value={row.depreciationMethod ?? 'slm'} options={METHOD_OPTIONS}
+        onChange={(v) => onChange({ depreciationMethod: v as 'slm' | 'wdv', wdvRatePct: v === 'wdv' ? (row.wdvRatePct || '20') : '' })}
+      />
+      {row.depreciationMethod === 'wdv' && (
+        <Input label="WDV % / yr" type="number" min={0.01} max={100} step="0.01" placeholder="20" value={row.wdvRatePct ?? ''} onChange={(e) => onChange({ wdvRatePct: e.target.value })} isMono />
+      )}
+    </div>
+  );
+}
+
 export function SupplierBillExpenseRows({
-  expAccounts, fixedAssetAccounts, clearingAccountCode, expRows, showTax, allowRoles, onAddExp, onUpdateExp, onRemoveExp,
+  expAccounts, fixedAssetAccounts, clearingAccountCode, expRows, showTax, allowRoles, setExpRows,
 }: SupplierBillExpenseRowsProps) {
   const { t } = useTranslation(['purchases', 'common']);
+  const onAddExp = () => setExpRows((p) => [...p, { key: `e-${Date.now()}`, lineRole: 'expense', accountCode: '', description: '', amount: '', taxRatePct: '0' }]);
   const lineKeys = useLineEntryKeys(expRows.length, onAddExp);
   const colCount = (allowRoles ? 5 : 4) + (showTax ? 1 : 0);
+
+  function onUpdateExp(idx: number, patch: Partial<BillExpRow>) {
+    setExpRows((p) => p.map((r, i) => (i === idx ? { ...r, ...patch } : r)));
+  }
 
   function handleRoleChange(idx: number, nextRole: SupplierBillLineRole) {
     if (nextRole === 'landed_cost_clearing') {
@@ -49,12 +71,7 @@ export function SupplierBillExpenseRows({
 
     if (nextRole === 'fixed_asset') {
       onUpdateExp(idx, {
-        lineRole: nextRole,
-        accountCode: fixedAssetAccounts[0]?.code ?? '',
-        assetCategory: 'Equipment',
-        usefulLifeMonths: '60',
-        depreciationMethod: 'slm',
-        wdvRatePct: '',
+        lineRole: nextRole, accountCode: fixedAssetAccounts[0]?.code ?? '', assetCategory: 'Equipment', usefulLifeMonths: '60', depreciationMethod: 'slm', wdvRatePct: '',
       });
 
       return;
@@ -76,12 +93,8 @@ export function SupplierBillExpenseRows({
 
     return (
       <Select
-        searchable
-        ariaLabel={role === 'fixed_asset' ? 'Asset Nominal' : t('lines.expenseAccount')}
-        placeholder={t('lines.searchExpenseAccount')}
-        className="w-56"
-        value={row.accountCode}
-        options={pool.map((a) => ({ value: a.code, label: `${a.code} · ${a.name}` }))}
+        searchable ariaLabel={role === 'fixed_asset' ? 'Asset Nominal' : t('lines.expenseAccount')} placeholder={t('lines.searchExpenseAccount')}
+        className="w-56" value={row.accountCode} options={pool.map((a) => ({ value: a.code, label: `${a.code} · ${a.name}` }))}
         onChange={(accountCode) => {
           onUpdateExp(idx, { accountCode });
           lineKeys.onPicked();
@@ -142,7 +155,7 @@ export function SupplierBillExpenseRows({
                       </td>
                     )}
                     <td data-line-actions="" className="w-px py-2 ps-2 pe-4 text-end">
-                      <IconButton variant="transparent" size="xs" aria-label={t('lines.removeExpense', { n: idx + 1 })} onClick={() => onRemoveExp(idx)}>
+                      <IconButton variant="transparent" size="xs" aria-label={t('lines.removeExpense', { n: idx + 1 })} onClick={() => setExpRows((p) => p.filter((_, i) => i !== idx))}>
                         <Trash2 />
                       </IconButton>
                     </td>
@@ -150,7 +163,7 @@ export function SupplierBillExpenseRows({
                   {role === 'fixed_asset' && (
                     <tr>
                       <td colSpan={colCount} className="px-4 pb-3">
-                        <SupplierBillAssetFields row={row} onChange={(patch) => onUpdateExp(idx, patch)} />
+                        <AssetFields row={row} onChange={(patch) => onUpdateExp(idx, patch)} />
                       </td>
                     </tr>
                   )}

@@ -1,5 +1,7 @@
 import { useTranslation } from 'react-i18next';
-import { todayPktIsoDate } from '../../app/format-date';
+import type { MemberLock } from '@tezaccount/shared';
+import { formatDisplayDate, todayPktIsoDate } from '../../app/format-date';
+import { useDateFormat } from '../../components/ui/date-text';
 import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
 
@@ -98,4 +100,19 @@ export function MemberControlsSection({ items, showActive, isActive, onActive }:
       )}
     </div>
   );
+}
+
+export function MemberLockLabel({ lock }: { lock: MemberLock | null }) {
+  const { t } = useTranslation('settings');
+  const format = useDateFormat();
+
+  if (!lock || (lock.lockMode === 'fixed_date' && !lock.fixedLockDate)) {
+    return t('locks.unknown');
+  }
+
+  if (lock.lockMode === 'fixed_date') {
+    return t('users.lock.fixed', { date: formatDisplayDate(lock.fixedLockDate ?? '', format) });
+  }
+
+  return lock.lockMode === 'rolling_days' ? t('users.lock.rolling', { count: lock.rollingUnlockDays }) : t('users.lock.none');
 }

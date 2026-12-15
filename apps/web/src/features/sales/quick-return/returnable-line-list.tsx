@@ -1,10 +1,41 @@
 import { Check } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency, isolateLtr } from '../../../app/format-currency';
+import { AsyncEntityCombobox } from '../../../components/ui/async-entity-combobox';
 import { Badge } from '../../../components/ui/badge';
 import { Button } from '../../../components/ui/button';
 import { DateText } from '../../../components/ui/date-text';
+import { Input } from '../../../components/ui/input';
+import type { SearchPartyHit } from '../../masters/masters-search.api';
 import type { ReturnableLineDto } from './quick-return.api';
+
+export interface ReturnableLineFinderProps {
+  customerId: string;
+  customerFallback?: { value: string; label: string };
+  search: string;
+  onCustomer: (id: string) => void;
+  onSearch: (q: string) => void;
+}
+
+export function ReturnableLineFinder({ customerId, customerFallback, search, onCustomer, onSearch }: ReturnableLineFinderProps) {
+  const { t } = useTranslation(['sales', 'common']);
+
+  return (
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div>
+        <label className="mb-1.5 block text-xs font-medium text-[var(--ui-fg-subtle)]">{t('common:fields.customer')}</label>
+        <AsyncEntityCombobox<SearchPartyHit>
+          entityType="customers" value={customerId} fallbackOption={customerFallback} placeholder={t('header.customerPlaceholder')}
+          mapOption={(c) => ({ value: c.id, label: c.businessName, description: c.accountNumber })} onSelect={onCustomer}
+        />
+      </div>
+      <Input
+        label={t('quickReturn.searchLabel')} value={search} placeholder={t('quickReturn.searchPlaceholder')}
+        onChange={(e) => onSearch(e.target.value)}
+      />
+    </div>
+  );
+}
 
 export interface ReturnableLineListProps {
   lines: ReturnableLineDto[];
@@ -18,14 +49,7 @@ export interface ReturnableLineListProps {
 }
 
 export function ReturnableLineList({
-  lines,
-  selectedLineId,
-  currencyPrefix,
-  isLoading,
-  error,
-  historical,
-  onRetry,
-  onSelect,
+  lines, selectedLineId, currencyPrefix, isLoading, error, historical, onRetry, onSelect,
 }: ReturnableLineListProps) {
   const { t } = useTranslation(['sales', 'common']);
 

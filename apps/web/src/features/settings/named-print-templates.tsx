@@ -1,6 +1,7 @@
 import { PRINT_STYLES, printTemplatesSchema, type PrintDocument, type PrintTemplate } from '@tezaccount/shared';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { apiErrorMessage } from '../../app/api-error-message';
 import { SECTION_PATHS } from '../../app/section-paths';
 import { Button } from '../../components/ui/button';
 import { ContainerSection } from '../../components/ui/container';
@@ -13,7 +14,6 @@ import { useSessionQuery } from '../auth/auth.queries';
 import { usePrintTemplateLabels } from './print-template-labels';
 import { isTemplateConflict } from './smart-settings.api';
 import { useUpdateSmartSettingsMutation } from './smart-settings.queries';
-import { TemplateSaveError } from './template-save-error';
 
 const types = Object.keys(PRINT_STYLES) as PrintDocument[];
 
@@ -149,5 +149,19 @@ export function NamedPrintTemplates({ templates }: { templates: PrintTemplate[] 
       )}
       {open && <TemplateEditor rows={templates} onClose={() => setOpen(false)} />}
     </ContainerSection>
+  );
+}
+
+export function TemplateSaveError({ error }: { error: Error | null }) {
+  const { t } = useTranslation('common');
+
+  if (!error) {
+    return null;
+  }
+
+  return (
+    <p role="alert" className="sticky top-0 z-10 mb-3 rounded-lg bg-rose-50 p-2 text-sm text-rose-800 dark:bg-rose-950 dark:text-rose-100">
+      {isTemplateConflict(error) ? t('templateConflict') : apiErrorMessage(error)}
+    </p>
   );
 }

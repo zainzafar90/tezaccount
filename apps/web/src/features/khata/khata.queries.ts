@@ -1,15 +1,13 @@
+import type { DocumentDraftRef } from '@tezaccount/shared';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { invalidateLedgerQueries, queryKeys } from '../../app/query-keys';
 import { refreshInvoicePreviewOnConflict } from '../sales/sales-preview.api';
-import { postCombinedInvoice, postWarrantyClaim } from './khata.api';
 import {
-  fetchKhataCustomerDetail,
-  fetchKhataOverview,
-  fetchPartyTimeline,
-  type KhataOverviewParams,
-  type PartyTimelineParams,
-} from './khata-read.api';
+  fetchKhataCustomerDetail, fetchKhataOverview, fetchPartyTimeline, postCombinedInvoice, postReceivePdc,
+  postTranchePayment, postWarrantyClaim, type KhataOverviewParams, type PartyTimelineParams,
+} from './khata.api';
+import type { ReceiveRequest } from './receive-payment-request';
 import { apiErrorMessage } from '../../app/api-error-message';
 
 export function useKhataOverview(enabled = true, params?: KhataOverviewParams) {
@@ -79,4 +77,30 @@ export function useKhataMutations({ onSuccessMessage, onErrorMessage }: Mutation
   });
 
   return { saleMutation, claimMutation };
+}
+
+export interface ReceivePaymentResult {
+  route: ReceiveRequest['route'];
+  reference: string;
+}
+
+export function useReceivePaymentMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (input: { request: ReceiveRequest; idempotencyKey: string; draft?: DocumentDraftRef }): Promise<ReceivePaymentResult> => {
+      if (input.request.route === 'pdc') {
+        const res = await postReceivePdc({ ...input.request.body, draft: input.draft }, input.idempotencyKey);
+
+        return { route: 'pdc', reference: res.pdc.chequeNumber };
+      }
+
+      const res = await postTranchePayment({ ...input.request.body, idempotencyKey: input.idempotencyKey, draft: input.draft });
+
+      return { route: 'tranche', reference: res.voucherNo };
+    },
+    onSuccess: () => {
+      void invalidateLedgerQueries(queryClient);
+    },
+  });
 }

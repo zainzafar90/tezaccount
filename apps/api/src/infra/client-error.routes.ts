@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
-import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
+import { OpenAPIHono, z } from '@hono/zod-openapi';
 import { logWarn } from './logger.js';
 import { createPublicRateLimiter } from './public-rate-limit.js';
+import { apiRoute } from './route-helpers.js';
 import type { ApiEnv } from './tenant-context.js';
 
 const MAX_GLOBAL_PER_MINUTE = 120;
@@ -37,25 +38,16 @@ export function createClientErrorRoutes() {
   app.use('/api/public/client-errors', createPublicRateLimiter({ postLimitPerMinute: 20, getLimitPerMinute: 20 }));
 
   app.openapi(
-    createRoute({
+    apiRoute({
       method: 'post',
       path: '/api/public/client-errors',
-      tags: ['System'],
-      request: {
-        body: {
-          content: {
-            'application/json': { schema: clientErrorPayloadSchema },
-          },
-        },
-      },
+      tag: 'System',
+      summary: 'Accept client exception for structured logging',
+      body: clientErrorPayloadSchema,
       responses: {
         202: {
           description: 'Client exception accepted for structured logging',
-          content: {
-            'application/json': {
-              schema: z.object({ ok: z.boolean(), requestId: z.string().optional() }),
-            },
-          },
+          content: { 'application/json': { schema: z.object({ ok: z.boolean(), requestId: z.string().optional() }) } },
         },
       },
     }),

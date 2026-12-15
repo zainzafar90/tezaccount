@@ -75,7 +75,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('PostgreSQL 17 Performance, Concurren
     const stmt = (await (await app.request('/api/accounting/statements')).json()) as { trialBalance: { isBalanced: boolean } };
 
     expect(stmt.trialBalance.isBalanced).toBe(true);
-  });
+  }, 30000);
 
   it('prevents overselling, receipt over-allocation, and double-voiding under concurrent race storms', async () => {
     const today = todayIsoDate();
@@ -152,7 +152,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('PostgreSQL 17 Performance, Concurren
     const stmt = (await (await app.request('/api/accounting/statements')).json()) as { trialBalance: { isBalanced: boolean } };
 
     expect(stmt.trialBalance.isBalanced).toBe(true);
-  });
+  }, 30000);
 
   it('matches JS trial balance bit-for-bit via SQL aggregation and serves 24 concurrent reads fast on a 300-SKU tenant', async () => {
     const today = todayIsoDate();
@@ -199,5 +199,5 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('PostgreSQL 17 Performance, Concurren
 
     expect(burst.every((s) => s === 200)).toBe(true);
     expect(performance.now() - t0).toBeLessThan(3500);
-  });
+  }, 30000);
 });

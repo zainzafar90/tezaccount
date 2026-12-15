@@ -1,23 +1,16 @@
 export type PosLockKind = 'sync' | 'review' | 'discard' | 'enqueue';
 
-interface StoredLockRecord {
-  ownerId: string;
-  token: string;
-  kind: PosLockKind;
-  acquiredAt: number;
-  heartbeatAt: number;
-}
+type StoredLockRecord = { ownerId: string; token: string; kind: PosLockKind; acquiredAt: number; heartbeatAt: number };
 
 const HEARTBEAT_MS = 5_000;
 const ASYNC_STALE_MS = 30_000;
 const REVIEW_STALE_MS = 60_000;
-/* Per-document in-memory ID so duplicated tabs never share ownership */
+/* Per-document ID so duplicated tabs never share ownership */
 const DOCUMENT_INSTANCE_ID = crypto.randomUUID();
 const activeInTabLocks = new Set<string>();
 
 export interface CrossTabLockOptions {
-  kind?: PosLockKind;
-  confirmStaleTakeover?: () => boolean;
+  kind?: PosLockKind; confirmStaleTakeover?: () => boolean;
 }
 
 export function posOrderLockName(orgId: string, userId: string, clientOfflineId: string): string {
@@ -36,21 +29,16 @@ function parseLockRecord(raw: string | null): StoredLockRecord | null {
   try {
     const parsed = JSON.parse(raw) as Partial<StoredLockRecord> | null;
 
-    if (parsed && typeof parsed.ownerId === 'string' && typeof parsed.token === 'string') {
-      const kind: PosLockKind = parsed.kind === 'review' || parsed.kind === 'discard' || parsed.kind === 'enqueue'
-        ? parsed.kind
-        : 'sync';
-
-      return {
-        ownerId: parsed.ownerId,
-        token: parsed.token,
-        kind,
-        acquiredAt: typeof parsed.acquiredAt === 'number' ? parsed.acquiredAt : 0,
-        heartbeatAt: typeof parsed.heartbeatAt === 'number' ? parsed.heartbeatAt : 0,
-      };
+    if (!parsed || typeof parsed.ownerId !== 'string' || typeof parsed.token !== 'string') {
+      return null;
     }
 
-    return null;
+    return {
+      ownerId: parsed.ownerId, token: parsed.token,
+      kind: parsed.kind === 'review' || parsed.kind === 'discard' || parsed.kind === 'enqueue' ? parsed.kind : 'sync',
+      acquiredAt: typeof parsed.acquiredAt === 'number' ? parsed.acquiredAt : 0,
+      heartbeatAt: typeof parsed.heartbeatAt === 'number' ? parsed.heartbeatAt : 0,
+    };
   } catch {
     return null;
   }

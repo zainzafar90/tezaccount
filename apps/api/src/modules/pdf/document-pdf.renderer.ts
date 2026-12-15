@@ -1,8 +1,7 @@
 import { formatDisplayDate, type DocumentTemplate } from '@tezaccount/shared';
-import { cleanPdfUnicodeText, hasArabicScript } from './pdf-bidi-text.helper.js';
 import { A4_MARGIN, THERMAL_80MM_W, measureThermalHeight, renderPdfBuffer, type OrgLetterhead, type PdfDoc, type TableCol } from './pdf-core.helper.js';
 import { formatVoucherStatus } from './pdf-layout.helper.js';
-import { drawText, registerArabicFonts } from './unicode-tabular-pdf.helper.js';
+import { drawText, registerArabicFonts, wrapPdfText } from './unicode-tabular-pdf.helper.js';
 
 export interface PrintDocument {
   title: string;
@@ -16,29 +15,6 @@ export interface PrintDocument {
   totals: Array<[string, string]>;
   signatures: [string, string];
   notes?: string | null;
-}
-
-function wrap(doc: PdfDoc, value: string, width: number, size: number) {
-  const text = cleanPdfUnicodeText(value);
-
-  doc.font(hasArabicScript(text) ? 'naskh' : 'Helvetica').fontSize(size);
-  const lines: string[] = [];
-  let line = '';
-
-  for (const word of text.split(/\s+/)) {
-    const candidate = line ? line + ' ' + word : word;
-
-    if (line && doc.widthOfString(candidate) > width) {
-      lines.push(line);
-      line = word;
-    } else {
-      line = candidate;
-    }
-  }
-
-  lines.push(line);
-
-  return lines;
 }
 
 function drawDocument(doc: PdfDoc, org: OrgLetterhead, input: PrintDocument, thermal: boolean) {
@@ -66,10 +42,9 @@ function drawDocument(doc: PdfDoc, org: OrgLetterhead, input: PrintDocument, the
 
     if (thermal) {
       y += lineHeight + 2;
-      text(input.title, 0, width, 9, true);
-    } else {
-      text(input.title, width * 0.58, width * 0.42, 12, true, true);
     }
+
+    text(input.title, thermal ? 0 : width * 0.58, thermal ? width : width * 0.42, thermal ? 9 : 12, true, !thermal);
 
     y += lineHeight + 4;
     doc.fillColor('#52525b');
@@ -109,7 +84,7 @@ function drawDocument(doc: PdfDoc, org: OrgLetterhead, input: PrintDocument, the
   }
 
   function paragraph(value: string, size: number, bold = false) {
-    for (const line of wrap(doc, value, width, size)) {
+    for (const line of wrapPdfText(doc, value, width, size)) {
       reserve(lineHeight);
       text(line, 0, width, size, bold);
       y += lineHeight;
@@ -119,20 +94,16 @@ function drawDocument(doc: PdfDoc, org: OrgLetterhead, input: PrintDocument, the
   heading();
   doc.fillColor('#52525b');
 
-  for (const value of [org.legalName !== org.name && org.legalName, org.address, [org.phone, org.email].filter(Boolean).join('   |   ')]) {
-    if (value) {
-      paragraph(value, 8);
-    }
+  for (const value of [org.legalName !== org.name && org.legalName, org.address, [org.phone, org.email].filter(Boolean).join('   |   ')].filter((v): v is string => Boolean(v))) {
+    paragraph(value, 8);
   }
 
   y += 6;
   doc.fillColor('#18181b');
   paragraph(input.subject, thermal ? 9 : 10, true);
 
-  for (const detail of input.details) {
-    if (detail) {
-      paragraph(detail, 8.5);
-    }
+  for (const detail of input.details.filter((v): v is string => Boolean(v))) {
+    paragraph(detail, 8.5);
   }
 
   y += 10;
@@ -155,7 +126,7 @@ function drawDocument(doc: PdfDoc, org: OrgLetterhead, input: PrintDocument, the
       continue;
     }
 
-    const cells = input.columns.map((col, i) => col.align === 'right' ? [row[i] ?? '-'] : wrap(doc, row[i] ?? '-', col.width - 12, 8.5));
+    const cells = input.columns.map((col, i) => col.align === 'right' ? [row[i] ?? '-'] : wrapPdfText(doc, row[i] ?? '-', col.width - 12, 8.5));
     const height = Math.max(...cells.map(cell => cell.length)) * lineHeight + 8;
 
     reserve(height, true);
@@ -209,7 +180,5 @@ export function renderDocumentPdf(org: OrgLetterhead, input: PrintDocument, temp
   const draw = (doc: PdfDoc) => drawDocument(doc, org, input, thermal);
   const size: 'A4' | [number, number] = thermal ? [THERMAL_80MM_W, measureThermalHeight(draw)] : 'A4';
 
-  return renderPdfBuffer({ size, margin: 0 }, doc => {
-    draw(doc);
-  });
+  return renderPdfBuffer({ size, margin: 0 }, draw);
 }

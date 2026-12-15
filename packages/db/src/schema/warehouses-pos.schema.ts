@@ -1,3 +1,4 @@
+import type { FxPartyPreview, FxPartySelection } from '@tezaccount/shared';
 import { sql } from 'drizzle-orm';
 import {
   bigint,
@@ -43,6 +44,7 @@ export const stockTransfers = pgTable(
     notes: text('notes'),
     createdBy: uuid('created_by').references(() => users.id),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     index('idx_stock_transfers_org_date').on(t.organizationId, t.transferDate),
@@ -62,6 +64,7 @@ export const exchangeRates = pgTable(
     rateToBase: numeric('rate_to_base', { precision: 18, scale: 8 }).notNull(),
     source: varchar('source', { length: 32 }).notNull().default('manual'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     uniqueIndex('uq_fx_rates_org_ccy_date').on(t.organizationId, t.currencyCode, t.effectiveDate),
@@ -93,6 +96,7 @@ export const fxRevaluations = pgTable(
     notes: text('notes'),
     createdBy: uuid('created_by').references(() => users.id),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     index('idx_fx_reval_org_date').on(t.organizationId, t.revaluationDate),
@@ -116,10 +120,34 @@ export const fiscalOutboxEvents = pgTable(
     payloadJson: jsonb('payload_json').notNull(),
     errorMessage: text('error_message'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
     processedAt: timestamp('processed_at', { withTimezone: true }),
   },
   (t) => [
     index('idx_fiscal_outbox_org_status').on(t.organizationId, t.status),
     uniqueIndex('uq_fiscal_outbox_org_inv').on(t.organizationId, t.invoiceId),
+  ]
+);
+
+export const fxReviewRequests = pgTable(
+  'fx_review_requests',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: uuid('organization_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+    status: varchar('status', { length: 12 }).$type<'pending' | 'posted' | 'rejected'>().notNull().default('pending'),
+    requestedBy: uuid('requested_by').notNull().references(() => users.id),
+    requestedAt: timestamp('requested_at', { withTimezone: true }).defaultNow().notNull(),
+    fingerprint: varchar('fingerprint', { length: 64 }).notNull(),
+    selection: jsonb('selection').$type<FxPartySelection>().notNull(),
+    preview: jsonb('preview').$type<FxPartyPreview>().notNull(),
+    decidedBy: uuid('decided_by').references(() => users.id),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    reason: text('reason'),
+    vouchers: jsonb('vouchers'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  t => [
+    uniqueIndex('uq_fx_review_pending').on(t.organizationId, t.fingerprint).where(sql`status = 'pending'`),
   ]
 );

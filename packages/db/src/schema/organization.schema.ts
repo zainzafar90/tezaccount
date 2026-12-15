@@ -70,6 +70,7 @@ export const branches = pgTable(
     }>(),
     status: varchar('status', { length: 24 }).notNull().default('active'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     index('idx_branches_org').on(t.organizationId),

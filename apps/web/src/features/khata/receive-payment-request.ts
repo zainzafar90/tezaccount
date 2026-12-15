@@ -1,6 +1,8 @@
 import type { CreatePdcInput } from '@tezaccount/shared';
 import type { RecordTranchePayload } from './khata.api';
-import { resolveReceiptRoute, type ReceivePlan, type ReceiptMethod, type SplitMode } from './receive-payment-plan';
+import {
+  isMoneyInput, resolveReceiptRoute, type ReceiptMethod, type ReceiptRoute, type ReceivePlan, type SplitMode,
+} from './receive-payment-plan';
 
 export interface ReceiveFormValues {
   customerId: string;
@@ -34,17 +36,21 @@ function buildTrancheBody(values: ReceiveFormValues, plan: ReceivePlan, today: s
   const wht = values.wht.trim();
   const hasWht = wht !== '' && Number(wht) > 0;
   const hasBill = plan.allocations.length > 0;
+  const isManual = values.splitMode === 'manual' && Boolean(plan.manualInvoiceId);
+  const invoiceAllocations = !isManual && hasBill ? plan.allocations : undefined;
 
   return {
     customerId: values.customerId,
+    invoiceId: isManual ? plan.manualInvoiceId : undefined,
     paymentDate: values.paymentDate || today,
     amountMajor: values.amount.trim(),
     whtMajor: hasWht ? wht : undefined,
     paymentMode: PAYMENT_MODE[values.method],
     bankAccountCode: values.method === 'cash' ? undefined : values.bankCode,
     allocationMode: values.splitMode,
-    invoiceAllocations: hasBill ? plan.allocations : undefined,
-    holdAsAdvance: hasBill ? undefined : true,
+    invoiceAllocations,
+    manualSplits: isManual ? plan.manualSplits : undefined,
+    holdAsAdvance: isManual || hasBill ? undefined : true,
     reference: chequeReference(values),
     notes: values.notes.trim() || undefined,
   };
@@ -68,4 +74,82 @@ export function buildReceiveRequest(values: ReceiveFormValues, plan: ReceivePlan
   }
 
   return { route: 'tranche', body: buildTrancheBody(values, plan, today) };
+}
+
+export interface ReceiveReadiness {
+  values: ReceiveFormValues;
+  plan: ReceivePlan;
+  route: ReceiptRoute;
+  keepAdvance: boolean;
+  hasPicks?: boolean;
+  splitKnown?: boolean;
+}
+
+function isChequeComplete(values: ReceiveFormValues): boolean {
+  return values.chequeNo.trim().length >= 2 && values.chequeBank.trim().length >= 2 && values.bankCode !== '';
+}
+
+function isWhtValid(wht: string): boolean {
+  return wht.trim() === '' || isMoneyInput(wht);
+}
+
+function hasWht(wht: string): boolean {
+  return wht.trim() !== '' && Number(wht) > 0;
+}
+
+export function isReceiveReady({ values, plan, route, keepAdvance, hasPicks = false, splitKnown = true }: ReceiveReadiness): boolean {
+  const base = values.customerId !== '' && isMoneyInput(values.amount) && Number(values.amount) > 0;
+
+  if (!base || !splitKnown || !isWhtValid(values.wht)) {
+    return false;
+  }
+
+  if (values.method !== 'cash' && values.bankCode === '') {
+    return false;
+  }
+
+  if (values.method === 'cheque' && !isChequeComplete(values)) {
+    return false;
+  }
+
+  if (route === 'pdc') {
+    return !hasPicks && !hasWht(values.wht);
+  }
+
+  if (values.splitMode === 'manual' && (plan.manualError !== undefined || !plan.manualInvoiceId)) {
+    return false;
+  }
+
+  return !plan.picksExceedAmount && (plan.surplusMinor === 0n || keepAdvance);
+}
+
+export type ReceiveKeyAction = 'post' | 'advance' | 'ignore';
+
+export interface ReceiveKeyEvent {
+  key: string;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  defaultPrevented: boolean;
+  targetTag: string;
+}
+
+export function classifyReceiveKey(event: ReceiveKeyEvent): ReceiveKeyAction {
+  if (event.key !== 'Enter' || event.defaultPrevented) {
+    return 'ignore';
+  }
+
+  if (event.ctrlKey || event.metaKey) {
+    return 'post';
+  }
+
+  return event.targetTag === 'INPUT' ? 'advance' : 'ignore';
+}
+
+const FOCUSABLE = 'input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled])';
+
+export function focusNextField(form: HTMLElement, current: Element): void {
+  const fields = [...form.querySelectorAll<HTMLElement>(FOCUSABLE)];
+  const index = fields.indexOf(current as HTMLElement);
+
+  fields[index + 1]?.focus();
 }

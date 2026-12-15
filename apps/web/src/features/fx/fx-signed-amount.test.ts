@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isSignedNonZeroForeignAmount } from './fx-signed-amount';
+import { isSignedNonZeroForeignAmount } from './fx-action-drawer';
 
 describe('fx signed foreign amount', () => {
   it('accepts positive and overdrawn negative balances', () => {

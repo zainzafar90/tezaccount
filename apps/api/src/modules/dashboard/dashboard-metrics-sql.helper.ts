@@ -1,9 +1,8 @@
-import { and, eq, ne, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import { addDaysIso } from '@tezaccount/accounting-core';
-import { receiptUnitAllocations, salesReceipts, type TezAccountTx } from '@tezaccount/db';
+import type { TezAccountTx } from '@tezaccount/db';
 import { minorToNumber } from '@tezaccount/shared';
 import { carryingAmountAt } from '../inventory/historical-carrying-amount.js';
-import { computeDivisionCashCollectedMap } from '../tranches/division-cash.helper.js';
 
 export interface DashboardAgingResult {
   buckets: { undated: number; current: number; d1To30: number; d31To60: number; d61To90: number; d90Plus: number; total: number };
@@ -185,32 +184,4 @@ export async function queryDashboardAgingAndTopSqlTx(
       docNumber: r.doc_number, partyName: r.party_name, dueDate: r.due_date, balanceDue: minorToNumber(BigInt(r.bal)),
     })),
   };
-}
-
-export async function queryDashboardDivisionCashSqlTx(tx: TezAccountTx, organizationId: string): Promise<Map<string, bigint>> {
-  const fastRes = await tx.execute(sql`
-    SELECT a.business_unit_id,
-           COALESCE(SUM(a.cash_amount_minor), 0)::text AS cash_minor,
-           COUNT(*) FILTER (WHERE a.cash_amount_minor IS NULL)::int AS null_cnt
-    FROM receipt_unit_allocations a
-    INNER JOIN sales_receipts r ON r.id = a.settlement_id
-    WHERE a.organization_id = ${organizationId}
-      AND r.organization_id = ${organizationId}
-      AND a.settlement_type = 'SR'
-      AND r.status <> 'voided'
-    GROUP BY a.business_unit_id
-  `);
-  const rows = fastRes.rows as Array<{ business_unit_id: string; cash_minor: string; null_cnt: number }>;
-
-  if (rows.every((r) => r.null_cnt === 0)) {
-    return new Map(rows.map((r) => [r.business_unit_id, BigInt(r.cash_minor)]));
-  }
-
-  /* Legacy fallback when historical allocations lack stored cash_amount_minor */
-  const [rcpRows, allocRows] = await Promise.all([
-    tx.select({ id: salesReceipts.id, status: salesReceipts.status, whtAmountMinor: salesReceipts.whtAmountMinor }).from(salesReceipts).where(and(eq(salesReceipts.organizationId, organizationId), ne(salesReceipts.status, 'voided'))),
-    tx.select({ id: receiptUnitAllocations.id, settlementId: receiptUnitAllocations.settlementId, businessUnitId: receiptUnitAllocations.businessUnitId, allocatedAmountMinor: receiptUnitAllocations.allocatedAmountMinor, cashAmountMinor: receiptUnitAllocations.cashAmountMinor, createdAt: receiptUnitAllocations.createdAt }).from(receiptUnitAllocations).where(and(eq(receiptUnitAllocations.organizationId, organizationId), eq(receiptUnitAllocations.settlementType, 'SR'))),
-  ]);
-
-  return computeDivisionCashCollectedMap(rcpRows, allocRows);
 }

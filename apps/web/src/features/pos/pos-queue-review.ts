@@ -1,29 +1,14 @@
+import type { QueryClient } from '@tanstack/react-query';
 import { minorStringToBigInt, minorToDecimalString, minorToNumber, toMinor } from '@tezaccount/shared';
 import { apiErrorMessage } from '../../app/api-error-message';
-import { ApiHttpError } from '../../app/http-client';
+import { ApiHttpError, isActiveWorkspace } from '../../app/http-client';
 import { beginWorkflow } from '../../app/workflow-events';
+import { workspaceScope } from '../auth/auth.api';
+import { sessionOptions } from '../auth/auth.queries';
 import { fetchPosCustomerPrices, postPosCheckout, type PosReceiptDto } from './pos.api';
 import { computePosCartTotals } from './pos-cart-totals';
-import {
-  orderRevisionFingerprint, posOrderLockName, withCrossTabReviewLock,
-  type PosOfflineQueue, type QueuedPosOrder,
-} from './pos-offline-queue';
+import { orderRevisionFingerprint, posOrderLockName, withCrossTabReviewLock, type PosOfflineQueue, type QueuedPosOrder } from './pos-offline-queue';
 import { applyCustomerPriceRates } from './use-pos-customer-prices';
-
-export { confirmAndRepriceQueuedOrder } from './pos-queue-confirm';
-
-export interface QueuedTenderShortfall {
-  paymentMode: string;
-  currentMajor: string;
-  requiredMajor: string;
-}
-
-export interface QueuedTenderRefund {
-  paymentMode: string;
-  collectedMajor: string;
-  requiredMajor: string;
-  refundMajor: string;
-}
 
 export function classifyPosSyncError(error: unknown, item: QueuedPosOrder) {
   const isStalePrice = error instanceof ApiHttpError && error.status === 412;
@@ -41,21 +26,86 @@ export function classifyPosSyncError(error: unknown, item: QueuedPosOrder) {
   };
 }
 
+type QueueSyncParams = { orgId: string; userId: string; reviewedId?: string; queue: PosOfflineQueue };
+
+async function syncLockedQueuedOrder(params: QueueSyncParams & { clientOfflineId: string }): Promise<{ synced: number; failed: number; receipt: PosReceiptDto | null }> {
+  const outcome = { synced: 0, failed: 0, receipt: null as PosReceiptDto | null };
+
+  await withCrossTabReviewLock(posOrderLockName(params.orgId, params.userId, params.clientOfflineId), async () => {
+    const live = params.queue.list().find((o) => o.clientOfflineId === params.clientOfflineId);
+
+    if (!live || live.reviewPrices || live.pendingAdjustment) {
+      return;
+    }
+
+    const expectedFp = orderRevisionFingerprint(live);
+    const finish = beginWorkflow({ workflow: 'pos_sync', retry: live.failedMessage !== undefined || live.clientOfflineId === params.reviewedId });
+
+    try {
+      const res = await postPosCheckout(live.payload, live.branchId ?? null, live.summaryTotal);
+
+      params.queue.removeIfMatch(live.clientOfflineId, expectedFp);
+      finish('success');
+      outcome.synced = 1;
+      outcome.receipt = res.receipt;
+    } catch (error) {
+      finish('failure');
+      const recovery = classifyPosSyncError(error, live);
+
+      params.queue.markFailed(live.clientOfflineId, apiErrorMessage(error), recovery.reviewPrices, recovery.stripOverridesOnReview, recovery.stripDiscountOnReview, expectedFp);
+      outcome.failed = 1;
+    }
+  }, undefined, undefined, { kind: 'sync' });
+
+  return outcome;
+}
+
+export interface PosSyncResult {
+  synced: number; failed: number; lastReceipt: PosReceiptDto | null;
+}
+
+export async function hasCurrentPosSession(qc: QueryClient, orgId: string, userId: string) {
+  /* Never reuse an earlier session check. */
+  await qc.cancelQueries({ queryKey: sessionOptions.queryKey, exact: true });
+
+  const session = await qc.fetchQuery({ ...sessionOptions, staleTime: 0, networkMode: 'always' }).catch(() => null);
+
+  return Boolean(session?.organization && !session.organization.reviewAsOf && workspaceScope(session) === orgId && session.user.id === userId);
+}
+
+/* Mutates result so partial progress survives throws */
+export async function syncPendingQueuedOrders(pending: QueuedPosOrder[], result: PosSyncResult, params: QueueSyncParams) {
+  for (const item of pending) {
+    if (!isActiveWorkspace(params.orgId)) {
+      break;
+    }
+
+    if (item.reviewPrices || item.pendingAdjustment) {
+      continue;
+    }
+
+    const step = await syncLockedQueuedOrder({ ...params, clientOfflineId: item.clientOfflineId });
+
+    result.synced += step.synced;
+    result.failed += step.failed;
+
+    if (step.receipt) {
+      result.lastReceipt = step.receipt;
+    }
+  }
+}
+
+export type QueuedTenderShortfall = { paymentMode: string; currentMajor: string; requiredMajor: string };
+export type QueuedTenderRefund = { paymentMode: string; collectedMajor: string; requiredMajor: string; refundMajor: string };
+
 export async function repriceQueuedOrder(order: QueuedPosOrder) {
   const { payload } = order;
-  const { prices, priceListId } = await fetchPosCustomerPrices(
-    payload.customerId ?? '',
-    payload.lines.map((line) => line.productId),
-    payload.priceListId
-  );
+  const { prices, priceListId } = await fetchPosCustomerPrices(payload.customerId ?? '', payload.lines.map((line) => line.productId), payload.priceListId);
   const stripOverrides = Boolean(order.stripOverridesOnReview);
   const stripDiscount = Boolean(order.stripDiscountOnReview);
   const cart = applyCustomerPriceRates(
     payload.lines.map((line) => ({
-      productId: line.productId,
-      qty: line.qty,
-      name: line.productId,
-      unitPrice: 0,
+      productId: line.productId, qty: line.qty, name: line.productId, unitPrice: 0,
       ...(!stripOverrides && line.unitPriceMajor ? { customUnitPrice: line.unitPriceMajor } : {}),
     })),
     prices
@@ -94,31 +144,21 @@ export async function repriceQueuedOrder(order: QueuedPosOrder) {
   if (payload.saleType !== 'credit') {
     const rawTender = payload.tenderedMajor?.trim() ?? '';
     const hasExplicitTender = rawTender.length > 0 && /^\d+(\.\d{1,4})?$/.test(rawTender);
-    const originalQuoteMinor = payload.acceptedQuote
-      ? minorStringToBigInt(payload.acceptedQuote.totalMinor)
-      : toMinor(order.summaryTotal);
+    const originalQuoteMinor = payload.acceptedQuote ? minorStringToBigInt(payload.acceptedQuote.totalMinor) : toMinor(order.summaryTotal);
     const explicitMinor = hasExplicitTender ? toMinor(rawTender) : originalQuoteMinor;
     /* Preserve net collection across re-reviews */
     const initialCollectedMinor = explicitMinor < originalQuoteMinor ? explicitMinor : originalQuoteMinor;
-    const netCollectedMinor = originalCollectedMinor !== undefined
-      ? minorStringToBigInt(originalCollectedMinor)
-      : initialCollectedMinor;
+    const netCollectedMinor = originalCollectedMinor !== undefined ? minorStringToBigInt(originalCollectedMinor) : initialCollectedMinor;
 
     originalCollectedMinor = netCollectedMinor.toString();
 
     if (netCollectedMinor < totalMinor) {
-      tenderShortfall = {
-        paymentMode: payload.paymentMode,
-        currentMajor: minorToDecimalString(netCollectedMinor),
-        requiredMajor: minorToDecimalString(totalMinor),
-      };
+      tenderShortfall = { paymentMode: payload.paymentMode, currentMajor: minorToDecimalString(netCollectedMinor), requiredMajor: minorToDecimalString(totalMinor) };
       lineChanges.push(`Tender (${payload.paymentMode})    ${tenderShortfall.currentMajor} → ${tenderShortfall.requiredMajor}`);
     } else if (netCollectedMinor > totalMinor) {
       tenderRefund = {
-        paymentMode: payload.paymentMode,
-        collectedMajor: minorToDecimalString(netCollectedMinor),
-        requiredMajor: minorToDecimalString(totalMinor),
-        refundMajor: minorToDecimalString(netCollectedMinor - totalMinor),
+        paymentMode: payload.paymentMode, collectedMajor: minorToDecimalString(netCollectedMinor),
+        requiredMajor: minorToDecimalString(totalMinor), refundMajor: minorToDecimalString(netCollectedMinor - totalMinor),
       };
       preservedTenderMajor = tenderRefund.collectedMajor;
       lineChanges.push(`Refund (${payload.paymentMode})    ${tenderRefund.refundMajor}`);
@@ -127,65 +167,14 @@ export async function repriceQueuedOrder(order: QueuedPosOrder) {
     }
   }
 
-  const nextLines = stripOverrides
-    ? payload.lines.map(({ unitPriceMajor: _omitted, ...rest }) => rest)
-    : payload.lines;
+  const nextLines = stripOverrides ? payload.lines.map(({ unitPriceMajor: _omitted, ...rest }) => rest) : payload.lines;
   const revised: QueuedPosOrder = {
-    clientOfflineId: order.clientOfflineId,
-    branchId: order.branchId,
-    queuedAt: order.queuedAt,
-    summaryTotal: total,
-    originalCollectedMinor,
+    clientOfflineId: order.clientOfflineId, branchId: order.branchId, queuedAt: order.queuedAt, summaryTotal: total, originalCollectedMinor,
     payload: {
-      ...payload,
-      tenderedMajor: preservedTenderMajor,
-      lines: nextLines,
-      discountType: nextDiscountType,
-      discountValue: nextDiscountValue,
-      acceptedQuote: quote,
+      ...payload, tenderedMajor: preservedTenderMajor, lines: nextLines,
+      discountType: nextDiscountType, discountValue: nextDiscountValue, acceptedQuote: quote,
     },
   };
 
   return { revised, changes: lineChanges.join('\n'), tenderShortfall, tenderRefund, zeroTotalBlocked };
-}
-
-export async function syncLockedQueuedOrder(params: {
-  orgId: string;
-  userId: string;
-  clientOfflineId: string;
-  reviewedId?: string;
-  queue: PosOfflineQueue;
-}): Promise<{ synced: number; failed: number; receipt: PosReceiptDto | null }> {
-  const outcome = { synced: 0, failed: 0, receipt: null as PosReceiptDto | null };
-
-  await withCrossTabReviewLock(posOrderLockName(params.orgId, params.userId, params.clientOfflineId), async () => {
-    const live = params.queue.list().find((o) => o.clientOfflineId === params.clientOfflineId);
-
-    if (!live || live.reviewPrices || live.pendingAdjustment) {
-      return;
-    }
-
-    const expectedFp = orderRevisionFingerprint(live);
-    const finish = beginWorkflow({ workflow: 'pos_sync', retry: live.failedMessage !== undefined || live.clientOfflineId === params.reviewedId });
-
-    try {
-      const res = await postPosCheckout(live.payload, live.branchId ?? null, live.summaryTotal);
-
-      params.queue.removeIfMatch(live.clientOfflineId, expectedFp);
-      finish('success');
-      outcome.synced = 1;
-      outcome.receipt = res.receipt;
-    } catch (error) {
-      finish('failure');
-      const recovery = classifyPosSyncError(error, live);
-
-      params.queue.markFailed(
-        live.clientOfflineId, apiErrorMessage(error), recovery.reviewPrices,
-        recovery.stripOverridesOnReview, recovery.stripDiscountOnReview, expectedFp
-      );
-      outcome.failed = 1;
-    }
-  }, undefined, undefined, { kind: 'sync' });
-
-  return outcome;
 }

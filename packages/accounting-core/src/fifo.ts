@@ -1,5 +1,6 @@
 import { toMinor, type MinorUnits } from '@tezaccount/shared';
 import { AccountingValidationError } from './errors.js';
+import type { CostLayer } from './landed-cost.js';
 
 const QTY_SCALE = 10000n;
 
@@ -9,22 +10,6 @@ function toScaledQty(qty: number): bigint {
 
 function exactLayerCost(qty: number, unitTotalMinor: MinorUnits): MinorUnits {
   return (toScaledQty(qty) * unitTotalMinor + QTY_SCALE / 2n) / QTY_SCALE;
-}
-
-export interface CostLayer {
-  id: string;
-  productId: string;
-  warehouseId: string;
-  lotId?: string;
-  layerDate: string;
-  shelfExpiryDate?: string | null;
-  supplierWarrantyUntil?: string | null;
-  qtyIn: number;
-  qtyRemaining: number;
-  reservedQtyScaled?: bigint;
-  unitCostMinor: MinorUnits;
-  landedCostPerUnitMinor: MinorUnits;
-  remainingCostMinor?: MinorUnits;
 }
 
 export interface LayerConsumptionSplit {
@@ -134,6 +119,7 @@ export function consumeCostLayers(
 
 export {
   applyLandedCostAllocation,
+  type CostLayer,
   type LandedCostMethod,
   type LandedCostResult,
 } from './landed-cost.js';

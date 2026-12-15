@@ -6,7 +6,11 @@ import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { sanitizeMoneyCsv } from './csv-parser.helper.js';
-import type { ImportRowError } from './octal-opening-importer.helper.js';
+
+export interface ImportRowError {
+  row: number;
+  reason: string;
+}
 
 const BLOCKED_RAW_TB_CONTROLS = new Set<string>([
   NOMINAL_CODES.DEBTORS,
@@ -101,9 +105,7 @@ export async function importOpeningBalancesTx(
     totalDr += dr;
     totalCr += cr;
     glLines.push({
-      accountCode: code,
-      description: r.memo || r.description || r.name || 'Imported Opening Balance',
-      debitBaseMinor: dr,
+      accountCode: code, description: r.memo || r.description || r.name || 'Imported Opening Balance', debitBaseMinor: dr,
       creditBaseMinor: cr,
     });
     importedRows += 1;
@@ -129,11 +131,7 @@ export async function importOpeningBalancesTx(
     const voucherNo = await nextDocumentNumberTx(tx, params.organizationId, params.branchId, 'JN');
 
     await postJournalInTx(tx, {
-      organizationId: params.organizationId,
-      branchId: params.branchId,
-      actorId: params.actorId,
-      voucherType: 'JN',
-      voucherNo,
+      organizationId: params.organizationId, branchId: params.branchId, actorId: params.actorId, voucherType: 'JN', voucherNo,
       entryDate: params.entryDate,
       memo: `Opening Balance Import (${glLines.length} accounts)`,
       lines: glLines,

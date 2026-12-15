@@ -2,8 +2,7 @@ import { and, eq, inArray, or, sql } from 'drizzle-orm';
 import { categories, type TezAccountTx } from '@tezaccount/db';
 
 export async function resolveCategorySubtreeIdsTx(
-  tx: TezAccountTx,
-  organizationId: string,
+  tx: TezAccountTx, organizationId: string,
   requestedIds: readonly string[]
 ): Promise<string[]> {
   const uniqueIds = [...new Set(requestedIds.filter(Boolean))];

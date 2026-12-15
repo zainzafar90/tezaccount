@@ -86,7 +86,7 @@ function rangeSql(p: BankLedgerPageParams) {
   return sql`WHERE TRUE ${from} ${to}`;
 }
 
-/* Ledger pages count from the newest row; offset skips newest rows. */
+/* Pages count from newest; offset skips newest rows */
 export async function queryBankLedgerPageTx(tx: TezAccountTx, p: BankLedgerPageParams): Promise<BankLedgerPage> {
   const lines = visibleLinesSql(p);
   const range = rangeSql(p);

@@ -1,4 +1,4 @@
-import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
+import { OpenAPIHono } from '@hono/zod-openapi';
 import type { TezAccountDb } from '@tezaccount/db';
 import {
   createBusinessUnitSchema, createCustomerSchema, createProductSchema, createSupplierSchema,
@@ -13,8 +13,7 @@ import { getMastersOverview } from './masters.query.js';
 import { createBrandRoutes } from './product-brands.routes.js';
 import { createProduct, updateProduct } from './product-masters.service.js';
 import { createSupplier, updateSupplier } from './supplier-masters.service.js';
-
-const idParamSchema = z.object({ id: z.string().uuid() });
+import { actorOf, apiRoute, idParamSchema } from '../../infra/route-helpers.js';
 
 export function createMastersRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
@@ -25,32 +24,26 @@ export function createMastersRoutes(db: TezAccountDb) {
   router.route('/', createBrandRoutes(db));
 
   router.openapi(
-    createRoute({ method: 'get', path: '/api/masters', tags: ['Masters'], responses: { 200: { description: 'Customers, suppliers, products, business units, banks, and UOMs' } } }),
+    apiRoute({ method: 'get', path: '/api/masters', tag: 'Masters', summary: 'Customers, suppliers, products, business units, banks, and UOMs' }),
     async (c) => {
       const page = parseListPageQuery(c.req.query());
 
       return c.json(
-        await getMastersOverview(db, c.get('organizationId'), { actorId: c.get('actorId'), actorRole: c.get('actorRole'), isOrgAdmin: c.get('isOrgAdmin'), hideCostAndMargin: c.get('hideCostAndMargin'), permissions: c.get('permissions') }, page.isActive ? page : undefined)
+        await getMastersOverview(db, c.get('organizationId'), actorOf(c), page.isActive ? page : undefined)
       );
     }
   );
 
   router.openapi(
-    createRoute({
-      method: 'post',
-      path: '/api/masters/customers',
-      tags: ['Masters'],
-      request: { body: { content: { 'application/json': { schema: createCustomerSchema } } } },
+    apiRoute({
+      method: 'post', path: '/api/masters/customers', tag: 'Masters', summary: 'Created customer', body: createCustomerSchema,
       responses: { 201: { description: 'Created customer' }, 400: { description: 'Validation error' } },
     }),
     async (c) => {
       const body = c.req.valid('json');
       const hidePortalToken = !canActorViewPublicKhata({ actorRole: c.get('actorRole'), isOrgAdmin: c.get('isOrgAdmin'), permissions: c.get('permissions') });
       const { customer, replayed } = await createCustomer(db, {
-        ...body,
-        organizationId: c.get('organizationId'),
-        idempotencyKey: c.req.header('Idempotency-Key'),
-        hidePortalToken,
+        ...body, organizationId: c.get('organizationId'), idempotencyKey: c.req.header('Idempotency-Key'), hidePortalToken,
       });
 
       return c.json({ ok: true, customer, replayed }, 201);
@@ -58,25 +51,16 @@ export function createMastersRoutes(db: TezAccountDb) {
   );
 
   router.openapi(
-    createRoute({
-      method: 'patch',
-      path: '/api/masters/customers/{id}',
-      tags: ['Masters'],
-      request: {
-        params: idParamSchema,
-        body: { content: { 'application/json': { schema: updateCustomerSchema } } },
-      },
-      responses: { 200: { description: 'Updated customer' }, 404: { description: 'Not found' } },
+    apiRoute({
+      method: 'patch', path: '/api/masters/customers/{id}', tag: 'Masters', summary: 'Updated customer', params: idParamSchema,
+      body: updateCustomerSchema, responses: { 200: { description: 'Updated customer' }, 404: { description: 'Not found' } },
     }),
     async (c) => {
       const { id } = c.req.valid('param');
       const body = c.req.valid('json');
       const hidePortalToken = !canActorViewPublicKhata({ actorRole: c.get('actorRole'), isOrgAdmin: c.get('isOrgAdmin'), permissions: c.get('permissions') });
       const customer = await updateCustomer(db, {
-        ...body,
-        organizationId: c.get('organizationId'),
-        customerId: id,
-        hidePortalToken,
+        ...body, organizationId: c.get('organizationId'), customerId: id, hidePortalToken,
       });
 
       return c.json({ ok: true, customer });
@@ -84,19 +68,14 @@ export function createMastersRoutes(db: TezAccountDb) {
   );
 
   router.openapi(
-    createRoute({
-      method: 'post',
-      path: '/api/masters/suppliers',
-      tags: ['Masters'],
-      request: { body: { content: { 'application/json': { schema: createSupplierSchema } } } },
+    apiRoute({
+      method: 'post', path: '/api/masters/suppliers', tag: 'Masters', summary: 'Created supplier', body: createSupplierSchema,
       responses: { 201: { description: 'Created supplier' }, 400: { description: 'Validation error' } },
     }),
     async (c) => {
       const body = c.req.valid('json');
       const { supplier, replayed } = await createSupplier(db, {
-        ...body,
-        organizationId: c.get('organizationId'),
-        idempotencyKey: c.req.header('Idempotency-Key'),
+        ...body, organizationId: c.get('organizationId'), idempotencyKey: c.req.header('Idempotency-Key'),
       });
 
       return c.json({ ok: true, supplier, replayed }, 201);
@@ -104,23 +83,15 @@ export function createMastersRoutes(db: TezAccountDb) {
   );
 
   router.openapi(
-    createRoute({
-      method: 'patch',
-      path: '/api/masters/suppliers/{id}',
-      tags: ['Masters'],
-      request: {
-        params: idParamSchema,
-        body: { content: { 'application/json': { schema: updateSupplierSchema } } },
-      },
-      responses: { 200: { description: 'Updated supplier' }, 404: { description: 'Not found' } },
+    apiRoute({
+      method: 'patch', path: '/api/masters/suppliers/{id}', tag: 'Masters', summary: 'Updated supplier', params: idParamSchema,
+      body: updateSupplierSchema, responses: { 200: { description: 'Updated supplier' }, 404: { description: 'Not found' } },
     }),
     async (c) => {
       const { id } = c.req.valid('param');
       const body = c.req.valid('json');
       const supplier = await updateSupplier(db, {
-        ...body,
-        organizationId: c.get('organizationId'),
-        supplierId: id,
+        ...body, organizationId: c.get('organizationId'), supplierId: id,
       });
 
       return c.json({ ok: true, supplier });
@@ -128,19 +99,14 @@ export function createMastersRoutes(db: TezAccountDb) {
   );
 
   router.openapi(
-    createRoute({
-      method: 'post',
-      path: '/api/masters/products',
-      tags: ['Masters'],
-      request: { body: { content: { 'application/json': { schema: createProductSchema } } } },
+    apiRoute({
+      method: 'post', path: '/api/masters/products', tag: 'Masters', summary: 'Created product', body: createProductSchema,
       responses: { 201: { description: 'Created product' }, 400: { description: 'Validation error' } },
     }),
     async (c) => {
       const body = c.req.valid('json');
       const { product, replayed } = await createProduct(db, {
-        ...body,
-        organizationId: c.get('organizationId'),
-        idempotencyKey: c.req.header('Idempotency-Key'),
+        ...body, organizationId: c.get('organizationId'), idempotencyKey: c.req.header('Idempotency-Key'),
       });
 
       return c.json({ ok: true, product, replayed }, 201);
@@ -148,23 +114,15 @@ export function createMastersRoutes(db: TezAccountDb) {
   );
 
   router.openapi(
-    createRoute({
-      method: 'patch',
-      path: '/api/masters/products/{id}',
-      tags: ['Masters'],
-      request: {
-        params: idParamSchema,
-        body: { content: { 'application/json': { schema: updateProductSchema } } },
-      },
-      responses: { 200: { description: 'Updated product' }, 404: { description: 'Not found' } },
+    apiRoute({
+      method: 'patch', path: '/api/masters/products/{id}', tag: 'Masters', summary: 'Updated product', params: idParamSchema,
+      body: updateProductSchema, responses: { 200: { description: 'Updated product' }, 404: { description: 'Not found' } },
     }),
     async (c) => {
       const { id } = c.req.valid('param');
       const body = c.req.valid('json');
       const product = await updateProduct(db, {
-        ...body,
-        organizationId: c.get('organizationId'),
-        productId: id,
+        ...body, organizationId: c.get('organizationId'), productId: id,
       });
 
       return c.json({ ok: true, product });
@@ -172,19 +130,14 @@ export function createMastersRoutes(db: TezAccountDb) {
   );
 
   router.openapi(
-    createRoute({
-      method: 'post',
-      path: '/api/masters/business-units',
-      tags: ['Masters'],
-      request: { body: { content: { 'application/json': { schema: createBusinessUnitSchema } } } },
+    apiRoute({
+      method: 'post', path: '/api/masters/business-units', tag: 'Masters', summary: 'Created business unit', body: createBusinessUnitSchema,
       responses: { 201: { description: 'Created business unit' }, 400: { description: 'Validation error' } },
     }),
     async (c) => {
       const body = c.req.valid('json');
       const { businessUnit, replayed } = await createBusinessUnit(db, {
-        ...body,
-        organizationId: c.get('organizationId'),
-        idempotencyKey: c.req.header('Idempotency-Key'),
+        ...body, organizationId: c.get('organizationId'), idempotencyKey: c.req.header('Idempotency-Key'),
       });
 
       return c.json({ ok: true, businessUnit, replayed }, 201);
@@ -192,23 +145,15 @@ export function createMastersRoutes(db: TezAccountDb) {
   );
 
   router.openapi(
-    createRoute({
-      method: 'patch',
-      path: '/api/masters/business-units/{id}',
-      tags: ['Masters'],
-      request: {
-        params: idParamSchema,
-        body: { content: { 'application/json': { schema: updateBusinessUnitSchema } } },
-      },
-      responses: { 200: { description: 'Updated business unit' }, 404: { description: 'Not found' } },
+    apiRoute({
+      method: 'patch', path: '/api/masters/business-units/{id}', tag: 'Masters', summary: 'Updated business unit', params: idParamSchema,
+      body: updateBusinessUnitSchema, responses: { 200: { description: 'Updated business unit' }, 404: { description: 'Not found' } },
     }),
     async (c) => {
       const { id } = c.req.valid('param');
       const body = c.req.valid('json');
       const businessUnit = await updateBusinessUnit(db, {
-        ...body,
-        organizationId: c.get('organizationId'),
-        unitId: id,
+        ...body, organizationId: c.get('organizationId'), unitId: id,
       });
 
       return c.json({ ok: true, businessUnit });

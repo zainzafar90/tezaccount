@@ -25,41 +25,25 @@ const COST_RESTRICTED_ENGINES = new Set([
   'purchase_payables', 'tax_compliance', 'wht_compliance', 'governance_audit',
 ]);
 
-type ReportActorMeta = {
-  actorRole?: ActorRole;
-  actorIsOrgAdmin?: boolean;
-  actorId?: string;
-  hideCostAndMargin?: boolean;
-  actorPermissions?: Record<string, string[]>;
-};
+type ReportActorMeta = Partial<{
+  actorRole: ActorRole; actorIsOrgAdmin: boolean; actorId: string; hideCostAndMargin: boolean; actorPermissions: Record<string, string[]>;
+}>;
+
+const READ_ONLY = { isolationLevel: 'repeatable read', accessMode: 'read only' } as const;
 
 export async function getEntitledReportCatalog(db: TezAccountDb, organizationId: string) {
-  return withTenantTx(
-    db,
-    organizationId,
-    async (tx) => {
-      const entitlements = await resolveOrgEntitlementsTx(tx, organizationId);
+  return withTenantTx(db, organizationId, async (tx) => {
+    const entitlements = await resolveOrgEntitlementsTx(tx, organizationId);
 
-      return {
-        planCode: entitlements.planCode,
-        planName: entitlements.planName,
-        enabledAddons: entitlements.enabledAddons,
-        totalEngines: REPORT_ENGINES.length,
-        totalPresets: TOTAL_REPORT_PRESETS,
-        engines: REPORT_ENGINES.map((engine) => ({
-          ...engine,
-          entitled: isReportEngineEntitled(entitlements, engine),
-        })),
-      };
-    },
-    { isolationLevel: 'repeatable read', accessMode: 'read only' }
-  );
+    return {
+      planCode: entitlements.planCode, planName: entitlements.planName, enabledAddons: entitlements.enabledAddons,
+      totalEngines: REPORT_ENGINES.length, totalPresets: TOTAL_REPORT_PRESETS,
+      engines: REPORT_ENGINES.map((engine) => ({ ...engine, entitled: isReportEngineEntitled(entitlements, engine) })),
+    };
+  }, READ_ONLY);
 }
 
-export async function executeReportEngine(
-  db: TezAccountDb,
-  req: ReportRunRequest & ReportActorMeta
-): Promise<ReportExecutionResult> {
+export async function executeReportEngine(db: TezAccountDb, req: ReportRunRequest & ReportActorMeta): Promise<ReportExecutionResult> {
   const engine = requireEngineForRequest(req);
   const variant = resolveReportVariant(req.engineId, req.presetName);
   const hasAny = (keys: string[]) =>
@@ -108,16 +92,11 @@ export async function executeReportEngine(
     const entitlements = await resolveOrgEntitlementsTx(tx, req.organizationId);
 
     if (!isReportEngineEntitled(entitlements, engine)) {
-      throw new DomainError(
-        `Report engine "${engine.name}" requires ${engine.planRequired} plan or add-on`,
-        403,
-        'PLAN_UPGRADE_REQUIRED'
-      );
+      throw new DomainError(`Report engine "${engine.name}" requires ${engine.planRequired} plan or add-on`, 403, 'PLAN_UPGRADE_REQUIRED');
     }
 
     const canViewBanks = canActorViewBankDetails({
-      actorId: req.actorId, actorRole: req.actorRole ?? 'owner',
-      isOrgAdmin: req.actorIsOrgAdmin, permissions: req.actorPermissions,
+      actorId: req.actorId, actorRole: req.actorRole ?? 'owner', isOrgAdmin: req.actorIsOrgAdmin, permissions: req.actorPermissions,
     });
 
     if (req.engineId === 'financial_statements' || req.engineId === 'ledger_activity') {
@@ -128,12 +107,7 @@ export async function executeReportEngine(
       return runTreasuryAndBudgetEngine(tx, req, hideCost, hasAny(['project_pnl']));
     }
 
-    if (
-      req.engineId === 'sales_register' ||
-      req.engineId === 'receivables_aging' ||
-      req.engineId === 'party_statements' ||
-      req.engineId === 'purchase_payables'
-    ) {
+    if (['sales_register', 'receivables_aging', 'party_statements', 'purchase_payables'].includes(req.engineId)) {
       return runSalesAndPurchasesEngine(tx, req, hideCost);
     }
 
@@ -144,21 +118,14 @@ export async function executeReportEngine(
     if (['warranty_claims_rma', 'inventory_valuation', 'serial_trace', 'landed_cost_lc'].includes(req.engineId)) {
       const result = await runOpsAndTaxEngine(tx, req);
 
-      if (hideCost && req.engineId === 'warranty_claims_rma') {
-        return {
-          ...result,
-          columns: result.columns.filter((col) => col.key !== 'cost'),
-          rows: result.rows.map((r) => {
-            const copy = { ...r };
-
-            delete copy.cost;
-
-            return copy;
-          }),
-        };
+      if (!hideCost || req.engineId !== 'warranty_claims_rma') {
+        return result;
       }
 
-      return result;
+      return {
+        ...result, columns: result.columns.filter((col) => col.key !== 'cost'),
+        rows: result.rows.map(({ cost: _cost, ...row }) => row),
+      };
     }
 
     if (req.engineId === 'tax_compliance' || req.engineId === 'wht_compliance') {
@@ -170,7 +137,7 @@ export async function executeReportEngine(
     }
 
     return runErpAndAnalyticsEngine(tx, req, canViewBanks);
-  }, { isolationLevel: 'repeatable read', accessMode: 'read only' });
+  }, READ_ONLY);
 
   scheduleSnapshotRefresh(db, req.organizationId, [...staleMonthsOut]);
 
@@ -204,13 +171,9 @@ export async function exportReportFile(
   }
 
   return {
-    filename: `${safeBase}.xlsx`,
-    contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    filename: `${safeBase}.xlsx`, contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     body: buildStrictXlsxBuffer({
-      sheetName: result.presetName.slice(0, 31) || result.engineId,
-      title: result.title,
-      columns: result.columns,
-      rows: result.rows,
+      sheetName: result.presetName.slice(0, 31) || result.engineId, title: result.title, columns: result.columns, rows: result.rows,
     }),
   };
 }

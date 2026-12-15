@@ -36,6 +36,7 @@ export const purchaseOrders = pgTable(
     status: varchar('status', { length: 24 }).notNull().default('in_progress'),
     notes: text('notes'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [uniqueIndex('uq_po_org_num').on(t.organizationId, t.poNumber)]
 );
@@ -57,6 +58,8 @@ export const purchaseOrderLines = pgTable(
     qtyReceivedBase: numeric('qty_received_base', { precision: 18, scale: 4 }).notNull().default('0'),
     qtyBilledBase: numeric('qty_billed_base', { precision: 18, scale: 4 }).notNull().default('0'),
     unitCostMinor: bigint('unit_cost_minor', { mode: 'bigint' }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index('idx_pol_po').on(t.purchaseOrderId)]
 );
@@ -97,6 +100,7 @@ export const supplierBills = pgTable(
     journalEntryId: uuid('journal_entry_id').references(() => journalEntries.id),
     voidedByJournalId: uuid('voided_by_journal_id').references(() => journalEntries.id),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [uniqueIndex('uq_vi_org_num').on(t.organizationId, t.docType, t.billNumber)]
 );
@@ -136,6 +140,7 @@ export const supplierPayments = pgTable(
     journalEntryId: uuid('journal_entry_id').references(() => journalEntries.id),
     voidedByJournalId: uuid('voided_by_journal_id').references(() => journalEntries.id),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [uniqueIndex('uq_vp_org_voucher').on(t.organizationId, t.docType, t.voucherNo)]
 );

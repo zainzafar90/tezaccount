@@ -1,15 +1,14 @@
-import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
+import { OpenAPIHono, z } from '@hono/zod-openapi';
 import type { TezAccountDb } from '@tezaccount/db';
 import { posCheckoutSchema } from '@tezaccount/shared';
 import {
-  assertPermissionOrRole,
-  requireAnyPermission,
-  requireRoles,
+  assertPermissionOrRole, requireAnyPermission, requireRoles,
   type ApiEnv,
 } from '../../infra/tenant-context.js';
 import { getPriceListRatesById } from '../inventory/price-lists-helpers.js';
 import { runPosCheckout } from './pos-checkout.service.js';
 import { getPosCustomerPrices } from './pos-prices.query.js';
+import { apiRoute, writeActorOf } from '../../infra/route-helpers.js';
 
 const customerIdParam = z.object({ customerId: z.union([z.literal('walk-in'), z.string().uuid()]) });
 const priceListIdParam = z.object({ priceListId: z.string().uuid() });
@@ -30,12 +29,9 @@ export function createPosRoutes(db: TezAccountDb) {
   router.post('/api/pos/*', requireRoles('owner', 'manager', 'clerk'));
 
   router.openapi(
-    createRoute({
-      method: 'get',
-      path: '/api/pos/customer-prices/{customerId}',
-      tags: ['POS Counter'],
-      request: { params: customerIdParam, query: productIdsQuery },
-      responses: { 200: { description: 'Active customer price list rates for POS cart display' } },
+    apiRoute({
+      method: 'get', path: '/api/pos/customer-prices/{customerId}', tag: 'POS Counter',
+      summary: 'Active customer price list rates for POS cart display', params: customerIdParam, query: productIdsQuery,
     }),
     async (c) => {
       const { customerId } = c.req.valid('param');
@@ -50,12 +46,9 @@ export function createPosRoutes(db: TezAccountDb) {
   );
 
   router.openapi(
-    createRoute({
-      method: 'get',
-      path: '/api/pos/price-list-rates/{priceListId}',
-      tags: ['POS Counter'],
-      request: { params: priceListIdParam, query: productIdsQuery.pick({ productIds: true }) },
-      responses: { 200: { description: 'Active price list rates for walk-in POS tier override' } },
+    apiRoute({
+      method: 'get', path: '/api/pos/price-list-rates/{priceListId}', tag: 'POS Counter',
+      summary: 'Active price list rates for walk-in POS tier override', params: priceListIdParam, query: productIdsQuery.pick({ productIds: true }),
     }),
     async (c) => {
       const { priceListId } = c.req.valid('param');
@@ -67,12 +60,10 @@ export function createPosRoutes(db: TezAccountDb) {
   );
 
   router.openapi(
-    createRoute({
-      method: 'post',
-      path: '/api/pos/checkout',
-      tags: ['POS Counter'],
-      request: { body: { content: { 'application/json': { schema: posCheckoutSchema } } } },
-      responses: { 201: { description: 'Atomic POS sale (paid SI+SR or credit SI with optional partial SR) with thermal receipt payload' } },
+    apiRoute({
+      method: 'post', path: '/api/pos/checkout', tag: 'POS Counter',
+      summary: 'Atomic POS sale (paid SI+SR or credit SI with optional partial SR) with thermal receipt payload', status: 201,
+      body: posCheckoutSchema,
     }),
     async (c) => {
       const body = c.req.valid('json');
@@ -89,15 +80,7 @@ export function createPosRoutes(db: TezAccountDb) {
         );
       }
 
-      const res = await runPosCheckout(db, {
-        ...body,
-        organizationId: c.get('organizationId'),
-        actorId: c.get('actorId'),
-        permissions: c.get('permissions'),
-        isOrgAdmin: c.get('isOrgAdmin'),
-        idempotencyKey: c.req.header('Idempotency-Key'),
-        legacyTotalMinor: c.req.header('X-Pos-Expected-Total-Minor'),
-      });
+      const res = await runPosCheckout(db, { ...body, ...writeActorOf(c), permissions: c.get('permissions'), isOrgAdmin: c.get('isOrgAdmin'), legacyTotalMinor: c.req.header('X-Pos-Expected-Total-Minor') });
 
       return c.json({ ok: true, ...res }, 201);
     }

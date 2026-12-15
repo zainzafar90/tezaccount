@@ -1,6 +1,4 @@
-export const REGISTERS = [
-  'sales-invoices', 'sales-returns', 'sales-receipts', 'sales-all', 'supplier-bills', 'purchase-payments', 'purchases-all',
-] as const;
+export const REGISTERS = ['sales-invoices', 'sales-returns', 'sales-receipts', 'sales-all', 'supplier-bills', 'purchase-payments', 'purchases-all'] as const;
 
 export type Register = typeof REGISTERS[number];
 
@@ -21,22 +19,11 @@ export function visibleWidgets(hidden: Widget[], branchScoped: boolean) {
   return WIDGETS.filter(widget => !hidden.includes(widget) && !(branchScoped && ORGANIZATION_ONLY.has(widget)));
 }
 
-export interface DashboardView {
-  id: string;
-  name: string;
-  hidden: Widget[];
-}
+export interface DashboardView { id: string; name: string; hidden: Widget[] }
 
-export interface SavedViews {
-  active: string;
-  views: DashboardView[];
-}
+export interface SavedViews { active: string; views: DashboardView[] }
 
-export interface ColumnSetting {
-  label?: string;
-  width?: number;
-  hidden?: boolean;
-}
+export interface ColumnSetting { label?: string; width?: number; hidden?: boolean }
 
 export type ColumnSettings = Record<string, ColumnSetting>;
 

@@ -3,20 +3,30 @@ import { Download, FileText, Languages, ShieldCheck } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatApiError } from '../../app/api-error-message';
 import { formatDisplayCurrency } from '../../app/format-currency';
-import { formatDisplayDate } from '../../app/format-date';
-import { ApiHttpError } from '../../app/http-client';
+import { ApiHttpError, requestJson } from '../../app/http-client';
 import { useLocale } from '../../app/locale-context';
 import { queryKeys } from '../../app/query-keys';
 import { Badge } from '../../components/ui/badge';
 import { BrandMark } from '../../components/ui/brand-mark';
 import { Button } from '../../components/ui/button';
 import { Divider } from '../../components/ui/divider';
-import { PublicInvoiceCard } from './public-invoice-card';
-import { fetchPublicKhata } from './public-khata.api';
-import { PublicPaymentProofPanel } from './public-payment-proof-panel';
+import type { CustomerKhataView } from '../khata/khata.types';
+import { PublicInvoiceCard, PublicPaymentProofPanel, PublicReceiptsSection } from './public-khata-sections';
+
+export interface PublicKhataResponse {
+  shopName: string;
+  currency: string;
+  party: CustomerKhataView;
+}
 
 export interface PublicKhataPageProps {
   token: string;
+}
+
+const exportLinkClass = 'inline-flex h-7 items-center gap-1 rounded-md bg-ui-button-neutral px-2.5 text-xs font-medium text-ui-fg-base shadow-buttons-neutral hover:bg-ui-button-neutral-hover';
+
+export function fetchPublicKhata(token: string): Promise<PublicKhataResponse> {
+  return requestJson<PublicKhataResponse>(`/api/public/khata/${encodeURIComponent(token)}`);
 }
 
 export function PublicKhataPage({ token }: PublicKhataPageProps) {
@@ -86,17 +96,14 @@ export function PublicKhataPage({ token }: PublicKhataPageProps) {
               <Languages className="size-3.5 shrink-0" />
               <span>{shortLabel}</span>
             </Button>
-            <a
-              href={`/api/public/khata/${encodeURIComponent(token)}/export.csv`}
-              className="inline-flex h-7 items-center gap-1 rounded-md bg-ui-button-neutral px-2.5 text-xs font-medium text-ui-fg-base shadow-buttons-neutral hover:bg-ui-button-neutral-hover"
-            >
+            <a href={`/api/public/khata/${encodeURIComponent(token)}/export.csv`} className={exportLinkClass}>
               <Download className="size-3.5 shrink-0" /> CSV
             </a>
             <a
               href={`/api/public/khata/${encodeURIComponent(token)}/statement.pdf?download=1`}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex h-7 items-center gap-1 rounded-md bg-ui-button-neutral px-2.5 text-xs font-medium text-ui-fg-base shadow-buttons-neutral hover:bg-ui-button-neutral-hover"
+              className={exportLinkClass}
             >
               <FileText className="size-3.5 shrink-0" /> PDF
             </a>
@@ -111,9 +118,7 @@ export function PublicKhataPage({ token }: PublicKhataPageProps) {
               {t('public.customerAccount')}
             </p>
             <h1 className="mt-0.5 text-xl font-semibold text-ui-fg-base">{party.businessName}</h1>
-            <p dir="ltr" className="inline-block text-sm text-ui-fg-muted">
-              {party.phone}
-            </p>
+            <p dir="ltr" className="inline-block text-sm text-ui-fg-muted">{party.phone}</p>
           </div>
 
           <div className="text-end">
@@ -129,10 +134,7 @@ export function PublicKhataPage({ token }: PublicKhataPageProps) {
         {party.openByUnit.length > 0 && (
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             {party.openByUnit.map((unit) => (
-              <div
-                key={unit.unitId}
-                className="rounded-lg border border-ui-border-base bg-ui-bg-subtle px-3.5 py-2.5"
-              >
+              <div key={unit.unitId} className="rounded-lg border border-ui-border-base bg-ui-bg-subtle px-3.5 py-2.5">
                 <div className="flex items-center gap-2 text-xs font-medium text-ui-fg-muted">
                   <span className="size-2 rounded-full" style={{ backgroundColor: unit.colorHex }} />
                   {unit.unitName}
@@ -154,40 +156,7 @@ export function PublicKhataPage({ token }: PublicKhataPageProps) {
           ))}
         </section>
 
-        <section className="space-y-2.5">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-ui-fg-muted">
-            {t('trancheReceiptsTitle')} ({party.receipts.length})
-          </h2>
-          {party.receipts.length === 0 ? (
-            <p className="text-sm text-ui-fg-muted">{t('public.noPayments')}</p>
-          ) : (
-            party.receipts.map((rec) => (
-              <div
-                key={rec.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-ui-border-base bg-ui-bg-subtle px-3.5 py-2.5 text-xs"
-              >
-                <div className="flex flex-wrap items-center gap-2">
-                  <span dir="ltr" className="font-mono-num font-medium text-ui-fg-base">
-                    {rec.voucherNo}
-                  </span>
-                  <span dir="ltr" className="font-mono-num font-medium text-ui-fg-base">
-                    +{formatDisplayCurrency(rec.totalSettled, currencyPrefix)}
-                  </span>
-                  <span dir="ltr" className="font-mono-num text-ui-fg-muted">
-                    {formatDisplayDate(rec.paymentDate)}
-                  </span>
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {rec.allocations.map((alloc) => (
-                    <Badge key={`${rec.id}-${alloc.invoiceId}-${alloc.businessUnitId}`} color="zinc">
-                      {alloc.businessUnitName}: {alloc.allocated.toLocaleString()}
-                    </Badge>
-                  ))}
-                </div>
-              </div>
-            ))
-          )}
-        </section>
+        <PublicReceiptsSection receipts={party.receipts} currencyPrefix={currencyPrefix} />
 
         <PublicPaymentProofPanel token={token} />
       </div>

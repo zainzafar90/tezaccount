@@ -1,4 +1,4 @@
-import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
+import { OpenAPIHono, z } from '@hono/zod-openapi';
 import type { TezAccountDb } from '@tezaccount/db';
 import { parseListPageQuery, resolvePage } from '../../infra/pagination.helper.js';
 import { assertPermissionOrRole, requirePermission, type ApiEnv } from '../../infra/tenant-context.js';
@@ -6,6 +6,7 @@ import { getShopifyStock } from './shopify-stock.query.js';
 import { getStockHistory } from './stock-history.query.js';
 import { listLabelLots } from './inventory-labels.query.js';
 import { listStockTransfersPage, listWarehousesPage } from './warehouses-list.query.js';
+import { apiRoute } from '../../infra/route-helpers.js';
 
 export function createInventoryListRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
@@ -15,12 +16,7 @@ export function createInventoryListRoutes(db: TezAccountDb) {
   router.get('/api/inventory/labels', requirePermission('barcode_labels', 'view'));
 
   router.openapi(
-    createRoute({
-      method: 'get',
-      path: '/api/inventory/warehouses',
-      tags: ['Inventory & Warehouses'],
-      responses: { 200: { description: 'Paged warehouse locations with filtered totals' } },
-    }),
+    apiRoute({ method: 'get', path: '/api/inventory/warehouses', tag: 'Inventory & Warehouses', summary: 'Paged warehouse locations with filtered totals' }),
     async (c) => {
       const page = parseListPageQuery(c.req.query());
 
@@ -29,12 +25,7 @@ export function createInventoryListRoutes(db: TezAccountDb) {
   );
 
   router.openapi(
-    createRoute({
-      method: 'get',
-      path: '/api/inventory/transfers',
-      tags: ['Inventory & Warehouses'],
-      responses: { 200: { description: 'Paged stock transfers with filtered totals' } },
-    }),
+    apiRoute({ method: 'get', path: '/api/inventory/transfers', tag: 'Inventory & Warehouses', summary: 'Paged stock transfers with filtered totals' }),
     async (c) => {
       const page = parseListPageQuery(c.req.query());
 
@@ -54,12 +45,7 @@ export function createInventoryListRoutes(db: TezAccountDb) {
   );
 
   router.openapi(
-    createRoute({
-      method: 'get',
-      path: '/api/inventory/labels',
-      tags: ['Inventory & Warehouses'],
-      responses: { 200: { description: 'Paged barcode label lot picker with filtered totals' } },
-    }),
+    apiRoute({ method: 'get', path: '/api/inventory/labels', tag: 'Inventory & Warehouses', summary: 'Paged barcode label lot picker with filtered totals' }),
     async (c) => {
       const page = parseListPageQuery(c.req.query());
 
@@ -72,12 +58,9 @@ export function createInventoryListRoutes(db: TezAccountDb) {
   );
 
   router.openapi(
-    createRoute({
-      method: 'get',
-      path: '/api/inventory/shopify-stock',
-      tags: ['Inventory & Warehouses'],
-      request: { query: z.object({ warehouseId: z.string().uuid() }) },
-      responses: { 200: { description: 'Product SKU and exact Warehouse quantities in base units' } },
+    apiRoute({
+      method: 'get', path: '/api/inventory/shopify-stock', tag: 'Inventory & Warehouses',
+      summary: 'Product SKU and exact Warehouse quantities in base units', query: z.object({ warehouseId: z.string().uuid() }),
     }),
     async c => {
       for (const resource of ['warehouses', 'stock_lots', 'products', 'shopify_sync']) {

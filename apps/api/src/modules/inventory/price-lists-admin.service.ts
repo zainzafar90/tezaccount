@@ -2,7 +2,7 @@ import { and, eq, ne } from 'drizzle-orm';
 import { auditLogs, priceListItems, priceLists, withTenantTx, type TezAccountDb } from '@tezaccount/db';
 import type { UpdatePriceListInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
-import { lockPriceListsTx } from './price-lists-lock.js';
+import { lockPriceListsTx } from './price-lists-helpers.js';
 
 export async function updatePriceList(
   db: TezAccountDb,

@@ -1,12 +1,10 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { DirectoryParams } from '../masters/party-directory.api';
 import { invalidateLedgerQueries, queryKeys } from '../../app/query-keys';
 import { refreshInvoicePreviewOnConflict } from './sales-preview.api';
 import {
   postAllocateReceiptAdvance,
   postOffsetSalesCredit,
-  postTranchePayment,
-  type RecordTranchePayload,
 } from '../khata/khata.api';
 import {
   fetchCustomerStatement,
@@ -22,6 +20,15 @@ import {
   type CreateFullSalesInvoicePayload,
   type SalesRegisterParams,
 } from './sales-register.api';
+
+function refreshSalesLedger(qc: QueryClient, receipts = true) {
+  if (receipts) {
+    void qc.invalidateQueries({ queryKey: ['sales-receipts'] });
+  }
+
+  void qc.invalidateQueries({ queryKey: ['customer-statement'] });
+  invalidateLedgerQueries(qc);
+}
 
 export function useSalesReceipts(params?: SalesReceiptsQueryParams) {
   return useQuery({
@@ -48,19 +55,6 @@ export function useCustomerStatement(customerId: string | null, fromDate?: strin
   });
 }
 
-export function useRecordReceiptMutation() {
-  const qc = useQueryClient();
-
-  return useMutation({
-    mutationFn: (payload: RecordTranchePayload) => postTranchePayment(payload),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['sales-receipts'] });
-      void qc.invalidateQueries({ queryKey: ['customer-statement'] });
-      invalidateLedgerQueries(qc);
-    },
-  });
-}
-
 export function useSalesRegister(params?: SalesRegisterParams, enabled = true) {
   return useQuery({
     queryKey: params ? [...queryKeys.salesRegister, params] : queryKeys.salesRegister,
@@ -84,11 +78,7 @@ export function useCreateFullInvoiceMutation() {
   return useMutation({
     mutationFn: (payload: CreateFullSalesInvoicePayload) => createFullSalesInvoice(payload),
     onError: (error) => refreshInvoicePreviewOnConflict(qc, error),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['sales-receipts'] });
-      void qc.invalidateQueries({ queryKey: ['customer-statement'] });
-      invalidateLedgerQueries(qc);
-    },
+    onSuccess: () => refreshSalesLedger(qc),
   });
 }
 
@@ -97,11 +87,7 @@ export function useBatchInvoicesMutation() {
 
   return useMutation({
     mutationFn: (payload: Parameters<typeof createBatchSalesInvoices>[0]) => createBatchSalesInvoices(payload),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['sales-receipts'] });
-      void qc.invalidateQueries({ queryKey: ['customer-statement'] });
-      invalidateLedgerQueries(qc);
-    },
+    onSuccess: () => refreshSalesLedger(qc),
   });
 }
 
@@ -111,11 +97,7 @@ export function useAllocateReceiptAdvanceMutation() {
   return useMutation({
     mutationFn: (vars: { receiptId: string; payload: Parameters<typeof postAllocateReceiptAdvance>[1] }) =>
       postAllocateReceiptAdvance(vars.receiptId, vars.payload),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['sales-receipts'] });
-      void qc.invalidateQueries({ queryKey: ['customer-statement'] });
-      invalidateLedgerQueries(qc);
-    },
+    onSuccess: () => refreshSalesLedger(qc),
   });
 }
 
@@ -125,9 +107,6 @@ export function useOffsetSalesCreditMutation() {
   return useMutation({
     mutationFn: (vars: { creditId: string; payload: Parameters<typeof postOffsetSalesCredit>[1] }) =>
       postOffsetSalesCredit(vars.creditId, vars.payload),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['customer-statement'] });
-      invalidateLedgerQueries(qc);
-    },
+    onSuccess: () => refreshSalesLedger(qc, false),
   });
 }

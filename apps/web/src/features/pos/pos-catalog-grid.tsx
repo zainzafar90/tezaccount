@@ -5,26 +5,31 @@ import { formatDisplayCurrency } from '../../app/format-currency';
 import type { SearchProductHit } from '../masters/masters-search.api';
 
 export interface PosCatalogGridProps {
-  catalog: SearchProductHit[];
-  cartQtyById: ReadonlyMap<string, number>;
-  currencyPrefix: string;
-  highlightedIndex?: number;
-  externalFlash?: { id: string; seq: number } | null;
-  gridRef?: RefObject<HTMLDivElement | null>;
+  catalog: SearchProductHit[]; cartQtyById: ReadonlyMap<string, number>; currencyPrefix: string; highlightedIndex?: number;
+  externalFlash?: { id: string; seq: number } | null; gridRef?: RefObject<HTMLDivElement | null>;
   onAdd: (prod: SearchProductHit) => void;
 }
 
 const TAP_FLASH_MS = 280;
+const BADGE_CLS = 'inline-flex size-6 shrink-0 items-center justify-center rounded-full transition-colors duration-150';
 
-export function PosCatalogGrid({
-  catalog,
-  cartQtyById,
-  currencyPrefix,
-  highlightedIndex = -1,
-  externalFlash = null,
-  gridRef,
-  onAdd,
-}: PosCatalogGridProps) {
+function withId(prev: ReadonlySet<string>, id: string, present: boolean): ReadonlySet<string> {
+  if (prev.has(id) === present) {
+    return prev;
+  }
+
+  const next = new Set(prev);
+
+  if (present) {
+    next.add(id);
+  } else {
+    next.delete(id);
+  }
+
+  return next;
+}
+
+export function PosCatalogGrid({ catalog, cartQtyById, currencyPrefix, highlightedIndex = -1, externalFlash = null, gridRef, onAdd }: PosCatalogGridProps) {
   const { t } = useTranslation('pos');
   const [flashingIds, setFlashingIds] = useState<ReadonlySet<string>>(() => new Set());
   const timersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
@@ -37,29 +42,11 @@ export function PosCatalogGrid({
       clearTimeout(existing);
     }
 
-    setFlashingIds((prev) => {
-      const next = new Set(prev);
-
-      next.add(prodId);
-
-      return next;
-    });
-    const timer = setTimeout(() => {
+    setFlashingIds((prev) => withId(prev, prodId, true));
+    timersRef.current.set(prodId, setTimeout(() => {
       timersRef.current.delete(prodId);
-      setFlashingIds((prev) => {
-        if (!prev.has(prodId)) {
-          return prev;
-        }
-
-        const next = new Set(prev);
-
-        next.delete(prodId);
-
-        return next;
-      });
-    }, TAP_FLASH_MS);
-
-    timersRef.current.set(prodId, timer);
+      setFlashingIds((prev) => withId(prev, prodId, false));
+    }, TAP_FLASH_MS));
   };
 
   useEffect(() => {
@@ -97,35 +84,28 @@ export function PosCatalogGrid({
         const cartQty = cartQtyById.get(prod.id) ?? 0;
         const isFlashing = flashingIds.has(prod.id);
         const isHighlighted = idx === highlightedIndex;
-        let cardTone ='border-[var(--ui-border-base)] bg-[var(--ui-bg-base)] shadow-[var(--ui-elevation-card-rest)] hover:border-emerald-500/50';
+        let cardTone = 'border-[var(--ui-border-base)] bg-[var(--ui-bg-base)] shadow-[var(--ui-elevation-card-rest)] hover:border-emerald-500/50';
 
         if (isFlashing) {
-          cardTone ='border-emerald-500 bg-emerald-500/10 ring-2 ring-emerald-500/35 dark:border-emerald-400 dark:bg-emerald-500/15';
+          cardTone = 'border-emerald-500 bg-emerald-500/10 ring-2 ring-emerald-500/35 dark:border-emerald-400 dark:bg-emerald-500/15';
         } else if (isHighlighted) {
-          cardTone ='border-emerald-600/70 bg-emerald-500/[0.04] ring-2 ring-emerald-500/30 dark:border-emerald-400/70 dark:bg-emerald-500/10';
+          cardTone = 'border-emerald-600/70 bg-emerald-500/[0.04] ring-2 ring-emerald-500/30 dark:border-emerald-400/70 dark:bg-emerald-500/10';
         } else if (cartQty > 0) {
-          cardTone ='border-emerald-500/40 bg-[var(--ui-bg-base)] hover:border-emerald-500/60 dark:border-emerald-400/35';
+          cardTone = 'border-emerald-500/40 bg-[var(--ui-bg-base)] hover:border-emerald-500/60 dark:border-emerald-400/35';
         }
 
         return (
           <button
-            key={prod.id}
+            key={prod.id} type="button" tabIndex={-1} data-pos-product-id={prod.id}
+            data-pos-flashing={isFlashing ? '1' : '0'} data-pos-highlighted={isHighlighted ? '1' : '0'}
             ref={(el) => {
               cardRefs.current.set(idx, el);
             }}
-            type="button"
-            tabIndex={-1}
-            data-pos-product-id={prod.id}
-            data-pos-flashing={isFlashing ? '1' : '0'}
-            data-pos-highlighted={isHighlighted ? '1' : '0'}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => handleCardTap(prod)}
+            onMouseDown={(e) => e.preventDefault()} onClick={() => handleCardTap(prod)}
             className={`group relative flex min-h-[94px] scroll-my-3 cursor-pointer flex-col justify-between gap-2 rounded-lg border p-3 text-start transition-[transform,border-color,background-color,box-shadow] duration-150 hover:z-20 focus-visible:z-20 active:scale-[0.985] ${cardTone}`}
           >
             <span
-              role="tooltip"
-              aria-hidden="true"
-              data-pos-tooltip={prod.id}
+              role="tooltip" aria-hidden="true" data-pos-tooltip={prod.id}
               className="pointer-events-none invisible absolute top-full start-2 z-30 mt-2 hidden max-w-[280px] rounded-lg bg-zinc-950 px-2.5 py-1.5 text-xs font-medium leading-snug break-words text-white opacity-0 shadow-lg ring-1 ring-white/10 sm:pointer-fine:block group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 dark:bg-zinc-800 dark:text-zinc-50"
             >
               {prod.name}
@@ -142,14 +122,7 @@ export function PosCatalogGrid({
               <p className="line-clamp-2 min-w-0 flex-1 break-words text-sm font-semibold leading-snug text-zinc-950 dark:text-white">
                 {prod.name}
               </p>
-              <span
-                aria-hidden="true"
-                className={
-                  isFlashing
-                    ? 'inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-white shadow-sm transition-colors duration-150'
-                    : 'inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-zinc-950/[0.04] text-zinc-400 transition-colors duration-150 dark:bg-white/[0.06]'
-                }
-              >
+              <span aria-hidden="true" className={`${BADGE_CLS} ${isFlashing ? 'bg-emerald-500 text-white shadow-sm' : 'bg-zinc-950/[0.04] text-zinc-400 dark:bg-white/[0.06]'}`}>
                 {isFlashing ? <Check className="size-3.5" /> : <Plus className="size-3.5" />}
               </span>
             </div>

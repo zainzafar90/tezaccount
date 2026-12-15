@@ -8,7 +8,8 @@ import { cn } from '../../components/ui/cn';
 import { Container, ContainerHeader, ContainerSection } from '../../components/ui/container';
 import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { QueryErrorState } from '../../components/ui/query-error-state';
-import { GovernanceOpsPanels } from './governance-ops-panels';
+import { ApprovalsPanel } from './approvals-panel';
+import { GovernanceTaskForm, GovernanceTasksTable } from './governance-tasks-table';
 import { useTasksWorkspace } from './governance.queries';
 
 type TaskTab = 'tasks' | 'approvals';
@@ -76,7 +77,14 @@ export function GovernancePage({ onNavigate }: GovernancePageProps) {
             ))}
           </div>
         </ContainerSection>
-        <GovernanceOpsPanels subTab={subTab} data={data} />
+        {subTab === 'approvals' ? (
+          <ApprovalsPanel approvals={data.approvals} />
+        ) : (
+          <>
+            <GovernanceTaskForm data={data} />
+            <GovernanceTasksTable tasks={data.tasks} />
+          </>
+        )}
       </Container>
     </div>
   );

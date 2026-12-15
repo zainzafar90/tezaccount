@@ -4,12 +4,13 @@ import {
   businessUnits, claims, customers, invoiceUnitSlices, products, salesInvoiceLines, salesInvoices,
   withTenantTx, type TezAccountDb,
 } from '@tezaccount/db';
+import { diffDaysIso } from '@tezaccount/accounting-core';
 import { minorToNumber, toMinor } from '@tezaccount/shared';
 import { escapeLikeToken } from '../../infra/pagination.helper.js';
 import { todayIsoDate } from '../../infra/tenant-context.js';
 import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
 import { queryPartyBalancesAsOfTx } from '../ledger/party-ledger.query.js';
-import { soldProductFields } from './sold-product-fields.js';
+import { soldProductFields } from './sales-invoice-detail.query.js';
 
 const QTY_SCALE = 10_000n;
 
@@ -19,65 +20,19 @@ function fromScaledQty(scaled: bigint): number {
 
 function computeWarrantyInfo(todayIso: string, claimExpiresAt: string | null) {
   if (!claimExpiresAt) {
-    return { warrantyDaysLeft: null as number | null, warrantyStatus: 'none' as const };
+    return { warrantyDaysLeft: null, warrantyStatus: 'none' as const };
   }
 
-  const diffDays = Math.floor((Date.parse(`${claimExpiresAt}T00:00:00Z`) - Date.parse(`${todayIso}T00:00:00Z`)) / 86_400_000);
+  const warrantyDaysLeft = diffDaysIso(todayIso, claimExpiresAt);
 
-  return {
-    warrantyDaysLeft: diffDays,
-    warrantyStatus: diffDays >= 0 ? ('in_warranty' as const) : ('expired' as const),
-  };
-}
-
-export interface ListReturnableLinesOptions {
-  customerId?: string;
-  productId?: string;
-  invoiceId?: string;
-  lineId?: string;
-  q?: string;
-  limit?: number;
-}
-
-export interface ReturnableLineDto {
-  lineId: string;
-  invoiceId: string;
-  invoiceNumber: string;
-  invoiceDate: string;
-  reference: string;
-  invoiceStatus: string;
-  invoiceTotal: number;
-  invoiceBalanceDue: number;
-  invoiceBalanceDueMinor?: string;
-  lineTotalMinor: string;
-  unitSliceRemainingMinor?: string;
-  baseDigits?: number;
-  customerBalanceMinor: string;
-  customerId: string;
-  customerName: string;
-  customerAccountNumber: string;
-  productId: string;
-  productCode: string;
-  productName: string;
-  serialNumber: string | null;
-  businessUnitId: string;
-  divisionName: string;
-  unitSliceRemaining: number;
-  qtySold: number;
-  qtyCredited: number;
-  qtyClaimed: number;
-  returnableQty: number;
-  unitNetRate: number;
-  claimExpiresAt: string | null;
-  warrantyDaysLeft: number | null;
-  warrantyStatus: 'in_warranty' | 'expired' | 'none';
+  return { warrantyDaysLeft, warrantyStatus: warrantyDaysLeft >= 0 ? ('in_warranty' as const) : ('expired' as const) };
 }
 
 export async function listReturnableInvoiceLines(
   db: TezAccountDb,
   organizationId: string,
-  opts?: ListReturnableLinesOptions
-): Promise<{ lines: ReturnableLineDto[]; historical?: boolean }> {
+  opts?: { customerId?: string; productId?: string; invoiceId?: string; lineId?: string; q?: string; limit?: number }
+) {
   const limit = Math.min(Math.max(opts?.limit ?? 40, 1), 100);
   const q = (opts?.q ?? '').trim();
   const todayIso = todayIsoDate();
@@ -112,25 +67,16 @@ export async function listReturnableInvoiceLines(
       if (q) {
         const esc = `%${escapeLikeToken(q.toLowerCase())}%`;
 
-        clauses.push(
-          or(
-            sql`LOWER(${salesInvoices.invoiceNumber}) LIKE ${esc} ESCAPE '\\'`,
-            sql`LOWER(COALESCE(${salesInvoices.reference}, '')) LIKE ${esc} ESCAPE '\\'`,
-            sql`LOWER(${salesInvoiceLines.soldProductCode}) LIKE ${esc} ESCAPE '\\'`,
-            sql`LOWER(${salesInvoiceLines.soldProductName}) LIKE ${esc} ESCAPE '\\'`,
-            sql`LOWER(${salesInvoiceLines.serialNumber}) LIKE ${esc} ESCAPE '\\'`,
-            sql`LOWER(${products.code}) LIKE ${esc} ESCAPE '\\'`,
-            sql`LOWER(${products.name}) LIKE ${esc} ESCAPE '\\'`,
-            sql`LOWER(${customers.businessName}) LIKE ${esc} ESCAPE '\\'`
-          ) ?? sql`TRUE`
-        );
+        const searchable = [
+          salesInvoices.invoiceNumber, sql`COALESCE(${salesInvoices.reference}, '')`, salesInvoiceLines.soldProductCode,
+          salesInvoiceLines.soldProductName, salesInvoiceLines.serialNumber, products.code, products.name, customers.businessName,
+        ];
+
+        clauses.push(or(...searchable.map((col) => sql`LOWER(${col}) LIKE ${esc} ESCAPE '\\'`)) ?? sql`TRUE`);
       }
 
       const claimed = tx
-        .select({
-          lineId: claims.sourceInvoiceLineId,
-          qty: sql<string>`sum(${claims.qtyBase})`.as('claimed_qty'),
-        })
+        .select({ lineId: claims.sourceInvoiceLineId, qty: sql<string>`sum(${claims.qtyBase})`.as('claimed_qty') })
         .from(claims)
         .where(and(eq(claims.organizationId, organizationId), ne(claims.claimStatus, 'rejected')))
         .groupBy(claims.sourceInvoiceLineId)
@@ -164,7 +110,7 @@ export async function listReturnableInvoiceLines(
       const candidateRows = matches.filter(row => !row.historical);
 
       if (candidateRows.length === 0) {
-        return matches.length ? { lines: [], historical: true } : { lines: [] };
+        return { lines: [], ...(matches.length ? { historical: true } : {}) };
       }
 
       const { baseDigits } = await resolveOrgBaseCurrencyTx(tx, organizationId);
@@ -172,14 +118,11 @@ export async function listReturnableInvoiceLines(
       const balances = await queryPartyBalancesAsOfTx(tx, organizationId, 'customer', undefined, partyIds);
       const invIds = [...new Set(candidateRows.map((r) => r.invoiceId))];
       const sliceRows = await tx
-        .select({
-          documentId: invoiceUnitSlices.documentId, businessUnitId: invoiceUnitSlices.businessUnitId,
-          remainingAmountMinor: invoiceUnitSlices.remainingAmountMinor,
-        })
+        .select({ documentId: invoiceUnitSlices.documentId, businessUnitId: invoiceUnitSlices.businessUnitId, remainingAmountMinor: invoiceUnitSlices.remainingAmountMinor })
         .from(invoiceUnitSlices)
         .where(and(eq(invoiceUnitSlices.organizationId, organizationId), eq(invoiceUnitSlices.documentType, 'SI'), inArray(invoiceUnitSlices.documentId, invIds)));
       const sliceRemainingByKey = new Map(sliceRows.map((s) => [`${s.documentId}::${s.businessUnitId}`, s.remainingAmountMinor]));
-      const lines: ReturnableLineDto[] = [];
+      const lines = [];
 
       for (const row of candidateRows) {
         const soldScaled = toMinor(row.qtyBase, 4);
@@ -193,7 +136,6 @@ export async function listReturnableInvoiceLines(
 
         const qtySold = fromScaledQty(soldScaled);
         const unitNetRate = minorToNumber((row.lineTotalMinor * QTY_SCALE + soldScaled / 2n) / soldScaled);
-        const warranty = computeWarrantyInfo(todayIso, row.claimExpiresAt ?? null);
         const sliceRemMinor = sliceRemainingByKey.get(`${row.invoiceId}::${row.businessUnitId}`) ?? row.invoiceBalanceDueMinor;
 
         lines.push({
@@ -208,7 +150,7 @@ export async function listReturnableInvoiceLines(
           unitSliceRemaining: minorToNumber(sliceRemMinor),
           qtySold, qtyCredited: fromScaledQty(creditedScaled), qtyClaimed: fromScaledQty(claimedScaled),
           returnableQty: fromScaledQty(returnableScaled), unitNetRate, claimExpiresAt: row.claimExpiresAt ?? null,
-          warrantyDaysLeft: warranty.warrantyDaysLeft, warrantyStatus: warranty.warrantyStatus,
+          ...computeWarrantyInfo(todayIso, row.claimExpiresAt ?? null),
         });
       }
 

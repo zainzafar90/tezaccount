@@ -1,4 +1,4 @@
-import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
+import { OpenAPIHono, z } from '@hono/zod-openapi';
 import type { TezAccountDb } from '@tezaccount/db';
 import {
   createStockTransferSchema,
@@ -13,8 +13,7 @@ import { renderShelfLabelsPdf } from './inventory-labels-pdf.service.js';
 import { listStockAdjustments } from './stock-adjustments.query.js';
 import { createUom, getWarehousesAndUomsOverview, upsertProductUom } from './uom-labels.service.js';
 import { createWarehouse, transferStockBetweenWarehouses } from './warehouse-transfer.service.js';
-
-const prodParam = z.object({ id: z.string().uuid() });
+import { apiRoute, idParamSchema, writeActorOf } from '../../infra/route-helpers.js';
 
 export function createWarehouseRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
@@ -26,11 +25,9 @@ export function createWarehouseRoutes(db: TezAccountDb) {
   router.post('/api/inventory/products/*', requireRoles('owner', 'manager'));
 
   router.openapi(
-    createRoute({
-      method: 'get',
-      path: '/api/inventory/warehouses-overview',
-      tags: ['Inventory & Warehouses'],
-      responses: { 200: { description: 'Warehouses, transfers, multi-UOM packs, and barcode/QR labels' } },
+    apiRoute({
+      method: 'get', path: '/api/inventory/warehouses-overview', tag: 'Inventory & Warehouses',
+      summary: 'Warehouses, transfers, multi-UOM packs, and barcode/QR labels',
     }),
     async (c) =>
       c.json(
@@ -44,12 +41,7 @@ export function createWarehouseRoutes(db: TezAccountDb) {
   );
 
   router.openapi(
-    createRoute({
-      method: 'get',
-      path: '/api/inventory/adjustments',
-      tags: ['Inventory & Warehouses'],
-      responses: { 200: { description: 'Recent stock adjustments register' } },
-    }),
+    apiRoute({ method: 'get', path: '/api/inventory/adjustments', tag: 'Inventory & Warehouses', summary: 'Recent stock adjustments register' }),
     async (c) => {
       const page = parseListPageQuery(c.req.query());
       const dir = c.req.query('direction');
@@ -71,12 +63,9 @@ export function createWarehouseRoutes(db: TezAccountDb) {
   );
 
   router.openapi(
-    createRoute({
-      method: 'get',
-      path: '/api/inventory/labels/pdf',
-      tags: ['Inventory & Warehouses'],
-      request: { query: z.object({ barcodeTemplate: z.string().uuid().optional(), download: z.string().optional() }) },
-      responses: { 200: { description: 'Printable shelf barcode and warranty labels PDF' } },
+    apiRoute({
+      method: 'get', path: '/api/inventory/labels/pdf', tag: 'Inventory & Warehouses', summary: 'Printable shelf barcode and warranty labels PDF',
+      query: z.object({ barcodeTemplate: z.string().uuid().optional(), download: z.string().optional() }),
     }),
     async (c) => {
       const pdf = await renderShelfLabelsPdf(db, c.get('organizationId'), c.req.valid('query').barcodeTemplate);
@@ -87,55 +76,33 @@ export function createWarehouseRoutes(db: TezAccountDb) {
   );
 
   router.openapi(
-    createRoute({
-      method: 'post',
-      path: '/api/inventory/warehouses',
-      tags: ['Inventory & Warehouses'],
-      request: { body: { content: { 'application/json': { schema: createWarehouseSchema } } } },
-      responses: { 201: { description: 'Created warehouse location' } },
+    apiRoute({
+      method: 'post', path: '/api/inventory/warehouses', tag: 'Inventory & Warehouses', summary: 'Created warehouse location', status: 201,
+      body: createWarehouseSchema,
     }),
     async (c) => {
       const body = c.req.valid('json');
-      const { warehouse, replayed } = await createWarehouse(db, {
-        ...body,
-        organizationId: c.get('organizationId'),
-        actorId: c.get('actorId'),
-        idempotencyKey: c.req.header('Idempotency-Key'),
-      });
+      const { warehouse, replayed } = await createWarehouse(db, { ...body, ...writeActorOf(c) });
 
       return c.json({ ok: true, warehouse, replayed }, 201);
     }
   );
 
   router.openapi(
-    createRoute({
-      method: 'post',
-      path: '/api/inventory/transfers',
-      tags: ['Inventory & Warehouses'],
-      request: { body: { content: { 'application/json': { schema: createStockTransferSchema } } } },
-      responses: { 201: { description: 'Executed dual-clock lot preserving warehouse transfer' } },
+    apiRoute({
+      method: 'post', path: '/api/inventory/transfers', tag: 'Inventory & Warehouses',
+      summary: 'Executed dual-clock lot preserving warehouse transfer', status: 201, body: createStockTransferSchema,
     }),
     async (c) => {
       const body = c.req.valid('json');
-      const { transfer, replayed } = await transferStockBetweenWarehouses(db, {
-        ...body,
-        organizationId: c.get('organizationId'),
-        actorId: c.get('actorId'),
-        idempotencyKey: c.req.header('Idempotency-Key'),
-      });
+      const { transfer, replayed } = await transferStockBetweenWarehouses(db, { ...body, ...writeActorOf(c) });
 
       return c.json({ ok: true, transfer, replayed }, 201);
     }
   );
 
   router.openapi(
-    createRoute({
-      method: 'post',
-      path: '/api/inventory/uoms',
-      tags: ['Inventory & Warehouses'],
-      request: { body: { content: { 'application/json': { schema: createUomSchema } } } },
-      responses: { 201: { description: 'Created unit of measure' } },
-    }),
+    apiRoute({ method: 'post', path: '/api/inventory/uoms', tag: 'Inventory & Warehouses', summary: 'Created unit of measure', status: 201, body: createUomSchema }),
     async (c) => {
       const body = c.req.valid('json');
       const res = await createUom(db, {
@@ -149,15 +116,9 @@ export function createWarehouseRoutes(db: TezAccountDb) {
   );
 
   router.openapi(
-    createRoute({
-      method: 'post',
-      path: '/api/inventory/products/{id}/uoms',
-      tags: ['Inventory & Warehouses'],
-      request: {
-        params: prodParam,
-        body: { content: { 'application/json': { schema: upsertProductUomSchema } } },
-      },
-      responses: { 201: { description: 'Configured secondary product UOM conversion' } },
+    apiRoute({
+      method: 'post', path: '/api/inventory/products/{id}/uoms', tag: 'Inventory & Warehouses',
+      summary: 'Configured secondary product UOM conversion', status: 201, params: idParamSchema, body: upsertProductUomSchema,
     }),
     async (c) => {
       const { id } = c.req.valid('param');

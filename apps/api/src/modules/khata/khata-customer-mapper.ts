@@ -1,16 +1,7 @@
 import { prorateReturnMinor } from '@tezaccount/accounting-core';
 import type {
-  businessUnits,
-  claims,
-  customers,
-  interUnitClearingEntries,
-  invoiceUnitSlices,
-  products,
-  receiptUnitAllocations,
-  salesInvoiceLines,
-  salesInvoices,
-  salesReceipts,
-  stockLots,
+  businessUnits, claims, customers, interUnitClearingEntries, invoiceUnitSlices, products,
+  receiptUnitAllocations, salesInvoiceLines, salesInvoices, salesReceipts, stockLots,
 } from '@tezaccount/db';
 import { minorToNumber } from '@tezaccount/shared';
 import { toScaledQty } from '../claims/claim-validation.js';
@@ -53,6 +44,15 @@ function groupBy<T>(items: T[], keyFn: (item: T) => string | null | undefined): 
   return map;
 }
 
+export function mapOpenByUnit(units: Array<typeof businessUnits.$inferSelect>, openByUnit: Map<string, bigint>) {
+  return units
+    .map((unit) => ({
+      unitId: unit.id, unitName: unit.name, colorHex: unit.colorHex,
+      remaining: minorToNumber(openByUnit.get(unit.id) ?? 0n),
+    }))
+    .filter((item) => item.remaining > 0);
+}
+
 export function mapCustomersForKhata(tables: CustomerMapperTables) {
   const unitById = new Map(tables.units.map((u) => [u.id, u]));
   const prodById = new Map(tables.products.map((p) => [p.id, p]));
@@ -61,10 +61,7 @@ export function mapCustomersForKhata(tables: CustomerMapperTables) {
     tables.invoices.filter((inv) => inv.docType === 'SI' && inv.status !== 'draft' && inv.status !== 'voided'),
     (inv) => inv.customerId
   );
-  const receiptsByCust = groupBy(
-    tables.receipts.filter((rec) => rec.status !== 'voided'),
-    (rec) => rec.customerId
-  );
+  const receiptsByCust = groupBy(tables.receipts.filter((rec) => rec.status !== 'voided'), (rec) => rec.customerId);
   const claimed = new Map<string, bigint>();
 
   for (const claim of tables.claims) {
@@ -76,10 +73,7 @@ export function mapCustomersForKhata(tables: CustomerMapperTables) {
   }
 
   const claimsByCust = groupBy(tables.claims, (cl) => cl.customerId);
-  const slicesByInv = groupBy(
-    tables.slices.filter((s) => s.documentType === 'SI'),
-    (s) => s.documentId
-  );
+  const slicesByInv = groupBy(tables.slices.filter((s) => s.documentType === 'SI'), (s) => s.documentId);
   const linesByInv = groupBy(tables.invoiceLines, (l) => l.invoiceId);
   const nameByLine = new Map(tables.invoiceLines.map(line => [line.id, line.soldProductName]));
   const allocsByRcp = groupBy(tables.allocations, (a) => a.settlementId);
@@ -196,12 +190,7 @@ export function mapCustomersForKhata(tables: CustomerMapperTables) {
       phone: customer.phone ?? '', liveKhataToken: shareableToken,
       openReceivable: minorToNumber(openReceivable), totalBilled: minorToNumber(totalBilled),
       totalCollected: minorToNumber(totalCollected), unallocatedCredit: minorToNumber(unallocatedCredit),
-      openByUnit: tables.units
-        .map((unit) => ({
-          unitId: unit.id, unitName: unit.name, colorHex: unit.colorHex,
-          remaining: minorToNumber(openByUnitMap.get(unit.id) ?? 0n),
-        }))
-        .filter((item) => item.remaining > 0),
+      openByUnit: mapOpenByUnit(tables.units, openByUnitMap),
       invoices, receipts, claims: mappedClaims,
     };
   });

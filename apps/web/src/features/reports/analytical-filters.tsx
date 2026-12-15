@@ -1,8 +1,9 @@
-import { ReportMultiSelect } from './report-multi-select';
-import type { AnalyticalMeasure, AnalyticalPreset } from '@tezaccount/shared';
+import { MAX_PROJECT_BUDGETS, type AnalyticalMeasure, type AnalyticalPreset } from '@tezaccount/shared';
+import { ReportMultiSelect } from './report-master-fields';
 import { useTranslation } from 'react-i18next';
 import { Select } from '../../components/ui/select';
 import { useChartOfAccounts } from '../accounting/accounts.queries';
+import { useFixedAssetsOverview } from '../fixed-assets/fixed-assets.queries';
 import { useProjectsBudgetsOverview } from '../projects-budgets/projects-budgets.queries';
 import type { RunReportPayload } from './reports.api';
 
@@ -92,5 +93,72 @@ export function AnalyticalFilters(props: Props & { pivot: AnalyticalPreset }) {
         onChange={value => onChange({ measureTwo: value as AnalyticalMeasure })}
       />
     </>
+  );
+}
+
+export function AssetFilters({ values, onChange }: Props) {
+  const { t } = useTranslation(['reports', 'sales']);
+  const { data } = useFixedAssetsOverview();
+  const groups = new Set([...(data?.assets ?? []), ...(data?.depreciationRuns ?? [])].map(a => a.category));
+  const options = [...groups].flatMap(name => name ? [{ value: name, label: name }] : []);
+  const all = t('sales:invoices.filters.all');
+
+  return (
+    <>
+      <ReportMultiSelect
+        label={t('runner.assetCategory')} value={values.assetCategories} allLabel={all}
+        onChange={assetCategories => onChange({ assetCategories })} options={options}
+      />
+      <ReportMultiSelect
+        label={t('columns.method')} value={values.depreciationMethods} allLabel={all}
+        onChange={v => onChange({ depreciationMethods: v as Values['depreciationMethods'] })}
+        options={[{ value: 'slm', label: t('values.method.slm') }, { value: 'wdv', label: t('values.method.wdv') }]}
+      />
+    </>
+  );
+}
+
+export function ReportBudgetFilter({ variant, values, onChange }: Pick<Props, 'values' | 'onChange'> & { variant: string }) {
+  const { t } = useTranslation('reports');
+  const { data } = useProjectsBudgetsOverview();
+  const byProject = variant === 'project_budget_comparative';
+  const plannedOnly = variant === 'budget_variance' || variant === 'budget_profit_detail';
+  const multiple = byProject && !values.projectId;
+  const budgets = data?.budgets ?? [];
+  const selected = new Set(values.budgetIds);
+  const chosen = new Set(budgets.filter(b => selected.has(b.id)).map(b => b.projectId));
+  const projects = new Map(data?.projects.map(p => [p.id, p.code + ' · ' + p.name]));
+  const options = budgets
+    .filter(b => !byProject || (b.projectId && (!values.projectId || b.projectId === values.projectId)))
+    .filter(b => !multiple || selected.has(b.id) || (selected.size < MAX_PROJECT_BUDGETS && !chosen.has(b.projectId)))
+    .map(b => {
+      const name = multiple && b.projectId ? projects.get(b.projectId) : undefined;
+      const label = [name, b.name, b.startDate + ' – ' + b.endDate].filter(Boolean).join(' · ');
+
+      return { value: b.id, label };
+    });
+
+  if (multiple) {
+    return (
+      <div className="col-span-full space-y-2">
+        <ReportMultiSelect
+          label={t('columns.budget_name')} value={values.budgetIds} onChange={budgetIds => onChange({ budgetIds })}
+          allLabel={t('runner.firstBudget')} options={options}
+        />
+        <p className="text-sm text-ui-fg-subtle">{t('runner.compareProjects', { limit: MAX_PROJECT_BUDGETS })}</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="col-span-full grid gap-2 sm:grid-cols-2">
+      <Select
+        label={t('columns.budget_name')} value={values.budgetId ?? ''} onChange={budgetId => onChange({ budgetId })} searchable
+        options={[{ value: '', label: t('runner.firstBudget') }, ...options]}
+      />
+      <p className="self-end text-sm text-ui-fg-subtle">
+        {t('runner.actualPeriod')} {byProject && t('runner.projectBudget')} {plannedOnly && t('runner.plannedOnly')}
+      </p>
+    </div>
   );
 }

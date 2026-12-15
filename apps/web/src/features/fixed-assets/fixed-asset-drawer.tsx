@@ -11,24 +11,9 @@ import { useFixedAssetsMutations } from './fixed-assets.queries';
 
 export type FixedAssetDrawerKind = 'register' | 'depreciation';
 
-const ASSET_CATEGORIES = [
-  'Equipment',
-  'Vehicles',
-  'Machinery',
-  'Furniture & Fixtures',
-  'Computers & IT',
-  'Building & Renovations',
-];
+const ASSET_CATEGORIES = ['Equipment', 'Vehicles', 'Machinery', 'Furniture & Fixtures', 'Computers & IT', 'Building & Renovations'];
 
-export function FixedAssetDrawer({
-  kind,
-  data,
-  onClose,
-}: {
-  kind: FixedAssetDrawerKind | null;
-  data: FixedAssetsOverviewDto;
-  onClose: () => void;
-}) {
+export function FixedAssetDrawer({ kind, data, onClose }: { kind: FixedAssetDrawerKind | null; data: FixedAssetsOverviewDto; onClose: () => void }) {
   const { t } = useTranslation(['fixed-assets', 'common']);
   const [assetCode, setAssetCode] = useState('');
   const [name, setName] = useState('');
@@ -52,21 +37,19 @@ export function FixedAssetDrawer({
 
     try {
       if (kind === 'register') {
+        const openingDep = openingAccumDep.trim();
+
         await register.mutateAsync({
-          assetCode,
-          name,
-          category,
+          assetCode, name, category, acquisitionDate, costMajor,
           branchId: branchId || undefined,
-          acquisitionDate,
-          costMajor,
           salvageMajor: salvageMajor || '0',
-          openingAccumulatedDepMajor: openingAccumDep.trim() ? openingAccumDep.trim() : undefined,
+          openingAccumulatedDepMajor: openingDep || undefined,
           usefulLifeMonths: Number(lifeMonths),
           depreciationMethod: method,
           depreciationStartPolicy: startPolicy,
           wdvRatePct: method === 'wdv' ? Number(wdvRatePct) : 0,
           assetAccountCode: assetAccountCode || undefined,
-          fundingAccountCode: openingAccumDep.trim() ? undefined : (fundingCode || data.bankAccounts[0]?.code || undefined),
+          fundingAccountCode: openingDep ? undefined : (fundingCode || data.bankAccounts[0]?.code || undefined),
           capitalizeInLedger: true,
         });
         toast.success(t('drawer.toast.registered', { assetCode }));
@@ -86,13 +69,14 @@ export function FixedAssetDrawer({
     }
   }
 
+  const openingDepInput = (
+    <Input label="Opening Accum. Dep (Migration)" placeholder="0.00" isMono value={openingAccumDep} onChange={(e) => setOpeningAccumDep(e.target.value)} />
+  );
+
   return (
     <SheetDialog
-      isOpen={kind !== null}
-      onClose={onClose}
-      title={kind === 'register' ? t('drawer.titles.register') : t('drawer.titles.depreciation')}
-      subtitle={t('drawer.subtitle')}
-      size="xl"
+      isOpen={kind !== null} onClose={onClose} size="xl"
+      title={kind === 'register' ? t('drawer.titles.register') : t('drawer.titles.depreciation')} subtitle={t('drawer.subtitle')}
     >
       <form className="space-y-4" onSubmit={(e) => void handleSubmit(e)}>
         {kind === 'register' ? (
@@ -106,9 +90,7 @@ export function FixedAssetDrawer({
               <Input type="date" label="Acquisition Date" value={acquisitionDate} onChange={(e) => setAcquisitionDate(e.target.value)} required />
               {(data.branches?.length ?? 0) > 0 && (
                 <Select
-                  label="Branch"
-                  value={branchId || data.branches?.[0]?.id || ''}
-                  onChange={setBranchId}
+                  label="Branch" value={branchId || data.branches?.[0]?.id || ''} onChange={setBranchId}
                   options={(data.branches ?? []).map((b) => ({ value: b.id, label: b.name }))}
                 />
               )}
@@ -120,46 +102,28 @@ export function FixedAssetDrawer({
             </div>
             <div className="grid grid-cols-3 gap-3">
               <Select
-                label={t('drawer.method')}
-                value={method}
-                onChange={setMethod}
-                options={[
-                  { value: 'slm', label: t('drawer.methods.slm') },
-                  { value: 'wdv', label: t('drawer.methods.wdv') },
-                ]}
+                label={t('drawer.method')} value={method} onChange={setMethod}
+                options={[{ value: 'slm', label: t('drawer.methods.slm') }, { value: 'wdv', label: t('drawer.methods.wdv') }]}
               />
               <Select
-                label="First Month Policy"
-                value={startPolicy}
-                onChange={setStartPolicy}
-                options={[
-                  { value: 'full_month', label: 'Full Month' },
-                  { value: 'pro_rata', label: 'Pro-Rata (Days)' },
-                ]}
+                label="First Month Policy" value={startPolicy} onChange={setStartPolicy}
+                options={[{ value: 'full_month', label: 'Full Month' }, { value: 'pro_rata', label: 'Pro-Rata (Days)' }]}
               />
-              {method === 'wdv' ? (
-                <Input label={t('drawer.annualWdv')} type="number" value={wdvRatePct} onChange={(e) => setWdvRatePct(e.target.value)} required />
-              ) : (
-                <Input label="Opening Accum. Dep (Migration)" placeholder="0.00" isMono value={openingAccumDep} onChange={(e) => setOpeningAccumDep(e.target.value)} />
-              )}
+              {method === 'wdv'
+                ? <Input label={t('drawer.annualWdv')} type="number" value={wdvRatePct} onChange={(e) => setWdvRatePct(e.target.value)} required />
+                : openingDepInput}
             </div>
             <div className="grid grid-cols-2 gap-3">
               {(data.assetAccounts?.length ?? 0) > 0 && (
                 <Select
-                  label="Asset Nominal"
-                  value={assetAccountCode || data.assetAccounts?.[0]?.code || ''}
-                  onChange={setAssetAccountCode}
+                  label="Asset Nominal" value={assetAccountCode || data.assetAccounts?.[0]?.code || ''} onChange={setAssetAccountCode}
                   options={(data.assetAccounts ?? []).map((a) => ({ value: a.code, label: `${a.code} ${a.name}` }))}
                 />
               )}
-              {method === 'wdv' && (
-                <Input label="Opening Accum. Dep (Migration)" placeholder="0.00" isMono value={openingAccumDep} onChange={(e) => setOpeningAccumDep(e.target.value)} />
-              )}
+              {method === 'wdv' && openingDepInput}
               {!openingAccumDep.trim() && (
                 <Select
-                  label={t('drawer.fundingAccount')}
-                  value={fundingCode}
-                  onChange={setFundingCode}
+                  label={t('drawer.fundingAccount')} value={fundingCode} onChange={setFundingCode}
                   options={data.bankAccounts.map((b) => ({ value: b.code, label: `${b.code} ${b.name}` }))}
                 />
               )}

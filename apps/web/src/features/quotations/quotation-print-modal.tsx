@@ -45,22 +45,14 @@ function QuotationPdfBody({ quoteId }: { quoteId: string }) {
     <div className="space-y-4">
       <div className="flex flex-wrap gap-1.5">
         {QUOTE_TEMPLATES.map((tpl) => (
-          <Button
-            key={tpl.id}
-            size="xs"
-            variant={template === tpl.id ? 'dark' : 'outline'}
-            onClick={() => setTemplate(tpl.id)}
-          >
+          <Button key={tpl.id} size="xs" variant={template === tpl.id ? 'dark' : 'outline'} onClick={() => setTemplate(tpl.id)}>
             {t(tpl.labelKey)}
           </Button>
         ))}
       </div>
 
       <PdfDocumentViewer
-        pdfUrl={pdfUrl}
-        filename={d?.quotation.docNumber ?? 'sales-quotation'}
-        sharePhone={d?.customer.phone}
-        shareSummary={summary}
+        pdfUrl={pdfUrl} filename={d?.quotation.docNumber ?? 'sales-quotation'} sharePhone={d?.customer.phone} shareSummary={summary}
       />
     </div>
   );
@@ -71,11 +63,7 @@ export function QuotationPrintModal({ quoteId, onClose }: QuotationPrintModalPro
 
   return (
     <SheetDialog
-      isOpen={Boolean(quoteId)}
-      onClose={onClose}
-      title={t('quotations.print.title')}
-      subtitle={t('quotations.print.subtitle')}
-      size="xl"
+      isOpen={Boolean(quoteId)} onClose={onClose} title={t('quotations.print.title')} subtitle={t('quotations.print.subtitle')} size="xl"
     >
       {quoteId && <QuotationPdfBody key={quoteId} quoteId={quoteId} />}
     </SheetDialog>

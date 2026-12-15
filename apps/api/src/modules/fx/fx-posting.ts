@@ -1,11 +1,26 @@
-import { and, asc, eq, inArray, or } from 'drizzle-orm';
+import { and, asc, eq, inArray, lte, or } from 'drizzle-orm';
 import type { JournalLineInput } from '@tezaccount/accounting-core';
-import { accounts, auditLogs, fxRevaluations, type TezAccountTx } from '@tezaccount/db';
-import { minorToNumber, type RunMonthEndRevaluationInput } from '@tezaccount/shared';
+import { accounts, auditLogs, fxRevaluations, journalEntries, journalLines, type TezAccountTx } from '@tezaccount/db';
+import { minorToNumber, type FxPartyPreview, type RunMonthEndRevaluationInput } from '@tezaccount/shared';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
-import type { FxPlan } from './fx-plan.js';
+import type { FxExposureItem } from './fx-exposures.query.js';
+
+export interface FxEntry {
+  exp: FxExposureItem;
+  closingRateStr: string;
+  gainLossMinor: bigint;
+  revaluedBaseMinor: bigint;
+}
+
+export interface FxPlan {
+  branchId: string;
+  baseCurrency: string;
+  baseDigits: number;
+  entries: FxEntry[];
+  preview: FxPartyPreview;
+}
 
 export async function lockFxAccountsTx(tx: TezAccountTx, organizationId: string) {
   await tx
@@ -105,4 +120,28 @@ export async function postFxPlanTx(
   });
 
   return { revaluationDate: payload.revaluationDate, reversalDate: payload.reversalDate, count: posted.length, entries: posted };
+}
+
+export async function queryHistoricalBaseMinorTx(
+  tx: TezAccountTx,
+  params: { accountId: string; businessUnitId?: string; asOfDate: string }
+): Promise<bigint> {
+  const lineFilters = [eq(journalLines.accountId, params.accountId)];
+
+  if (params.businessUnitId) {
+    lineFilters.push(eq(journalLines.businessUnitId, params.businessUnitId));
+  }
+
+  const [entryRows, lineRows] = await Promise.all([
+    tx
+      .select({ id: journalEntries.id })
+      .from(journalEntries)
+      .where(and(inArray(journalEntries.status, ['posted', 'reversed']), lte(journalEntries.entryDate, params.asOfDate))),
+    tx.select().from(journalLines).where(and(...lineFilters)),
+  ]);
+  const activeIds = new Set(entryRows.map((e) => e.id));
+
+  return lineRows
+    .filter((l) => activeIds.has(l.journalEntryId))
+    .reduce((sum, l) => sum + l.debitBaseMinor - l.creditBaseMinor, 0n);
 }

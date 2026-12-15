@@ -5,14 +5,37 @@ import { apiErrorMessage } from '../../app/api-error-message';
 import { useUrlParam } from '../../app/url-state';
 import { Button } from '../../components/ui/button';
 import { ContainerSection } from '../../components/ui/container';
+import { cn } from '../../components/ui/cn';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
 import { hasSessionPermission } from '../auth/auth.api';
 import { useSessionQuery } from '../auth/auth.queries';
 import { RecurringActivity } from './recurring-activity';
-import { RecurringTemplatesTable } from './recurring-templates-table';
+import { RecurringTemplatesTable } from './recurring-templates';
 import type { RecurringOverviewDto } from './workforce-recurring.api';
 import { useWorkforceRecurringMutations } from './workforce-recurring.queries';
-import { PILL_TAB_LIST, pillTabClasses } from './workforce-tabs';
+
+interface PillTabsProps<K extends string> {
+  active: K;
+  tabs: readonly K[];
+  labels: Record<K, string>;
+  onChange: (tab: K) => void;
+}
+
+export function PillTabs<K extends string>({ active, tabs, labels, onChange }: PillTabsProps<K>) {
+  return (
+    <div role="tablist" className="flex items-center gap-1 overflow-x-auto py-0.5">
+      {tabs.map((key) => (
+        <button key={key} type="button" role="tab" aria-selected={key === active} onClick={() => onChange(key)}
+          className={cn(
+            'inline-flex shrink-0 cursor-pointer items-center whitespace-nowrap rounded-full border border-transparent px-2.5 py-1 text-sm font-medium outline-none transition-colors hover:text-ui-fg-base focus-visible:shadow-borders-focus',
+            key === active ? 'bg-ui-bg-base text-ui-fg-base shadow-elevation-card-rest' : 'text-ui-fg-subtle',
+          )}>
+          {labels[key]}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 interface Props {
   data: RecurringOverviewDto;
@@ -92,22 +115,19 @@ export function RecurringEntries({ data, refreshing, onRefresh }: Props) {
     }
   }
 
-  const views = [
-    missed && { key: 'due', label: t('activity.title'), selected: showDue },
-    missed && { key: 'history', label: t('activity.history'), selected: view === 'history' },
-    templates && missed && { key: 'templates', label: t('activity.schedules'), selected: showTemplates },
-  ].filter((item) => item !== false);
+  const views = missed ? (['due', 'history', 'templates'] as const).filter(key => key !== 'templates' || templates) : [];
+  let activeView: (typeof views)[number] = showDue ? 'due' : 'history';
+
+  if (showTemplates) {
+    activeView = 'templates';
+  }
 
   return (
     <>
       {(views.length > 0 || (batch && showDue && data.missedCount > 0)) && (
         <ContainerSection className="flex flex-wrap items-center justify-between gap-2">
-          <div role="tablist" className={PILL_TAB_LIST}>
-            {views.map((item) => (
-              <button key={item.key} type="button" role="tab" aria-selected={item.selected}
-                className={pillTabClasses(item.selected)} onClick={() => setView(item.key)}>{item.label}</button>
-            ))}
-          </div>
+          <PillTabs tabs={views} active={activeView} onChange={setView}
+            labels={{ due: t('activity.title'), history: t('activity.history'), templates: t('activity.schedules') }} />
           {batch && showDue && data.missedCount > 0 && (
             <Button size="xs" disabled={refreshing || pending}
               onClick={() => setTarget({ kind: 'batch', date: data.today })}>{t('menu.runDue')}</Button>

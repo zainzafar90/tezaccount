@@ -1,24 +1,17 @@
 import { and, eq, inArray } from 'drizzle-orm';
 import { assertEntryDateUnlocked, convertQtyToBaseUnits } from '@tezaccount/accounting-core';
 import {
-  auditLogs,
-  costLayerConsumptions,
-  inventoryCostLayers,
-  products,
-  productUoms,
-  stockLots,
-  stockTransfers,
-  warehouses,
-  withTenantTx,
-  type TezAccountDb,
+  auditLogs, costLayerConsumptions, products, productUoms, stockTransfers, warehouses, withTenantTx, type TezAccountDb,
 } from '@tezaccount/db';
 import type { CreateStockTransferInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx, todayIsoDate } from '../../infra/tenant-context.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
+import { assertActiveBusinessUnitsTx } from '../ledger/journal-dimensions.js';
 import { resolveActorLockPolicyTx } from '../ledger/journal-writer.js';
 import { consumeInventoryTx } from './lot-consumption.js';
+import { createTransferDestinationLotsTx, loadTransferSourcesTx } from './warehouse-transfer-lots.js';
 
 export { createWarehouse } from './warehouse.service.js';
 
@@ -95,6 +88,9 @@ export async function transferStockBetweenWarehouses(
 
         const method =
           product.trackShelfExpiry || product.warrantyCapPolicy === 'capped_by_supplier' ? 'fefo' : 'fifo';
+
+        await assertActiveBusinessUnitsTx(tx, organizationId, [product.defaultBusinessUnitId]);
+
         const { consumed } = await consumeInventoryTx(tx, {
           issueDate: payload.transferDate,
           productId: product.id,
@@ -103,21 +99,7 @@ export async function transferStockBetweenWarehouses(
           method,
           pinnedLotId: payload.lotId, serialNumber: payload.serialNumber,
         });
-        const sourceLotIds = [...new Set(consumed.splits.map((s) => s.lotId).filter(Boolean))] as string[];
-        const sourceLayerIds = [...new Set(consumed.splits.map((s) => s.layerId))];
-        const [srcLotRows, srcLayerRows] = await Promise.all([
-          sourceLotIds.length > 0
-            ? tx.select().from(stockLots).where(inArray(stockLots.id, sourceLotIds))
-            : Promise.resolve([]),
-          sourceLayerIds.length > 0
-            ? tx
-                .select({ id: inventoryCostLayers.id, layerDate: inventoryCostLayers.layerDate })
-                .from(inventoryCostLayers)
-                .where(inArray(inventoryCostLayers.id, sourceLayerIds))
-            : Promise.resolve([]),
-        ]);
-        const srcLotById = new Map(srcLotRows.map((l) => [l.id, l]));
-        const srcLayerDateById = new Map(srcLayerRows.map((l) => [l.id, l.layerDate]));
+        const sources = await loadTransferSourcesTx(tx, consumed.splits);
         const transferNumber = await nextDocumentNumberTx(tx, organizationId, defaults.branchId, 'TRF');
 
         const [transfer] = await tx
@@ -153,44 +135,10 @@ export async function transferStockBetweenWarehouses(
           }))
         );
 
-        /* Preserve Dual-Clock lot warranty, shelf expiry, and FIFO layer date */
-        for (const split of consumed.splits) {
-          const src = split.lotId ? srcLotById.get(split.lotId) : undefined;
-          const [destLot] = await tx
-            .insert(stockLots)
-            .values({
-              organizationId,
-              productId: product.id,
-              warehouseId: toWh.id,
-              supplierId: src?.supplierId ?? null,
-              lotCode: src?.lotCode ?? `${transferNumber}-LOT`,
-              serialNumber: src?.serialNumber ?? null,
-              receivedDate: src?.receivedDate ?? payload.transferDate,
-              mfgDate: src?.mfgDate ?? null,
-              shelfExpiryDate: src?.shelfExpiryDate ?? null,
-              supplierWarrantyUntil: src?.supplierWarrantyUntil ?? null,
-              sourceDocType: 'TRF',
-              sourceDocId: transfer.id,
-              qtyReceivedBase: split.qtyConsumed.toFixed(4),
-              qtyRemainingBase: split.qtyConsumed.toFixed(4),
-            })
-            .returning();
-
-          await tx.insert(inventoryCostLayers).values({
-            organizationId,
-            productId: product.id,
-            warehouseId: toWh.id,
-            lotId: destLot?.id ?? null,
-            layerDate: srcLayerDateById.get(split.layerId) ?? payload.transferDate,
-            sourceType: 'TRF',
-            sourceId: transfer.id,
-            qtyInBase: split.qtyConsumed.toFixed(4),
-            qtyRemainingBase: split.qtyConsumed.toFixed(4),
-            unitCostMinor: split.unitTotalCostMinor,
-            landedCostPerUnitMinor: 0n,
-            remainingCostMinor: split.totalCostMinor,
-          });
-        }
+        await createTransferDestinationLotsTx(tx, {
+          organizationId, productId: product.id, toWarehouseId: toWh.id, transferId: transfer.id,
+          transferNumber, transferDate: payload.transferDate, splits: consumed.splits, sources,
+        });
 
         await tx.insert(auditLogs).values({
           organizationId,

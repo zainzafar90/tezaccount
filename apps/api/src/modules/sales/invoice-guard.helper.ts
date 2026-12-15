@@ -14,21 +14,15 @@ export function invoiceActor({ actorId, isOrgAdmin, permissions, organizationId 
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export async function loadActorInvoicePolicyTx(
-  tx: TezAccountTx,
-  organizationId: string,
-  actorId?: string
-) {
+export async function loadActorInvoicePolicyTx(tx: TezAccountTx, organizationId: string, actorId?: string) {
   if (!actorId || !UUID_RE.test(actorId)) {
     return null;
   }
 
   const [policy] = await tx
     .select({
-      isOrgAdmin: orgMemberPolicies.isOrgAdmin,
-      fixedSaleRate: orgMemberPolicies.fixedSaleRate,
-      fixedDiscount: orgMemberPolicies.fixedDiscount,
-      restrictAboveCreditLimit: orgMemberPolicies.restrictAboveCreditLimit,
+      isOrgAdmin: orgMemberPolicies.isOrgAdmin, fixedSaleRate: orgMemberPolicies.fixedSaleRate,
+      fixedDiscount: orgMemberPolicies.fixedDiscount, restrictAboveCreditLimit: orgMemberPolicies.restrictAboveCreditLimit,
     })
     .from(orgMemberPolicies)
     .where(and(eq(orgMemberPolicies.organizationId, organizationId), eq(orgMemberPolicies.userId, actorId)))
@@ -37,10 +31,7 @@ export async function loadActorInvoicePolicyTx(
   return policy ?? null;
 }
 
-export function canOverrideInvoicePrice(
-  actor: InvoicePriceActor | undefined,
-  policy: { fixedSaleRate: boolean; isOrgAdmin: boolean } | null
-) {
+export function canOverrideInvoicePrice(actor: InvoicePriceActor | undefined, policy: { fixedSaleRate: boolean; isOrgAdmin: boolean } | null) {
   return hasActorPermission(actor, 'price_override', 'approve') && (!policy?.fixedSaleRate || policy.isOrgAdmin);
 }
 
@@ -74,10 +65,7 @@ export async function assertActorInvoiceGuardrailsTx(
 
   const priceDenied = !params.skipPriceDiscountGuard && hasPriceOverride && !canOverrideInvoicePrice(params, policy);
   const hasDiscountOverride = Boolean(policy && !policy.isOrgAdmin && policy.fixedDiscount) && params.lines.some((l) => {
-    const hasExplicitMinor = l.discountMinor !== undefined;
-    const hasExplicitPct = l.discountPct !== undefined;
-
-    if (!hasExplicitMinor && !hasExplicitPct) {
+    if (l.discountMinor === undefined && l.discountPct === undefined) {
       return false;
     }
 
@@ -112,20 +100,12 @@ export async function assertActorInvoiceGuardrailsTx(
   return { allowCreditOverride: Boolean(params.overrideCreditLimit) && !policy.restrictAboveCreditLimit };
 }
 
-export async function resolveInvoiceBranchIdTx(
-  tx: TezAccountTx,
-  orgId: string,
-  defaultBranchId: string,
-  requestedBranchId?: string
-): Promise<string> {
+export async function resolveInvoiceBranchIdTx(tx: TezAccountTx, orgId: string, defaultBranchId: string, requestedBranchId?: string) {
   if (!requestedBranchId || requestedBranchId === defaultBranchId) {
     return defaultBranchId;
   }
 
-  const [branchRow] = await tx
-    .select({ id: branches.id })
-    .from(branches)
-    .where(and(eq(branches.id, requestedBranchId), eq(branches.organizationId, orgId)));
+  const [branchRow] = await tx.select({ id: branches.id }).from(branches).where(and(eq(branches.id, requestedBranchId), eq(branches.organizationId, orgId)));
 
   if (!branchRow) {
     throw new NotFoundError(`Branch not found: ${requestedBranchId}`);
@@ -137,14 +117,8 @@ export async function resolveInvoiceBranchIdTx(
 export async function assertCustomerCreditLimitTx(
   tx: TezAccountTx,
   params: {
-    organizationId: string;
-    customerId: string;
-    customerName: string;
-    creditLimitMinor: bigint;
-    invoiceTotalMinor: bigint;
-    inlineReceiptMajor?: string | number;
-    overrideCreditLimit?: boolean;
-    skipZeroCreditLimitBlock?: boolean;
+    organizationId: string; customerId: string; customerName: string; creditLimitMinor: bigint; invoiceTotalMinor: bigint;
+    inlineReceiptMajor?: string | number; overrideCreditLimit?: boolean; skipZeroCreditLimitBlock?: boolean;
   }
 ): Promise<void> {
   if (params.overrideCreditLimit) {
@@ -162,11 +136,8 @@ export async function assertCustomerCreditLimitTx(
       return;
     }
 
-    const [settingsRow] = await tx
-      .select({ preferencesJson: orgSmartSettings.preferencesJson })
-      .from(orgSmartSettings)
-      .where(eq(orgSmartSettings.organizationId, params.organizationId))
-      .limit(1);
+    const [settingsRow] = await tx.select({ preferencesJson: orgSmartSettings.preferencesJson }).from(orgSmartSettings)
+      .where(eq(orgSmartSettings.organizationId, params.organizationId)).limit(1);
 
     if (settingsRow?.preferencesJson?.zeroCreditLimitPolicy !== 'block_credit') {
       return;
@@ -178,42 +149,22 @@ export async function assertCustomerCreditLimitTx(
 
   if (currentNet + params.invoiceTotalMinor - paidNow > params.creditLimitMinor) {
     if (params.creditLimitMinor <= 0n) {
-      throw new DomainError(
-        `${params.customerName} has no credit limit set; set a credit limit, take full payment, or use manager override`,
-        400,
-        'CREDIT_LIMIT_NOT_SET'
-      );
+      throw new DomainError(`${params.customerName} has no credit limit set; set a credit limit, take full payment, or use manager override`, 400, 'CREDIT_LIMIT_NOT_SET');
     }
 
-    throw new DomainError(
-      `Invoice exceeds ${params.customerName}'s credit limit; manager override or immediate payment required`,
-      400,
-      'CREDIT_LIMIT_EXCEEDED'
-    );
+    throw new DomainError(`Invoice exceeds ${params.customerName}'s credit limit; manager override or immediate payment required`, 400, 'CREDIT_LIMIT_EXCEEDED');
   }
 }
 
-export async function assertBaseCurrencySalesDocTx(
-  tx: TezAccountTx,
-  organizationId: string,
-  currencyCode?: string | null
-): Promise<void> {
+export async function assertBaseCurrencySalesDocTx(tx: TezAccountTx, organizationId: string, currencyCode?: string | null): Promise<void> {
   if (!currencyCode) {
     return;
   }
 
-  const [org] = await tx
-    .select({ baseCurrency: organizations.baseCurrency })
-    .from(organizations)
-    .where(eq(organizations.id, organizationId))
-    .limit(1);
+  const [org] = await tx.select({ baseCurrency: organizations.baseCurrency }).from(organizations).where(eq(organizations.id, organizationId)).limit(1);
   const baseCurrency = (org?.baseCurrency ?? 'PKR').toUpperCase();
 
   if (currencyCode.toUpperCase() !== baseCurrency) {
-    throw new DomainError(
-      `Foreign-currency sales documents (${currencyCode.toUpperCase()}) are not yet supported; use ${baseCurrency}`,
-      400,
-      'FOREIGN_SALES_UNSUPPORTED'
-    );
+    throw new DomainError(`Foreign-currency sales documents (${currencyCode.toUpperCase()}) are not yet supported; use ${baseCurrency}`, 400, 'FOREIGN_SALES_UNSUPPORTED');
   }
 }

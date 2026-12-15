@@ -1,17 +1,6 @@
 import { and, asc, eq } from 'drizzle-orm';
-import {
-  auditLogs,
-  orgMemberPolicies,
-  rolePermissions,
-  roles,
-  withTenantTx,
-  type TezAccountDb,
-} from '@tezaccount/db';
-import type {
-  CreateRoleInput,
-  SetRolePermissionsInput,
-  UpdateMemberPolicyInput,
-} from '@tezaccount/shared';
+import { auditLogs, orgMemberPolicies, rolePermissions, roles, withTenantTx, type TezAccountDb } from '@tezaccount/db';
+import type { CreateRoleInput, SetRolePermissionsInput, UpdateMemberPolicyInput } from '@tezaccount/shared';
 import { DomainError, ForbiddenError, NotFoundError, StateConflictError } from '../../infra/errors.js';
 import { materializeBuiltInRolePermissionsTx } from './role-defaults.helper.js';
 import { lockAudit, requireCurrentLock } from './member-locks.service.js';
@@ -27,12 +16,7 @@ export async function createRole(
   return withTenantTx(db, input.organizationId, async (tx) => {
     const [role] = await tx
       .insert(roles)
-      .values({
-        organizationId: input.organizationId,
-        name: input.name,
-        description: input.description ?? null,
-        isSystemTemplate: false,
-      })
+      .values({ organizationId: input.organizationId, name: input.name, description: input.description ?? null, isSystemTemplate: false })
       .returning();
 
     if (!role) {
@@ -141,23 +125,15 @@ export async function updateMemberPolicy(
       const activeAdmins = allPolicies.filter((p) => p.isOrgAdmin && p.status === 'active');
 
       if (activeAdmins.length <= 1) {
-        throw new StateConflictError(
-          'Cannot deactivate the last active organization admin',
-          'LAST_ADMIN_LOCKOUT'
-        );
+        throw new StateConflictError('Cannot deactivate the last active organization admin', 'LAST_ADMIN_LOCKOUT');
       }
     }
 
     const nextLockMode = input.lockMode ?? existing.lockMode;
-    const nextFixedLockDate =
-      input.fixedLockDate !== undefined ? input.fixedLockDate : existing.fixedLockDate;
+    const nextFixedLockDate = input.fixedLockDate !== undefined ? input.fixedLockDate : existing.fixedLockDate;
 
     if (nextLockMode === 'fixed_date' && !nextFixedLockDate) {
-      throw new DomainError(
-        'fixed_date lock mode requires a valid fixedLockDate',
-        400,
-        'MISSING_FIXED_LOCK_DATE'
-      );
+      throw new DomainError('fixed_date lock mode requires a valid fixedLockDate', 400, 'MISSING_FIXED_LOCK_DATE');
     }
 
     if (input.roleId) {

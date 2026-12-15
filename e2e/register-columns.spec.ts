@@ -100,6 +100,7 @@ test('Supplier Payments and combined registers retain independent layouts and de
   await expect(page.getByRole('cell', { name: 'No supplier payments recorded yet.' })).toHaveAttribute('colspan', '6');
   await open.click();
   const other = await context.newPage();
+  const otherGuard = attachBrowserErrorGuards(other);
   const second = controls(other);
 
   await other.goto('/purchases/payments');
@@ -109,6 +110,7 @@ test('Supplier Payments and combined registers retain independent layouts and de
   await expect(second.header('Distributor')).toBeVisible();
   await expect(dialog.getByRole('alert')).toContainText('another tab');
   await expect(save).toBeDisabled();
+  otherGuard.assertClean();
   await other.close();
   await page.keyboard.press('Escape');
   await expect(header('Distributor')).toBeVisible();

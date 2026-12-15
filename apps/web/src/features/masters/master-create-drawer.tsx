@@ -3,25 +3,14 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { Button } from '../../components/ui/button';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
+import { MasterFormFields } from './master-form-fields';
+import { buildInitialMasterState, type MasterFormState } from './master-form-state';
 import {
-  buildInitialMasterState,
-  MasterFormFields,
-  type MasterFormState,
-} from './master-form-fields';
-import {
-  useCreateBusinessUnitMutation,
-  useCreateCustomerMutation,
-  useCreateProductMutation,
-  useCreateSupplierMutation,
-  useUpdateBusinessUnitMutation,
-  useUpdateCustomerMutation,
-  useUpdateProductMutation,
-  useUpdateSupplierMutation,
+  useCreateBusinessUnitMutation, useCreateCustomerMutation, useCreateProductMutation, useCreateSupplierMutation,
+  useUpdateBusinessUnitMutation, useUpdateCustomerMutation, useUpdateProductMutation, useUpdateSupplierMutation,
 } from './masters.queries';
-import type { EditableMasterRecord, MastersOverviewDto } from './masters.types';
+import type { EditableMasterRecord, MasterEntityTab, MastersOverviewDto } from './masters.types';
 import { apiErrorMessage } from '../../app/api-error-message';
-
-export type MasterEntityTab = 'customers' | 'suppliers' | 'products' | 'units';
 
 export interface MasterCreateDrawerProps {
   isOpen: boolean;
@@ -44,11 +33,8 @@ export function MasterCreateDrawer({ isOpen, entity, data, editRecord, onClose }
   const createUnit = useCreateBusinessUnitMutation();
   const updateUnit = useUpdateBusinessUnitMutation();
 
-  const isPending =
-    createCustomer.isPending || updateCustomer.isPending ||
-    createSupplier.isPending || updateSupplier.isPending ||
-    createProduct.isPending || updateProduct.isPending ||
-    createUnit.isPending || updateUnit.isPending;
+  const isPending = [createCustomer, updateCustomer, createSupplier, updateSupplier, createProduct, updateProduct, createUnit, updateUnit]
+    .some((mutation) => mutation.isPending);
 
   const title = editRecord ? t(`masters:titles.edit.${entity}`) : t(`masters:titles.create.${entity}`);
 
@@ -60,16 +46,20 @@ export function MasterCreateDrawer({ isOpen, entity, data, editRecord, onClose }
     event.preventDefault();
 
     try {
+      const party = {
+        customFields: form.customFields,
+        businessName: form.name,
+        phone: form.phone || undefined,
+        email: form.email.trim() || undefined,
+        billingAddress: form.billingAddress.trim() || undefined,
+        ntn: form.ntn.trim() || undefined,
+        stn: form.stn.trim() || undefined,
+        termDays: Number(form.termDays) || 0,
+      };
+
       if (entity === 'customers') {
         const common = {
-          customFields: form.customFields,
-          businessName: form.name,
-          phone: form.phone || undefined,
-          email: form.email.trim() || undefined,
-          billingAddress: form.billingAddress.trim() || undefined,
-          ntn: form.ntn.trim() || undefined,
-          stn: form.stn.trim() || undefined,
-          termDays: Number(form.termDays) || 0,
+          ...party,
           creditLimitMajor: form.creditOrSale || '0',
           defaultDiscountPct: Number(form.defaultDiscountPct) || 0,
           ...((data.priceLists?.length ?? 0) > 0 ? { priceListId: form.priceListId || null } : {}),
@@ -81,17 +71,7 @@ export function MasterCreateDrawer({ isOpen, entity, data, editRecord, onClose }
           await createCustomer.mutateAsync({ ...common, isTaxFiler: true });
         }
       } else if (entity === 'suppliers') {
-        const common = {
-          customFields: form.customFields,
-          businessName: form.name,
-          phone: form.phone || undefined,
-          email: form.email.trim() || undefined,
-          billingAddress: form.billingAddress.trim() || undefined,
-          ntn: form.ntn.trim() || undefined,
-          stn: form.stn.trim() || undefined,
-          termDays: Number(form.termDays) || 0,
-          defaultSupplierWarrantyDays: Number(form.supplierWarrantyDays) || null,
-        };
+        const common = { ...party, defaultSupplierWarrantyDays: Number(form.supplierWarrantyDays) || null };
 
         if (editRecord) {
           await updateSupplier.mutateAsync({ id: editRecord.id, payload: common });
@@ -99,6 +79,8 @@ export function MasterCreateDrawer({ isOpen, entity, data, editRecord, onClose }
           await createSupplier.mutateAsync({ ...common, isTaxFiler: true });
         }
       } else if (entity === 'products') {
+        const prevUnitId = editRecord && 'defaultBusinessUnitId' in editRecord ? editRecord.defaultBusinessUnitId : null;
+        const unitUnchanged = Boolean(editRecord) && prevUnitId === (form.unitId || null);
         const common = {
           customFields: form.customFields,
           name: form.name,
@@ -110,7 +92,7 @@ export function MasterCreateDrawer({ isOpen, entity, data, editRecord, onClose }
           brandId: editRecord && ('brandId' in editRecord ? editRecord.brandId : null) === (form.brandId || null)
             ? undefined : form.brandId || null,
           preferredSupplierId: form.preferredSupplierId || null,
-          defaultBusinessUnitId: form.unitId || undefined,
+          defaultBusinessUnitId: unitUnchanged ? undefined : form.unitId || undefined,
           salePriceMajor: form.creditOrSale || '0',
           purchaseCostMajor: form.purchaseCost || '0',
           lowStockThreshold: Number(form.lowStockThreshold) || 0,

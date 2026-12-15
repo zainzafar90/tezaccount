@@ -7,9 +7,8 @@ import { ApiHttpError } from '../../app/http-client';
 import { Button } from '../../components/ui/button';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
 import type { GovernanceMemberDto } from '../governance/governance.api';
-import { MemberLockSection, type MemberLockMode } from './member-access-sections';
-import { MemberLockLabel } from './member-lock-label';
-import { lockSnapshot, useSetMemberLocks } from './member-locks.api';
+import { MemberLockLabel, MemberLockSection, type MemberLockMode } from './member-access-sections';
+import { lockSnapshot, useSetMemberLocks } from './settings.api';
 
 interface Props {
   members: GovernanceMemberDto[];

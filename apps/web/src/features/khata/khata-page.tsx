@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 import { ArrowDownLeft, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
+import { formatDisplayCurrency } from '../../app/format-currency';
+import { useLocale } from '../../app/locale-context';
 import type { NavActionValue } from '../../app/nav-items';
 import { useUrlParam } from '../../app/url-state';
 import { useDebouncedValue } from '../../app/use-debounced-value';
@@ -13,7 +15,6 @@ import { CustomerStatementModal } from '../sales/customer-statement-modal';
 import { InvoiceSlicesPanel } from './invoice-slices-panel';
 import { useKhataCustomerDetail, useKhataMutations, useKhataOverview } from './khata.queries';
 import type { KhataOverviewResponse } from './khata.types';
-import { KhataSummaryStrip } from './khata-summary-strip';
 import { KhataDrawers } from './khata-drawers';
 import { PartyHeader, type KhataDrawerKind } from './party-header';
 import { PartyList } from './party-list';
@@ -29,6 +30,32 @@ export interface KhataPageProps {
 
 const PAGE_SIZE = 50;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+interface KhataSummaryStripProps {
+  summary: KhataOverviewResponse['summary'];
+}
+
+function KhataSummaryStrip({ summary }: KhataSummaryStripProps) {
+  const { t } = useTranslation('ledger');
+  const { currencyPrefix } = useLocale();
+
+  return (
+    <dl className="grid grid-cols-2 divide-x divide-ui-border-base">
+      <div className="min-w-0 px-4 py-4 sm:px-6">
+        <dt className="text-sm text-ui-fg-subtle">{t('youWillGet')}</dt>
+        <dd className="font-mono-num mt-1 text-base/6 font-medium sm:text-lg/7 text-emerald-700 dark:text-emerald-400">
+          {formatDisplayCurrency(summary.youWillGet, currencyPrefix)}
+        </dd>
+      </div>
+      <div className="min-w-0 px-4 py-4 sm:px-6">
+        <dt className="text-sm text-ui-fg-subtle">{t('cashCollected')}</dt>
+        <dd className="font-mono-num mt-1 text-base/6 font-medium sm:text-lg/7 text-ui-fg-base">
+          {formatDisplayCurrency(summary.cashCollected, currencyPrefix)}
+        </dd>
+      </div>
+    </dl>
+  );
+}
 
 export function KhataPage({ data, initialAction, actionSeq, onConsumeAction }: KhataPageProps) {
   const review = useReviewMode();

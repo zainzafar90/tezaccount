@@ -1,7 +1,7 @@
-import { groupDetailRows } from './report-groups.js';
+import { groupDetailRows, groupRows, reportResult, reportTable, sumMinor } from './report-table.js';
 import { masterFieldFilter } from './master-field-filter.js';
 import { and, eq } from 'drizzle-orm';
-import { computeAgingBuckets, type AgingItem } from '@tezaccount/accounting-core';
+import { computeAgingBuckets } from '@tezaccount/accounting-core';
 import { customers, suppliers, type TezAccountTx } from '@tezaccount/db';
 import { minorToNumber, resolveReportVariant } from '@tezaccount/shared';
 import { ForbiddenError } from '../../infra/errors.js';
@@ -19,7 +19,6 @@ import { partyStatementReport } from './party-statement-report.js';
 import { runPurchaseReport } from './purchase-report.js';
 import { customerVariance } from './customer-variance.js';
 import { runSettlementReport } from './settlement-report.js';
-import { reportTable, sumMinor } from './report-table.js';
 
 export async function runSalesAndPurchasesEngine(
   tx: TezAccountTx,
@@ -90,15 +89,7 @@ export async function runSalesAndPurchasesEngine(
       d => ({ key: d.partyId, label: codes.get(d.partyId) ?? '', amount: d.balanceMinor, scale: baseDigits }), 'balance');
     }
 
-    const docsByParty = new Map<string, AgingItem[]>();
-
-    for (const d of docs) {
-      const arr = docsByParty.get(d.partyId) ?? [];
-
-      arr.push({ dueDate: d.dueDate, balanceMinor: d.balanceMinor });
-      docsByParty.set(d.partyId, arr);
-    }
-
+    const docsByParty = new Map(groupRows(docs, d => d.partyId).map(group => [group[0].partyId, group]));
     const rows = parties
       .map((party) => {
         const b = computeAgingBuckets(docsByParty.get(party.id) ?? [], asOfDate);
@@ -113,23 +104,17 @@ export async function runSalesAndPurchasesEngine(
       })
       .filter((r) => r.total > 0);
 
-    return {
-      engineId: req.engineId,
+    return reportResult(req, {
       title: isAr ? `Aged Debtors Summary (As of ${asOfDate})` : `Aged Creditors Summary (As of ${asOfDate})`,
-      titleParams: { asOf: asOfDate },
-      presetName: req.presetName ?? (isAr ? 'Aged Debtors Summary' : 'Aged Creditors Summary'),
-      basis: req.basis, generatedAt: new Date().toISOString(), emptyReason: rows.length === 0 ? 'empty_period' : 'ok',
-      columns: [
-        { key: 'account', label: 'Account #', type: 'string' }, { key: 'party', label: isAr ? 'Customer' : 'Supplier', type: 'string' },
-        { key: 'current', label: 'Current', type: 'number' }, { key: 'd1To30', label: '1-30 Days', type: 'number' },
-        { key: 'd31To60', label: '31-60 Days', type: 'number' }, { key: 'd61To90', label: '61-90 Days', type: 'number' },
-        { key: 'd90Plus', label: '90+ Days', type: 'number' },
-        ...docs.some(d => d.dueDate === null) ? [{ key: 'undated', label: 'Due Date Unknown', type: 'number' as const }] : [],
-        { key: 'total', label: 'Total Open', type: 'number' },
-      ],
-      rows,
-      totals: { parties: rows.length, grandTotal },
-    };
+      titleParams: { asOf: asOfDate }, presetName: req.presetName ?? (isAr ? 'Aged Debtors Summary' : 'Aged Creditors Summary'),
+    }, [
+      { key: 'account', label: 'Account #', type: 'string' }, { key: 'party', label: isAr ? 'Customer' : 'Supplier', type: 'string' },
+      { key: 'current', label: 'Current', type: 'number' }, { key: 'd1To30', label: '1-30 Days', type: 'number' },
+      { key: 'd31To60', label: '31-60 Days', type: 'number' }, { key: 'd61To90', label: '61-90 Days', type: 'number' },
+      { key: 'd90Plus', label: '90+ Days', type: 'number' },
+      ...docs.some(d => d.dueDate === null) ? [{ key: 'undated', label: 'Due Date Unknown', type: 'number' as const }] : [],
+      { key: 'total', label: 'Total Open', type: 'number' },
+    ], rows, { parties: rows.length, grandTotal });
   }
 
   const parties = (await statementGroups(tx, req, variant, hideCost)).flat();
@@ -167,17 +152,13 @@ export async function runSalesAndPurchasesEngine(
     }
   }
 
-  return {
-    engineId: req.engineId, title: `Party Balances Statement (As of ${asOfDate})`, titleParams: { asOf: asOfDate },
-    presetName: req.presetName ?? 'Combined Account Balances Summary', basis: req.basis,
-    generatedAt: new Date().toISOString(), emptyReason: rows.length === 0 ? 'empty_period' : 'ok',
-    columns: [
-      { key: 'role', label: 'Role', type: 'string' }, { key: 'code', label: 'Code', type: 'string' },
-      { key: 'party', label: 'Party Name', type: 'string' }, { key: 'receivable', label: 'Receivable (AR)', type: 'number' },
-      { key: 'payable', label: 'Payable (AP)', type: 'number' }, { key: 'netBalance', label: 'Net Position', type: 'number' },
-      ...cheques.columns,
-    ],
-    rows,
-    totals: variant === 'combined_summary' ? { parties: rows.length, grandTotal: minorToNumber(net, baseDigits) } : { parties: rows.length },
-  };
+  return reportResult(req, {
+    title: `Party Balances Statement (As of ${asOfDate})`, titleParams: { asOf: asOfDate },
+    presetName: req.presetName ?? 'Combined Account Balances Summary',
+  }, [
+    { key: 'role', label: 'Role', type: 'string' }, { key: 'code', label: 'Code', type: 'string' },
+    { key: 'party', label: 'Party Name', type: 'string' }, { key: 'receivable', label: 'Receivable (AR)', type: 'number' },
+    { key: 'payable', label: 'Payable (AP)', type: 'number' }, { key: 'netBalance', label: 'Net Position', type: 'number' },
+    ...cheques.columns,
+  ], rows, variant === 'combined_summary' ? { parties: rows.length, grandTotal: minorToNumber(net, baseDigits) } : { parties: rows.length });
 }

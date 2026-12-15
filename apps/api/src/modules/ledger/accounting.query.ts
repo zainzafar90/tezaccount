@@ -6,11 +6,14 @@ import {
 } from '@tezaccount/db';
 import { minorToNumber, type AccountCategory, type AccountingBasis } from '@tezaccount/shared';
 import { canActorViewBankDetails, isCostHiddenForActorTx, type CostActorContext } from '../pdf/pdf-access.helper.js';
-import { assembleJournalEntries, buildNominalActivityRows } from './accounting-rows.helper.js';
+import {
+  assembleJournalEntries, buildNominalActivityRows, serializeProfitAndLoss, serializeTrialBalance,
+} from './accounting-rows.helper.js';
 import { buildCashSettlementLinksTx } from './cash-basis-links.js';
 import { isCostDerivedClearing, maskJournalEntriesForCost } from './cost-mask.helper.js';
 import { scheduleSnapshotRefresh } from './ledger-month-snapshot-builder.helper.js';
-import { deriveProfitAndLossFromTb, queryAccrualTrialBalanceSqlTx, queryNominalActivitySqlTx } from './ledger-sql-aggregate.helper.js';
+import { deriveProfitAndLossFromTb, queryAccrualTrialBalanceSqlTx } from './ledger-sql-aggregate.helper.js';
+import { queryNominalActivitySqlTx } from './nominal-activity.query.js';
 
 export async function getTrialBalanceFromPg(
   db: TezAccountDb,
@@ -170,28 +173,8 @@ export async function getAccountingStatements(
     return {
       basis,
       businessUnitId: businessUnitId ?? null,
-      trialBalance: {
-        isBalanced: tb.isBalanced,
-        totalGrossDebit: minorToNumber(tb.totalGrossDebitMinor),
-        totalGrossCredit: minorToNumber(tb.totalGrossCreditMinor),
-        totalClosingDebit: minorToNumber(tb.totalClosingDebitMinor),
-        totalClosingCredit: minorToNumber(tb.totalClosingCreditMinor),
-        rows: tb.rows.map((row) => ({
-          accountCode: row.accountCode, accountName: row.accountName, category: row.category,
-          grossDebit: minorToNumber(row.grossDebitMinor), grossCredit: minorToNumber(row.grossCreditMinor),
-          netDebit: minorToNumber(row.netDebitMinor), netCredit: minorToNumber(row.netCreditMinor),
-        })),
-      },
-      profitAndLoss: {
-        revenue: minorToNumber(pnl.revenueMinor),
-        costOfSales: hideCost ? 0 : minorToNumber(pnl.costOfSalesMinor),
-        grossProfit: hideCost ? 0 : minorToNumber(pnl.grossProfitMinor),
-        operatingExpenses: hideCost ? 0 : minorToNumber(pnl.operatingExpensesMinor),
-        netProfit: hideCost ? 0 : minorToNumber(pnl.netProfitMinor),
-        lines: hideCost
-          ? []
-          : pnl.lines.map((line) => ({ accountCode: line.accountCode, accountName: line.accountName, category: line.category, amount: minorToNumber(line.amountMinor) })),
-      },
+      trialBalance: serializeTrialBalance(tb),
+      profitAndLoss: serializeProfitAndLoss(pnl, hideCost),
       nominalActivityCount,
       nominalRows,
       coaCount: acctRows.length,

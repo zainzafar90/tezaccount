@@ -66,6 +66,7 @@ export const assemblyJobs = pgTable(
     notes: text('notes'),
     createdBy: uuid('created_by').references(() => users.id),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     uniqueIndex('uq_asm_org_job_no').on(t.organizationId, t.jobNumber),
@@ -126,6 +127,7 @@ export const commissionPayouts = pgTable(
     notes: text('notes'),
     createdBy: uuid('created_by').references(() => users.id),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     uniqueIndex('uq_comm_org_voucher').on(t.organizationId, t.voucherNo),
@@ -151,6 +153,7 @@ export const recurringExecutions = pgTable(
     generatedVoucherNo: varchar('generated_voucher_no', { length: 64 }),
     errorMessage: text('error_message'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     uniqueIndex('uq_recrexec_org_tpl_date').on(t.organizationId, t.templateId, t.scheduledDate),

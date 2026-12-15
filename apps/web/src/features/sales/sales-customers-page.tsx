@@ -1,21 +1,103 @@
-import { useReviewMode } from '../../app/review-mode';
+import { FileText, Pencil, Plus, Receipt } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency, isolateLtr } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import type { NavActionValue, NavigateFn } from '../../app/nav-items';
+import { useReviewMode } from '../../app/review-mode';
 import { Button } from '../../components/ui/button';
 import { Container, ContainerHeader, ContainerSection } from '../../components/ui/container';
-import { PartyFilters, useDirectoryFilters, useDirectoryPagePending } from '../masters/directory-filters';
+import { Money } from '../../components/ui/money';
 import { PageSkeleton } from '../../components/ui/page-skeleton';
 import { PaginationBar } from '../../components/ui/pagination-bar';
 import { QueryErrorState } from '../../components/ui/query-error-state';
+import { RowActionMenu, type RowAction } from '../../components/ui/row-action-menu';
+import { SortableHeader, type SortableHeaderProps } from '../../components/ui/sortable-header';
+import { StatusBadge } from '../../components/ui/status-badge';
+import {
+  Table, TableActionsCell, TableActionsHeaderCell, TableBody, TableCell, TableEmptyRow, TableHead, TableRow,
+} from '../../components/ui/table';
+import { TableContainer } from '../../components/ui/table-container';
+import { PartyContact, PartyFilters, useDirectoryFilters, useDirectoryPagePending } from '../masters/directory-filters';
 import { PartyMasterDrawer, type PartyEditorTarget } from '../masters/party-master-drawer';
 import { useMasterCardPrint } from '../masters/use-master-card-print';
 import { CustomerStatementModal } from './customer-statement-modal';
-import { SalesCustomersTable } from './sales-customers-table';
+import type { SalesCustomersResponse } from './sales-activity.api';
 import { useSalesCustomers } from './sales-register.queries';
+
+interface SalesCustomersTableProps {
+  customers: SalesCustomersResponse['customers'];
+  sort: Pick<SortableHeaderProps, 'activeSortBy' | 'activeSortDir' | 'onSort'>;
+  pending: boolean;
+  review: boolean;
+  cardAction: (id: string, code: string) => RowAction | null;
+  onEdit: (id: string) => void;
+  onStatement: (id: string) => void;
+  onReceipt: (id: string) => void;
+}
+
+const HEADER = 'h-10 px-4 first:ps-6';
+
+function SalesCustomersTable({
+  customers, sort, pending, review, cardAction, onEdit, onStatement, onReceipt,
+}: SalesCustomersTableProps) {
+  const { t } = useTranslation(['sales', 'common']);
+  const { currencyPrefix } = useLocale();
+
+  return (
+    <TableContainer flush>
+      <Table>
+        <TableHead>
+          <tr>
+            <SortableHeader {...sort} className={HEADER + ' w-32'} label={t('customers.columns.accountNo')} sortKey="code" />
+            <SortableHeader {...sort} className={HEADER + ' min-w-56'} label={t('common:fields.customer')} sortKey="name" />
+            <SortableHeader {...sort} className={HEADER + ' w-60'} label={t('common:fields.phone')} sortKey="phone" />
+            <SortableHeader {...sort} className={HEADER + ' w-36'} label={t('customers.columns.creditLimit')} sortKey="creditLimit" align="end" />
+            <SortableHeader {...sort} className={HEADER + ' w-44'} label={t('common:fields.balance')} sortKey="balance" align="end" />
+            <SortableHeader {...sort} className={HEADER + ' w-32'} label={t('common:fields.status')} sortKey="status" />
+            <TableActionsHeaderCell />
+          </tr>
+        </TableHead>
+        <TableBody aria-busy={pending}>
+          {pending && <TableEmptyRow colSpan={7}><span role="status">{t('customers.loading')}</span></TableEmptyRow>}
+          {!pending && customers.length === 0 && <TableEmptyRow colSpan={7}>{t('customers.empty')}</TableEmptyRow>}
+          {!pending && customers.map((c) => (
+            <TableRow key={c.id}>
+              <TableCell className="font-mono-num text-ui-fg-muted">{c.accountNumber}</TableCell>
+              <TableCell>
+                <button
+                  type="button" onClick={() => onStatement(c.id)} title={c.name}
+                  className="max-w-64 cursor-pointer truncate font-medium text-ui-fg-base hover:text-ui-fg-interactive hover:underline"
+                >
+                  {c.name}
+                </button>
+                <p className="text-xs text-ui-fg-muted">{t('customers.term', { count: c.termDays })}</p>
+              </TableCell>
+              <TableCell>
+                <div className="w-52 [&_p]:truncate"><PartyContact party={c} /></div>
+              </TableCell>
+              <TableCell isNumeric>{c.creditLimit > 0 ? formatDisplayCurrency(c.creditLimit, currencyPrefix) : '—'}</TableCell>
+              <TableCell isNumeric><Money amount={c.openBalance} prefix={currencyPrefix} mode="party" /></TableCell>
+              <TableCell><StatusBadge status={c.status} /></TableCell>
+              <TableActionsCell>
+                <RowActionMenu
+                  groups={[
+                    [
+                      { label: t('customers.statement'), icon: <FileText />, onClick: () => onStatement(c.id) },
+                      cardAction(c.id, c.accountNumber),
+                      { label: t('invoices.recordReceipt'), icon: <Receipt />, disabled: review, onClick: () => onReceipt(c.id) },
+                    ],
+                    [{ label: t('common:actions.edit'), icon: <Pencil />, disabled: review, onClick: () => onEdit(c.id) }],
+                  ]}
+                />
+              </TableActionsCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </TableContainer>
+  );
+}
 
 export interface SalesCustomersPageProps {
   onNavigate: NavigateFn;
@@ -25,13 +107,7 @@ export interface SalesCustomersPageProps {
   onConsumeAction?: () => void;
 }
 
-export function SalesCustomersPage({
-  onNavigate,
-  initialCustomerId,
-  initialAction,
-  actionSeq,
-  onConsumeAction,
-}: SalesCustomersPageProps) {
+export function SalesCustomersPage({ onNavigate, initialCustomerId, initialAction, actionSeq, onConsumeAction }: SalesCustomersPageProps) {
   const { currencyPrefix } = useLocale();
   const review = useReviewMode();
   const { t } = useTranslation(['sales', 'common']);
@@ -57,13 +133,7 @@ export function SalesCustomersPage({
   }, [initialAction, actionSeq, onConsumeAction]);
 
   if (custQuery.isError && !custQuery.data) {
-    return (
-      <QueryErrorState
-        title={t('customers.loadFailed')}
-        error={custQuery.error}
-        onRetry={() => void custQuery.refetch()}
-      />
-    );
+    return <QueryErrorState title={t('customers.loadFailed')} error={custQuery.error} onRetry={() => void custQuery.refetch()} />;
   }
 
   if (custQuery.isPending && !custQuery.data) {
@@ -91,13 +161,9 @@ export function SalesCustomersPage({
           <PartyFilters filters={filters} placeholder={t('customers.searchPlaceholder')} />
         </ContainerSection>
         <SalesCustomersTable
-          customers={customers}
-          sort={sort}
-          pending={pending}
-          review={review}
+          customers={customers} sort={sort} pending={pending} review={review}
           cardAction={(id, code) => cards.action('customers', id, code)}
-          onEdit={(id) => setEditor({ mode: 'edit', id })}
-          onStatement={setStatementId}
+          onEdit={(id) => setEditor({ mode: 'edit', id })} onStatement={setStatementId}
           onReceipt={(id) => onNavigate('record-receipt', { customerId: id })}
         />
         <PaginationBar flush page={list.page} pageSize={list.pageSize} total={totalCustomers} onPageChange={list.setPage} />

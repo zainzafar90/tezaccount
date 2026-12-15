@@ -1,10 +1,15 @@
-import { allocateLumpSumAcrossInvoices, allocateTranche, type TrancheAllocationResult } from '@tezaccount/accounting-core';
-import { minorToDecimalString, toMinor, type MinorUnits } from '@tezaccount/shared';
+import {
+  allocateLumpSumAcrossInvoices, allocateTranche, type DivisionSlice, type TrancheAllocationResult,
+} from '@tezaccount/accounting-core';
+import { minorStringToBigInt, minorToDecimalString, toMinor, type MinorUnits } from '@tezaccount/shared';
 import type { InvoiceView, TrancheMode } from './khata.types';
 import { CASH_ACCOUNT_CODE } from '../sales/payment-method-account';
-import { toCoreSlices } from './tranche-preview';
+import { buildManualReceivePlan, isMoneyInput, type ManualSplitError, type ManualSplitEvaluation } from './receive-payment-manual';
 
-export type SplitMode = Exclude<TrancheMode, 'manual'>;
+export { isMoneyInput };
+
+export type SplitMode = TrancheMode;
+export type AutoSplitMode = Exclude<TrancheMode, 'manual'>;
 export type ReceiptRoute = 'tranche' | 'pdc';
 export type ReceiptMethod = 'cash' | 'bank' | 'cheque';
 
@@ -14,11 +19,38 @@ export interface ReceivePlan {
   allocations: Array<{ invoiceId: string; amountMajor: string }>;
   divisions: Array<{ name: string; minor: MinorUnits }>;
   picksExceedAmount: boolean;
+  manualInvoiceId?: string;
+  manualSplits?: Array<{ businessUnitId: string; amountMajor: string }>;
+  manualEval?: ManualSplitEvaluation;
+  manualError?: ManualSplitError;
 }
 
 interface PlannedBill {
   invoiceId: string;
   allocation: TrancheAllocationResult;
+}
+
+export function toCoreSlices(invoice: InvoiceView): DivisionSlice[] {
+  return invoice.unitSlices
+    .filter((slice) => (slice.remainingMinor ? minorStringToBigInt(slice.remainingMinor) > 0n : slice.remaining > 0))
+    .map((slice) => ({
+      businessUnitId: slice.businessUnitId,
+      businessUnitName: slice.businessUnitName,
+      priorityRank: slice.priorityRank,
+      originalAmountMinor: slice.originalMinor
+        ? minorStringToBigInt(slice.originalMinor)
+        : toMinor(slice.original.toFixed(2)),
+      creditedAmountMinor: slice.creditedMinor
+        ? minorStringToBigInt(slice.creditedMinor)
+        : toMinor(slice.credited.toFixed(2)),
+      paidAmountMinor: slice.paidMinor
+        ? minorStringToBigInt(slice.paidMinor)
+        : toMinor(slice.paid.toFixed(2)),
+      remainingAmountMinor: slice.remainingMinor
+        ? minorStringToBigInt(slice.remainingMinor)
+        : toMinor(slice.remaining.toFixed(2)),
+    }))
+    .sort((a, b) => a.priorityRank - b.priorityRank || a.businessUnitId.localeCompare(b.businessUnitId));
 }
 
 export function oldestFirst(invoices: InvoiceView[]): InvoiceView[] {
@@ -30,10 +62,6 @@ export function sumOpenMinor(invoices: InvoiceView[]): MinorUnits {
     (sum, inv) => sum + toCoreSlices(inv).reduce((s, slice) => s + slice.remainingAmountMinor, 0n),
     0n
   );
-}
-
-export function isMoneyInput(value: string): boolean {
-  return /^\d{1,12}(\.\d{1,2})?$/.test(value.trim());
 }
 
 export function invalidInvoicePicks(openInvoices: InvoiceView[], picks: Record<string, string>): boolean {
@@ -52,13 +80,13 @@ export function parseMinorOrZero(value: string): MinorUnits {
   }
 }
 
-function planByOldest(invoices: InvoiceView[], totalMinor: MinorUnits, mode: SplitMode): PlannedBill[] {
+function planByOldest(invoices: InvoiceView[], totalMinor: MinorUnits, mode: AutoSplitMode): PlannedBill[] {
   const core = invoices.map((inv) => ({ invoiceId: inv.id, invoiceDate: inv.invoiceDate, slices: toCoreSlices(inv) }));
 
   return allocateLumpSumAcrossInvoices(core, totalMinor, mode).perInvoice;
 }
 
-function planByPicks(invoices: InvoiceView[], picks: Record<string, string>, mode: SplitMode): PlannedBill[] {
+function planByPicks(invoices: InvoiceView[], picks: Record<string, string>, mode: AutoSplitMode): PlannedBill[] {
   return oldestFirst(invoices).flatMap((inv) => {
     const pickMinor = parseMinorOrZero(picks[inv.id] ?? '');
     const slices = toCoreSlices(inv);
@@ -87,27 +115,29 @@ function collectDivisions(invoices: InvoiceView[], planned: PlannedBill[]): Rece
     .map(([id, minor]) => ({ name: names.get(id) ?? id, minor }));
 }
 
-function pickPlanner(
-  invoices: InvoiceView[],
-  totalMinor: MinorUnits,
-  mode: SplitMode,
-  picks: Record<string, string> | undefined
-): PlannedBill[] {
-  if (picks) {
-    return planByPicks(invoices, picks, mode);
-  }
-
-  return totalMinor > 0n ? planByOldest(invoices, totalMinor, mode) : [];
-}
-
 export function buildReceivePlan(
   openInvoices: InvoiceView[],
   totalMinor: MinorUnits,
   mode: SplitMode,
-  picks?: Record<string, string>
+  picks?: Record<string, string>,
+  manualSplits?: Record<string, string>,
+  manualTargetId?: string | null
 ): ReceivePlan {
+  if (mode === 'manual') {
+    return buildManualReceivePlan({
+      openInvoices, totalMinor, picks, manualSplits, manualTargetId, parseMinor: parseMinorOrZero, openSlices: toCoreSlices,
+    });
+  }
+
   const usePicks = picks !== undefined && Object.values(picks).some((v) => parseMinorOrZero(v) > 0n);
-  const planned = pickPlanner(openInvoices, totalMinor, mode, usePicks ? picks : undefined);
+  let planned: PlannedBill[] = [];
+
+  if (usePicks) {
+    planned = planByPicks(openInvoices, picks, mode);
+  } else if (totalMinor > 0n) {
+    planned = planByOldest(openInvoices, totalMinor, mode);
+  }
+
   const applied = planned.reduce((sum, bill) => sum + bill.allocation.appliedMinor, 0n);
 
   return {

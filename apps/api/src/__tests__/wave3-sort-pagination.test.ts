@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { products } from '@tezaccount/db';
+import { products, salesInvoices } from '@tezaccount/db';
 import { desc, sql } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { buildAllowlistedOrder } from '../infra/list-sort.helper.js';
@@ -36,10 +36,18 @@ describe('Wave 3: allowlisted sorting & pagination parser', () => {
 
   it('matches a non-null date index with the same deterministic direction for ties', () => {
     for (const sortDir of ['asc', 'desc'] as const) {
-      const order = buildAllowlistedOrder({ map: { date: products.createdAt }, sortBy: 'date', sortDir, fallback, tieBreaker: products.id });
+      const order = buildAllowlistedOrder({ map: { date: products.createdAt }, sortBy: 'date', sortDir, fallback, tieBreaker: products.id, dateTieBreaker: products.createdAt });
 
       expect(order.map(clause => dialect.sqlToQuery(clause).sql)).toEqual([
         '"products"."created_at" ' + sortDir, '"products"."id" ' + sortDir,
+      ]);
+
+      const docOrder = buildAllowlistedOrder({
+        map: { date: salesInvoices.invoiceDate }, sortBy: 'date', sortDir, fallback, tieBreaker: salesInvoices.id, dateTieBreaker: salesInvoices.createdAt,
+      });
+
+      expect(docOrder.map(clause => dialect.sqlToQuery(clause).sql)).toEqual([
+        '"sales_invoices"."invoice_date" ' + sortDir, '"sales_invoices"."created_at" ' + sortDir, '"sales_invoices"."id" ' + sortDir,
       ]);
     }
   });

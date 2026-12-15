@@ -1,12 +1,19 @@
 import { useTranslation } from 'react-i18next';
+import { cn } from '../../components/ui/cn';
 import { ContainerSection } from '../../components/ui/container';
 import { DatePicker } from '../../components/ui/date-picker';
 import { Select } from '../../components/ui/select';
 import type { BusinessUnitSummary } from '../khata/khata.types';
-import { AccountingTabs } from './accounting-tabs';
 import type { AccountingBasis } from './accounting.types';
 
 export type AccountingView = 'ledger' | 'coa';
+
+interface AccountingTabsProps<T extends string> {
+  tabs: ReadonlyArray<{ id: T; label: string }>;
+  active: T;
+  ariaLabel: string;
+  onChange: (next: T) => void;
+}
 
 export interface AccountingToolbarProps {
   view: AccountingView;
@@ -22,19 +29,32 @@ export interface AccountingToolbarProps {
   onUnit: (next: string) => void;
 }
 
-export function AccountingToolbar({
-  view,
-  basis,
-  fromDate,
-  toDate,
-  unitFilter,
-  businessUnits,
-  onView,
-  onBasis,
-  onFromDate,
-  onToDate,
-  onUnit,
-}: AccountingToolbarProps) {
+const TAB_CLASSES =
+  'inline-flex shrink-0 cursor-pointer items-center whitespace-nowrap rounded-full border border-transparent px-2.5 py-1 text-sm font-medium text-ui-fg-subtle outline-none transition-colors hover:text-ui-fg-base focus-visible:shadow-borders-focus';
+
+const ACTIVE_CLASSES = 'bg-ui-bg-base text-ui-fg-base shadow-elevation-card-rest';
+
+export function AccountingTabs<T extends string>({ tabs, active, ariaLabel, onChange }: AccountingTabsProps<T>) {
+  return (
+    <div role="tablist" aria-label={ariaLabel} className="flex max-w-full items-center gap-1 overflow-x-auto px-0.5 py-0.5">
+      {tabs.map((tab) => (
+        <button
+          key={tab.id}
+          type="button"
+          role="tab"
+          aria-selected={tab.id === active}
+          onClick={() => onChange(tab.id)}
+          className={cn(TAB_CLASSES, tab.id === active && ACTIVE_CLASSES)}
+        >
+          {tab.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function AccountingToolbar(props: AccountingToolbarProps) {
+  const { view, basis, fromDate, toDate, unitFilter, businessUnits } = props;
   const { t } = useTranslation('accounting');
 
   return (
@@ -42,7 +62,7 @@ export function AccountingToolbar({
       <AccountingTabs
         ariaLabel={t('page.viewsAria')}
         active={view}
-        onChange={onView}
+        onChange={props.onView}
         tabs={[
           { id: 'ledger', label: t('page.ledgerTab') },
           { id: 'coa', label: t('page.coaTab') },
@@ -53,28 +73,14 @@ export function AccountingToolbar({
           <AccountingTabs
             ariaLabel={t('page.basisAria')}
             active={basis}
-            onChange={onBasis}
+            onChange={props.onBasis}
             tabs={[
               { id: 'accrual', label: t('page.accrual') },
               { id: 'cash', label: t('page.cash') },
             ]}
           />
-          <DatePicker
-            compact
-            ariaLabel={t('page.fromAria')}
-            placeholder={t('page.fromPlaceholder')}
-            value={fromDate}
-            onChange={onFromDate}
-            className="w-36"
-          />
-          <DatePicker
-            compact
-            ariaLabel={t('page.toAria')}
-            placeholder={t('page.toPlaceholder')}
-            value={toDate}
-            onChange={onToDate}
-            className="w-36"
-          />
+          <DatePicker compact ariaLabel={t('page.fromAria')} placeholder={t('page.fromPlaceholder')} value={fromDate} onChange={props.onFromDate} className="w-36" />
+          <DatePicker compact ariaLabel={t('page.toAria')} placeholder={t('page.toPlaceholder')} value={toDate} onChange={props.onToDate} className="w-36" />
           <Select
             compact
             ariaLabel={t('page.divisionAria')}
@@ -83,7 +89,7 @@ export function AccountingToolbar({
               { value: '', label: t('page.allDivisions') },
               ...businessUnits.map((unit) => ({ value: unit.id, label: t('page.divisionOnly', { name: unit.name }) })),
             ]}
-            onChange={onUnit}
+            onChange={props.onUnit}
             className="min-w-36"
           />
         </div>

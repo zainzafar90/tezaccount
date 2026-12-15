@@ -49,7 +49,7 @@ export async function getGovernanceOverview(
         canViewAudit ? tx.select().from(auditLogs).orderBy(desc(auditLogs.createdAt)).limit(60) : Promise.resolve([]),
       ]);
 
-      /* Restrict global users lookup strictly to members of this organization */
+      /* Restrict user lookup to this organization members */
       const memberUserIds = [...new Set(policyRows.map((p) => p.userId))];
       const userRows =
         memberUserIds.length > 0

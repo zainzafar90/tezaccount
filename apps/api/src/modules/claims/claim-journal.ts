@@ -34,7 +34,7 @@ export function buildCreditClaimJournalLines(params: CreditClaimJournalParams): 
     });
   }
 
-  /* Tag refunded sales-return leg as cash-settled so cash-basis TB stays balanced */
+  /* Cash-settled refund leg keeps cash-basis TB balanced */
   if (refundMinor > 0n) {
     lines.push({
       accountCode: NOMINAL_CODES.SALES_RETURNS,
@@ -60,7 +60,7 @@ export function buildCreditClaimJournalLines(params: CreditClaimJournalParams): 
     });
   }
 
-  /* Post both legs of Inter-Unit Clearing so each Business Unit TB balances */
+  /* Both Inter-Unit Clearing legs keep each BU balanced */
   for (const offset of params.sliceAdjustment.crossOffsets) {
     lines.push(
       {

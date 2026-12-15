@@ -1,22 +1,43 @@
 import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
 import { and, eq, inArray } from 'drizzle-orm';
 import {
-  computeAssemblyCostBreakdown,
-  explodeBomLeafComponents,
+  computeAssemblyCostBreakdown, explodeBomLeafComponents,
   type BomGraphNode,
   type JournalLineInput,
 } from '@tezaccount/accounting-core';
-import { boms, products, warehouses, withTenantTx, type TezAccountDb } from '@tezaccount/db';
+import { boms, products, warehouses, withTenantTx, type TezAccountDb, type TezAccountTx } from '@tezaccount/db';
 import { mulQtyMinor, toMinor, type RunAssemblyJobInput } from '@tezaccount/shared';
-import { DomainError, NotFoundError } from '../../infra/errors.js';
+import { DomainError, ForbiddenError, NotFoundError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
-import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
+import { assertPermissionOrRole, resolveTenantDefaultsTx, todayIsoDate } from '../../infra/tenant-context.js';
+import { isCostHiddenForActorTx, type CostActorContext } from '../pdf/pdf-access.helper.js';
 import { consumeInventoryTx } from '../inventory/lot-consumption.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
+import { assertActiveBusinessUnitsTx } from '../ledger/journal-dimensions.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
-import { assemblyCostAccessTx, type AssemblyActor } from './assembly-access.js';
 import { persistAssemblyOutputTx } from './assembly-persistence.js';
+
+type AssemblyActor = CostActorContext & { actorId: string };
+
+async function assemblyCostAccessTx(tx: TezAccountTx, organizationId: string, actor: AssemblyActor, payload: RunAssemblyJobInput) {
+  if (payload.jobDate > todayIsoDate()) {
+    throw new DomainError('Completion date cannot be in the future', 400, 'INVALID_JOB_DATE');
+  }
+
+  const { actorId, actorRole, permissions, hideCostAndMargin, isOrgAdmin } = actor;
+  const hidden = await isCostHiddenForActorTx(tx, organizationId, actorId, actorRole, permissions, hideCostAndMargin);
+
+  if (payload.laborCostMajorOverride !== undefined || payload.overheadCostMajorOverride !== undefined) {
+    assertPermissionOrRole(permissions, isOrgAdmin, actorRole, 'boms', 'add', 'owner', 'manager');
+
+    if (hidden) {
+      throw new ForbiddenError('Cost visibility is required to override Assembly costs');
+    }
+  }
+
+  return hidden;
+}
 
 export async function runAssemblyJob(
   db: TezAccountDb,
@@ -27,11 +48,7 @@ export async function runAssemblyJob(
     const { actorId } = actor;
     const hideCost = await assemblyCostAccessTx(tx, organizationId, actor, payload);
     const { result, replayed } = await runIdempotentTx(tx, {
-      organizationId,
-      scope: 'POST:/api/manufacturing/assembly-jobs',
-      idempotencyKey,
-      requestPayload: payload,
-      statusCode: 201,
+      organizationId, scope: 'POST:/api/manufacturing/assembly-jobs', idempotencyKey, requestPayload: payload, statusCode: 201,
       execute: async () => {
         const [defaults, allBoms] = await Promise.all([
           resolveTenantDefaultsTx(tx, organizationId),
@@ -77,6 +94,10 @@ export async function runAssemblyJob(
         }
 
         const fgUnitId = payload.businessUnitId ?? fgProduct.defaultBusinessUnitId ?? undefined;
+        const jobUnitIds = [fgUnitId, ...leafRequirements.map((r) => payload.businessUnitId ?? prodById.get(r.productId)?.defaultBusinessUnitId ?? fgUnitId)];
+
+        await assertActiveBusinessUnitsTx(tx, organizationId, jobUnitIds);
+
         const jobNumber = await nextDocumentNumberTx(tx, organizationId, defaults.branchId, 'ASM', payload.jobDate);
         const consumedSummary: Array<{ productId: string; qtyBase: number; totalCostMinor: string }> = [];
         const allSplits: Array<{ layerId: string; qtyConsumed: number; unitTotalCostMinor: bigint; totalCostMinor: bigint }> = [];
@@ -98,18 +119,14 @@ export async function runAssemblyJob(
           materialCostMinor += consumed.totalCostMinor;
           consumedSummary.push({ productId: compProd.id, qtyBase: req.qtyBase, totalCostMinor: consumed.totalCostMinor.toString() });
 
-          for (const s of consumed.splits) {
-            allSplits.push({ layerId: s.layerId, qtyConsumed: s.qtyConsumed, unitTotalCostMinor: s.unitTotalCostMinor, totalCostMinor: s.totalCostMinor });
-          }
+          allSplits.push(...consumed.splits);
 
           if (consumed.totalCostMinor > 0n) {
             journalLines.push({
               accountCode: NOMINAL_CODES.STOCK,
               description: `${jobNumber} consume ${compProd.name}`,
-              debitBaseMinor: 0n,
-              creditBaseMinor: consumed.totalCostMinor,
-              businessUnitId: payload.businessUnitId ?? compProd.defaultBusinessUnitId ?? fgUnitId,
-              projectId: payload.projectId,
+              debitBaseMinor: 0n, creditBaseMinor: consumed.totalCostMinor,
+              businessUnitId: payload.businessUnitId ?? compProd.defaultBusinessUnitId ?? fgUnitId, projectId: payload.projectId,
               productId: compProd.id,
             });
           }
@@ -126,84 +143,39 @@ export async function runAssemblyJob(
             ? toMinor(payload.overheadCostMajorOverride, baseDigits)
             : mulQtyMinor(batchScale, targetBom.overheadCostMinor);
         const cost = computeAssemblyCostBreakdown({
-          qtyProducedBase: payload.qtyProduced,
-          actualWastageQtyBase: payload.actualWastageQty ?? 0,
-          expectedWastageBps: targetBom.expectedWastageBps,
-          materialCostMinor,
-          laborCostMinor,
-          overheadCostMinor,
+          qtyProducedBase: payload.qtyProduced, actualWastageQtyBase: payload.actualWastageQty ?? 0,
+          expectedWastageBps: targetBom.expectedWastageBps, materialCostMinor, laborCostMinor, overheadCostMinor,
         });
 
-        journalLines.unshift({
-          accountCode: NOMINAL_CODES.STOCK,
-          description: `${jobNumber} produce ${fgProduct.name}`,
-          debitBaseMinor: cost.totalFinishedCostMinor,
-          creditBaseMinor: 0n,
-          businessUnitId: fgUnitId,
-          projectId: payload.projectId,
-          productId: fgProduct.id,
+        const fgLine = (accountCode: string, label: string, debitBaseMinor: bigint, creditBaseMinor: bigint): JournalLineInput => ({
+          accountCode, description: `${jobNumber} ${label}`, debitBaseMinor, creditBaseMinor,
+          businessUnitId: fgUnitId, projectId: payload.projectId, productId: fgProduct.id,
         });
+
+        journalLines.unshift(fgLine(NOMINAL_CODES.STOCK, `produce ${fgProduct.name}`, cost.totalFinishedCostMinor, 0n));
 
         if (cost.abnormalWastageLossMinor > 0n) {
-          journalLines.push({
-            accountCode: NOMINAL_CODES.MFG_WASTAGE_LOSS,
-            description: `${jobNumber} abnormal wastage`,
-            debitBaseMinor: cost.abnormalWastageLossMinor,
-            creditBaseMinor: 0n,
-            businessUnitId: fgUnitId,
-            projectId: payload.projectId,
-            productId: fgProduct.id,
-          });
+          journalLines.push(fgLine(NOMINAL_CODES.MFG_WASTAGE_LOSS, 'abnormal wastage', cost.abnormalWastageLossMinor, 0n));
         }
 
         if (laborCostMinor + overheadCostMinor > 0n) {
-          journalLines.push({
-            accountCode: NOMINAL_CODES.MFG_OVERHEAD_APPLIED,
-            description: `${jobNumber} applied labor and overhead`,
-            debitBaseMinor: 0n,
-            creditBaseMinor: laborCostMinor + overheadCostMinor,
-            businessUnitId: fgUnitId,
-            projectId: payload.projectId,
-          });
+          const applied = laborCostMinor + overheadCostMinor;
+
+          journalLines.push({ ...fgLine(NOMINAL_CODES.MFG_OVERHEAD_APPLIED, 'applied labor and overhead', 0n, applied), productId: undefined });
         }
 
         const journal = await postJournalInTx(tx, {
-          organizationId,
-          branchId: defaults.branchId,
-          actorId,
-          voucherType: 'ASM',
-          voucherNo: jobNumber,
-          entryDate: payload.jobDate,
-          reference: targetBom.code,
+          organizationId, branchId: defaults.branchId, actorId, voucherType: 'ASM', voucherNo: jobNumber,
+          entryDate: payload.jobDate, reference: targetBom.code,
           memo: payload.notes ?? `Assembly ${jobNumber} (${fgProduct.name})`,
           lines: journalLines,
         });
 
         return persistAssemblyOutputTx(tx, {
-          baseDigits,
-          organizationId,
-          branchId: defaults.branchId,
-          actorId,
-          jobNumber,
-          bomId: targetBom.id,
-          finishedProductId: fgProduct.id,
-          warehouseId: wh.id,
-          businessUnitId: fgUnitId,
-          projectId: payload.projectId,
-          jobDate: payload.jobDate,
-          qtyProduced: payload.qtyProduced,
-          actualWastageQty: payload.actualWastageQty ?? 0,
-          lotCode: payload.lotCode,
-          notes: payload.notes,
-          journalId: journal.id,
-          materialCostMinor,
-          wastageLossMinor: cost.abnormalWastageLossMinor,
-          laborCostMinor,
-          overheadCostMinor,
-          totalFinishedCostMinor: cost.totalFinishedCostMinor,
-          unitFinishedCostMinor: cost.unitFinishedCostMinor,
-          consumedSummary,
-          allSplits,
+          ...payload, ...cost, baseDigits, organizationId, branchId: defaults.branchId, actorId, jobNumber,
+          bomId: targetBom.id, finishedProductId: fgProduct.id, warehouseId: wh.id, businessUnitId: fgUnitId,
+          actualWastageQty: payload.actualWastageQty ?? 0, journalId: journal.id,
+          materialCostMinor, laborCostMinor, overheadCostMinor, consumedSummary, allSplits,
         });
       },
     });

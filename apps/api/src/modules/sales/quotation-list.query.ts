@@ -41,9 +41,11 @@ export async function listSalesQuotations(db: TezAccountDb, organizationId: stri
         WHERE organization_id = ${organizationId} AND order_id = ${salesOrders.id})`,
       total: salesOrders.totalMinor,
       status: salesOrders.status,
+      updatedAt: salesOrders.updatedAt,
     },
     fallback: [desc(salesOrders.docDate), desc(salesOrders.createdAt), desc(salesOrders.id)],
     tieBreaker: salesOrders.id,
+    dateTieBreaker: salesOrders.createdAt,
   });
 
   return withTenantTx(
@@ -174,6 +176,7 @@ export async function listSalesQuotations(db: TezAccountDb, organizationId: stri
             lineCount: agg?.lineCount ?? 0,
             status: row.status, billingState,
             version: row.version,
+            updatedAt: row.updatedAt.toISOString(),
             notes: row.notes ?? '',
             convertedInvoiceId: inv?.id ?? null,
             convertedInvoiceNumber: inv?.invoiceNumber ?? null,

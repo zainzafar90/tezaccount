@@ -22,6 +22,7 @@ DECLARE
   auth_role TEXT := COALESCE(NULLIF(current_setting('app.bootstrap_auth_role', true), ''), 'tezaccount_auth');
   app_pw TEXT := current_setting('app.bootstrap_password', true);
   auth_pw TEXT := current_setting('app.bootstrap_auth_password', true);
+  membership RECORD;
 BEGIN
   IF app_role !~ '^[a-z_][a-z0-9_]*$' THEN
     RAISE EXCEPTION 'Invalid app_role identifier: %', app_role;
@@ -38,22 +39,41 @@ BEGIN
 
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = app_role) THEN
     EXECUTE format(
-      'CREATE ROLE %I LOGIN PASSWORD %L NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT',
+      'CREATE ROLE %I LOGIN PASSWORD %L NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS NOREPLICATION',
       app_role,
       app_pw
     );
   ELSE
-    EXECUTE format('ALTER ROLE %I WITH LOGIN PASSWORD %L NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT', app_role, app_pw);
+    EXECUTE format(
+      'ALTER ROLE %I WITH LOGIN PASSWORD %L NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS NOREPLICATION',
+      app_role,
+      app_pw
+    );
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = auth_role) THEN
     EXECUTE format(
-      'CREATE ROLE %I LOGIN PASSWORD %L NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT',
+      'CREATE ROLE %I LOGIN PASSWORD %L NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS NOREPLICATION',
       auth_role,
       auth_pw
     );
   ELSE
-    EXECUTE format('ALTER ROLE %I WITH LOGIN PASSWORD %L NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT', auth_role, auth_pw);
+    EXECUTE format(
+      'ALTER ROLE %I WITH LOGIN PASSWORD %L NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS NOREPLICATION',
+      auth_role,
+      auth_pw
+    );
   END IF;
+
+  -- Strip any inherited/privileged role memberships from least-privilege runtime roles
+  FOR membership IN
+    SELECT parent.rolname AS parent_role, child.rolname AS member_role
+    FROM pg_auth_members m
+    JOIN pg_roles parent ON parent.oid = m.roleid
+    JOIN pg_roles child ON child.oid = m.member
+    WHERE child.rolname IN (app_role, auth_role)
+  LOOP
+    EXECUTE format('REVOKE %I FROM %I', membership.parent_role, membership.member_role);
+  END LOOP;
 
   -- Bound total transaction wall-clock lifetime well below the 24h GL snapshot grace on PG 17+
   IF current_setting('server_version_num')::int >= 170000 THEN
@@ -1643,7 +1663,7 @@ BEGIN
     ALTER TABLE price_lists ADD CONSTRAINT uq_price_lists_org_id UNIQUE (organization_id, id);
   END IF;
 
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_price_lists_status') THEN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_price_lists_status' AND conrelid = 'public.price_lists'::regclass) THEN
     ALTER TABLE price_lists ADD CONSTRAINT chk_price_lists_status CHECK (status IN ('active', 'inactive'));
   END IF;
 
@@ -1987,20 +2007,28 @@ CREATE INDEX IF NOT EXISTS idx_products_org_status_name
 CREATE INDEX IF NOT EXISTS idx_products_org_status_price
   ON products (organization_id, status, sale_price_minor, id);
 
-CREATE INDEX IF NOT EXISTS idx_si_org_date_id
-  ON sales_invoices (organization_id, invoice_date DESC, id DESC);
+DROP INDEX IF EXISTS idx_si_org_date_id;
+CREATE INDEX IF NOT EXISTS idx_si_org_date_created_id
+  ON sales_invoices (organization_id, invoice_date DESC, created_at DESC, id DESC);
 
-CREATE INDEX IF NOT EXISTS idx_sr_org_date_id
-  ON sales_receipts (organization_id, receipt_date DESC, id DESC);
+DROP INDEX IF EXISTS idx_sr_org_date_id;
+CREATE INDEX IF NOT EXISTS idx_sr_org_date_created_id
+  ON sales_receipts (organization_id, receipt_date DESC, created_at DESC, id DESC);
 
-CREATE INDEX IF NOT EXISTS idx_po_org_date_id
-  ON purchase_orders (organization_id, order_date DESC, id DESC);
+CREATE INDEX IF NOT EXISTS idx_so_org_doc_date_created_id
+  ON sales_orders (organization_id, doc_type, doc_date DESC, created_at DESC, id DESC);
 
-CREATE INDEX IF NOT EXISTS idx_vi_org_date_id
-  ON supplier_bills (organization_id, bill_date DESC, id DESC);
+DROP INDEX IF EXISTS idx_po_org_date_id;
+CREATE INDEX IF NOT EXISTS idx_po_org_date_created_id
+  ON purchase_orders (organization_id, order_date DESC, created_at DESC, id DESC);
 
-CREATE INDEX IF NOT EXISTS idx_vp_org_date_id
-  ON supplier_payments (organization_id, payment_date DESC, id DESC);
+DROP INDEX IF EXISTS idx_vi_org_date_id;
+CREATE INDEX IF NOT EXISTS idx_vi_org_date_created_id
+  ON supplier_bills (organization_id, bill_date DESC, created_at DESC, id DESC);
+
+DROP INDEX IF EXISTS idx_vp_org_date_id;
+CREATE INDEX IF NOT EXISTS idx_vp_org_date_created_id
+  ON supplier_payments (organization_id, payment_date DESC, created_at DESC, id DESC);
 
 CREATE INDEX IF NOT EXISTS idx_clc_org_inv_line
   ON cost_layer_consumptions (organization_id, invoice_line_id)
@@ -2202,7 +2230,7 @@ END $$;
 CREATE OR REPLACE FUNCTION guard_goods_receipt() RETURNS TRIGGER AS $$
 BEGIN
   IF TG_OP = 'DELETE' OR OLD.status <> 'received' OR NEW.status <> 'voided'
-      OR (to_jsonb(NEW) - 'status') <> (to_jsonb(OLD) - 'status') THEN
+      OR (to_jsonb(NEW) - ARRAY['status', 'updated_at']) <> (to_jsonb(OLD) - ARRAY['status', 'updated_at']) THEN
     RAISE EXCEPTION 'A posted Goods Receipt Note can only be voided once';
   END IF;
   RETURN NEW;
@@ -2316,8 +2344,8 @@ CREATE OR REPLACE FUNCTION guard_quotation_billing() RETURNS trigger AS $$
 BEGIN
   IF TG_OP = 'UPDATE' AND TG_TABLE_NAME = 'quotation_billing_requests' THEN
     IF OLD.state IN ('authorized','pending') AND NEW.state <> OLD.state AND
-      (to_jsonb(NEW) - ARRAY['state','reviewer','applied_by','order_id']) =
-      (to_jsonb(OLD) - ARRAY['state','reviewer','applied_by','order_id']) AND
+      (to_jsonb(NEW) - ARRAY['state','reviewer','applied_by','order_id','updated_at']) =
+      (to_jsonb(OLD) - ARRAY['state','reviewer','applied_by','order_id','updated_at']) AND
       ((OLD.state = 'pending' AND NEW.state IN ('authorized','rejected')) OR
        (OLD.state = 'authorized' AND NEW.state IN ('applied','rejected') AND OLD.reviewer IS NOT DISTINCT FROM NEW.reviewer))
     THEN
@@ -2495,3 +2523,91 @@ BEGIN
 END;
 $$;
 -- END MIGRATION HOLD
+
+-- Master status CHECK constraints (archive-only Tier-3 catalogs)
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_customers_status' AND conrelid = 'public.customers'::regclass) THEN
+    ALTER TABLE customers ADD CONSTRAINT chk_customers_status CHECK (status IN ('active', 'inactive'));
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_suppliers_status' AND conrelid = 'public.suppliers'::regclass) THEN
+    ALTER TABLE suppliers ADD CONSTRAINT chk_suppliers_status CHECK (status IN ('active', 'inactive'));
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_employees_status' AND conrelid = 'public.employees'::regclass) THEN
+    ALTER TABLE employees ADD CONSTRAINT chk_employees_status CHECK (status IN ('active', 'inactive'));
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_products_status' AND conrelid = 'public.products'::regclass) THEN
+    ALTER TABLE products ADD CONSTRAINT chk_products_status CHECK (status IN ('active', 'inactive'));
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'product_brands' AND column_name = 'status'
+  ) AND NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_product_brands_status' AND conrelid = 'public.product_brands'::regclass) THEN
+    ALTER TABLE product_brands ADD CONSTRAINT chk_product_brands_status CHECK (status IN ('active', 'inactive'));
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_categories_status' AND conrelid = 'public.categories'::regclass) THEN
+    ALTER TABLE categories ADD CONSTRAINT chk_categories_status CHECK (status IN ('active', 'inactive'));
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_warehouses_status' AND conrelid = 'public.warehouses'::regclass) THEN
+    ALTER TABLE warehouses ADD CONSTRAINT chk_warehouses_status CHECK (status IN ('active', 'inactive'));
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_accounts_status' AND conrelid = 'public.accounts'::regclass) THEN
+    ALTER TABLE accounts ADD CONSTRAINT chk_accounts_status CHECK (status IN ('active', 'inactive'));
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_business_units_status' AND conrelid = 'public.business_units'::regclass) THEN
+    ALTER TABLE business_units ADD CONSTRAINT chk_business_units_status CHECK (status IN ('active', 'inactive'));
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_branches_status' AND conrelid = 'public.branches'::regclass) THEN
+    ALTER TABLE branches ADD CONSTRAINT chk_branches_status CHECK (status IN ('active', 'inactive'));
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_tax_rates_status' AND conrelid = 'public.tax_rates'::regclass) THEN
+    ALTER TABLE tax_rates ADD CONSTRAINT chk_tax_rates_status CHECK (status IN ('active', 'inactive'));
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_org_member_policies_status' AND conrelid = 'public.org_member_policies'::regclass) THEN
+    ALTER TABLE org_member_policies ADD CONSTRAINT chk_org_member_policies_status
+      CHECK (status IN ('active', 'inactive', 'suspended'));
+  END IF;
+END;
+$$;
+
+-- Trigger-maintained updated_at on all mutable tables (trg_zz_ runs after all domain guards)
+CREATE OR REPLACE FUNCTION public.set_updated_at()
+RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog AS $$
+BEGIN
+  NEW.updated_at := GREATEST(clock_timestamp(), COALESCE(OLD.updated_at, clock_timestamp()));
+  RETURN NEW;
+END;
+$$;
+
+DO $$
+DECLARE
+  tbl regclass;
+BEGIN
+  FOR tbl IN
+    SELECT c.oid::regclass FROM pg_catalog.pg_class c
+    JOIN pg_catalog.pg_attribute a ON a.attrelid = c.oid
+    WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p')
+      AND NOT c.relispartition AND a.attname = 'updated_at' AND NOT a.attisdropped
+    ORDER BY c.oid
+  LOOP
+    EXECUTE format(
+      'CREATE OR REPLACE TRIGGER trg_zz_set_updated_at
+       BEFORE UPDATE ON %s
+       FOR EACH ROW EXECUTE FUNCTION public.set_updated_at()', tbl
+    );
+  END LOOP;
+
+  FOR tbl IN
+    SELECT c.oid::regclass FROM pg_catalog.pg_class c
+    JOIN pg_catalog.pg_trigger t ON t.tgrelid = c.oid
+    WHERE c.relnamespace = 'public'::regnamespace AND t.tgname = 'trg_zz_set_updated_at'
+      AND NOT EXISTS (
+        SELECT 1 FROM pg_catalog.pg_attribute a
+        WHERE a.attrelid = c.oid AND a.attname = 'updated_at' AND NOT a.attisdropped
+      )
+    ORDER BY c.oid
+  LOOP
+    EXECUTE format('DROP TRIGGER IF EXISTS trg_zz_set_updated_at ON %s', tbl);
+  END LOOP;
+END;
+$$;

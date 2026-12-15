@@ -1,15 +1,18 @@
+import { Ban, Copy, FileMinus, FileText, Printer, Receipt, RotateCcw, Undo2 } from 'lucide-react';
 import type { ParseKeys } from 'i18next';
 import { useTranslation } from 'react-i18next';
+import { useReviewMode } from '../../app/review-mode';
 import { Badge } from '../../components/ui/badge';
+import { Button } from '../../components/ui/button';
 import { cn } from '../../components/ui/cn';
 import { DateText } from '../../components/ui/date-text';
 import { Money } from '../../components/ui/money';
+import { RowActionMenu, type RowActionGroup } from '../../components/ui/row-action-menu';
 import { StatusBadge } from '../../components/ui/status-badge';
-import { Table, TableActionsHeaderCell, TableBody, TableCell, TableEmptyRow, TableHead, TableRow } from '../../components/ui/table';
+import { Table, TableActionsCell, TableActionsHeaderCell, TableBody, TableCell, TableEmptyRow, TableHead, TableRow } from '../../components/ui/table';
 import type { VoidDocumentTarget } from '../../components/ui/void-document-dialog';
 import type { useRegisterColumns } from '../views/register-columns';
 import type { PrintTemplateKind } from './invoice-print-modal';
-import { SalesInvoiceRowActions } from './sales-invoice-row-actions';
 import type { SalesRegisterInvoiceRow } from './sales-register.api';
 
 const RESTOCK_LABEL_KEYS: Record<'good_stock' | 'quarantine_claim' | 'mixed', ParseKeys<'sales'>> = {
@@ -17,6 +20,14 @@ const RESTOCK_LABEL_KEYS: Record<'good_stock' | 'quarantine_claim' | 'mixed', Pa
   quarantine_claim: 'invoices.returnRestock.quarantine_claim',
   mixed: 'invoices.returnRestock.mixed',
 };
+
+const PRINT_OPTIONS: Array<{ labelKey: ParseKeys<'sales'>; tpl: PrintTemplateKind }> = [
+  { labelKey: 'rowActions.printMini', tpl: 'mini' },
+  { labelKey: 'rowActions.printUrdu', tpl: 'urdu' },
+  { labelKey: 'rowActions.printA4', tpl: 'a4_en' },
+  { labelKey: 'rowActions.costBreakdown', tpl: 'journal_fifo' },
+  { labelKey: 'print.templates.deliveryNote', tpl: 'delivery_note' },
+];
 
 export interface SalesInvoicesTableProps {
   rows: SalesRegisterInvoiceRow[];
@@ -79,9 +90,53 @@ function CustomerCell({ inv }: { inv: SalesRegisterInvoiceRow }) {
   );
 }
 
-export function SalesInvoicesTable({
-  rows, columns, emptyLabel, currencyPrefix, defaultTpl, onPrint, onRecordReceipt, onDuplicate, onQuickReturn, onIssueCredit, onOffsetCredit, onVoid,
-}: SalesInvoicesTableProps) {
+function RowActions({ inv, showVoidBadge, props }: { inv: SalesRegisterInvoiceRow; showVoidBadge: boolean; props: SalesInvoicesTableProps }) {
+  const review = useReviewMode();
+  const { t } = useTranslation(['sales', 'common']);
+  const isInvoice = inv.docType === 'SI';
+  const canVoid = !review && isInvoice && inv.status === 'approved' && inv.paid === 0 && inv.credited === 0;
+  const canRecordReceipt = !review && isInvoice && inv.status !== 'voided' && inv.status !== 'draft' && inv.balanceDue > 0;
+  const canIssueCredit = !review && isInvoice && inv.status !== 'voided' && inv.status !== 'draft';
+  const canOffsetCredit = !review && inv.docType === 'SC' && inv.status !== 'voided' && inv.total - inv.credited > 0.005;
+  const groups: RowActionGroup[] = [
+    [{ label: t('common:actions.print'), icon: <Printer />, onClick: () => props.onPrint(inv.id, props.defaultTpl) }],
+    PRINT_OPTIONS.map((opt) => ({ label: t(opt.labelKey), icon: <FileText />, onClick: () => props.onPrint(inv.id, opt.tpl, true) })),
+    [
+      !review && isInvoice && { label: t('rowActions.duplicate'), icon: <Copy />, onClick: () => props.onDuplicate(inv.id) },
+      canRecordReceipt && { label: t('invoices.recordReceipt'), icon: <Receipt />, onClick: () => props.onRecordReceipt(inv.customerId, inv.id) },
+      canIssueCredit && { label: t('invoices.returnClaim'), icon: <RotateCcw />, onClick: () => props.onQuickReturn(inv.customerId, inv.id) },
+      canIssueCredit && { label: t('rowActions.issueCredit'), icon: <FileMinus />, onClick: () => props.onIssueCredit(inv.id) },
+      canOffsetCredit && { label: t('rowActions.applyCredit'), icon: <Undo2 />, onClick: () => props.onOffsetCredit(inv) },
+    ],
+    [
+      canVoid && {
+        label: t('rowActions.voidInvoice'), icon: <Ban />, danger: true,
+        onClick: () => props.onVoid({
+          title: t('rowActions.voidTitle', { number: inv.invoiceNumber }),
+          endpoint: `/api/sales/invoices/${encodeURIComponent(inv.id)}/void`,
+          voucherNo: inv.invoiceNumber, defaultDate: inv.invoiceDate,
+        }),
+      },
+    ],
+  ];
+
+  return (
+    <TableActionsCell className="w-auto whitespace-nowrap">
+      <div className="inline-flex items-center justify-end gap-1.5">
+        {showVoidBadge && <StatusBadge status="voided" />}
+        {canRecordReceipt && (
+          <Button type="button" size="xs" variant="outline" onClick={() => props.onRecordReceipt(inv.customerId, inv.id)}>
+            {t('invoices.payAction')}
+          </Button>
+        )}
+        <RowActionMenu groups={groups} />
+      </div>
+    </TableActionsCell>
+  );
+}
+
+export function SalesInvoicesTable(props: SalesInvoicesTableProps) {
+  const { rows, columns, emptyLabel, currencyPrefix } = props;
   const { t } = useTranslation('sales');
 
   return (
@@ -90,7 +145,7 @@ export function SalesInvoicesTable({
       <TableHead>
         <tr>
           {columns.headers}
-          <TableActionsHeaderCell />
+          <TableActionsHeaderCell className="w-auto" />
         </tr>
       </TableHead>
       <TableBody>
@@ -114,18 +169,7 @@ export function SalesInvoicesTable({
                   )}
                 </div>
               </TableCell>
-              <SalesInvoiceRowActions
-                invoice={inv}
-                defaultTpl={defaultTpl}
-                showVoidBadge={isVoided && columns.hidden('status')}
-                onPrint={(tpl, manualStyle) => onPrint(inv.id, tpl, manualStyle)}
-                onRecordReceipt={() => onRecordReceipt(inv.customerId, inv.id)}
-                onDuplicate={() => onDuplicate(inv.id)}
-                onQuickReturn={() => onQuickReturn(inv.customerId, inv.id)}
-                onIssueCredit={() => onIssueCredit(inv.id)}
-                onOffsetCredit={() => onOffsetCredit(inv)}
-                onVoid={onVoid}
-              />
+              <RowActions inv={inv} showVoidBadge={isVoided && columns.hidden('status')} props={props} />
             </TableRow>
           );
         })}

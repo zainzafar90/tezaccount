@@ -2,8 +2,7 @@ import type { ParseKeys, TFunction } from 'i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import type { StockFilterValue } from '../../app/nav-items';
 import { categoryOptionLabel, orderedCategoriesOf } from './category-options';
-import type { MasterEntityTab } from './master-create-drawer';
-import type { EditableMasterRecord, MastersOverviewDto } from './masters.types';
+import type { EditableMasterRecord, MasterEntityTab, MastersOverviewDto } from './masters.types';
 
 export type ApiEntity = 'customers' | 'suppliers' | 'products' | 'business-units';
 
@@ -156,21 +155,10 @@ export function buildDirectoryRows(params: {
   );
 }
 
-export function findDirectoryRecord(
-  data: MastersOverviewDto,
-  row: DirectoryRow
-): EditableMasterRecord | undefined {
-  if (row.entity === 'customers') {
-    return data.customers.find((c) => c.id === row.id);
-  }
+export function findDirectoryRecord(data: MastersOverviewDto, row: DirectoryRow): EditableMasterRecord | undefined {
+  const records: Record<ApiEntity, EditableMasterRecord[]> = {
+    customers: data.customers, suppliers: data.suppliers, products: data.products, 'business-units': data.businessUnits,
+  };
 
-  if (row.entity === 'suppliers') {
-    return data.suppliers.find((s) => s.id === row.id);
-  }
-
-  if (row.entity === 'products') {
-    return data.products.find((p) => p.id === row.id);
-  }
-
-  return data.businessUnits.find((u) => u.id === row.id);
+  return records[row.entity].find((record) => record.id === row.id);
 }

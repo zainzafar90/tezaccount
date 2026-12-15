@@ -19,7 +19,7 @@ export async function resolveInvoiceCommissionTx(
   const brandRows = await tx.select({
     productId: products.id, id: productBrands.id, name: productBrands.name, rate: productBrands.commissionRateBps,
   }).from(products).innerJoin(productBrands, and(
-    eq(productBrands.organizationId, organizationId), eq(productBrands.id, products.brandId), eq(productBrands.active, true)
+    eq(productBrands.organizationId, organizationId), eq(productBrands.id, products.brandId), eq(productBrands.status, 'active')
   )).where(and(eq(products.organizationId, organizationId), inArray(products.id, prepared.preparedLines.map(line => line.productId))));
   const brands = new Map(brandRows.map(row => [row.productId, row]));
 

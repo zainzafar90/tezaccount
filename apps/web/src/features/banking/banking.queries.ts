@@ -1,11 +1,13 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { TransitionPdcInput } from '@tezaccount/shared';
+import type { PostCashVoucherInput, TransitionPdcInput } from '@tezaccount/shared';
+import { useIdempotentMutation } from '../../app/idempotent-mutation';
 import { invalidateLedgerQueries, queryKeys } from '../../app/query-keys';
 import {
   fetchBankAccountLedger,
   fetchBankActivity,
   fetchBankReconciliation,
   fetchBankingOverview,
+  fetchExpenseForm,
   postBankReconciliation,
   postBankTransfer,
   postCashVoucher,
@@ -44,31 +46,52 @@ export function useBankAccountLedger(
 
 export function useBankReconciliation(bankAccountId: string | null, asOfDate: string) {
   return useQuery({
-    queryKey: [...queryKeys.banking, 'reconciliation', bankAccountId, asOfDate ?? ''],
+    queryKey: [...queryKeys.banking, 'reconciliation', bankAccountId, asOfDate],
     queryFn: ({ signal }) => fetchBankReconciliation(bankAccountId ?? '', asOfDate, signal),
     enabled: Boolean(bankAccountId && asOfDate),
   });
 }
 
-export function useBankingMutations() {
+function useRefreshingMutation<TArgs, TResult>(scope: string, mutationFn: (args: TArgs, key: string) => Promise<TResult>) {
   const queryClient = useQueryClient();
 
-  function refreshAll() {
-    void queryClient.invalidateQueries({ queryKey: queryKeys.banking });
-    void queryClient.invalidateQueries({ queryKey: queryKeys.purchases });
-    invalidateLedgerQueries(queryClient);
-  }
+  return useIdempotentMutation({
+    idempotencyScope: scope,
+    mutationFn,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.banking });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.purchases });
+      invalidateLedgerQueries(queryClient);
+    },
+  });
+}
 
+export function useBankingMutations() {
   return {
-    createPdc: useMutation({ mutationFn: postCreatePdc, onSuccess: refreshAll }),
-    transitionPdc: useMutation({
-      mutationFn: (args: { pdcId: string; payload: TransitionPdcInput }) =>
-        postTransitionPdc(args.pdcId, args.payload),
-      onSuccess: refreshAll,
-    }),
-    transfer: useMutation({ mutationFn: postBankTransfer, onSuccess: refreshAll }),
-    voucher: useMutation({ mutationFn: (payload: Parameters<typeof postCashVoucher>[0]) => postCashVoucher(payload), onSuccess: refreshAll }),
-    contra: useMutation({ mutationFn: postContraPayment, onSuccess: refreshAll }),
-    saveReconciliation: useMutation({ mutationFn: postBankReconciliation, onSuccess: refreshAll }),
+    createPdc: useRefreshingMutation('banking:create-pdc', postCreatePdc),
+    transitionPdc: useRefreshingMutation('banking:transition-pdc', (args: { pdcId: string; payload: TransitionPdcInput }, key) =>
+      postTransitionPdc(args.pdcId, args.payload, key)
+    ),
+    transfer: useRefreshingMutation('banking:transfer', postBankTransfer),
+    voucher: useRefreshingMutation('banking:voucher', postCashVoucher),
+    contra: useRefreshingMutation('banking:contra', postContraPayment),
+    saveReconciliation: useRefreshingMutation('banking:reconciliation', postBankReconciliation),
   };
+}
+
+export function useExpenseForm() {
+  return useQuery({ queryKey: [...queryKeys.banking, 'expense-form'], queryFn: ({ signal }) => fetchExpenseForm(signal) });
+}
+
+export function useQuickExpenseMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (vars: { payload: PostCashVoucherInput; idempotencyKey: string }) =>
+      postCashVoucher(vars.payload, vars.idempotencyKey),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.banking });
+      invalidateLedgerQueries(queryClient);
+    },
+  });
 }

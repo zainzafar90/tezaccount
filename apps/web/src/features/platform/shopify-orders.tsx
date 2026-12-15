@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { CURRENCY_BY_CODE, formatMinor, minorStringToBigInt } from '@tezaccount/shared';
 import { formatKarachiTimestamp } from '../../app/format-date';
 import { requestJson } from '../../app/http-client';
 import { queryKeys } from '../../app/query-keys';
@@ -19,7 +20,6 @@ import { Select } from '../../components/ui/select';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
 import { resolveStatusBadge, StatusBadge } from '../../components/ui/status-badge';
 import { ReportDateRange } from '../reports/report-date-range';
-import { shopifyOrderValue } from './shopify-order-value';
 
 interface OrderValue {
   status: string;
@@ -32,6 +32,22 @@ interface ShopifyPage {
   total: number;
   summary: Array<OrderValue & { count: number }>;
   rows: Array<OrderValue & { docNumber: string; docDate: string; shopifyNumber: string; receivedAt: string }>;
+}
+
+export function shopifyOrderValue(order: { currencyCode: string; totalMinor: string }, minorLabel: string) {
+  const { currencyCode, totalMinor } = order;
+  const digits = CURRENCY_BY_CODE.get(currencyCode)?.minorDigits;
+  const value = minorStringToBigInt(totalMinor);
+
+  if (digits === undefined) {
+    return [currencyCode, totalMinor, minorLabel].join(' ');
+  }
+
+  if (digits === 0) {
+    return currencyCode + ' ' + value.toLocaleString('en-US');
+  }
+
+  return formatMinor(value, currencyCode, digits);
 }
 
 const pageSize = 25;

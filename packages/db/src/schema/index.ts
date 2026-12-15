@@ -14,7 +14,6 @@ export * from './goods-receipt.schema';
 export * from './banking.schema';
 export * from './claim.schema';
 export * from './tax-governance.schema';
-export * from './fx-review.schema';
 export * from './warehouses-pos.schema';
 export * from './manufacturing-assets.schema';
 export * from './projects-workforce-recurring.schema';

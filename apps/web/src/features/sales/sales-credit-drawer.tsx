@@ -110,11 +110,8 @@ export function SalesCreditDrawer({ invoiceId, onClose, onPosted }: SalesCreditD
 
   return (
     <SheetDialog
-      isOpen={Boolean(invoiceId)}
-      onClose={onClose}
-      size="2xl"
+      isOpen={Boolean(invoiceId)} onClose={onClose} size="2xl" subtitle={t('credit.subtitle')}
       title={detail ? t('credit.titleWithNo', { number: detail.invoice.invoiceNumber }) : t('credit.title')}
-      subtitle={t('credit.subtitle')}
     >
       {detailQuery.isError && (
         <QueryErrorState title={t('credit.loadFailed')} error={detailQuery.error} onRetry={() => void detailQuery.refetch()} />
@@ -155,22 +152,13 @@ export function SalesCreditDrawer({ invoiceId, onClose, onPosted }: SalesCreditD
                     <div className="flex items-end gap-1.5">
                       <div className="w-28">
                         <Input
-                          type="number"
-                          min={0}
-                          max={maxQty}
-                          step="1"
-                          inputMode="numeric"
-                          label={t('credit.returnMax', { max: maxQty })}
-                          value={qtyByLine[line.id] ?? ''}
-                          placeholder="0"
+                          type="number" min={0} max={maxQty} step="1" inputMode="numeric" label={t('credit.returnMax', { max: maxQty })}
+                          value={qtyByLine[line.id] ?? ''} placeholder="0" isMono
                           onChange={(e) => setQtyByLine((prev) => ({ ...prev, [line.id]: e.target.value }))}
-                          isMono
                         />
                       </div>
                       <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
+                        type="button" size="sm" variant="ghost"
                         onClick={() => setQtyByLine((prev) => ({ ...prev, [line.id]: String(maxQty) }))}
                       >
                         {t('credit.fullQty', { qty: maxQty })}
@@ -183,14 +171,9 @@ export function SalesCreditDrawer({ invoiceId, onClose, onPosted }: SalesCreditD
           </div>
 
           <ReturnRefundPicker
-            surplusAmount={estSurplus}
-            isWalkIn={isWalkIn}
-            refundMode={refundMode}
-            refundBankCode={refundBankCode}
-            bankAccounts={bankAccounts}
-            currencyPrefix={currencyPrefix}
-            onChangeRefundMode={setRefundMode}
-            onChangeBankCode={setRefundBankCode}
+            surplusAmount={estSurplus} isWalkIn={isWalkIn} refundMode={refundMode} refundBankCode={refundBankCode}
+            bankAccounts={bankAccounts} currencyPrefix={currencyPrefix}
+            onChangeRefundMode={setRefundMode} onChangeBankCode={setRefundBankCode}
           />
 
           <Input label={t('credit.reasonNotes')} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t('credit.reasonPlaceholder')} />

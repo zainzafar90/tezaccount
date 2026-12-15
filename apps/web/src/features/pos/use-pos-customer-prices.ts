@@ -1,16 +1,16 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { minorStringToBigInt, minorToNumber, toMinor } from '@tezaccount/shared';
+import { isWalkInCustomerName } from '../sales/default-settlement';
+import { useCustomerStatement } from '../sales/sales-register.queries';
 import { toPriceListOverride } from '../sales/sales-preview.api';
 import { fetchPosCustomerPrices, type PosCustomerPricesResponse } from './pos.api';
-import type { PosCartLine } from './pos-cart-panel';
+import type { PosCartLine } from './pos-cart-lines';
+import type { PosCheckoutDraft } from './pos-cart-storage';
 
 const CUSTOM_PRICE_RE = /^\d+(\.\d{1,4})?$/;
 
-export function applyCustomerPriceRates(
-  cart: PosCartLine[],
-  prices: PosCustomerPricesResponse['prices'] | undefined
-): PosCartLine[] {
+export function applyCustomerPriceRates(cart: PosCartLine[], prices: PosCustomerPricesResponse['prices'] | undefined): PosCartLine[] {
   let changed = false;
   const next = cart.map((line) => {
     const price = prices?.[line.productId];
@@ -20,19 +20,10 @@ export function applyCustomerPriceRates(
       const overrideMinor = toMinor(line.customUnitPrice).toString();
       const merged = price ? { ...line, ...price } : line;
 
-      if (
-        overrideMinor !== line.unitPriceMinor
-        || nextDiscountBps !== line.defaultDiscountBps
-        || merged.name !== line.name
-      ) {
+      if (overrideMinor !== line.unitPriceMinor || nextDiscountBps !== line.defaultDiscountBps || merged.name !== line.name) {
         changed = true;
 
-        return {
-          ...merged,
-          defaultDiscountBps: nextDiscountBps,
-          unitPriceMinor: overrideMinor,
-          unitPrice: minorToNumber(minorStringToBigInt(overrideMinor)),
-        };
+        return { ...merged, defaultDiscountBps: nextDiscountBps, unitPriceMinor: overrideMinor, unitPrice: minorToNumber(minorStringToBigInt(overrideMinor)) };
       }
 
       return line;
@@ -51,12 +42,7 @@ export function applyCustomerPriceRates(
 }
 
 export function usePosCustomerPrices(
-  orgId: string,
-  customerId: string,
-  priceListChoice: string,
-  cart: PosCartLine[],
-  isOffline: boolean,
-  defaultPriceListId?: string
+  orgId: string, customerId: string, priceListChoice: string, cart: PosCartLine[], isOffline: boolean, defaultPriceListId?: string
 ) {
   const sortedIds = useMemo(() => [...new Set(cart.map((line) => line.productId))].sort(), [cart]);
   const query = useQuery({
@@ -79,5 +65,30 @@ export function usePosCustomerPrices(
     priceListId: query.data?.priceListId ?? null,
     priceListName: query.data?.priceListName ?? null,
     pricingState,
+  };
+}
+
+export function usePosCustomerDraft(draftState: PosCheckoutDraft, today: string, allowPosCreditSales: boolean) {
+  const stmtQuery = useCustomerStatement(draftState.customerId || null, today, today);
+  const activeStatement = stmtQuery.data?.customer.id === draftState.customerId ? stmtQuery.data : undefined;
+  const resolvedCustomerName = draftState.customerName || activeStatement?.customer.name || '';
+  const isNamedCustomer = Boolean(draftState.customerId) && Boolean(resolvedCustomerName) && !isWalkInCustomerName(resolvedCustomerName);
+  const effectiveSaleType: 'paid' | 'credit' = allowPosCreditSales ? draftState.saleType : 'paid';
+  const draft = useMemo<PosCheckoutDraft>(
+    () => (
+      draftState.saleType === effectiveSaleType && draftState.customerName === resolvedCustomerName
+        ? draftState
+        : { ...draftState, customerName: resolvedCustomerName, saleType: effectiveSaleType }
+    ),
+    [draftState, effectiveSaleType, resolvedCustomerName]
+  );
+
+  return {
+    draft,
+    isNamedCustomer,
+    openBalance: activeStatement?.closingBalance,
+    openBalanceMinor: activeStatement?.closingBalanceMinor,
+    creditLimit: activeStatement?.customer.creditLimit ?? draft.customerCreditLimit,
+    creditLimitMinor: activeStatement?.customer.creditLimitMinor ?? draft.customerCreditLimitMinor,
   };
 }

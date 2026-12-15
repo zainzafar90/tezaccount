@@ -60,11 +60,7 @@ export interface LockDatePolicy {
   rollingUnlockDays?: number;
 }
 
-export function assertEntryDateUnlocked(
-  entryDate: string,
-  policy: LockDatePolicy,
-  todayIso: string
-): void {
+export function assertEntryDateUnlocked(entryDate: string, policy: LockDatePolicy, todayIso: string): void {
   if (policy.mode === 'none') {
     return;
   }
@@ -75,10 +71,7 @@ export function assertEntryDateUnlocked(
     }
 
     if (entryDate <= policy.fixedLockDate) {
-      throw new AccountingValidationError(
-        `Entry date ${entryDate} is locked on or before ${policy.fixedLockDate}`,
-        'PERIOD_LOCKED'
-      );
+      throw new AccountingValidationError(`Entry date ${entryDate} is locked on or before ${policy.fixedLockDate}`, 'PERIOD_LOCKED');
     }
   }
 
@@ -88,10 +81,9 @@ export function assertEntryDateUnlocked(
     const cutoffIso = cutoff.toISOString().slice(0, 10);
 
     if (entryDate < cutoffIso) {
-      throw new AccountingValidationError(
-        `Entry date ${entryDate} falls outside the ${policy.rollingUnlockDays}-day rolling unlock window (cutoff ${cutoffIso})`,
-        'PERIOD_LOCKED'
-      );
+      const rollingWindow = `${policy.rollingUnlockDays}-day rolling unlock window (cutoff ${cutoffIso})`;
+
+      throw new AccountingValidationError(`Entry date ${entryDate} falls outside the ${rollingWindow}`, 'PERIOD_LOCKED');
     }
   }
 }
@@ -102,10 +94,7 @@ export function validateAndBuildJournalEntry(
   todayIso?: string
 ): JournalEntryRecord {
   if (input.lines.length < 2) {
-    throw new AccountingValidationError(
-      `Journal ${input.voucherType}-${input.voucherNo} must have at least 2 lines`,
-      'JOURNAL_TOO_FEW_LINES'
-    );
+    throw new AccountingValidationError(`Journal ${input.voucherType}-${input.voucherNo} must have at least 2 lines`, 'JOURNAL_TOO_FEW_LINES');
   }
 
   if (lockPolicy && todayIso) {
@@ -156,41 +145,25 @@ export function validateAndBuildJournalEntry(
     return { ...line, currencyCode, exchangeRate: exchangeRateStr, debitTxnMinor: debitTxn, creditTxnMinor: creditTxn };
   });
 
+  const journal = `${input.voucherType}-${input.voucherNo}`;
+
   if (totalDebitBase !== totalCreditBase) {
-    throw new AccountingValidationError(
-      `Unbalanced journal ${input.voucherType}-${input.voucherNo}: base debits (${totalDebitBase}) !== base credits (${totalCreditBase})`,
-      'JOURNAL_UNBALANCED'
-    );
+    throw new AccountingValidationError(`Unbalanced journal ${journal}: base debits (${totalDebitBase}) !== base credits (${totalCreditBase})`, 'JOURNAL_UNBALANCED');
   }
 
-  /* Single-currency non-FXR entries must balance in txn currency too */
+  /* Single-currency non-FXR entries balance in txn currency */
   if (lineCurrencies.size === 1 && !hasBaseOnlyFxLine && input.voucherType !== 'FXR' && totalDebitTxn !== totalCreditTxn) {
-    throw new AccountingValidationError(
-      `Unbalanced journal ${input.voucherType}-${input.voucherNo}: txn debits (${totalDebitTxn}) !== txn credits (${totalCreditTxn})`,
-      'JOURNAL_UNBALANCED'
-    );
+    throw new AccountingValidationError(`Unbalanced journal ${journal}: txn debits (${totalDebitTxn}) !== txn credits (${totalCreditTxn})`, 'JOURNAL_UNBALANCED');
   }
 
-  return {
-    ...input,
-    status: input.status ?? 'posted',
-    lines: normalizedLines,
-  };
+  return { ...input, status: input.status ?? 'posted', lines: normalizedLines };
 }
 
 export function buildReversalEntry(
-  original: JournalEntryRecord,
-  reversalId: string,
-  reversalVoucherNo: string,
-  reversalDate: string,
-  actorId?: string,
-  reason?: string
+  original: JournalEntryRecord, reversalId: string, reversalVoucherNo: string, reversalDate: string, actorId?: string, reason?: string
 ): JournalEntryRecord {
   if (original.status !== 'posted') {
-    throw new AccountingValidationError(
-      `Only posted entries can be reversed (current status: ${original.status})`,
-      'JOURNAL_NOT_POSTED'
-    );
+    throw new AccountingValidationError(`Only posted entries can be reversed (current status: ${original.status})`, 'JOURNAL_NOT_POSTED');
   }
 
   return validateAndBuildJournalEntry({

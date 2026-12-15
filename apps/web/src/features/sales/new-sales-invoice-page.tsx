@@ -13,12 +13,10 @@ import { defaultSettlement } from './default-settlement';
 import { minorToDecimalString } from '@tezaccount/shared';
 import { InlineReceiptRows } from './inline-receipt-rows';
 import { buildInvoiceLines, receiptMinor } from './invoice-post-payload';
-import { InvoicePostSave } from './invoice-post-save';
 import { InvoicePreviewFeedback } from './invoice-preview-feedback';
-import { InvoiceQuickCreate } from './invoice-quick-create';
 import { CreditLimitBanner, InvoiceHeaderCard } from './invoice-header-card';
 import type { PrintTemplateKind } from './invoice-print-modal';
-import { NewSalesInvoiceHeader } from './new-sales-invoice-header';
+import { InvoicePostSave, InvoiceQuickCreate, NewSalesInvoiceHeader } from './new-sales-invoice-parts';
 import { createEmptySalesLine } from './sales-lines/sales-line-draft.reducer';
 import { SalesLinesEditor } from './sales-lines/sales-lines-editor';
 import { toPriceListOverride, useInvoicePreview } from './sales-preview.api';
@@ -105,12 +103,8 @@ export function NewSalesInvoicePage({ onNavigate, initialCustomerId, initialCopy
     <>
       <form {...formProps} className="space-y-5">
         <NewSalesInvoiceHeader
-          isDuplicate={Boolean(initialCopyInvoiceId)}
-          fiscalMode={org?.fiscalMode ?? 'off'}
-          isPosting={isPending}
-          canPost={!drafts.open && previewQuery.status === 'ready'}
-          onBack={() => onNavigate('sales-invoices')}
-          onSaveAndNew={() => void post('new')}
+          isDuplicate={Boolean(initialCopyInvoiceId)} fiscalMode={org?.fiscalMode ?? 'off'} isPosting={isPending}
+          canPost={!drafts.open && previewQuery.status === 'ready'} onBack={() => onNavigate('sales-invoices')} onSaveAndNew={() => void post('new')}
         />
         <DocumentDraftPanel state={drafts} payload={{ kind: 'invoice', customerId, hdr, lines, settlement, receipts }}
           disabled={isPending || copyQuery.isFetching} onRestore={restore} />
@@ -126,19 +120,10 @@ export function NewSalesInvoicePage({ onNavigate, initialCustomerId, initialCopy
           onChangePriceList={(priceListId) => setHdr((h) => ({ ...h, priceListId }))} onChangeNotes={(notes) => setHdr((h) => ({ ...h, notes }))}
         />
         <SalesLinesEditor
-          kind="invoice"
-          lines={lines}
-          selectedProducts={selectedProducts}
-          fallbackProductOptions={fallbackProductOptions}
-          businessUnits={data.businessUnits}
-          currencyPrefix={currencyPrefix}
-          roundOffSales={Boolean(prefs?.roundOffSales)}
-          preview={preview}
-          warnOnOversale={prefs?.warnOnOversale ?? true}
-          canViewCost={Boolean(sessionQuery.data?.canViewCost)}
-          customerId={customerId}
-          showDiscount={moreOpen}
-          showTax={moreOpen && hasTaxId}
+          kind="invoice" lines={lines} selectedProducts={selectedProducts} fallbackProductOptions={fallbackProductOptions}
+          businessUnits={data.businessUnits} currencyPrefix={currencyPrefix} roundOffSales={Boolean(prefs?.roundOffSales)}
+          preview={preview} warnOnOversale={prefs?.warnOnOversale ?? true} canViewCost={Boolean(sessionQuery.data?.canViewCost)}
+          customerId={customerId} showDiscount={moreOpen} showTax={moreOpen && hasTaxId}
           onCreateProduct={(idx, name) => quick.setProductTarget({ idx, name })}
           onAddLine={() => setLines((p) => [...p, createEmptySalesLine(`l-${Date.now()}-${p.length}`)])}
           onSelectProduct={handleSelectProduct}

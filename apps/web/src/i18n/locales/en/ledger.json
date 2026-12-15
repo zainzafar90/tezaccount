@@ -60,9 +60,6 @@
     "copied": "Live statement link copied to clipboard",
     "openStatement": "Open Live Statement"
   },
-  "whatsapp": {
-    "message": "Assalam-o-Alaikum {{name}},\nYour current ledger balance with {{org}} is {{amount}}.\n{{breakdown}}\nLive Statement: {{url}}"
-  },
   "sale": {
     "fiscal": {
       "live": "FBR Fiscal Mode: LIVE",
@@ -160,6 +157,18 @@
     "split": "Split between divisions",
     "splitProportional": "Proportional to what is owed",
     "splitPriority": "Division priority order",
+    "splitManual": "Manual split",
+    "singleOrgDivisionNote": "Division: {{division}} — add another division in Settings to split payments.",
+    "singleBillDivisionNote": "Settling to {{division}} only — division split applies when open bills span multiple divisions.",
+    "manualInvoice": "Invoice for manual split",
+    "manualInvoicePick": "Pick an invoice...",
+    "manualBillSummary": "Applied to {{number}} using your manual division split",
+    "manualSingleBill": "Pick a single invoice to enter manual division amounts.",
+    "divisionDue": "Due {{amount}}",
+    "manualUnitAmount": "Amount for {{division}}",
+    "manualInvalid": "Each division amount must be valid and cannot exceed its open balance.",
+    "manualRemaining": "Assign {{amount}} more across divisions to match the payment.",
+    "manualOver": "Division amounts exceed the payment by {{amount}}.",
     "pickBills": "Pick bills",
     "applyTo": "Amount for bill {{number}}",
     "billFull": "Full",

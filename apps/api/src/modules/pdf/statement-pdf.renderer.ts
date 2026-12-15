@@ -1,4 +1,6 @@
 import { formatDisplayDate, formatStatementLine, type StatementLineItemDto } from '@tezaccount/shared';
+import { todayIsoDate } from '../../infra/tenant-defaults.helper.js';
+import { getOrRenderScopedPdf } from './pdf-cache.helper.js';
 import { A4_CONTENT_W, A4_MARGIN, formatMoney, renderPdfBuffer, type OrgLetterhead } from './pdf-core.helper.js';
 import {
   drawA4Letterhead,
@@ -122,4 +124,8 @@ export async function renderPartyStatementPdf(
       divisionNote
     );
   });
+}
+
+export function renderCachedStatementPdf(scope: string, orgId: string, kind: 'customer' | 'supplier', stmt: PartyStatementPdfInput, toDate: string | undefined): Promise<Buffer> {
+  return getOrRenderScopedPdf(scope, orgId, { kind, day: toDate ? '' : todayIsoDate(), stmt }, () => renderPartyStatementPdf(kind, stmt));
 }

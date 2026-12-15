@@ -62,6 +62,11 @@ describe('public client events', () => {
       expect(await res.json()).toEqual({ ok: false });
     }
 
+    const bare = await app.request(path, { method: 'POST' });
+
+    expect(bare.status).toBe(400);
+    expect(await bare.json()).toEqual({ ok: false });
+
     const oversized = await app.request(path, request({ ...sample, notes: 'a'.repeat(512) }));
 
     expect(oversized.status).toBe(413);

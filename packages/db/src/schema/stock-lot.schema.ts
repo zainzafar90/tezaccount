@@ -42,6 +42,7 @@ export const stockLots = pgTable(
     qtyReceivedBase: numeric('qty_received_base', { precision: 18, scale: 4 }).notNull(),
     qtyRemainingBase: numeric('qty_remaining_base', { precision: 18, scale: 4 }).notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     index('idx_stock_lots_org_prod_wh').on(t.organizationId, t.productId, t.warehouseId),
@@ -76,6 +77,7 @@ export const inventoryCostLayers = pgTable(
     landedCostPerUnitMinor: bigint('landed_cost_per_unit_minor', { mode: 'bigint' }).notNull().default(sql`0`),
     remainingCostMinor: bigint('remaining_cost_minor', { mode: 'bigint' }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index('idx_cost_layers_fifo').on(t.organizationId, t.productId, t.warehouseId, t.layerDate)]
 );
@@ -103,6 +105,7 @@ export const costLayerConsumptions = pgTable(
     totalCostMinor: bigint('total_cost_minor', { mode: 'bigint' }).notNull(),
     journalEntryId: uuid('journal_entry_id').references(() => journalEntries.id),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     index('idx_clc_consumer').on(t.organizationId, t.consumerType, t.consumerId),

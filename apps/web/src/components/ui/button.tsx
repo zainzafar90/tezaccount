@@ -30,14 +30,14 @@ const SIZE_CLASSES: Record<ButtonSize, string> = {
   md: 'h-10 gap-x-1.5 px-3 text-sm sm:h-8',
 };
 
-export const BUTTON_BASE =
+const BUTTON_BASE =
   'relative isolate inline-flex shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-md font-medium outline-none transition-[background-color,box-shadow,color,transform] duration-150 ease-out active:scale-[0.98] focus-visible:shadow-borders-focus disabled:pointer-events-none disabled:bg-ui-bg-disabled disabled:text-ui-fg-disabled disabled:shadow-buttons-neutral';
 
 export function buttonClasses(variant: ButtonVariant = 'outline', size: ButtonSize = 'md'): string {
   return cn(BUTTON_BASE, VARIANT_CLASSES[variant], SIZE_CLASSES[size]);
 }
 
-export function TouchTarget({ children }: { children: ReactNode }) {
+function TouchTarget({ children }: { children: ReactNode }) {
   return (
     <>
       <span

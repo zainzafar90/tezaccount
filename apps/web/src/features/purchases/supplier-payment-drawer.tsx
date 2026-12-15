@@ -15,7 +15,7 @@ import { DocumentDraftPanel } from '../drafts/document-draft-panel';
 import { useDocumentDraft } from '../drafts/use-document-draft';
 import { useSmartSettings } from '../settings/smart-settings.queries';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
-import { useRecordSupplierPaymentMutation } from './purchases.queries';
+import { useRecordSupplierPaymentMutation } from './purchases.api';
 import type { PurchasesOverviewDto } from './purchases.types';
 import { previewForeignMajorBase, resolveSupplierPaymentDefaults } from './supplier-bill-rows';
 import { apiErrorMessage } from '../../app/api-error-message';
@@ -29,24 +29,18 @@ export interface SupplierPaymentDrawerProps {
   onClose: () => void;
 }
 
-type PurchasesKey = ParseKeys<'purchases'>;
+type Option<T> = { value: T; labelKey: ParseKeys<'purchases'> };
 
-const MODE_OPTIONS: Array<{ value: TrancheAllocationMode; labelKey: PurchasesKey }> = [
-  { value: 'pro_rata', labelKey: 'payment.alloc.pro_rata' },
-  { value: 'priority_waterfall', labelKey: 'payment.alloc.priority_waterfall' },
+const MODE_OPTIONS: Array<Option<TrancheAllocationMode>> = [
+  { value: 'pro_rata', labelKey: 'payment.alloc.pro_rata' }, { value: 'priority_waterfall', labelKey: 'payment.alloc.priority_waterfall' },
 ];
-
-const PAYMENT_METHODS: Array<{ value: PaymentMode; labelKey: PurchasesKey }> = [
-  { value: 'bank_transfer', labelKey: 'payment.methods.bank_transfer' },
-  { value: 'cash', labelKey: 'payment.methods.cash' },
+const PAYMENT_METHODS: Array<Option<PaymentMode>> = [
+  { value: 'bank_transfer', labelKey: 'payment.methods.bank_transfer' }, { value: 'cash', labelKey: 'payment.methods.cash' },
   { value: 'cheque', labelKey: 'payment.methods.cheque' },
 ];
-
-const WHT_PRESETS: Array<{ value: string; labelKey: PurchasesKey }> = [
-  { value: '0', labelKey: 'payment.wht.none' },
-  { value: '4.5', labelKey: 'payment.wht.goodsFiler' },
-  { value: '5.5', labelKey: 'payment.wht.goodsNonFiler' },
-  { value: '9', labelKey: 'payment.wht.servicesFiler' },
+const WHT_PRESETS: Array<Option<string>> = [
+  { value: '0', labelKey: 'payment.wht.none' }, { value: '4.5', labelKey: 'payment.wht.goodsFiler' },
+  { value: '5.5', labelKey: 'payment.wht.goodsNonFiler' }, { value: '9', labelKey: 'payment.wht.servicesFiler' },
 ];
 
 export function SupplierPaymentDrawer({ isOpen, data, initialSupplierId, onClose }: SupplierPaymentDrawerProps) {
@@ -73,10 +67,7 @@ export function SupplierPaymentDrawer({ isOpen, data, initialSupplierId, onClose
   const grossMinor = parseAmount(cashMajor) + parseAmount(whtMajor);
   const totalSettled = minorToNumber(grossMinor, digits);
   const supplierOptions = data.suppliers.map((s) => ({
-    value: s.id,
-    label: s.businessName,
-    description: formatDisplayCurrency(s.balanceDue, currencyPrefix),
-    keywords: `${s.accountNumber} ${s.phone ?? ''}`,
+    value: s.id, label: s.businessName, description: formatDisplayCurrency(s.balanceDue, currencyPrefix), keywords: `${s.accountNumber} ${s.phone ?? ''}`,
   }));
   const isCash = paymentMode === 'cash';
   const eligibleBanks = bankOnlyAccounts(data.bankAccounts).filter((b) => {
@@ -130,17 +121,9 @@ export function SupplierPaymentDrawer({ isOpen, data, initialSupplierId, onClose
 
     try {
       const res = await payMutation.mutateAsync({
-        draft: draft.source,
-        supplierId,
-        paymentDate,
-        currencyCode,
+        draft: draft.source, supplierId, paymentDate, currencyCode, amountMajor: cashMajor, whtMajor: whtMajor || '0',
         exchangeRate: isForeign && !isSameForeignBank && exchangeRate.trim() ? exchangeRate.trim() : undefined,
-        amountMajor: cashMajor,
-        whtMajor: whtMajor || '0',
-        paymentMode,
-        bankAccountCode: payAccountCode,
-        allocationMode,
-        notes: notes.trim() || undefined,
+        paymentMode, bankAccountCode: payAccountCode, allocationMode, notes: notes.trim() || undefined,
       });
 
       toast.success(t('payment.posted', { number: res.payment.voucherNo }));
@@ -167,9 +150,7 @@ export function SupplierPaymentDrawer({ isOpen, data, initialSupplierId, onClose
         </div>
         {(fxEnabled || isForeign) && (
           <div className="grid grid-cols-2 gap-3">
-            <Select searchable label="Payment Currency" value={currencyCode} options={PAY_CURRENCIES} onChange={(c) => {
-              update({ currencyCode: c, exchangeRate: '' });
-            }} />
+            <Select searchable label="Payment Currency" value={currencyCode} options={PAY_CURRENCIES} onChange={(c) => update({ currencyCode: c, exchangeRate: '' })} />
             {isForeign && !isSameForeignBank ? (
               <Input label={`Exchange Rate (1 ${currencyCode} = PKR)`} value={exchangeRate} onChange={(e) => update({ exchangeRate: e.target.value })} placeholder="e.g. 280.00" isMono />
             ) : (

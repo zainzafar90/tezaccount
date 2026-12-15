@@ -1,5 +1,4 @@
-import { reportProductFilterTx } from './report-product-filter.js';
-import { matchesSelection } from './report-selection.js';
+import { matchesSelection, reportProductFilterTx } from './report-selection.js';
 import { masterFieldFilter } from './master-field-filter.js';
 import { and, eq, isNotNull, lte, sql } from 'drizzle-orm';
 import {

@@ -4,22 +4,14 @@ import { SECTION_LABELS } from '../../app/section-labels';
 import { hasAnySessionPermission, type SessionResponse } from '../auth/auth.api';
 import { REGISTERS, type Register } from './view-preferences';
 
-export interface RegisterField {
-  key: string;
-  label: string;
-  align?: 'end';
-  sortable?: boolean;
-  required?: boolean;
-}
+export interface RegisterField { key: string; label: string; align?: 'end'; sortable?: boolean; required?: boolean }
 
 export function sectionOf(surface: Register) {
   return surface === 'supplier-bills' ? 'purchases' : surface;
 }
 
 export function allowedRegisters(session: SessionResponse | null | undefined) {
-  return REGISTERS.filter(surface =>
-    hasAnySessionPermission(session, SECTION_LABELS[sectionOf(surface)].viewResources ?? [])
-  );
+  return REGISTERS.filter(surface => hasAnySessionPermission(session, SECTION_LABELS[sectionOf(surface)].viewResources ?? []));
 }
 
 export function useRegisterFields() {

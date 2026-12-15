@@ -44,10 +44,7 @@ export interface DocumentLinePricingResult {
 }
 
 function isoDateToUtcDay(iso: string): number {
-  const parts = iso.slice(0, 10).split('-').map(Number);
-  const y = parts[0] ?? 0;
-  const m = parts[1] ?? 0;
-  const d = parts[2] ?? 0;
+  const [y = 0, m = 0, d = 0] = iso.slice(0, 10).split('-').map(Number);
   const dt = new Date(Date.UTC(y, m - 1, d));
 
   if (!y || !m || !d || dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) {
@@ -91,15 +88,9 @@ export function computeAgingBuckets(items: AgingItem[], asOfDate: string): Aging
     }
   }
 
-  return {
-    currentMinor,
-    d1To30Minor,
-    d31To60Minor,
-    d61To90Minor,
-    d90PlusMinor,
-    undatedMinor,
-    totalMinor: undatedMinor + currentMinor + d1To30Minor + d31To60Minor + d61To90Minor + d90PlusMinor,
-  };
+  const totalMinor = undatedMinor + currentMinor + d1To30Minor + d31To60Minor + d61To90Minor + d90PlusMinor;
+
+  return { currentMinor, d1To30Minor, d31To60Minor, d61To90Minor, d90PlusMinor, undatedMinor, totalMinor };
 }
 
 export function buildMonthlyCrosstab(points: MonthlyMetricPoint[], year: number): MonthlyCrosstabRow[] {
@@ -138,12 +129,8 @@ export function buildMonthlyCrosstab(points: MonthlyMetricPoint[], year: number)
   }
 
   return [...rows.values()].sort((a, b) => {
-    if (b.annualOneMinor > a.annualOneMinor) {
-      return 1;
-    }
-
-    if (b.annualOneMinor < a.annualOneMinor) {
-      return -1;
+    if (b.annualOneMinor !== a.annualOneMinor) {
+      return b.annualOneMinor > a.annualOneMinor ? 1 : -1;
     }
 
     return a.groupKey.localeCompare(b.groupKey);
@@ -170,14 +157,7 @@ export function computeDocumentLinePricing(params: {
     throw new AccountingValidationError('Unit price cannot be negative', 'INVALID_UNIT_PRICE');
   }
 
-  if (
-    params.itemDiscountBps < 0 ||
-    params.itemDiscountBps > 10_000 ||
-    params.customerDiscountBps < 0 ||
-    params.customerDiscountBps > 10_000 ||
-    params.taxBps < 0 ||
-    params.taxBps > 10_000
-  ) {
+  if ([params.itemDiscountBps, params.customerDiscountBps, params.taxBps].some((bps) => bps < 0 || bps > 10_000)) {
     throw new AccountingValidationError('Discount and tax rates must be within 0..10000 bps', 'INVALID_RATE_BPS');
   }
 
@@ -198,13 +178,5 @@ export function computeDocumentLinePricing(params: {
   const taxableMinor = grossMinor - discountMinor;
   const taxMinor = roundHalfUpDiv(taxableMinor * BigInt(params.taxBps), 10_000n);
 
-  return {
-    grossMinor,
-    appliedDiscountBps,
-    discountSource,
-    discountMinor,
-    taxableMinor,
-    taxMinor,
-    lineTotalMinor: taxableMinor + taxMinor,
-  };
+  return { grossMinor, appliedDiscountBps, discountSource, discountMinor, taxableMinor, taxMinor, lineTotalMinor: taxableMinor + taxMinor };
 }

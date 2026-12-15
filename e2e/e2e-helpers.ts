@@ -1,14 +1,14 @@
-import type { APIRequestContext, Page } from '@playwright/test';
+import type { APIRequestContext, Page, Request } from '@playwright/test';
 import { expect } from '@playwright/test';
 import { createDb } from '../packages/db/src/index.js';
+import { smartModulesSchema } from '../packages/shared/src/price-lists-settings-schemas.js';
+import { resolvePgTarget } from './run-e2e-pg.mjs';
 import { assertTenantInvariants } from '../apps/api/src/__tests__/tenant-invariants.oracle.js';
 
-const E2E_PG_HOST = process.env.E2E_PG_HOST ?? '127.0.0.1';
-const E2E_PG_PORT = process.env.E2E_PG_PORT ?? '5432';
-const E2E_DB_NAME = process.env.E2E_DB_NAME ?? 'tezaccount_e2e_pw';
-const E2E_APP_DB_URL =
-  process.env.E2E_DATABASE_URL ??
-  `postgresql://tezaccount_app:tezaccount_app_dev@${E2E_PG_HOST}:${E2E_PG_PORT}/${E2E_DB_NAME}`;
+const E2E_APP_DB_URL = resolvePgTarget(process.env, { root: process.cwd() }).appUrl;
+
+export const ALL_SMART_MODULE_KEYS = Object.keys(smartModulesSchema.shape);
+export const ALL_SMART_MODULES = Object.fromEntries(ALL_SMART_MODULE_KEYS.map((key) => [key, true]));
 
 let sharedAppDb: ReturnType<typeof createDb> | null = null;
 
@@ -93,6 +93,77 @@ export async function enableModulesForE2e(request: APIRequestContext): Promise<v
   });
 
   expect(put.ok()).toBe(true);
+}
+
+export async function withAllSmartModules(request: APIRequestContext): Promise<() => Promise<void>> {
+  const res = await request.get('/api/settings/smart');
+
+  expect(res.ok()).toBe(true);
+  const previous = (await res.json()) as {
+    preset?: string;
+    modules?: Record<string, boolean>;
+    preferences?: Record<string, unknown>;
+  };
+
+  const put = await request.put('/api/settings/smart', {
+    data: {
+      preset: previous.preset ?? 'wholesale',
+      modules: ALL_SMART_MODULES,
+      preferences: { ...(previous.preferences ?? {}), allowPosCreditSales: true },
+    },
+  });
+
+  expect(put.ok()).toBe(true);
+
+  return async () => {
+    const restoreRes = await request.put('/api/settings/smart', {
+      data: {
+        preset: previous.preset ?? 'wholesale',
+        modules: previous.modules ?? {},
+        preferences: previous.preferences ?? {},
+      },
+    });
+
+    expect(restoreRes.ok()).toBe(true);
+  };
+}
+
+export function attachApiActivityGuard(page: Page) {
+  const inFlight = new Set<Request>();
+  const errors: string[] = [];
+
+  page.on('request', (req) => {
+    if (req.url().includes('/api/')) {
+      inFlight.add(req);
+    }
+  });
+  page.on('requestfinished', (req) => {
+    inFlight.delete(req);
+  });
+  page.on('requestfailed', (req) => {
+    inFlight.delete(req);
+
+    if (req.url().includes('/api/')) {
+      errors.push(`FAILED ${req.method()} ${req.url()} (${req.failure()?.errorText ?? 'unknown'})`);
+    }
+  });
+  page.on('response', (res) => {
+    if (res.url().includes('/api/') && res.status() >= 400) {
+      errors.push(`${res.status()} ${res.request().method()} ${res.url()}`);
+    }
+  });
+
+  return {
+    async waitForSettled(label: string) {
+      await expect.poll(() => inFlight.size, {
+        message: `${label} still has pending /api/ requests`,
+        timeout: 15_000,
+      }).toBe(0);
+    },
+    assertNoApiErrors(label: string) {
+      expect(errors, `${label}: ${errors.join('; ')}`).toEqual([]);
+    },
+  };
 }
 
 export async function assertE2eTenantInvariants(request: APIRequestContext, stage: string): Promise<void> {

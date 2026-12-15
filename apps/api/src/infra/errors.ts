@@ -106,7 +106,6 @@ export function handleApiError(err: Error, c: Context): Response {
     pgCode,
     pgConstraint: pg?.constraint,
     pgTable: pg?.table,
-    pgWhere: pg?.where,
   };
 
   if (pgCode === 'P5501') {
@@ -120,15 +119,27 @@ export function handleApiError(err: Error, c: Context): Response {
   }
 
   if (pgCode === 'P0001') {
-    logError('db.invariant_violation', pg?.message ?? 'PostgreSQL trigger invariant violated', undefined, {
+    logError('db.invariant_violation', 'PostgreSQL trigger invariant violated', undefined, {
       ...ctx,
       ...safePgFields,
-      pgMessage: pg?.message,
       status: 409,
     });
 
     return c.json(
       errorBody('INVARIANT_CONFLICT', 'Ledger or terminal state invariant violated', ctx.requestId),
+      409
+    );
+  }
+
+  if (pgCode === '23503' && (pg?.isDeleteRestrict || (c.req.method === 'DELETE' && !pg?.isMissingReference))) {
+    logWarn('db.record_in_use', 'PostgreSQL foreign-key delete blocked (23503)', {
+      ...ctx,
+      ...safePgFields,
+      status: 409,
+    });
+
+    return c.json(
+      errorBody('RECORD_IN_USE', 'This record has transaction history — archive it instead of deleting', ctx.requestId),
       409
     );
   }

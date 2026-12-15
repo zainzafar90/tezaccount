@@ -34,6 +34,7 @@ export const postDatedCheques = pgTable(
     status: varchar('status', { length: 20 }).notNull().default('received'),
     clearedSettlementId: uuid('cleared_settlement_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index('idx_pdc_org_status').on(t.organizationId, t.status, t.depositDate)]
 );
@@ -55,6 +56,8 @@ export const chequeBooks = pgTable(
     nextNumber: integer('next_number').notNull(),
     lowLeafAlert: integer('low_leaf_alert').notNull().default(5),
     status: varchar('status', { length: 20 }).notNull().default('active'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index('idx_cheque_books_org').on(t.organizationId)]
 );
@@ -79,6 +82,7 @@ export const bankReconciliations = pgTable(
     differenceMinor: bigint('difference_minor', { mode: 'bigint' }).notNull(),
     reconciledLineIds: jsonb('reconciled_line_ids').$type<string[]>().notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index('idx_bank_rec_org').on(t.organizationId, t.bankAccountId)]
 );

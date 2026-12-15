@@ -26,32 +26,16 @@ export interface MastersDirectoryTableProps {
   onToggleStatus: (row: DirectoryRow) => void;
 }
 
-interface ColumnHeaderProps {
-  label: string;
-  sortKey: string;
-  className: string;
-  align?: 'start' | 'end';
-}
-
 const HEADER_CELL = 'h-10 px-4 first:ps-6';
 
 export function MastersDirectoryTable({
-  rows, pending,
-  isProducts,
-  sortable = false,
-  sortBy,
-  sortDir = 'asc',
-  onSort,
-  currencyPrefix,
-  onEdit,
-  onTransfer,
-  onToggleStatus,
+  rows, pending, isProducts, sortable = false, sortBy, sortDir = 'asc', onSort, currencyPrefix, onEdit, onTransfer, onToggleStatus,
 }: MastersDirectoryTableProps) {
   const review = useReviewMode();
   const { t } = useTranslation(['masters', 'common']);
   const cards = useMasterCardPrint();
 
-  function column({ label, sortKey, className, align = 'start' }: ColumnHeaderProps) {
+  function column({ label, sortKey, className, align = 'start' }: { label: string; sortKey: string; className: string; align?: 'start' | 'end' }) {
     if (sortable && onSort) {
       return (
         <SortableHeader

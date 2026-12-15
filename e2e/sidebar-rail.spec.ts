@@ -4,18 +4,24 @@ import { attachBrowserErrorGuards, enableModulesForE2e } from './e2e-helpers.js'
 const RAIL = '[data-sidebar-rail]';
 
 test.describe('Desktop sidebar icon rail', () => {
+  let guard: ReturnType<typeof attachBrowserErrorGuards>;
+
   test.beforeAll(async ({ request }) => {
     await enableModulesForE2e(request);
   });
 
   test.beforeEach(async ({ page }) => {
+    guard = attachBrowserErrorGuards(page);
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
     await expect(page.locator('[data-sidebar-group="sales"]')).toBeVisible();
   });
 
+  test.afterEach(() => {
+    guard.assertClean();
+  });
+
   test('collapsing shrinks the sidebar to icons, widens the page, and survives a reload', async ({ page }) => {
-    const guard = attachBrowserErrorGuards(page);
     const rail = page.locator(RAIL);
     const main = page.locator('main > div').first();
     const wideStart = (await main.boundingBox())?.width ?? 0;
@@ -36,11 +42,9 @@ test.describe('Desktop sidebar icon rail', () => {
     await page.getByRole('button', { name: 'Expand sidebar' }).click();
     await expect.poll(async () => (await rail.boundingBox())?.width).toBe(220);
     await expect(page.getByRole('button', { name: 'Dark' })).toBeVisible();
-    guard.assertClean();
   });
 
   test('a group icon in the rail opens the sidebar with that group expanded', async ({ page }) => {
-    const guard = attachBrowserErrorGuards(page);
     const sales = page.locator('[data-sidebar-group="sales"] > button');
 
     await page.getByRole('button', { name: 'Collapse sidebar' }).click();
@@ -53,7 +57,6 @@ test.describe('Desktop sidebar icon rail', () => {
 
     await invoices.click();
     await expect(invoices).toHaveAttribute('aria-current', 'page');
-    guard.assertClean();
   });
 
   test('a collapsed rail never shrinks the phone drawer', async ({ page }) => {

@@ -20,6 +20,7 @@ export interface ClaimListItem {
   product: { id: string; name: string; code: string };
   supplierRma: { exists: boolean; status: string };
   createdAt: string;
+  updatedAt?: string;
 }
 
 export interface ClaimListResponse {
@@ -42,6 +43,7 @@ interface ApiClaimRow {
   claimNumber: string;
   claimDate: string;
   createdAt: string;
+  updatedAt?: string;
   customerId: string | null;
   customerName: string | null;
   customerAccountNo?: string | null;
@@ -114,6 +116,7 @@ export async function fetchClaimList(params: ClaimListParams, signal?: AbortSign
       product: { id: row.productId, name: row.productName, code: row.productCode ?? '' },
       supplierRma: { exists: row.supplierRmaStatus !== 'not_required', status: row.supplierRmaStatus },
       createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
     })),
     total: raw.totalClaims,
     baseCurrency: raw.baseCurrency,

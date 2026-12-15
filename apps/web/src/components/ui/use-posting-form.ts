@@ -12,6 +12,16 @@ interface FocusableLike {
   getAttribute: (name: string) => string | null;
 }
 
+function isFocusableElement(value: unknown): value is FocusableLike {
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
+
+  return 'tagName' in value && typeof value.tagName === 'string'
+    && 'focus' in value && typeof value.focus === 'function'
+    && 'getAttribute' in value && typeof value.getAttribute === 'function';
+}
+
 function isEnterAdvanceTarget(target: FocusableLike): boolean {
   if (SKIPPED_TAGS.has(target.tagName)) {
     return false;
@@ -118,14 +128,16 @@ export function handlePostingKeyDown(event: KeyboardEvent<HTMLFormElement>): voi
     return;
   }
 
-  const target = event.target as unknown as FocusableLike;
+  const target = event.target;
 
-  if (!isEnterAdvanceTarget(target)) {
+  if (!isFocusableElement(target) || !isEnterAdvanceTarget(target)) {
     return;
   }
 
+  const fields = Array.from(event.currentTarget.querySelectorAll(FIELD_SELECTOR)).flatMap((el) => (isFocusableElement(el) ? [el] : []));
+
   event.preventDefault();
-  focusNext(Array.from(event.currentTarget.querySelectorAll(FIELD_SELECTOR)) as unknown as FocusableLike[], target);
+  focusNext(fields, target);
 }
 
 export function handlePostingSubmit(event: FormEvent<HTMLFormElement>, onPost: () => void): void {

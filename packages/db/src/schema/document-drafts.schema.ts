@@ -11,5 +11,6 @@ export const documentDrafts = pgTable('document_drafts', {
   template: boolean('template').notNull().default(false),
   revision: integer('revision').notNull().default(1),
   payload: jsonb('payload').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index('idx_document_drafts_actor').on(t.organizationId, t.actorId, t.kind, t.updatedAt)]);

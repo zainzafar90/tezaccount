@@ -1,24 +1,24 @@
 import { randomBytes } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import {
-  authSessions,
-  businessUnits,
-  orgMemberPolicies,
-  orgSmartSettings,
-  roles,
-  uoms,
-  users,
-  withTenantTx,
-  type TezAccountDb,
+  authSessions, businessUnits, orgMemberPolicies, orgSmartSettings, roles, uoms, users, withTenantTx, type SmartModulesConfig, type TezAccountDb,
 } from '@tezaccount/db';
-import type { OnboardOrganizationInput } from '@tezaccount/shared';
+import type { OnboardOrganizationInput, ShopType } from '@tezaccount/shared';
 import { DomainError } from '../../infra/errors.js';
-import {
-  DEFAULT_FAVOURITE_REPORTS,
-  DEFAULT_SMART_PREFERENCES,
-} from '../platform/smart-settings.service.js';
+import { DEFAULT_FAVOURITE_REPORTS, DEFAULT_SMART_MODULES, DEFAULT_SMART_PREFERENCES } from '../platform/smart-settings.service.js';
 import { bootstrapTenantOrg } from './bootstrap-tenant.js';
-import { smartModulesForShopType } from './shop-type-presets.js';
+
+const PRESET_OVERRIDES: Record<ShopType, Partial<SmartModulesConfig>> = {
+  retail: { pos: true },
+  wholesale: { pos: false, quotations: true, orders: true, purchaseOrders: true },
+  mobile_electronics: { pos: true, warranty: true },
+  manufacturer: { manufacturing: true },
+  other: {},
+};
+
+function smartModulesForShopType(shopType: ShopType): SmartModulesConfig {
+  return { ...DEFAULT_SMART_MODULES, ...PRESET_OVERRIDES[shopType] };
+}
 
 function slugifyName(name: string): string {
   const base = name
@@ -36,8 +36,7 @@ export async function onboardUserOrganization(
 ) {
   const slug = input.slug ?? slugifyName(input.name);
   const { org, branch, mainWarehouse, quarantineWarehouse } = await bootstrapTenantOrg(adminDb, {
-    name: input.name,
-    slug,
+    name: input.name, slug,
   });
 
   await withTenantTx(adminDb, org.id, async (tx) => {
@@ -55,32 +54,19 @@ export async function onboardUserOrganization(
     }
 
     await tx.insert(orgMemberPolicies).values({
-      organizationId: org.id,
-      userId: input.userId,
-      roleId: fallbackRole.id,
-      isOrgAdmin: true,
-      status: 'active',
+      organizationId: org.id, userId: input.userId, roleId: fallbackRole.id, isOrgAdmin: true, status: 'active',
     });
 
     await tx.insert(uoms).values({
-      organizationId: org.id,
-      code: 'PCS',
-      name: 'Pieces',
+      organizationId: org.id, code: 'PCS', name: 'Pieces',
     });
 
     await tx.insert(businessUnits).values({
-      organizationId: org.id,
-      code: 'GEN',
-      name: 'General',
-      colorHex: '#0F766E',
-      priorityRank: 1,
-      isDefault: true,
+      organizationId: org.id, code: 'GEN', name: 'General', colorHex: '#0F766E', priorityRank: 1, isDefault: true,
     });
 
     await tx.insert(orgSmartSettings).values({
-      organizationId: org.id,
-      modulesJson: smartModulesForShopType(input.shopType),
-      preferencesJson: DEFAULT_SMART_PREFERENCES,
+      organizationId: org.id, modulesJson: smartModulesForShopType(input.shopType), preferencesJson: DEFAULT_SMART_PREFERENCES,
       favouriteReportsJson: DEFAULT_FAVOURITE_REPORTS,
     });
   });
@@ -96,15 +82,9 @@ export async function onboardUserOrganization(
 
   return {
     organization: {
-      id: org.id,
-      name: org.name,
-      slug: org.slug,
-      baseCurrency: org.baseCurrency,
-      fiscalMode: org.fiscalMode,
+      id: org.id, name: org.name, slug: org.slug, baseCurrency: org.baseCurrency, fiscalMode: org.fiscalMode,
       businessUnitLabel: org.businessUnitLabel,
     },
-    branchId: branch.id,
-    mainWarehouseId: mainWarehouse.id,
-    quarantineWarehouseId: quarantineWarehouse.id,
+    branchId: branch.id, mainWarehouseId: mainWarehouse.id, quarantineWarehouseId: quarantineWarehouse.id,
   };
 }

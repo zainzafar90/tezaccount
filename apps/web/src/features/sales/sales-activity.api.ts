@@ -1,7 +1,48 @@
-import { salesListQuery, type SalesListParams } from './sales-register-params';
-import type { StatementLineItemDto } from '@tezaccount/shared';
+import type { ParseKeys } from 'i18next';
+import type { ListRanges, StatementLineItemDto } from '@tezaccount/shared';
 import { requestJson } from '../../app/http-client';
 import { partyDirectoryQuery, type DirectoryContact, type DirectoryParams } from '../masters/party-directory.api';
+
+export interface SalesListParams extends ListRanges {
+  q?: string;
+  limit?: number;
+  offset?: number;
+  customerId?: string;
+  customerIds?: string[];
+  dateFrom?: string;
+  dateTo?: string;
+  documentStatus?: string;
+  sortBy?: string;
+  sortDir?: 'asc' | 'desc';
+}
+
+export function salesListQuery(params?: SalesListParams) {
+  const query = new URLSearchParams();
+
+  for (const [key, value] of Object.entries(params ?? {})) {
+    if (value === undefined || value === false || (key === 'offset' && !value)) {
+      continue;
+    }
+
+    if ((key === 'statusFilter' || key === 'paymentMode' || key === 'documentStatus') && value === 'all') {
+      continue;
+    }
+
+    const text = value === true ? '1' : String(value).trim();
+
+    if (text) {
+      query.set(key, text);
+    }
+  }
+
+  if (params?.sortBy) {
+    query.set('sortDir', params.sortDir ?? 'desc');
+  }
+
+  const serialized = query.toString();
+
+  return serialized ? '?' + serialized : '';
+}
 
 export interface SalesReceiptsQueryParams extends SalesListParams {
   paymentMode?: string;
@@ -116,4 +157,20 @@ export function fetchCustomerStatement(
   const suffix = qs.toString() ? `?${qs.toString()}` : '';
 
   return requestJson<CustomerStatementResponse>(`/api/sales/customers/${encodeURIComponent(customerId)}/statement${suffix}`, { signal });
+}
+
+type SalesKey = ParseKeys<'sales'>;
+
+const PAYMENT_MODE_KEYS: Record<string, SalesKey> = {
+  cash: 'paymentModes.cash',
+  bank_transfer: 'paymentModes.bank_transfer',
+  cheque: 'paymentModes.cheque',
+  pdc: 'paymentModes.pdc',
+  card: 'paymentModes.card',
+  online_wallet: 'paymentModes.online_wallet',
+  contra: 'paymentModes.contra',
+};
+
+export function paymentModeKey(mode: string): SalesKey | null {
+  return PAYMENT_MODE_KEYS[mode] ?? null;
 }

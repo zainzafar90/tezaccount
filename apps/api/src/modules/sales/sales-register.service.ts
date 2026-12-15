@@ -4,6 +4,7 @@ import {
   products, salesInvoiceLines, salesInvoices, stockLots,
   withTenantTx, type TezAccountDb,
 } from '@tezaccount/db';
+import { diffDaysIso } from '@tezaccount/accounting-core';
 import { minorToNumber } from '@tezaccount/shared';
 import { hasActorPermission, resolveTenantDefaultsTx, todayIsoDate } from '../../infra/tenant-context.js';
 import { getCustomerPriceListMapTx, listActivePriceListsSummaryTx } from '../inventory/price-lists-helpers.js';
@@ -28,9 +29,6 @@ const registerCustomer = {
   termDays: customers.termDays, creditLimitMinor: customers.creditLimitMinor, defaultDiscountBps: customers.defaultDiscountBps,
 };
 
-export { batchCreateInvoices } from './batch-invoice.service.js';
-export { getSalesInvoiceDetail } from './sales-invoice-detail.query.js';
-
 export interface SalesRegisterQueryOptions extends SalesInvoiceFilterOpts {
   limit?: number;
   offset?: number;
@@ -42,7 +40,7 @@ function calcDaysPastDue(todayIso: string, dueDate: string | null, docType: stri
     return null;
   }
 
-  const diff = Math.floor((Date.parse(`${todayIso}T00:00:00Z`) - Date.parse(`${dueDate}T00:00:00Z`)) / 86_400_000);
+  const diff = diffDaysIso(dueDate, todayIso);
 
   return diff >= 0 ? diff : null;
 }
@@ -81,7 +79,7 @@ export async function listSalesInvoicesRegister(
           open: sql<string>`COALESCE(SUM(${salesInvoices.balanceDueMinor}) FILTER (WHERE ${openInvoice}), 0)::text`,
         }).from(salesInvoices).where(invWhere),
         limit !== undefined ? baseInvQ.limit(limit).offset(offset) : baseInvQ,
-        tx.select({ id: businessUnits.id, code: businessUnits.code, name: businessUnits.name }).from(businessUnits).where(eq(businessUnits.organizationId, organizationId)).orderBy(asc(businessUnits.priorityRank)),
+        tx.select({ id: businessUnits.id, code: businessUnits.code, name: businessUnits.name, status: businessUnits.status }).from(businessUnits).where(eq(businessUnits.organizationId, organizationId)).orderBy(asc(businessUnits.priorityRank)),
         !canSi ? Promise.resolve([]) : tx.select({ id: employees.id, name: employees.name, commissionRateBps: employees.commissionRateBps }).from(employees)
           .where(and(eq(employees.organizationId, organizationId), eq(employees.commissionEligible, true), eq(employees.status, 'active')))
           .orderBy(asc(employees.name)),
@@ -94,18 +92,15 @@ export async function listSalesInvoicesRegister(
       const invIds = invRows.map((i) => i.id);
       const pageScIds = invRows.filter((i) => i.docType === 'SC').map((i) => i.id);
       const pageCustIds = [...new Set(invRows.map((i) => i.customerId))];
-      let custQuery;
-
-      if (slim) {
-        custQuery = pageCustIds.length > 0 ? tx.select(registerCustomer).from(customers).where(and(eq(customers.organizationId, organizationId), inArray(customers.id, pageCustIds))) : Promise.resolve([]);
-      } else {
-        custQuery = tx.select(registerCustomer).from(customers).where(eq(customers.organizationId, organizationId)).orderBy(asc(customers.businessName));
-      }
+      const allCustQuery = () => tx.select(registerCustomer).from(customers).where(eq(customers.organizationId, organizationId)).orderBy(asc(customers.businessName));
+      const pageCustQuery = () => pageCustIds.length > 0
+        ? tx.select(registerCustomer).from(customers).where(and(eq(customers.organizationId, organizationId), inArray(customers.id, pageCustIds)))
+        : Promise.resolve([]);
 
       const [lineCountRows, sliceRows, custRows, prodRows, lotRows, balByCust, scSummaryById, priceLists] = await Promise.all([
         invIds.length > 0 ? tx.select({ invoiceId: salesInvoiceLines.invoiceId, cnt: sql<number>`COUNT(*)::int` }).from(salesInvoiceLines).where(and(eq(salesInvoiceLines.organizationId, organizationId), isPaginated ? inArray(salesInvoiceLines.invoiceId, invIds) : sql`true`)).groupBy(salesInvoiceLines.invoiceId) : Promise.resolve([]),
         invIds.length > 0 ? tx.select({ documentId: invoiceUnitSlices.documentId, businessUnitId: invoiceUnitSlices.businessUnitId }).from(invoiceUnitSlices).where(and(eq(invoiceUnitSlices.organizationId, organizationId), eq(invoiceUnitSlices.documentType, 'SI'), isPaginated ? inArray(invoiceUnitSlices.documentId, invIds) : sql`true`)) : Promise.resolve([]),
-        custQuery,
+        slim ? pageCustQuery() : allCustQuery(),
         slim ? Promise.resolve([]) : tx.select({
           id: products.id, code: products.code, name: products.name, salePriceMinor: products.salePriceMinor, defaultBusinessUnitId: products.defaultBusinessUnitId,
         }).from(products).where(eq(products.organizationId, organizationId)).orderBy(asc(products.code)),
@@ -125,13 +120,8 @@ export async function listSalesInvoicesRegister(
 
       for (const s of sliceRows) {
         const list = divsByInv.get(s.documentId) ?? [];
-        const uName = unitById.get(s.businessUnitId) ?? 'Unit';
 
-        if (!list.includes(uName)) {
-          list.push(uName);
-        }
-
-        divsByInv.set(s.documentId, list);
+        divsByInv.set(s.documentId, [...new Set([...list, unitById.get(s.businessUnitId) ?? 'Unit'])]);
       }
 
       const lotsByProd = new Map<string, Array<{ id: string; lotCode: string; serialNumber: string | null; qtyRemaining: number; supplierWarrantyUntil: string | null }>>();
@@ -139,17 +129,13 @@ export async function listSalesInvoicesRegister(
       for (const l of lotRows) {
         const qty = Number(l.qtyRemainingBase);
 
-        if (qty <= 0) {
-          continue;
-        }
+        if (qty > 0) {
+          const item = { id: l.id, lotCode: l.lotCode, serialNumber: l.serialNumber, qtyRemaining: qty, supplierWarrantyUntil: l.supplierWarrantyUntil };
 
-        const item = { id: l.id, lotCode: l.lotCode, serialNumber: l.serialNumber, qtyRemaining: qty, supplierWarrantyUntil: l.supplierWarrantyUntil };
-        const list = lotsByProd.get(l.productId);
+          const list = lotsByProd.get(l.productId) ?? [];
 
-        if (list) {
           list.push(item);
-        } else {
-          lotsByProd.set(l.productId, [item]);
+          lotsByProd.set(l.productId, list);
         }
       }
 
@@ -190,7 +176,7 @@ export async function listSalesInvoicesRegister(
             stockOnHand: prodLots.reduce((a, b) => a + b.qtyRemaining, 0), lots: prodLots,
           };
         }),
-        businessUnits: unitRows.map((u) => ({ id: u.id, code: u.code, name: u.name })),
+        businessUnits: unitRows.map((u) => ({ id: u.id, code: u.code, name: u.name, status: u.status })),
         supportsSplitReceipts: true,
         bankAccounts: acctRows,
         salespeople: empRows.map((e) => ({ id: e.id, name: e.name, commissionRatePct: e.commissionRateBps / 100 })),

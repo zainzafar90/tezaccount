@@ -8,8 +8,7 @@ import {
 import { minorToNumber, toMinor } from '@tezaccount/shared';
 import { listNumberRange } from '../../infra/list-range.helper.js';
 import { masterFieldFilter } from './master-field-filter.js';
-import { reportProductFilterTx } from './report-product-filter.js';
-import { matchesSelection } from './report-selection.js';
+import { matchesSelection, reportProductFilterTx } from './report-selection.js';
 import { groupRows, reportPeriod, reportTable } from './report-table.js';
 import type { ReportRunRequest } from './report-types.js';
 

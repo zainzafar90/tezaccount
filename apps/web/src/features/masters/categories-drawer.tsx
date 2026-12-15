@@ -1,15 +1,21 @@
 import { useState, type FormEvent } from 'react';
+import { GitBranch, Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { isCategoryDescendant, MAX_CATEGORY_DEPTH, suggestOctalCategorySplits } from '@tezaccount/shared';
 import { apiErrorMessage } from '../../app/api-error-message';
+import { Button } from '../../components/ui/button';
+import { cn } from '../../components/ui/cn';
+import { Input } from '../../components/ui/input';
+import { Select } from '../../components/ui/select';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
-import { CategoriesDrawerToolbar, type CategoryFilter } from './categories-drawer-toolbar';
 import { CategoriesTableRow } from './categories-table-row';
 import { categoryOptionLabel, orderedCategoriesOf } from './category-options';
 import { CategorySplitPreview } from './category-split-preview';
-import { useCreateCategoryMutation, useUpdateCategoryMutation } from './masters.queries';
+import { useCreateCategoryMutation } from './masters.queries';
 import type { CategoryMasterDto } from './masters.types';
+
+type CategoryFilter = 'active' | 'inactive' | 'all';
 
 export interface CategoriesDrawerProps {
   isOpen: boolean;
@@ -17,6 +23,18 @@ export interface CategoriesDrawerProps {
   onClose: () => void;
   onFilterByCategory?: (categoryId: string) => void;
   onCategoryArchived?: (categoryId: string) => void;
+}
+
+function withMember(set: ReadonlySet<string>, id: string, isMember: boolean): ReadonlySet<string> {
+  const next = new Set(set);
+
+  if (isMember) {
+    next.add(id);
+  } else {
+    next.delete(id);
+  }
+
+  return next;
 }
 
 export function CategoriesDrawer({ isOpen, categories, onClose, onFilterByCategory, onCategoryArchived }: CategoriesDrawerProps) {
@@ -28,50 +46,24 @@ export function CategoriesDrawer({ isOpen, categories, onClose, onFilterByCatego
   const [showSplitPreview, setShowSplitPreview] = useState(false);
   const [collapsedIds, setCollapsedIds] = useState<ReadonlySet<string>>(() => new Set());
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [editingName, setEditingName] = useState('');
-  const [editingParentId, setEditingParentId] = useState('');
+  const [editName, setEditName] = useState('');
+  const [editParentId, setEditParentId] = useState('');
   const [busyIds, setBusyIds] = useState<ReadonlySet<string>>(() => new Set());
   const createMut = useCreateCategoryMutation();
-  const updateMut = useUpdateCategoryMutation();
-
-  function setRowBusy(id: string, busy: boolean) {
-    setBusyIds((prev) => {
-      const next = new Set(prev);
-
-      if (busy) {
-        next.add(id);
-      } else {
-        next.delete(id);
-      }
-
-      return next;
-    });
-  }
-
-  function toggleCollapsed(id: string) {
-    setCollapsedIds((prev) => {
-      const next = new Set(prev);
-
-      if (next.has(id)) {
-        next.delete(id);
-      } else {
-        next.add(id);
-      }
-
-      return next;
-    });
-  }
 
   const ordered = orderedCategoriesOf(categories);
   const activeCount = ordered.filter((c) => c.status === 'active').length;
-  const archivedCount = ordered.length - activeCount;
   const splitSuggestions = suggestOctalCategorySplits(ordered);
   const q = search.trim().toLowerCase();
-  const activeParentOptions = [
-    { value: '', label: t('masters:categories.topLevel') },
-    ...ordered
-      .filter((c) => c.status === 'active' && (c.depth ?? 0) < MAX_CATEGORY_DEPTH)
-      .map((c) => ({ value: c.id, label: categoryOptionLabel(c) })),
+  const topLevel = { value: '', label: t('masters:categories.topLevel') };
+  const parentOptionsOf = (keep: (c: CategoryMasterDto) => boolean) => [
+    topLevel,
+    ...ordered.filter((c) => c.status === 'active' && keep(c)).map((c) => ({ value: c.id, label: categoryOptionLabel(c) })),
+  ];
+  const filterTabs: Array<{ id: CategoryFilter; label: string }> = [
+    { id: 'active', label: t('masters:categories.filterActive', { count: activeCount }) },
+    { id: 'inactive', label: t('masters:categories.filterArchived', { count: ordered.length - activeCount }) },
+    { id: 'all', label: t('masters:categories.filterAll', { count: ordered.length }) },
   ];
   const visibleCategories = ordered.filter((cat) => {
     if (filter === 'active' && cat.status !== 'active') {
@@ -108,64 +100,54 @@ export function CategoriesDrawer({ isOpen, categories, onClose, onFilterByCatego
     }
   }
 
-  async function handleSaveEdit(cat: CategoryMasterDto) {
-    const trimmed = editingName.trim();
-    const nextParent = editingParentId || null;
-    const prevParent = cat.parentId ?? null;
-
-    if (trimmed.length < 2) {
-      return;
-    }
-
-    if (trimmed === cat.name && nextParent === prevParent) {
-      setEditingId((curr) => (curr === cat.id ? null : curr));
-
-      return;
-    }
-
-    setRowBusy(cat.id, true);
-
-    try {
-      await updateMut.mutateAsync({ id: cat.id, payload: { name: trimmed, parentId: nextParent } });
-      setEditingId((curr) => (curr === cat.id ? null : curr));
-      toast.success(t('masters:categories.renamed', { name: trimmed }));
-    } catch (err) {
-      toast.error(apiErrorMessage(err));
-    } finally {
-      setRowBusy(cat.id, false);
-    }
-  }
-
-  async function handleToggle(cat: CategoryMasterDto) {
-    const next = cat.status === 'active' ? 'inactive' : 'active';
-
-    setRowBusy(cat.id, true);
-
-    try {
-      await updateMut.mutateAsync({ id: cat.id, payload: { status: next } });
-
-      if (next === 'inactive') {
-        onCategoryArchived?.(cat.id);
-      }
-
-      toast.success(t('masters:categories.marked', { name: cat.name, status: t(`common:status.${next}`) }));
-    } catch (err) {
-      toast.error(apiErrorMessage(err));
-    } finally {
-      setRowBusy(cat.id, false);
-    }
-  }
-
   return (
     <SheetDialog isOpen={isOpen} title={t('masters:categories.title', { count: ordered.length })} subtitle={t('masters:categories.subtitle')} size="xl" onClose={onClose}>
       <div className="space-y-4">
-        <CategoriesDrawerToolbar
-          name={name} parentId={parentId} parentOptions={activeParentOptions} isAdding={createMut.isPending}
-          filter={filter} activeCount={activeCount} archivedCount={archivedCount} totalCount={ordered.length}
-          search={search} splitSuggestionCount={splitSuggestions.length} showSplitPreview={showSplitPreview}
-          onNameChange={setName} onParentChange={setParentId} onAdd={(e) => void handleAdd(e)}
-          onFilterChange={setFilter} onSearchChange={setSearch} onToggleSplitPreview={() => setShowSplitPreview((v) => !v)}
-        />
+        <div className="space-y-3">
+          <form onSubmit={(e) => void handleAdd(e)} className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <div className="flex-1">
+              <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={t('masters:categories.placeholder')} aria-label={t('masters:categories.placeholder')} />
+            </div>
+            <div className="w-full sm:w-52">
+              <Select
+                compact searchable ariaLabel={t('masters:categories.parentLabel')} value={parentId} onChange={setParentId}
+                options={parentOptionsOf((c) => (c.depth ?? 0) < MAX_CATEGORY_DEPTH)}
+              />
+            </div>
+            <Button type="submit" size="sm" variant="primary" disabled={createMut.isPending || name.trim().length < 2}>
+              <Plus className="size-4" /> {t('common:actions.add')}
+            </Button>
+          </form>
+
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="inline-flex rounded-lg border border-ui-border-base bg-ui-tag-neutral-bg p-0.5">
+              {filterTabs.map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setFilter(tab.id)}
+                  className={cn(
+                    'cursor-pointer rounded-md px-3 py-1 text-xs font-semibold transition-colors',
+                    filter === tab.id ? 'bg-ui-bg-base text-ui-fg-base shadow-xs' : 'text-ui-fg-muted hover:text-ui-fg-base'
+                  )}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {splitSuggestions.length > 0 && (
+                <Button size="xs" variant={showSplitPreview ? 'dark' : 'outline'} onClick={() => setShowSplitPreview((v) => !v)}>
+                  <GitBranch className="size-3.5" /> {t('masters:categories.splitFlatButton', { count: splitSuggestions.length })}
+                </Button>
+              )}
+              {ordered.length > 5 && (
+                <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('masters:categories.searchPlaceholder')} className="w-full sm:w-48" />
+              )}
+            </div>
+          </div>
+        </div>
 
         {showSplitPreview && splitSuggestions.length > 0 && (
           <CategorySplitPreview suggestions={splitSuggestions} onClose={() => setShowSplitPreview(false)} />
@@ -178,31 +160,22 @@ export function CategoriesDrawer({ isOpen, categories, onClose, onFilterByCatego
             <ul className="divide-y divide-ui-border-base">
               {visibleCategories.map((cat) => (
                 <CategoriesTableRow
-                  key={cat.id} category={cat} isExpanded={!collapsedIds.has(cat.id)}
-                  isEditing={editingId === cat.id} editingName={editingName} editingParentId={editingParentId}
-                  parentOptions={[
-                    { value: '', label: t('masters:categories.topLevel') },
-                    ...ordered.filter((c) => c.status === 'active' && !isCategoryDescendant(c, cat)).map((c) => ({ value: c.id, label: categoryOptionLabel(c) })),
-                  ]}
-                  isBusy={busyIds.has(cat.id)} onToggleExpand={() => toggleCollapsed(cat.id)}
+                  key={cat.id} category={cat} isExpanded={!collapsedIds.has(cat.id)} isEditing={editingId === cat.id}
+                  editName={editName} editParentId={editParentId} onEditNameChange={setEditName} onEditParentIdChange={setEditParentId}
+                  parentOptions={parentOptionsOf((c) => !isCategoryDescendant(c, cat))}
+                  isBusy={busyIds.has(cat.id)} onBusyChange={(busy) => setBusyIds((prev) => withMember(prev, cat.id, busy))}
+                  onToggleExpand={() => setCollapsedIds((prev) => withMember(prev, cat.id, !prev.has(cat.id)))}
                   onAddSubcategory={() => {
                     setParentId(cat.id);
-                    setCollapsedIds((prev) => {
-                      const next = new Set(prev);
-
-                      next.delete(cat.id);
-
-                      return next;
-                    });
+                    setCollapsedIds((prev) => withMember(prev, cat.id, false));
                   }}
-                  onChangeEditingName={setEditingName} onChangeEditingParentId={setEditingParentId}
                   onStartEdit={() => {
                     setEditingId(cat.id);
-                    setEditingName(cat.name);
-                    setEditingParentId(cat.parentId ?? '');
+                    setEditName(cat.name);
+                    setEditParentId(cat.parentId ?? '');
                   }}
-                  onSaveEdit={() => void handleSaveEdit(cat)} onCancelEdit={() => setEditingId(null)}
-                  onToggleStatus={() => void handleToggle(cat)} onFilterByCategory={onFilterByCategory}
+                  onEndEdit={() => setEditingId((curr) => (curr === cat.id ? null : curr))}
+                  onFilterByCategory={onFilterByCategory} onCategoryArchived={onCategoryArchived}
                 />
               ))}
             </ul>

@@ -92,11 +92,21 @@ async function startServer() {
       return null;
     });
 
-  const server = serve({ fetch: app.fetch, port: config.port }, () => {
-    logInfo('api.started', `TezAccount API listening on http://127.0.0.1:${config.port} (OpenAPI /docs)`, {
+  const server = serve(
+    {
+      fetch: app.fetch,
       port: config.port,
-    });
-  });
+      ...(config.host ? { hostname: config.host } : {}),
+    },
+    () => {
+      const bindHost = config.host ?? '127.0.0.1';
+
+      logInfo('api.started', `TezAccount API listening on http://${bindHost}:${config.port} (OpenAPI /docs)`, {
+        host: config.host ?? '0.0.0.0',
+        port: config.port,
+      });
+    },
+  );
 
   registerGracefulShutdown({
     server,

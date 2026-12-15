@@ -15,13 +15,7 @@ import { useColumnLayout } from './register-columns';
 import { allowedRegisters, sectionOf, useRegisterFields, type RegisterField } from './register-fields';
 import type { Register } from './view-preferences';
 
-interface RegisterSummaryProps {
-  surface: Register;
-  title: string;
-  fields: RegisterField[];
-  labels: string[];
-  visibility: string;
-}
+interface RegisterSummaryProps { surface: Register; title: string; fields: RegisterField[]; labels: string[]; visibility: string }
 
 function RegisterSummary({ surface, title, fields, labels, visibility }: RegisterSummaryProps) {
   const { t } = useTranslation('ui');
@@ -89,9 +83,7 @@ export function RegisterColumnsPanel() {
   const labels = fields.filter(value => names.includes(value));
   const clearLabel = t('nav:trade.clear');
   const countLabel = (count: number) => t('nav:trade.selected', { count });
-  const visibilityOptions = [
-    { value: '', label: t('views.all') }, { value: 'visible', label: t('views.shown') }, { value: 'hidden', label: t('views.hidden') },
-  ];
+  const visibilityOptions = [{ value: '', label: t('views.all') }, { value: 'visible', label: t('views.shown') }, { value: 'hidden', label: t('views.hidden') }];
   const visibilityLabel = visibilityOptions.find(option => option.value === visibility)?.label;
   const fieldOptions = names.map(value => ({ value, label: value }));
   const registerLabel = summarizeSelection(selected, allowed, t('views.allModules'), countLabel);

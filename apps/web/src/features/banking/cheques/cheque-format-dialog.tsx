@@ -1,27 +1,16 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { chequeFormatSchema, type ChequeFormat } from '@tezaccount/shared';
 import { Printer } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '../../../app/api-error-message';
-import { requestJson } from '../../../app/http-client';
-import { queryKeys } from '../../../app/query-keys';
 import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
 import { Select } from '../../../components/ui/select';
 import { SheetDialog } from '../../../components/ui/sheet-dialog';
-import { ChequeFormatFiles } from './cheque-format-files';
-import { ChequeFormatFields } from './cheque-format-fields';
+import { ChequeFormatFields, ChequeFormatFiles } from './cheque-format-fields';
 import { defaultFormat, readFormats, validLayout, type ChequeDetails } from './cheque-layout';
-import { ChequeLeaf, prepareCheque } from './cheque-leaf';
-
-interface Preview {
-  cheque: ChequeDetails;
-  version: string;
-  requestCount: number;
-  recent: { requestedAt: string; reason: string | null }[];
-}
+import { ChequeLeaf, useChequePrint } from './cheque-leaf';
 
 interface Props {
   storageKey: string;
@@ -39,52 +28,7 @@ export function ChequeFormatDialog({ storageKey, cheque, today, onClose }: Props
   const [background, setBackground] = useState('');
   const [showScan, setShowScan] = useState(true);
   const [reason, setReason] = useState('');
-  const frame = useRef<HTMLIFrameElement>(null);
-  const leaf = useRef<SVGSVGElement>(null);
-  const client = useQueryClient();
-  const queryKey = [...queryKeys.banking, 'cheque-preview', cheque?.id];
-  const path = '/api/banking/pdcs/' + cheque?.id + '/print';
-  const preview = useQuery({
-    queryKey, enabled: Boolean(cheque), gcTime: 0, retry: false, refetchOnWindowFocus: false,
-    queryFn: async ({ signal }) => {
-      const current = await requestJson<Preview>(path + '?history=1', { signal, cache: 'no-store' });
-
-      if (!cheque || !current.cheque || (Object.keys(current.cheque) as (keyof ChequeDetails)[]).some(key => current.cheque[key] !== cheque[key])) {
-        throw new Error(t('printing.changed'));
-      }
-
-      return current;
-    },
-  });
-  const print = useMutation({
-    mutationFn: async ({ version, requestCount }: Preview) => {
-      if (!frame.current || !leaf.current || !prepareCheque(frame.current, leaf.current, format)) {
-        throw new Error(t('printing.overflow'));
-      }
-
-      const result = await requestJson<Preview>(path, {
-        method: 'POST',
-        body: JSON.stringify({ version, expectedCount: requestCount, confirmReprint: requestCount > 0, reason: reason.trim() || undefined }),
-      });
-
-      if (result.requestCount !== requestCount + 1 || result.version !== version) {
-        throw new Error(t('printing.changed'));
-      }
-
-      return result;
-    },
-    onSuccess: result => {
-      client.setQueryData(queryKey, result);
-      setReason('');
-      frame.current?.contentWindow?.print();
-    },
-    onError: err => {
-      frame.current?.contentDocument?.body.replaceChildren();
-      setReason('');
-      toast.error(apiErrorMessage(err));
-      void client.invalidateQueries({ queryKey });
-    },
-  });
+  const { preview, print, frame, leaf } = useChequePrint(cheque, format, reason, () => setReason(''));
 
   useEffect(() => () => {
     if (background) {

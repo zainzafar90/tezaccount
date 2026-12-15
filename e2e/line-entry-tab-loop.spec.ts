@@ -18,11 +18,9 @@ async function stubPost(page: Page, path: string) {
   await page.route(url => url.pathname === path, async route => {
     if (route.request().method() !== 'POST') {
       await route.fallback();
-
-      return;
+    } else {
+      await route.fulfill({ status: 409, json: { error: 'Stubbed by the line entry spec' } });
     }
-
-    await route.fulfill({ status: 409, json: { error: 'Stubbed by the line entry spec' } });
   });
 }
 
@@ -148,6 +146,7 @@ test('Supplier Bill: product and expense lines grow from their last cell and Ctr
   await serials.nth(1).press('Tab');
   await expect(products).toHaveCount(2);
 
+  await page.getByRole('button', { name: 'More options' }).click();
   await page.getByRole('button', { name: 'Add Expense Line' }).click();
   const expenses = page.getByRole('table').filter({ has: page.getByRole('columnheader', { name: 'Account', exact: true }) });
   const accounts = expenses.getByRole('combobox', { name: 'Expense account' });
@@ -193,25 +192,26 @@ test.describe('line editors on a 390px phone', () => {
       };
     });
 
-    if (checkPage) {
-      expect(layout.pageOverflow).toBeLessThanOrEqual(0);
-    }
-
-    expect(layout.scrollerInView).toBe(true);
-    expect(layout.scrollsInside).toBe(true);
-    expect(layout.wrapped).toEqual([]);
+    expect({ pageOverflow: !checkPage || layout.pageOverflow <= 0, scrollerInView: layout.scrollerInView, scrollsInside: layout.scrollsInside, wrapped: layout.wrapped })
+      .toEqual({ pageOverflow: true, scrollerInView: true, scrollsInside: true, wrapped: [] });
   }
 
   for (const path of ['/sales/invoices/new', '/sales/quotations/edit', '/purchases/bills/new']) {
     test(`${path} keeps single-line headers and scrolls inside the card`, async ({ page }) => {
+      const guard = attachBrowserErrorGuards(page);
+
       await page.goto(path);
       await expectScrollsInsideCard(page, page, true);
+      guard.assertClean();
     });
   }
 
   test('the Purchase Order drawer keeps single-line headers and scrolls inside the card', async ({ page }) => {
+    const guard = attachBrowserErrorGuards(page);
+
     await page.goto('/purchases/orders');
     await page.getByRole('button', { name: 'New Purchase Order', exact: true }).first().tap();
     await expectScrollsInsideCard(page, page.getByRole('dialog'), false);
+    guard.assertClean();
   });
 });

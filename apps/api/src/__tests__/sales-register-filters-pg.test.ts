@@ -109,4 +109,42 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Sales registers', () => {
     expect((await app.request('/api/sales/invoices?minAmount=0.001')).status).toBe(400);
     expect((await app.request('/api/sales/receipts?minBalance=1&maxBalance=0')).status).toBe(400);
   });
+
+  it('orders same-day invoices and returns by newest createdAt first when sorting by date', async () => {
+    const slug = 'register-tie-' + crypto.randomUUID().slice(0, 10);
+    const { org } = await bootstrapTenantOrg(adminDb, { name: 'Same-day sort', slug });
+    const actorId = await ensureOrgOwnerUser(adminDb, org.id, slug + '@example.test');
+    const organizationId = org.id;
+    const app = createApp({
+      adminDb, db, resolveSession: async () => ({
+        organizationId, actorId, actorRole: 'owner', isOrgAdmin: true, canOverrideWarranty: true,
+      }),
+    });
+    const day = '2026-05-10';
+    const olderAt = new Date('2026-05-10T08:00:00.000Z');
+    const newerAt = new Date('2026-05-10T09:00:00.000Z');
+    const customerId = crypto.randomUUID();
+    const [newerSiId, olderSiId] = [crypto.randomUUID(), crypto.randomUUID()].sort();
+    const [newerScId, olderScId] = [crypto.randomUUID(), crypto.randomUUID()].sort();
+
+    await withTenantTx(db, organizationId, async (tx) => {
+      await tx.insert(customers).values({ organizationId, id: customerId, accountNumber: 'T1', businessName: 'Tie Customer' });
+      const base = { organizationId, customerId, invoiceDate: day, dueDate: day, subtotalMinor: 500n, totalMinor: 500n, balanceDueMinor: 500n };
+
+      await tx.insert(salesInvoices).values([
+        { ...base, id: olderSiId, invoiceNumber: 'SI-OLD', createdAt: olderAt },
+        { ...base, id: newerSiId, invoiceNumber: 'SI-NEW', createdAt: newerAt },
+        { ...base, id: olderScId, docType: 'SC', invoiceNumber: 'SC-OLD', balanceDueMinor: 0n, status: 'paid', createdAt: olderAt },
+        { ...base, id: newerScId, docType: 'SC', invoiceNumber: 'SC-NEW', balanceDueMinor: 0n, status: 'paid', createdAt: newerAt },
+      ]);
+    });
+
+    const siDesc = await (await app.request('/api/sales/invoices?slim=1&docType=SI&sortBy=date&sortDir=desc')).json() as { invoices: Array<{ invoiceNumber: string }> };
+    const siAsc = await (await app.request('/api/sales/invoices?slim=1&docType=SI&sortBy=date&sortDir=asc')).json() as { invoices: Array<{ invoiceNumber: string }> };
+    const scDesc = await (await app.request('/api/sales/invoices?slim=1&docType=SC&sortBy=date&sortDir=desc')).json() as { invoices: Array<{ invoiceNumber: string }> };
+
+    expect(siDesc.invoices.map((i) => i.invoiceNumber)).toEqual(['SI-NEW', 'SI-OLD']);
+    expect(siAsc.invoices.map((i) => i.invoiceNumber)).toEqual(['SI-OLD', 'SI-NEW']);
+    expect(scDesc.invoices.map((i) => i.invoiceNumber)).toEqual(['SC-NEW', 'SC-OLD']);
+  });
 });

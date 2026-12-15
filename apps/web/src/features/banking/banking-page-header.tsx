@@ -2,14 +2,50 @@ import { ArrowDownLeft, ArrowLeftRight, FileCheck2, Plus, Receipt, Scale } from 
 import { useTranslation } from 'react-i18next';
 import { ActionMenu } from '../../components/ui/action-menu';
 import { Button } from '../../components/ui/button';
+import { cn } from '../../components/ui/cn';
 import { ContainerHeader, ContainerSection } from '../../components/ui/container';
-import type { BankingDrawerMode } from './banking-action-drawer';
-import { BankingPillTabs } from './banking-pill-tabs';
 import { BANKING_TABS, type BankingViewMode } from './banking-view-config';
 import { useSmartSettings } from '../settings/smart-settings.queries';
-import type { BankingOverviewDto } from './banking.types';
+import type { BankingDrawerMode, BankingOverviewDto } from './banking.types';
 
-export interface BankingPageHeaderProps {
+interface PillTab<T extends string> {
+  id: T;
+  label: string;
+}
+
+const PILL_CLASSES =
+  'inline-flex shrink-0 cursor-pointer items-center whitespace-nowrap rounded-full border border-transparent px-2.5 py-1 text-sm font-medium text-ui-fg-subtle outline-none transition-colors hover:text-ui-fg-base focus-visible:shadow-borders-focus';
+
+const ACTIVE_CLASSES = 'bg-ui-bg-base text-ui-fg-base shadow-elevation-card-rest';
+
+export function BankingPillTabs<T extends string>({ tabs, active, mode = 'tabs', onChange }: {
+  tabs: ReadonlyArray<PillTab<T>>;
+  active: T;
+  mode?: 'tabs' | 'filter';
+  onChange: (id: T) => void;
+}) {
+  const isTabs = mode === 'tabs';
+
+  return (
+    <div role={isTabs ? 'tablist' : 'group'} className="-mx-1 flex items-center gap-1 overflow-x-auto px-1 py-0.5">
+      {tabs.map((tab) => (
+        <button
+          key={tab.id}
+          type="button"
+          role={isTabs ? 'tab' : undefined}
+          aria-selected={isTabs ? tab.id === active : undefined}
+          aria-pressed={isTabs ? undefined : tab.id === active}
+          onClick={() => onChange(tab.id)}
+          className={cn(PILL_CLASSES, tab.id === active && ACTIVE_CLASSES)}
+        >
+          {tab.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+interface BankingPageHeaderProps {
   view: BankingViewMode;
   data: BankingOverviewDto;
   onOpenDrawer: (mode: BankingDrawerMode) => void;

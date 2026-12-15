@@ -1,4 +1,4 @@
-import type { AppSection } from './nav-items';
+import type { AppSection } from './app-section';
 
 export const SECTION_PATHS: Record<AppSection, string> = {
   dashboard: '/',

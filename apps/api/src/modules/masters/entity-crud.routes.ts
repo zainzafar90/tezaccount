@@ -1,42 +1,24 @@
-import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
+import { OpenAPIHono, z } from '@hono/zod-openapi';
 import type { TezAccountDb } from '@tezaccount/db';
 import {
-  createBranchSchema,
-  createCategorySchema,
-  createChequeBookSchema,
-  splitFlatCategoriesSchema,
-  updateBranchSchema,
-  updateCategorySchema,
-  updateEmployeeSchema,
-  updateTaxRateSchema,
-  updateWarehouseSchema,
+  createBranchSchema, createCategorySchema, createChequeBookSchema, splitFlatCategoriesSchema, updateBranchSchema,
+  updateCategorySchema, updateEmployeeSchema, updateTaxRateSchema, updateWarehouseSchema,
 } from '@tezaccount/shared';
 import { requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
+import { createCategory, updateCategory } from './category-crud.service.js';
+import { applyFlatCategorySplits } from './category-split.service.js';
 import {
-  applyFlatCategorySplits,
-  createBranch,
-  createCategory,
-  createChequeBook,
-  listBranches,
-  listChequeBooks,
-  updateBranch,
-  updateCategory,
-  updateEmployee,
-  updateTaxRate,
-  updateWarehouse,
+  createBranch, createChequeBook, listBranches, listChequeBooks, updateBranch, updateEmployee, updateTaxRate, updateWarehouse,
 } from './entity-crud.service.js';
 import { listCategoryOptions } from './masters.query.js';
 import { searchMastersEntity } from './masters-search.query.js';
+import { actorOf, apiRoute, idParamSchema } from '../../infra/route-helpers.js';
 
-const idParam = z.object({ id: z.string().uuid() });
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const mastersSearchQuery = z.object({
-  type: z.enum(['products', 'customers', 'suppliers']),
-  q: z.string().max(120).optional(),
-  limit: z.coerce.number().int().min(1).max(100).optional(),
-  offset: z.coerce.number().int().min(0).optional(),
-  inStock: z.enum(['0', '1', 'true', 'false']).optional(),
-  posSellable: z.enum(['0', '1', 'true', 'false']).optional(),
+  type: z.enum(['products', 'customers', 'suppliers']), q: z.string().max(120).optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(), offset: z.coerce.number().int().min(0).optional(),
+  inStock: z.enum(['0', '1', 'true', 'false']).optional(), posSellable: z.enum(['0', '1', 'true', 'false']).optional(),
   includeInactive: z.enum(['0', '1', 'true', 'false']).optional(),
   categoryId: z
     .string()
@@ -67,10 +49,9 @@ export function createEntityCrudRoutes(db: TezAccountDb) {
   router.patch('/api/workforce/employees/*', requireRoles('owner', 'manager'));
 
   router.openapi(
-    createRoute({
-      method: 'get', path: '/api/masters/search', tags: ['Masters'],
-      request: { query: mastersSearchQuery },
-      responses: { 200: { description: 'Trigram-indexed server search for products, customers, or suppliers' } },
+    apiRoute({
+      method: 'get', path: '/api/masters/search', tag: 'Masters', summary: 'Trigram-indexed server search for products, customers, or suppliers',
+      query: mastersSearchQuery,
     }),
     async (c) => {
       const q = c.req.valid('query');
@@ -83,126 +64,89 @@ export function createEntityCrudRoutes(db: TezAccountDb) {
           db,
           c.get('organizationId'),
           {
-            type: q.type,
-            q: q.q,
-            limit: q.limit,
-            offset: q.offset,
-            inStock: q.inStock === '1' || q.inStock === 'true',
+            type: q.type, q: q.q, limit: q.limit, offset: q.offset, inStock: q.inStock === '1' || q.inStock === 'true',
             posSellable: q.posSellable === '1' || q.posSellable === 'true',
             includeInactive: q.includeInactive === '1' || q.includeInactive === 'true',
             categoryIds: q.categoryId ? q.categoryId.split(',').map((s) => s.trim()).slice(0, 50) : undefined,
             ids: ids && ids.length > 0 ? ids : undefined,
           },
-          {
-            actorId: c.get('actorId'), actorRole: c.get('actorRole'), isOrgAdmin: c.get('isOrgAdmin'),
-            hideCostAndMargin: c.get('hideCostAndMargin'), permissions: c.get('permissions'),
-          }
+          actorOf(c)
         )
       );
     }
   );
 
   router.openapi(
-    createRoute({
-      method: 'get', path: '/api/masters/categories', tags: ['Masters'],
-      responses: { 200: { description: 'Product category names and hierarchy for selection' } },
-    }),
+    apiRoute({ method: 'get', path: '/api/masters/categories', tag: 'Masters', summary: 'Product category names and hierarchy for selection' }),
     async (c) => c.json(await listCategoryOptions(db, c.get('organizationId'), c.var))
   );
 
   router.openapi(
-    createRoute({
-      method: 'post', path: '/api/masters/categories', tags: ['Masters'],
-      request: { body: { content: { 'application/json': { schema: createCategorySchema } } } },
-      responses: { 201: { description: 'Created product category' } },
-    }),
+    apiRoute({ method: 'post', path: '/api/masters/categories', tag: 'Masters', summary: 'Created product category', status: 201, body: createCategorySchema }),
     async (c) => c.json({ ok: true, ...(await createCategory(db, c.get('organizationId'), c.req.valid('json'))) }, 201)
   );
 
   router.openapi(
-    createRoute({
-      method: 'patch', path: '/api/masters/categories/{id}', tags: ['Masters'],
-      request: { params: idParam, body: { content: { 'application/json': { schema: updateCategorySchema } } } },
-      responses: { 200: { description: 'Updated product category' } },
+    apiRoute({
+      method: 'patch', path: '/api/masters/categories/{id}', tag: 'Masters', summary: 'Updated product category', params: idParamSchema,
+      body: updateCategorySchema,
     }),
     async (c) => c.json({ ok: true, ...(await updateCategory(db, c.get('organizationId'), c.req.valid('param').id, c.req.valid('json'))) })
   );
 
   router.openapi(
-    createRoute({
-      method: 'post', path: '/api/masters/categories/split-flat', tags: ['Masters'],
-      request: { body: { content: { 'application/json': { schema: splitFlatCategoriesSchema } } } },
-      responses: { 200: { description: 'Split selected flat Octal-style categories into parent-child hierarchy' } },
+    apiRoute({
+      method: 'post', path: '/api/masters/categories/split-flat', tag: 'Masters',
+      summary: 'Split selected flat Octal-style categories into parent-child hierarchy', body: splitFlatCategoriesSchema,
     }),
     async (c) => c.json({ ok: true, ...(await applyFlatCategorySplits(db, c.get('organizationId'), c.req.valid('json'))) })
   );
 
   router.openapi(
-    createRoute({
-      method: 'get', path: '/api/organization/branches', tags: ['Organization'],
-      responses: { 200: { description: 'List organization branches' } },
-    }),
+    apiRoute({ method: 'get', path: '/api/organization/branches', tag: 'Organization', summary: 'List organization branches' }),
     async (c) => c.json(await listBranches(db, c.get('organizationId')))
   );
 
   router.openapi(
-    createRoute({
-      method: 'post', path: '/api/organization/branches', tags: ['Organization'],
-      request: { body: { content: { 'application/json': { schema: createBranchSchema } } } },
-      responses: { 201: { description: 'Created organization branch' } },
-    }),
+    apiRoute({ method: 'post', path: '/api/organization/branches', tag: 'Organization', summary: 'Created organization branch', status: 201, body: createBranchSchema }),
     async (c) => c.json({ ok: true, ...(await createBranch(db, c.get('organizationId'), c.req.valid('json'))) }, 201)
   );
 
   router.openapi(
-    createRoute({
-      method: 'patch', path: '/api/organization/branches/{id}', tags: ['Organization'],
-      request: { params: idParam, body: { content: { 'application/json': { schema: updateBranchSchema } } } },
-      responses: { 200: { description: 'Updated organization branch' } },
+    apiRoute({
+      method: 'patch', path: '/api/organization/branches/{id}', tag: 'Organization', summary: 'Updated organization branch', params: idParamSchema,
+      body: updateBranchSchema,
     }),
     async (c) => c.json({ ok: true, ...(await updateBranch(db, c.get('organizationId'), c.req.valid('param').id, c.req.valid('json'))) })
   );
 
   router.openapi(
-    createRoute({
-      method: 'patch', path: '/api/inventory/warehouses/{id}', tags: ['Inventory & Warehouses'],
-      request: { params: idParam, body: { content: { 'application/json': { schema: updateWarehouseSchema } } } },
-      responses: { 200: { description: 'Updated warehouse' } },
+    apiRoute({
+      method: 'patch', path: '/api/inventory/warehouses/{id}', tag: 'Inventory & Warehouses', summary: 'Updated warehouse', params: idParamSchema,
+      body: updateWarehouseSchema,
     }),
     async (c) => c.json({ ok: true, ...(await updateWarehouse(db, c.get('organizationId'), c.req.valid('param').id, c.req.valid('json'))) })
   );
 
   router.openapi(
-    createRoute({
-      method: 'patch', path: '/api/tax/rates/{id}', tags: ['Tax & IRIS'],
-      request: { params: idParam, body: { content: { 'application/json': { schema: updateTaxRateSchema } } } },
-      responses: { 200: { description: 'Updated tax rate' } },
-    }),
+    apiRoute({ method: 'patch', path: '/api/tax/rates/{id}', tag: 'Tax & IRIS', summary: 'Updated tax rate', params: idParamSchema, body: updateTaxRateSchema }),
     async (c) => c.json({ ok: true, ...(await updateTaxRate(db, c.get('organizationId'), c.req.valid('param').id, c.req.valid('json'))) })
   );
 
   router.openapi(
-    createRoute({
-      method: 'get', path: '/api/banking/cheque-books', tags: ['Banking & PDC'],
-      responses: { 200: { description: 'List bank cheque books' } },
-    }),
+    apiRoute({ method: 'get', path: '/api/banking/cheque-books', tag: 'Banking & PDC', summary: 'List bank cheque books' }),
     async (c) => c.json(await listChequeBooks(db, c.get('organizationId')))
   );
 
   router.openapi(
-    createRoute({
-      method: 'post', path: '/api/banking/cheque-books', tags: ['Banking & PDC'],
-      request: { body: { content: { 'application/json': { schema: createChequeBookSchema } } } },
-      responses: { 201: { description: 'Created bank cheque book' } },
-    }),
+    apiRoute({ method: 'post', path: '/api/banking/cheque-books', tag: 'Banking & PDC', summary: 'Created bank cheque book', status: 201, body: createChequeBookSchema }),
     async (c) => c.json({ ok: true, ...(await createChequeBook(db, c.get('organizationId'), c.req.valid('json'))) }, 201)
   );
 
   router.openapi(
-    createRoute({
-      method: 'patch', path: '/api/workforce/employees/{id}', tags: ['Workforce & Commissions'],
-      request: { params: idParam, body: { content: { 'application/json': { schema: updateEmployeeSchema } } } },
-      responses: { 200: { description: 'Updated salesperson / employee' } },
+    apiRoute({
+      method: 'patch', path: '/api/workforce/employees/{id}', tag: 'Workforce & Commissions', summary: 'Updated salesperson / employee',
+      params: idParamSchema, body: updateEmployeeSchema,
     }),
     async (c) => c.json({ ok: true, ...(await updateEmployee(db, c.get('organizationId'), c.req.valid('param').id, c.req.valid('json'))) })
   );

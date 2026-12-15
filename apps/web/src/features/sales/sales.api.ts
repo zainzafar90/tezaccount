@@ -1,6 +1,12 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { DocumentDraftRef } from '@tezaccount/shared';
+import type { ParseKeys } from 'i18next';
+import { useTranslation } from 'react-i18next';
+import { apiErrorMessage } from '../../app/api-error-message';
 import { requestJson } from '../../app/http-client';
-import { salesListQuery, type SalesListParams } from './sales-register-params';
+import { idempotencyHeaders, useIdempotentMutation } from '../../app/idempotent-mutation';
+import { invalidateLedgerQueries, queryKeys } from '../../app/query-keys';
+import { salesListQuery, type SalesListParams } from './sales-activity.api';
 
 export interface SalesDocLine {
   id: string;
@@ -37,7 +43,7 @@ export interface SalesPipelineOverview {
   invoices: Array<{ id: string; docType: string; invoiceNumber: string; customerName: string; invoiceDate: string; dueDate: string | null; total: number; balanceDue: number; status: string }>;
   customers: Array<{ id: string; name: string; discountPct: number }>;
   products: Array<{ id: string; code: string; name: string; salePrice: number; businessUnitId: string | null }>;
-  businessUnits: Array<{ id: string; code: string; name: string }>;
+  businessUnits: Array<{ id: string; code: string; name: string; status?: string }>;
   employees: Array<{ id: string; code: string; name: string; commissionEligible: boolean }>;
   warehouses: Array<{ id: string; code: string; name: string }>;
 }
@@ -59,6 +65,7 @@ export interface SalesOrderRegister {
     ordered: string;
     dispatched: string;
     invoiced: string;
+    updatedAt?: string;
   }>;
   dispatches: Array<SalesPipelineOverview['dispatches'][number] & {
     canVoid: boolean;
@@ -73,10 +80,6 @@ export interface SalesOrderRegister {
 
 export function fetchSalesOrders(params: SalesListParams, signal?: AbortSignal) {
   return requestJson<SalesOrderRegister>('/api/sales/orders' + salesListQuery(params), { signal });
-}
-
-export function fetchSalesPipelineOverview(): Promise<SalesPipelineOverview> {
-  return requestJson<SalesPipelineOverview>('/api/sales/pipeline');
 }
 
 export function createSalesPipelineDocApi(payload: Record<string, unknown>) {
@@ -97,12 +100,38 @@ export function dispatchSalesOrderApi({ orderId, idempotencyKey, ...payload }: {
   });
 }
 
-export function convertOrderToInvoiceApi({ orderId, ...payload }: { orderId: string; dispatchId?: string; expectedVersion: number; invoiceDate: string; dueDate?: string }) {
+export function convertOrderToInvoiceApi(
+  { orderId, ...payload }: { orderId: string; dispatchId?: string; expectedVersion: number; invoiceDate: string; dueDate?: string },
+  idempotencyKey?: string
+) {
   return requestJson(`/api/sales/orders/${orderId}/invoice`, {
-    method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID() }, body: JSON.stringify(payload),
+    method: 'POST', headers: idempotencyHeaders(idempotencyKey), body: JSON.stringify(payload),
   });
 }
 
 export function createSalesCreditApi(payload: Record<string, unknown>) {
   return requestJson('/api/sales/credits', { method: 'POST', body: JSON.stringify(payload) });
+}
+
+export function useSalesPipelineMutations(onDone: (msg: string) => void, onErr: (msg: string) => void) {
+  const { t } = useTranslation('sales');
+  const qc = useQueryClient();
+  const handlers = (key: ParseKeys<'sales'>) => ({
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.salesPipeline });
+      invalidateLedgerQueries(qc);
+      onDone(t(key));
+    },
+    onError: (e: Error) => onErr(apiErrorMessage(e)),
+  });
+
+  return {
+    createDoc: useMutation({ mutationFn: createSalesPipelineDocApi, ...handlers('pipeline.toast.docSaved') }),
+    convertQuote: useMutation({ mutationFn: convertQuoteToOrderApi, ...handlers('pipeline.toast.quoteConverted') }),
+    dispatchOrder: useMutation({ mutationFn: dispatchSalesOrderApi, ...handlers('pipeline.toast.dispatchIssued') }),
+    invoiceOrder: useIdempotentMutation({
+      idempotencyScope: 'sales:invoice-order', mutationFn: convertOrderToInvoiceApi, ...handlers('pipeline.toast.orderInvoiced'),
+    }),
+    createCredit: useMutation({ mutationFn: createSalesCreditApi, ...handlers('pipeline.toast.creditPosted') }),
+  };
 }

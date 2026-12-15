@@ -1,64 +1,33 @@
 import type { SearchPartyHit } from '../masters/masters-search.api';
 import { isWalkInCustomerName } from '../sales/default-settlement';
 import type { PosCheckoutPayload } from './pos.api';
-import type { PosCartLine } from './pos-cart-panel';
-import type { PosLineDraft } from './pos-rapid-drafts';
+import type { PosCartLine, PosLineDraft } from './pos-cart-lines';
 
 export interface PosCheckoutDraft {
-  customerId: string;
-  customerName: string;
-  customerCreditLimit: number;
-  customerCreditLimitMinor?: string;
-  priceListId: string;
-  bankAccountCode: string;
-  saleType: 'paid' | 'credit';
-  paymentMode: string;
-  taxRatePct: number;
-  discountType: 'amount' | 'pct';
-  discountValue: string;
-  tendered: string;
-  notes: string;
+  customerId: string; customerName: string; customerCreditLimit: number; customerCreditLimitMinor?: string;
+  priceListId: string; bankAccountCode: string; saleType: 'paid' | 'credit'; paymentMode: string; taxRatePct: number;
+  discountType: 'amount' | 'pct'; discountValue: string; tendered: string; notes: string;
 }
 
 export interface SubmittedPosSale {
-  payload: PosCheckoutPayload;
-  summaryTotal: number;
-  branchId: string | null;
-  ambiguous?: boolean;
+  payload: PosCheckoutPayload; summaryTotal: number; branchId: string | null; ambiguous?: boolean;
 }
 
 export interface PersistedPosCart {
-  cart: PosCartLine[];
-  lineDrafts?: Record<string, PosLineDraft>;
-  clientOfflineId: string | null;
-  draft: PosCheckoutDraft;
-  submitted: SubmittedPosSale | null;
+  cart: PosCartLine[]; lineDrafts?: Record<string, PosLineDraft>; clientOfflineId: string | null;
+  draft: PosCheckoutDraft; submitted: SubmittedPosSale | null;
 }
 
 export const EMPTY_POS_DRAFT: PosCheckoutDraft = {
-  customerId: '',
-  customerName: '',
-  customerCreditLimit: 0,
-  priceListId: '',
-  bankAccountCode: '',
-  saleType: 'paid',
-  paymentMode: 'cash',
-  taxRatePct: 0,
-  discountType: 'amount',
-  discountValue: '',
-  tendered: '',
-  notes: '',
+  customerId: '', customerName: '', customerCreditLimit: 0, priceListId: '', bankAccountCode: '', saleType: 'paid',
+  paymentMode: 'cash', taxRatePct: 0, discountType: 'amount', discountValue: '', tendered: '', notes: '',
 };
 
 export function newSaleDraft(prev: PosCheckoutDraft): PosCheckoutDraft {
   return { ...EMPTY_POS_DRAFT, bankAccountCode: prev.bankAccountCode, taxRatePct: prev.taxRatePct, discountType: prev.discountType };
 }
 
-export function buildCustomerDraftPatch(
-  customerId: string,
-  hit: SearchPartyHit | undefined,
-  prev: PosCheckoutDraft
-): Partial<PosCheckoutDraft> {
+export function buildCustomerDraftPatch(customerId: string, hit: SearchPartyHit | undefined, prev: PosCheckoutDraft): Partial<PosCheckoutDraft> {
   const customerName = hit?.businessName ?? '';
   const isNamed = Boolean(customerId) && Boolean(customerName) && !isWalkInCustomerName(customerName);
 
@@ -74,7 +43,7 @@ export function buildCustomerDraftPatch(
 
 const EMPTY: PersistedPosCart = { cart: [], clientOfflineId: null, draft: EMPTY_POS_DRAFT, submitted: null };
 
-export function posCartStorageKey(orgId: string): string {
+function posCartStorageKey(orgId: string): string {
   return `tezaccount_pos_cart_v2:${orgId}`;
 }
 
@@ -129,10 +98,7 @@ export function savePosCart(orgId: string, value: PersistedPosCart, storage: Pic
   }
 }
 
-export function reconcileRestoredPosCart(
-  restored: PersistedPosCart,
-  queuedIds: ReadonlySet<string>
-): PersistedPosCart {
+export function reconcileRestoredPosCart(restored: PersistedPosCart, queuedIds: ReadonlySet<string>): PersistedPosCart {
   const id = restored.submitted?.payload.clientOfflineId ?? restored.clientOfflineId;
 
   if (id && queuedIds.has(id)) {

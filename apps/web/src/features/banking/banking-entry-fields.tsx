@@ -4,9 +4,18 @@ import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
-import type { BankingDrawerMode } from './banking-action-drawer';
-import type { BankingEntryForm } from './banking-entry-form';
-import type { BankingOverviewDto } from './banking.types';
+import type { BankingDrawerMode, BankingEntryForm, BankingOverviewDto } from './banking.types';
+
+function bankCurrency(data: BankingOverviewDto, code: string): string {
+  return (data.bankAccounts.find((b) => b.code === code)?.currencyCode ?? 'PKR').toUpperCase();
+}
+
+export function isDualForeignTransfer(data: BankingOverviewDto, form: BankingEntryForm): boolean {
+  const from = bankCurrency(data, form.fromCode);
+  const to = bankCurrency(data, form.toCode);
+
+  return from !== 'PKR' && to !== 'PKR' && from !== to;
+}
 
 function previewTransferBase(amount: string, rate: string, foreignCcy: string): number | null {
   try {
@@ -29,6 +38,7 @@ export interface BankingEntryFieldsProps {
 
 export function BankingEntryFields({ mode, data, form, onChange }: BankingEntryFieldsProps) {
   const { t } = useTranslation(['banking', 'common']);
+  const isVoucher = mode === 'expense' || mode === 'receipt';
   const targetCategory = mode === 'receipt' ? 'income' : 'expense';
   const offsetOptions = data.expenseAccounts
     .filter((a) => a.category === targetCategory)
@@ -41,22 +51,37 @@ export function BankingEntryFields({ mode, data, form, onChange }: BankingEntryF
   const baseBankOptions = data.bankAccounts
     .filter((b) => !b.currencyCode || b.currencyCode === 'PKR')
     .map((b) => ({ value: b.code, label: `${b.name} (${b.code})` }));
-  const customerOptions = data.customers.map((c) => ({ value: c.id, label: c.name }));
-  const supplierOptions = data.suppliers.map((s) => ({ value: s.id, label: s.name }));
-  const fromBank = data.bankAccounts.find((b) => b.code === form.fromCode);
-  const toBank = data.bankAccounts.find((b) => b.code === form.toCode);
-  const fromCcy = (fromBank?.currencyCode ?? 'PKR').toUpperCase();
-  const toCcy = (toBank?.currencyCode ?? 'PKR').toUpperCase();
-  const isBaseForeignTransfer = mode === 'transfer' && fromCcy !== toCcy && (fromCcy === 'PKR' || toCcy === 'PKR');
-  const isDualForeignTransfer = mode === 'transfer' && fromCcy !== 'PKR' && toCcy !== 'PKR' && fromCcy !== toCcy;
-  const isSameForeignTransfer = mode === 'transfer' && fromCcy !== 'PKR' && fromCcy === toCcy;
+  const fromCcy = bankCurrency(data, form.fromCode);
+  const toCcy = bankCurrency(data, form.toCode);
+  const isTransfer = mode === 'transfer';
+  const isBaseForeignTransfer = isTransfer && fromCcy !== toCcy && (fromCcy === 'PKR' || toCcy === 'PKR');
+  const isSameForeignTransfer = isTransfer && fromCcy !== 'PKR' && fromCcy === toCcy;
   const foreignCcy = fromCcy !== 'PKR' ? fromCcy : toCcy;
   const transferBasePreview = isBaseForeignTransfer && form.amount && form.exchangeRate
     ? previewTransferBase(form.amount, form.exchangeRate, foreignCcy)
     : null;
-  const amountLabel = mode === 'transfer' && (isBaseForeignTransfer || isSameForeignTransfer)
-    ? `Amount (${foreignCcy})`
-    : t('banking:drawer.amountPkr');
+  const amountLabel = isBaseForeignTransfer || isSameForeignTransfer ? `Amount (${foreignCcy})` : t('banking:drawer.amountPkr');
+
+  function codeSelect(key: 'fromCode' | 'toCode', label: string, options: typeof bankOptions) {
+    return <Select label={label} value={form[key]} options={options} onChange={(v) => onChange(key, v)} />;
+  }
+
+  function partySelect(kind: 'customer' | 'supplier', label: string) {
+    const isCustomer = kind === 'customer';
+    const items = isCustomer ? data.customers : data.suppliers;
+
+    return (
+      <Select
+        searchable
+        clearable
+        label={label}
+        placeholder={isCustomer ? t('banking:drawer.searchCustomer') : t('banking:drawer.searchSupplier')}
+        value={isCustomer ? form.customerId : form.supplierId}
+        options={items.map((p) => ({ value: p.id, label: p.name }))}
+        onChange={(v) => onChange(isCustomer ? 'customerId' : 'supplierId', v)}
+      />
+    );
+  }
 
   return (
     <>
@@ -80,26 +105,22 @@ export function BankingEntryFields({ mode, data, form, onChange }: BankingEntryF
             ]}
             onChange={(v) => onChange('direction', v as BankingEntryForm['direction'])}
           />
-          {form.direction === 'PDCR' ? (
-            <Select searchable clearable label={t('common:fields.customer')} placeholder={t('banking:drawer.searchCustomer')} value={form.customerId} options={customerOptions} onChange={(v) => onChange('customerId', v)} />
-          ) : (
-            <Select searchable clearable label={t('common:fields.supplier')} placeholder={t('banking:drawer.searchSupplier')} value={form.supplierId} options={supplierOptions} onChange={(v) => onChange('supplierId', v)} />
-          )}
+          {form.direction === 'PDCR' ? partySelect('customer', t('common:fields.customer')) : partySelect('supplier', t('common:fields.supplier'))}
           <div className="grid grid-cols-2 gap-3">
             <Input id="pdc-no" label={t('banking:drawer.chequeNumber')} value={form.chequeNumber} onChange={(e) => onChange('chequeNumber', e.target.value)} isMono required />
             <Input id="pdc-bank" label={t('banking:drawer.issuingBank')} value={form.issuingBank} onChange={(e) => onChange('issuingBank', e.target.value)} required />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <Input id="pdc-date" type="date" label={t('banking:drawer.depositDue')} value={form.depositDate} onChange={(e) => onChange('depositDate', e.target.value)} required />
-            <Select label={t('banking:drawer.bankAccount')} value={form.fromCode} options={baseBankOptions} onChange={(v) => onChange('fromCode', v)} />
+            {codeSelect('fromCode', t('banking:drawer.bankAccount'), baseBankOptions)}
           </div>
         </>
       )}
 
-      {mode === 'transfer' && (
+      {isTransfer && (
         <>
-          <Select label={t('banking:drawer.transferFrom')} value={form.fromCode} options={bankOptions} onChange={(v) => onChange('fromCode', v)} />
-          <Select label={t('banking:drawer.transferTo')} value={form.toCode} options={bankOptions} onChange={(v) => onChange('toCode', v)} />
+          {codeSelect('fromCode', t('banking:drawer.transferFrom'), bankOptions)}
+          {codeSelect('toCode', t('banking:drawer.transferTo'), bankOptions)}
           {isBaseForeignTransfer && (
             <div className="space-y-1.5">
               <Input
@@ -122,7 +143,7 @@ export function BankingEntryFields({ mode, data, form, onChange }: BankingEntryF
               Moves {foreignCcy} at the source bank&apos;s moving-average PKR carrying rate.
             </p>
           )}
-          {isDualForeignTransfer && (
+          {isDualForeignTransfer(data, form) && (
             <p className="rounded-lg bg-ui-tag-red-bg px-3 py-2 text-xs text-ui-tag-red-text">
               Direct transfers between {fromCcy} and {toCcy} are not supported — route through a PKR bank account.
             </p>
@@ -130,14 +151,9 @@ export function BankingEntryFields({ mode, data, form, onChange }: BankingEntryF
         </>
       )}
 
-      {(mode === 'expense' || mode === 'receipt') && (
+      {isVoucher && (
         <>
-          <Select
-            label={mode === 'receipt' ? t('banking:drawer.depositInto') : t('banking:drawer.payFrom')}
-            value={form.fromCode}
-            options={baseBankOptions}
-            onChange={(v) => onChange('fromCode', v)}
-          />
+          {codeSelect('fromCode', mode === 'receipt' ? t('banking:drawer.depositInto') : t('banking:drawer.payFrom'), baseBankOptions)}
           <Select
             searchable
             clearable
@@ -152,8 +168,8 @@ export function BankingEntryFields({ mode, data, form, onChange }: BankingEntryF
 
       {mode === 'contra' && (
         <>
-          <Select searchable clearable label={t('banking:drawer.contraCustomer')} placeholder={t('banking:drawer.searchCustomer')} value={form.customerId} options={customerOptions} onChange={(v) => onChange('customerId', v)} />
-          <Select searchable clearable label={t('banking:drawer.contraSupplier')} placeholder={t('banking:drawer.searchSupplier')} value={form.supplierId} options={supplierOptions} onChange={(v) => onChange('supplierId', v)} />
+          {partySelect('customer', t('banking:drawer.contraCustomer'))}
+          {partySelect('supplier', t('banking:drawer.contraSupplier'))}
         </>
       )}
 
@@ -165,7 +181,7 @@ export function BankingEntryFields({ mode, data, form, onChange }: BankingEntryF
           label={t('banking:drawer.notes')}
           value={form.memo}
           onChange={(e) => onChange('memo', e.target.value)}
-          required={mode === 'expense' || mode === 'receipt'}
+          required={isVoucher}
         />
       )}
     </>

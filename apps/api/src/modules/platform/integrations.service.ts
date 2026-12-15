@@ -1,11 +1,7 @@
 import { resolvePublicKhataToken } from '../khata/public-khata-token.query.js';
 import { and, eq } from 'drizzle-orm';
 import {
-  auditLogs,
-  integrationConfigs,
-  portalPaymentNotifications,
-  salesInvoices,
-  withTenantTx,
+  auditLogs, integrationConfigs, portalPaymentNotifications, salesInvoices, withTenantTx,
   type TezAccountDb,
 } from '@tezaccount/db';
 import { minorToNumber, toMinor } from '@tezaccount/shared';
@@ -38,43 +34,25 @@ export async function configureIntegration(
     const now = new Date();
     const updateSet = encryptedSecret
       ? {
-          displayName: params.displayName,
-          enabled: params.enabled,
-          configJson: params.config,
-          webhookSecretHash: encryptedSecret,
-          status,
-          updatedAt: now,
+          displayName: params.displayName, enabled: params.enabled, configJson: params.config, webhookSecretHash: encryptedSecret,
+          status, updatedAt: now,
         }
       : {
-          displayName: params.displayName,
-          enabled: params.enabled,
-          configJson: params.config,
-          status,
-          updatedAt: now,
+          displayName: params.displayName, enabled: params.enabled, configJson: params.config, status, updatedAt: now,
         };
 
     await tx
       .insert(integrationConfigs)
       .values({
-        organizationId: params.organizationId,
-        provider: params.provider,
-        displayName: params.displayName,
-        enabled: params.enabled,
-        configJson: params.config,
-        webhookSecretHash: encryptedSecret,
-        status,
-        updatedAt: now,
+        organizationId: params.organizationId, provider: params.provider, displayName: params.displayName,
+        enabled: params.enabled, configJson: params.config, webhookSecretHash: encryptedSecret, status, updatedAt: now,
       })
       .onConflictDoUpdate({
-        target: [integrationConfigs.organizationId, integrationConfigs.provider],
-        set: updateSet,
+        target: [integrationConfigs.organizationId, integrationConfigs.provider], set: updateSet,
       });
 
     await tx.insert(auditLogs).values({
-      organizationId: params.organizationId,
-      actorId: params.actorId,
-      eventType: 'update',
-      entityType: 'integration_config',
+      organizationId: params.organizationId, actorId: params.actorId, eventType: 'update', entityType: 'integration_config',
       diffJson: { provider: params.provider, enabled: params.enabled, status },
     });
 
@@ -83,8 +61,7 @@ export async function configureIntegration(
 }
 
 export async function submitPublicPortalPaymentProof(
-  adminDb: TezAccountDb,
-  appDb: TezAccountDb,
+  adminDb: TezAccountDb, appDb: TezAccountDb,
   params: { token: string; invoiceId?: string; provider: string; referenceNo: string; amountMajor: string | number; notes?: string }
 ) {
   const match = await resolvePublicKhataToken(adminDb, params.token);
@@ -97,9 +74,7 @@ export async function submitPublicPortalPaymentProof(
     if (params.invoiceId) {
       const [inv] = await tx
         .select({
-          id: salesInvoices.id,
-          docType: salesInvoices.docType,
-          status: salesInvoices.status,
+          id: salesInvoices.id, docType: salesInvoices.docType, status: salesInvoices.status,
           balanceDueMinor: salesInvoices.balanceDueMinor,
         })
         .from(salesInvoices)
@@ -124,14 +99,8 @@ export async function submitPublicPortalPaymentProof(
     const [notif] = await tx
       .insert(portalPaymentNotifications)
       .values({
-        organizationId: match.organizationId,
-        customerId: match.customerId,
-        invoiceId: params.invoiceId ?? null,
-        provider: params.provider,
-        referenceNo: params.referenceNo,
-        amountMinor,
-        status: 'submitted',
-        notes: params.notes ?? null,
+        organizationId: match.organizationId, customerId: match.customerId, invoiceId: params.invoiceId ?? null,
+        provider: params.provider, referenceNo: params.referenceNo, amountMinor, status: 'submitted', notes: params.notes ?? null,
       })
       .returning();
 

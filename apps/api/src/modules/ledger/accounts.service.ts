@@ -1,16 +1,13 @@
 import { and, eq, inArray } from 'drizzle-orm';
-import { convertTxnToBaseMinor } from '@tezaccount/accounting-core';
 import {
   accountSections, accounts, auditLogs, businessUnits, postDatedCheques, withTenantTx, type TezAccountDb,
 } from '@tezaccount/db';
-import { toMinor, type CreateAccountInput, type UpdateAccountInput } from '@tezaccount/shared';
+import type { CreateAccountInput, UpdateAccountInput } from '@tezaccount/shared';
 import { DomainError, NotFoundError, StateConflictError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
-import { assertActorPermission, resolveTenantDefaultsTx, todayIsoDate } from '../../infra/tenant-context.js';
-import { resolveEffectiveExchangeRateTx, resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
-import { queryAccountBalancesMapTx } from './accounts.query.js';
-import { postJournalInTx } from './journal-writer.js';
-import { NOMINAL_CODES } from './nominal-codes.js';
+import { assertActorPermission } from '../../infra/tenant-context.js';
+import { queryAccountBalancesMapTx } from './account-balances.query.js';
+import { postAccountOpeningBalanceTx } from './account-opening-balance.js';
 
 export interface CreateAccountCommand extends CreateAccountInput {
   organizationId: string;
@@ -67,38 +64,10 @@ export async function createAccount(db: TezAccountDb, input: CreateAccountComman
         }
 
         if (input.openingBalanceMajor !== undefined) {
-          const [defaults, baseCtx] = await Promise.all([
-            resolveTenantDefaultsTx(tx, input.organizationId),
-            resolveOrgBaseCurrencyTx(tx, input.organizationId),
-          ]);
-          const openingDate = input.openingDate ?? todayIsoDate();
-          const isForeign = created.currencyCode !== baseCtx.baseCurrency;
-          const fx = isForeign
-            ? await resolveEffectiveExchangeRateTx(tx, { organizationId: input.organizationId, currencyCode: created.currencyCode, asOfDate: openingDate, explicitRate: input.openingExchangeRate })
-            : null;
-          const txnDigits = fx ? fx.foreignDigits : baseCtx.baseDigits;
-          const openingTxn = toMinor(input.openingBalanceMajor, txnDigits);
-
-          if (openingTxn !== 0n) {
-            const isDebitNormal = section.category === 'asset' || section.category === 'expense';
-            const absTxn = openingTxn < 0n ? -openingTxn : openingTxn;
-            const absBase = fx ? convertTxnToBaseMinor(absTxn, fx.rateStr, fx.foreignDigits, baseCtx.baseDigits) : absTxn;
-            const postDebit = (isDebitNormal && openingTxn > 0n) || (!isDebitNormal && openingTxn < 0n);
-
-            await postJournalInTx(tx, {
-              organizationId: input.organizationId, branchId: defaults.branchId, actorId: input.actorId,
-              voucherType: 'JN', entryDate: openingDate, reference: `OB-${created.code}`,
-              memo: `Opening balance for ${created.code} · ${created.name}`,
-              lines: [
-                {
-                  accountCode: created.code, currencyCode: created.currencyCode, exchangeRate: fx?.rateStr,
-                  debitTxnMinor: postDebit ? absTxn : 0n, creditTxnMinor: postDebit ? 0n : absTxn,
-                  debitBaseMinor: postDebit ? absBase : 0n, creditBaseMinor: postDebit ? 0n : absBase,
-                },
-                { accountCode: NOMINAL_CODES.GENERAL_RESERVES, currencyCode: baseCtx.baseCurrency, debitBaseMinor: postDebit ? 0n : absBase, creditBaseMinor: postDebit ? absBase : 0n },
-              ],
-            });
-          }
+          await postAccountOpeningBalanceTx(tx, {
+            organizationId: input.organizationId, actorId: input.actorId, account: created, sectionCategory: section.category,
+            openingBalanceMajor: input.openingBalanceMajor, openingDate: input.openingDate, openingExchangeRate: input.openingExchangeRate,
+          });
         }
 
         await tx.insert(auditLogs).values({
@@ -108,12 +77,8 @@ export async function createAccount(db: TezAccountDb, input: CreateAccountComman
 
         return {
           account: {
-            id: created.id,
-            code: created.code,
-            name: created.name,
-            category: created.category,
-            currencyCode: created.currencyCode,
-            isBankOrCash: created.isBankOrCash,
+            id: created.id, code: created.code, name: created.name, category: created.category,
+            currencyCode: created.currencyCode, isBankOrCash: created.isBankOrCash,
           },
         };
       },

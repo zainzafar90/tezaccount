@@ -53,7 +53,7 @@ export async function nextDocumentNumberTx(
     .where(and(eq(branches.id, branchId), eq(branches.organizationId, organizationId)))
     .limit(1);
   const branchTag = formatBranchTag(branchRow?.code, branchId);
-  /* Include branch code and FY tag so multi-branch sequences never collide */
+  /* Branch code and FY tag prevent sequence collisions */
   const prefix = `${docType}-${branchTag}-${formatFiscalYearTag(fiscalYear)}-`;
 
   await tx

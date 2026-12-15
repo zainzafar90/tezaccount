@@ -1,5 +1,7 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ApiHttpError } from '../../app/http-client';
+import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import type { BillingAction, BillingPolicy, BillingTerms } from '@tezaccount/shared';
+import { ApiHttpError, requestJson } from '../../app/http-client';
+import { createIdempotencyTracker, idempotencyHeaders } from '../../app/idempotent-mutation';
 import { invalidateLedgerQueries, queryKeys } from '../../app/query-keys';
 import {
   approveQuotationToInvoice,
@@ -10,6 +12,29 @@ import {
   updateQuotation,
   type QuotationsFilterParams,
 } from './quotations.api';
+
+export interface BillingDetails {
+  canManage: boolean;
+  canRequest: boolean;
+  canApprove: boolean;
+  canOrder: boolean;
+  canInvoice: boolean;
+  policy: BillingPolicy;
+  quoteVersion: number;
+  lines: (BillingTerms & { code: string; product: string })[];
+  active: { id: string; state: 'pending' | 'authorized'; reason: string; lines: BillingTerms[]; mine: boolean } | null;
+}
+
+interface BillingResult {
+  invoice?: { invoiceNumber: string };
+  order?: { docNumber: string };
+}
+
+function invalidateQuote(qc: QueryClient, quoteId?: string) {
+  void qc.invalidateQueries({ queryKey: ['quotations'] });
+  void qc.invalidateQueries({ queryKey: ['quotation-detail', quoteId] });
+  void qc.invalidateQueries({ queryKey: queryKeys.salesPipeline });
+}
 
 export function useQuotationsList(params: QuotationsFilterParams) {
   return useQuery({
@@ -48,13 +73,8 @@ export function useUpdateQuotationMutation() {
   const qc = useQueryClient();
 
   return useMutation({
-    mutationFn: (vars: { quoteId: string; payload: Parameters<typeof updateQuotation>[1] }) =>
-      updateQuotation(vars.quoteId, vars.payload),
-    onSuccess: (_, vars) => {
-      void qc.invalidateQueries({ queryKey: ['quotations'] });
-      void qc.invalidateQueries({ queryKey: ['quotation-detail', vars.quoteId] });
-      void qc.invalidateQueries({ queryKey: queryKeys.salesPipeline });
-    },
+    mutationFn: (vars: { quoteId: string; payload: Parameters<typeof updateQuotation>[1] }) => updateQuotation(vars.quoteId, vars.payload),
+    onSuccess: (_, vars) => invalidateQuote(qc, vars.quoteId),
   });
 }
 
@@ -65,9 +85,7 @@ export function useApproveQuotationMutation() {
     mutationFn: (vars: { quoteId: string; payload: Parameters<typeof approveQuotationToInvoice>[1] }) =>
       approveQuotationToInvoice(vars.quoteId, vars.payload),
     onSuccess: (_, vars) => {
-      void qc.invalidateQueries({ queryKey: ['quotations'] });
-      void qc.invalidateQueries({ queryKey: ['quotation-detail', vars.quoteId] });
-      void qc.invalidateQueries({ queryKey: queryKeys.salesPipeline });
+      invalidateQuote(qc, vars.quoteId);
       void qc.invalidateQueries({ queryKey: queryKeys.salesRegister });
       void qc.invalidateQueries({ queryKey: ['sales-receipts'] });
       invalidateLedgerQueries(qc);
@@ -79,12 +97,40 @@ export function useQuotationActionMutation() {
   const qc = useQueryClient();
 
   return useMutation({
-    mutationFn: (vars: { quoteId: string; action: 'reject' | 'reopen' | 'convert' }) =>
-      runQuotationStatusAction(vars.quoteId, vars.action),
-    onSuccess: (_, vars) => {
-      void qc.invalidateQueries({ queryKey: ['quotations'] });
-      void qc.invalidateQueries({ queryKey: ['quotation-detail', vars.quoteId] });
-      void qc.invalidateQueries({ queryKey: queryKeys.salesPipeline });
+    mutationFn: (vars: { quoteId: string; action: 'reject' | 'reopen' | 'convert' }) => runQuotationStatusAction(vars.quoteId, vars.action),
+    onSuccess: (_, vars) => invalidateQuote(qc, vars.quoteId),
+  });
+}
+
+export function useQuotationBilling(quoteId?: string) {
+  const client = useQueryClient();
+  const path = quoteId ? '/api/sales/quotes/' + quoteId + '/billing' : '/api/sales/quotation-policy';
+
+  const query = useQuery({
+    queryKey: [...queryKeys.quotationBilling, path],
+    queryFn: ({ signal }) => requestJson<BillingDetails>(path, { signal }),
+    gcTime: 0,
+  });
+  const mutation = useMutation({
+    mutationFn: (input: BillingAction | BillingPolicy) =>
+      createIdempotencyTracker({ scope: 'quotations:billing:' + path }).run(input, (vars, idempotencyKey) =>
+        requestJson<BillingResult>(path, { method: 'POST', headers: idempotencyHeaders(idempotencyKey), body: JSON.stringify(vars) })
+      ),
+    onSuccess: async response => {
+      if (response.order || response.invoice) {
+        invalidateQuote(client, quoteId);
+        void invalidateLedgerQueries(client);
+
+        return;
+      }
+
+      void client.invalidateQueries({ queryKey: ['quotations'] });
+
+      if (quoteId) {
+        await client.invalidateQueries({ queryKey: queryKeys.quotationBilling });
+      }
     },
   });
+
+  return { query, mutation };
 }

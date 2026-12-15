@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type ChangeEvent, type FormEvent } from 'react';
 import type { FiscalMode } from '@tezaccount/shared';
 import { useTranslation } from 'react-i18next';
 import type { ParseKeys } from 'i18next';
@@ -9,8 +9,7 @@ import { Button } from '../../components/ui/button';
 import { Container, ContainerHeader, ContainerSection } from '../../components/ui/container';
 import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
-import type { OrganizationProfileDto } from './organization-profile.api';
-import { useOrganizationProfile, useUpdateOrganizationProfileMutation } from './organization-profile.queries';
+import { useOrganizationProfile, useUpdateOrganizationProfileMutation, type OrganizationProfileDto } from './settings.api';
 import { apiErrorMessage } from '../../app/api-error-message';
 
 type SettingsKey = ParseKeys<'settings'>;
@@ -21,19 +20,18 @@ const FISCAL_BADGE: Record<FiscalMode, { labelKey: SettingsKey; color: 'zinc' | 
   live: { labelKey: 'company.fiscalBadge.live', color: 'emerald' },
 };
 
+type TextKey = 'name' | 'legalName' | 'ntn' | 'stn' | 'phone' | 'email' | 'address' | 'fbrPosId';
+
 function CompanyProfileForm({ profile }: { profile: OrganizationProfileDto }) {
   const { t } = useTranslation(['settings', 'common']);
   const updateMut = useUpdateOrganizationProfileMutation();
   const canDeliver = useCanDeliver();
-  const [name, setName] = useState(profile.name);
-  const [legalName, setLegalName] = useState(profile.legalName);
-  const [ntn, setNtn] = useState(profile.ntn);
-  const [stn, setStn] = useState(profile.stn);
-  const [phone, setPhone] = useState(profile.phone);
-  const [email, setEmail] = useState(profile.email);
-  const [address, setAddress] = useState(profile.address);
-  const [fiscalMode, setFiscalMode] = useState<FiscalMode>(canDeliver ? profile.fiscalMode : 'off');
-  const [fbrPosId, setFbrPosId] = useState(profile.fbrPosId);
+  const [form, setForm] = useState({ ...profile, fiscalMode: canDeliver ? profile.fiscalMode : 'off' });
+  const { fiscalMode } = form;
+
+  function field(key: TextKey) {
+    return { value: form[key], onChange: (e: ChangeEvent<HTMLInputElement>) => setForm({ ...form, [key]: e.target.value }) };
+  }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -44,15 +42,15 @@ function CompanyProfileForm({ profile }: { profile: OrganizationProfileDto }) {
 
     try {
       await updateMut.mutateAsync({
-        name: name.trim(),
-        legalName: legalName.trim() || null,
-        ntn: ntn.trim() || null,
-        stn: stn.trim() || null,
-        phone: phone.trim() || null,
-        email: email.trim() || null,
-        address: address.trim() || null,
+        name: form.name.trim(),
+        legalName: form.legalName.trim() || null,
+        ntn: form.ntn.trim() || null,
+        stn: form.stn.trim() || null,
+        phone: form.phone.trim() || null,
+        email: form.email.trim() || null,
+        address: form.address.trim() || null,
         fiscalMode: canDeliver ? fiscalMode : 'off',
-        fbrPosId: canDeliver ? fbrPosId.trim() || null : null,
+        fbrPosId: canDeliver ? form.fbrPosId.trim() || null : null,
       });
       toast.success(t('company.saved'));
     } catch (err) {
@@ -67,14 +65,14 @@ function CompanyProfileForm({ profile }: { profile: OrganizationProfileDto }) {
       <ContainerHeader title={t('company.title')} subtitle={t('company.subtitle')} badge={<Badge color={badge.color}>{t(badge.labelKey)}</Badge>} />
       <form onSubmit={(e) => void handleSubmit(e)} className="divide-y divide-ui-border-base">
         <ContainerSection className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <Input label={t('company.displayName')} value={name} onChange={(e) => setName(e.target.value)} required />
-          <Input label={t('company.legalName')} value={legalName} onChange={(e) => setLegalName(e.target.value)} placeholder={t('company.legalNamePlaceholder')} />
-          <Input label={t('common:fields.phone')} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+92-300-4112233" />
-          <Input label="NTN" value={ntn} onChange={(e) => setNtn(e.target.value)} placeholder="4123456-7" />
-          <Input label={t('company.strn')} value={stn} onChange={(e) => setStn(e.target.value)} placeholder="3277876123456" />
-          <Input label={t('company.email')} type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="accounts@shop.pk" />
+          <Input label={t('company.displayName')} {...field('name')} required />
+          <Input label={t('company.legalName')} {...field('legalName')} placeholder={t('company.legalNamePlaceholder')} />
+          <Input label={t('common:fields.phone')} {...field('phone')} placeholder="+92-300-4112233" />
+          <Input label="NTN" {...field('ntn')} placeholder="4123456-7" />
+          <Input label={t('company.strn')} {...field('stn')} placeholder="3277876123456" />
+          <Input label={t('company.email')} type="email" {...field('email')} placeholder="accounts@shop.pk" />
           <div className="sm:col-span-2">
-            <Input label={t('company.address')} value={address} onChange={(e) => setAddress(e.target.value)} placeholder={t('company.addressPlaceholder')} />
+            <Input label={t('company.address')} {...field('address')} placeholder={t('company.addressPlaceholder')} />
           </div>
           {canDeliver && <Select
             label={t('company.fiscalMode')}
@@ -84,10 +82,10 @@ function CompanyProfileForm({ profile }: { profile: OrganizationProfileDto }) {
               { value: 'sandbox', label: t('company.fiscalOptions.sandbox') },
               { value: 'live', label: t('company.fiscalOptions.live') },
             ]}
-            onChange={(val) => setFiscalMode(val as FiscalMode)}
+            onChange={(val) => setForm({ ...form, fiscalMode: val as FiscalMode })}
           />}
           {canDeliver && fiscalMode !== 'off' && (
-            <Input label={t('company.posId')} value={fbrPosId} onChange={(e) => setFbrPosId(e.target.value)} placeholder="POS-LHR-8841" />
+            <Input label={t('company.posId')} {...field('fbrPosId')} placeholder="POS-LHR-8841" />
           )}
         </ContainerSection>
         <ContainerSection className="flex justify-end">

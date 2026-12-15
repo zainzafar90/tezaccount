@@ -1,4 +1,4 @@
-import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
+import { OpenAPIHono, z } from '@hono/zod-openapi';
 import type { TezAccountDb } from '@tezaccount/db';
 import { isoDateSchema, previewSalesInvoiceSchema, receiptRowsSchema, voidDocumentSchema } from '@tezaccount/shared';
 import { postReceiptRows } from './receipt-rows.service.js';
@@ -11,8 +11,8 @@ import {
   listSalesReceiptsRegister,
 } from './sales-receipts-and-statement.query.js';
 import { listSalesCustomersRegister } from '../masters/party-directory.query.js';
+import { apiRoute, idParamSchema } from '../../infra/route-helpers.js';
 
-const customerIdParam = z.object({ id: z.string().uuid() });
 const stmtQuerySchema = z.object({
   fromDate: isoDateSchema.optional(),
   toDate: isoDateSchema.optional(),
@@ -25,10 +25,9 @@ export function createSalesActivityRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
   router.post('/api/sales/tranches/batch', requireRoles('owner', 'manager', 'clerk'), requirePermission('tranche_receipts', 'add'));
-  router.openapi(createRoute({
-    method: 'post', path: '/api/sales/tranches/batch', tags: ['Sales & Tranches'],
-    request: { body: { content: { 'application/json': { schema: receiptRowsSchema } } } },
-    responses: { 201: { description: 'Post all Customer Receipt rows atomically' } },
+  router.openapi(apiRoute({
+    method: 'post', path: '/api/sales/tranches/batch', tag: 'Sales & Tranches', summary: 'Post all Customer Receipt rows atomically', status: 201,
+    body: receiptRowsSchema,
   }), async c => {
     const { organizationId, actorId } = c.var;
 
@@ -38,13 +37,10 @@ export function createSalesActivityRoutes(db: TezAccountDb) {
   });
 
   router.post('/api/sales/orders/:orderId/dispatch/:noteId/void', requireRoles('owner', 'manager'), requirePermission('gdn', 'void'));
-  router.openapi(createRoute({
-    method: 'post', path: '/api/sales/orders/{orderId}/dispatch/{noteId}/void', tags: ['Sales & Tranches'],
-    request: {
-      params: z.object({ orderId: z.string().uuid(), noteId: z.string().uuid() }),
-      body: { content: { 'application/json': { schema: voidDocumentSchema } } },
-    },
-    responses: { 200: { description: 'Void one uninvoiced Goods Dispatch Note and restore stock' } },
+  router.openapi(apiRoute({
+    method: 'post', path: '/api/sales/orders/{orderId}/dispatch/{noteId}/void', tag: 'Sales & Tranches',
+    summary: 'Void one uninvoiced Goods Dispatch Note and restore stock', params: z.object({ orderId: z.string().uuid(), noteId: z.string().uuid() }),
+    body: voidDocumentSchema,
   }), async c => {
     const { organizationId, actorId } = c.var;
 
@@ -59,23 +55,15 @@ export function createSalesActivityRoutes(db: TezAccountDb) {
   router.post('/api/sales/invoices/preview', requireRoles('owner', 'manager', 'clerk'));
 
   router.openapi(
-    createRoute({
-      method: 'post',
-      path: '/api/sales/invoices/preview',
-      tags: ['Sales & Tranches'],
-      request: { body: { content: { 'application/json': { schema: previewSalesInvoiceSchema } } } },
-      responses: { 200: { description: 'Dry-run authoritative invoice totals, price lists, tax, divisions, and credit-limit check' } },
+    apiRoute({
+      method: 'post', path: '/api/sales/invoices/preview', tag: 'Sales & Tranches',
+      summary: 'Dry-run authoritative invoice totals, price lists, tax, divisions, and credit-limit check', body: previewSalesInvoiceSchema,
     }),
     async (c) => c.json(await previewSalesInvoice(db, c.get('organizationId'), c.req.valid('json'), c.var))
   );
 
   router.openapi(
-    createRoute({
-      method: 'get',
-      path: '/api/sales/receipts',
-      tags: ['Sales & Tranches'],
-      responses: { 200: { description: 'Dedicated sales receipts register' } },
-    }),
+    apiRoute({ method: 'get', path: '/api/sales/receipts', tag: 'Sales & Tranches', summary: 'Dedicated sales receipts register' }),
     async (c) => {
       const page = parseListPageQuery(c.req.query());
 
@@ -84,12 +72,7 @@ export function createSalesActivityRoutes(db: TezAccountDb) {
   );
 
   router.openapi(
-    createRoute({
-      method: 'get',
-      path: '/api/sales/customers',
-      tags: ['Sales & Tranches'],
-      responses: { 200: { description: 'Paginated sales customers register with open balances' } },
-    }),
+    apiRoute({ method: 'get', path: '/api/sales/customers', tag: 'Sales & Tranches', summary: 'Paginated sales customers register with open balances' }),
     async (c) => {
       const page = parseListPageQuery(c.req.query());
 
@@ -98,12 +81,9 @@ export function createSalesActivityRoutes(db: TezAccountDb) {
   );
 
   router.openapi(
-    createRoute({
-      method: 'get',
-      path: '/api/sales/customers/{id}/statement',
-      tags: ['Sales & Tranches'],
-      request: { params: customerIdParam, query: stmtQuerySchema },
-      responses: { 200: { description: 'Running-balance customer statement (SI, SC, SR)' } },
+    apiRoute({
+      method: 'get', path: '/api/sales/customers/{id}/statement', tag: 'Sales & Tranches', summary: 'Running-balance customer statement (SI, SC, SR)',
+      params: idParamSchema, query: stmtQuerySchema,
     }),
     async (c) => {
       const { id } = c.req.valid('param');

@@ -1,4 +1,4 @@
-import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
+import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import type { TezAccountDb } from '@tezaccount/db';
 import { billingActionSchema, billingPolicySchema } from '@tezaccount/shared';
 import { requirePermission, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
@@ -7,8 +7,8 @@ import { approveQuotationToInvoice } from './quotation-approve.service.js';
 import { billingDetails, billingPermissions, requireBillingAccess } from './quotation-billing-context.js';
 import { reviewQuoteBilling, saveBillingPolicy } from './quotation-billing.service.js';
 import { convertQuoteToSalesOrder } from './sales-pipeline-actions.service.js';
+import { idParamSchema } from '../../infra/route-helpers.js';
 
-const params = z.object({ id: z.string().uuid() });
 const policy = '/api/sales/quotation-policy';
 const billing = '/api/sales/quotes/{id}/billing';
 
@@ -31,12 +31,12 @@ export function quotationBillingRoutes(db: TezAccountDb) {
   }), async c => c.json(await saveBillingPolicy(db, c.var, c.req.valid('json'), c.req.header('Idempotency-Key'))));
 
   router.openapi(createRoute({
-    method: 'get', path: billing, request: { params }, responses: { 200: { description: 'Quotation billing terms and active request' } },
+    method: 'get', path: billing, request: { params: idParamSchema }, responses: { 200: { description: 'Quotation billing terms and active request' } },
   }), async c => c.json(await billingDetails(db, c.var, c.req.valid('param').id)));
 
   router.openapi(createRoute({
     method: 'post', path: billing,
-    request: { params, body: { content: { 'application/json': { schema: billingActionSchema } } } },
+    request: { params: idParamSchema, body: { content: { 'application/json': { schema: billingActionSchema } } } },
     responses: { 200: { description: 'Quotation billing result' }, 201: { description: 'Posted linked Sales Invoice or Sales Order' } },
   }), async c => {
     const actor = c.var;

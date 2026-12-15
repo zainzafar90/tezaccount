@@ -1,26 +1,16 @@
 import { requestJson } from '../../app/http-client';
+import { idempotencyHeaders } from '../../app/idempotent-mutation';
 
 export interface FxOverviewDto {
   today: string;
   baseCurrency: string;
   supportedCurrencyCount: number;
-  currencies: Array<{ code: string; name: string; symbol: string; minorDigits: number }>;
-  rates: Array<{ id: string; currencyCode: string; effectiveDate: string; rateToBase: number; source: string }>;
-  monetaryAccounts: Array<{
-    id: string;
-    code: string;
-    name: string;
-    currencyCode: string;
-    foreignBalanceMinor?: string;
-    foreignBalance?: number;
-    baseBalanceMinor: string;
-    baseBalance: number;
-  }>;
+  currencies: Array<{ code: string; name: string; symbol: string }>;
+  rates: Array<{ id: string; currencyCode: string; effectiveDate: string; rateToBase: number }>;
+  monetaryAccounts: Array<{ code: string; name: string; baseBalance: number }>;
   revaluations: Array<{
     id: string;
     voucherNo: string;
-    revaluationDate: string;
-    revaluationKind?: string;
     reversalDate?: string | null;
     accountCode: string;
     accountName: string;
@@ -29,15 +19,11 @@ export interface FxOverviewDto {
     closingRate: number;
     closingRateText?: string;
     gainLoss: number;
-    gainLossMinor: string;
-    notes: string | null;
   }>;
 }
 
 export interface FxExposuresDto {
   modes: Record<'customer' | 'supplier', 'post' | 'approval' | 'preview'>;
-  asOfDate: string;
-  baseCurrency: string;
   exposures: Array<{
     kind: 'bank_account' | 'ap_control' | 'lc_liability';
     accountCode: string;
@@ -61,24 +47,17 @@ export function fetchFxExposures(asOfDate?: string, signal?: AbortSignal): Promi
 }
 
 export function postExchangeRate(payload: Record<string, unknown>) {
-  return requestJson<{ ok: boolean }>('/api/fx/rates', {
-    method: 'POST',
-    body: JSON.stringify(payload),
-  });
+  return requestJson<{ ok: boolean }>('/api/fx/rates', { method: 'POST', body: JSON.stringify(payload) });
 }
 
-export function postFxRevaluation(payload: Record<string, unknown>) {
+export function postFxRevaluation(payload: Record<string, unknown>, idempotencyKey?: string) {
   return requestJson<{ ok: boolean; revaluation: { voucherNo: string } }>('/api/fx/revalue', {
-    method: 'POST',
-    headers: { 'Idempotency-Key': crypto.randomUUID() },
-    body: JSON.stringify(payload),
+    method: 'POST', headers: idempotencyHeaders(idempotencyKey), body: JSON.stringify(payload),
   });
 }
 
 export function postMonthEndRevaluation({ payload, key }: { payload: Record<string, unknown>; key: string }) {
   return requestJson<{ ok: boolean; batch: { count: number } }>('/api/fx/revalue-month-end', {
-    method: 'POST',
-    headers: { 'Idempotency-Key': key },
-    body: JSON.stringify(payload),
+    method: 'POST', headers: { 'Idempotency-Key': key }, body: JSON.stringify(payload),
   });
 }

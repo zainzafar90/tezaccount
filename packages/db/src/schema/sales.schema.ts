@@ -97,6 +97,7 @@ export const salesInvoices = pgTable(
     reference: varchar('reference', { length: 120 }),
     notes: text('notes'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     index('idx_si_org_cust_date').on(t.organizationId, t.customerId, t.invoiceDate),
@@ -151,6 +152,8 @@ export const salesInvoiceLines = pgTable(
     lineTotalMinor: bigint('line_total_minor', { mode: 'bigint' }).notNull(),
     claimExpiresAt: varchar('claim_expires_at', { length: 10 }),
     lotSupplierWarrantyUntil: varchar('lot_supplier_warranty_until', { length: 10 }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     index('idx_sil_org_credit_line').on(t.organizationId, t.creditSourceLineId),
@@ -187,6 +190,7 @@ export const salesReceipts = pgTable(
     reference: varchar('reference', { length: 120 }),
     notes: text('notes'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [uniqueIndex('uq_sr_org_voucher').on(t.organizationId, t.branchId, t.docType, t.voucherNo)]
 );

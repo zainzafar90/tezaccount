@@ -1,10 +1,6 @@
 import { and, eq, gte, lte } from 'drizzle-orm';
 import {
-  auditLogs,
-  commissionPayouts,
-  employees,
-  organizations,
-  withTenantTx,
+  auditLogs, commissionPayouts, employees, organizations, withTenantTx,
   type TezAccountDb,
 } from '@tezaccount/db';
 import {
@@ -16,6 +12,7 @@ import { DomainError, StateConflictError } from '../../infra/errors.js';
 import { runIdempotentTx } from '../../infra/idempotency.js';
 import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
+import { assertActiveBusinessUnitsTx } from '../ledger/journal-dimensions.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 
@@ -30,11 +27,7 @@ export async function accrueSalesCommission(
   return withTenantTx(db, input.organizationId, async (tx) => {
     const { organizationId, actorId, idempotencyKey, ...payload } = input;
     const { result, replayed } = await runIdempotentTx(tx, {
-      organizationId,
-      scope: 'POST:/api/workforce/commissions/accrue',
-      idempotencyKey,
-      requestPayload: payload,
-      statusCode: 201,
+      organizationId, scope: 'POST:/api/workforce/commissions/accrue', idempotencyKey, requestPayload: payload, statusCode: 201,
       execute: async () => {
         if (payload.periodEnd < payload.periodStart) {
           throw new DomainError('periodEnd cannot precede periodStart', 400, 'INVALID_DATE_RANGE');
@@ -86,14 +79,11 @@ export async function accrueSalesCommission(
           throw new DomainError('No commissionable sales found in this period', 400, 'ZERO_COMMISSION');
         }
 
+        await assertActiveBusinessUnitsTx(tx, organizationId, [payload.businessUnitId]);
+
         const voucherNo = await nextDocumentNumberTx(tx, organizationId, defaults.branchId, 'JN', payload.accrualDate);
         const journal = await postJournalInTx(tx, {
-          organizationId,
-          branchId: defaults.branchId,
-          actorId,
-          voucherType: 'JN',
-          voucherNo,
-          entryDate: payload.accrualDate,
+          organizationId, branchId: defaults.branchId, actorId, voucherType: 'JN', voucherNo, entryDate: payload.accrualDate,
           reference: `${emp.code}:${payload.periodStart}`,
           memo: payload.notes ?? `Sales commission accrual for ${emp.name}`,
           sourceEntityType: 'commission_payout',
@@ -106,20 +96,10 @@ export async function accrueSalesCommission(
         const [payout] = await tx
           .insert(commissionPayouts)
           .values({
-            organizationId,
-            employeeId: emp.id,
-            voucherNo,
-            periodStart: payload.periodStart,
-            periodEnd: payload.periodEnd,
-            salesBasisMinor: calc.basisMinor,
-            usesLineRates: calc.usesLineRates,
-            commissionRateBps: emp.commissionRateBps,
-            commissionMinor: calc.commissionMinor,
-            taxBasis,
-            status: 'accrued',
-            accrualJournalEntryId: journal.id,
-            notes: payload.notes ?? null,
-            createdBy: actorId,
+            organizationId, employeeId: emp.id, voucherNo, periodStart: payload.periodStart, periodEnd: payload.periodEnd,
+            salesBasisMinor: calc.basisMinor, usesLineRates: calc.usesLineRates, commissionRateBps: emp.commissionRateBps,
+            commissionMinor: calc.commissionMinor, taxBasis, status: 'accrued', accrualJournalEntryId: journal.id,
+            notes: payload.notes ?? null, createdBy: actorId,
           })
           .returning();
 
@@ -128,21 +108,13 @@ export async function accrueSalesCommission(
         }
 
         await tx.insert(auditLogs).values({
-          organizationId,
-          actorId,
-          eventType: 'post',
-          entityType: 'commission_payout',
-          entityId: payout.id,
+          organizationId, actorId, eventType: 'post', entityType: 'commission_payout', entityId: payout.id,
           diffJson: { voucherNo, employee: emp.code, commissionMinor: calc.commissionMinor.toString() },
         });
 
         return {
-          id: payout.id,
-          voucherNo,
-          accrualJournalEntryId: journal.id,
-          salesBasis: minorToNumber(calc.basisMinor),
-          commission: minorToNumber(calc.commissionMinor),
-          status: payout.status,
+          id: payout.id, voucherNo, accrualJournalEntryId: journal.id, salesBasis: minorToNumber(calc.basisMinor),
+          commission: minorToNumber(calc.commissionMinor), status: payout.status,
         };
       },
     });
