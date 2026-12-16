@@ -31,7 +31,7 @@ const SIZE_CLASSES: Record<ButtonSize, string> = {
 };
 
 const BUTTON_BASE =
-  'relative isolate inline-flex shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-md font-medium outline-none transition-[background-color,box-shadow,color,transform] duration-150 ease-out active:scale-[0.98] focus-visible:shadow-borders-focus disabled:pointer-events-none disabled:bg-ui-bg-disabled disabled:text-ui-fg-disabled disabled:shadow-buttons-neutral';
+  'relative isolate inline-flex shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-md font-semibold outline-none transition-[background-color,box-shadow,color,transform] duration-150 ease-out active:scale-[0.98] focus-visible:shadow-borders-focus disabled:pointer-events-none disabled:bg-ui-bg-disabled disabled:text-ui-fg-disabled disabled:shadow-buttons-neutral';
 
 export function buttonClasses(variant: ButtonVariant = 'outline', size: ButtonSize = 'md'): string {
   return cn(BUTTON_BASE, VARIANT_CLASSES[variant], SIZE_CLASSES[size]);
