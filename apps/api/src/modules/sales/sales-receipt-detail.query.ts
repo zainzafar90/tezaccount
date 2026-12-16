@@ -58,7 +58,7 @@ export async function getSalesReceiptDetail(db: TezAccountDb, organizationId: st
       return {
         org,
         receipt: {
-          id: rcp.id, voucherNo: rcp.voucherNo, docType: rcp.docType, receiptDate: rcp.receiptDate,
+          id: rcp.id, voucherNo: rcp.voucherNo, docType: rcp.docType, receiptDate: rcp.receiptDate, status: rcp.status,
           paymentMode: rcp.paymentMode, allocationMode: rcp.allocationMode,
           bankCode: bank?.code ?? '', bankName: bank?.name ?? '—',
           cashAmount: minorToNumber(rcp.cashAmountMinor), whtAmount: minorToNumber(rcp.whtAmountMinor),
@@ -70,6 +70,7 @@ export async function getSalesReceiptDetail(db: TezAccountDb, organizationId: st
           phone: cust?.phone ?? '', address: cust?.billingAddress ?? '',
         },
         allocations: allocRows.map((a) => ({
+          invoiceId: a.documentId,
           invoiceNumber: invById.get(a.documentId) ?? 'Invoice',
           unitName: unitById.get(a.businessUnitId) ?? 'General',
           allocated: minorToNumber(a.allocatedAmountMinor),

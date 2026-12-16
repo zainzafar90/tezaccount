@@ -29,6 +29,9 @@ function AppStack({ access }: { access: ReturnType<typeof accessFor> }) {
       <Stack.Protected guard={access.invoices}>
         <Stack.Screen name="invoice-detail" />
       </Stack.Protected>
+      <Stack.Protected guard={access.receipts}>
+        <Stack.Screen name="receipt-detail" />
+      </Stack.Protected>
       <Stack.Protected guard={access.newInvoice}>
         <Stack.Screen name="new-invoice" options={modal} />
       </Stack.Protected>

@@ -143,7 +143,7 @@ export function invoiceStatus(row: z.infer<typeof invoice>) {
   return { due, open, total, label: 'Paid', tone: 'ok' as BadgeTone };
 }
 
-export function receiptBadge(row: ReceiptRow): { label: string; tone: BadgeTone } {
+export function receiptBadge(row: Pick<ReceiptRow, 'docType' | 'paymentMode'> & { status?: string }): { label: string; tone: BadgeTone } {
   if (row.status === 'voided') {
     return { label: 'Voided', tone: 'danger' };
   }

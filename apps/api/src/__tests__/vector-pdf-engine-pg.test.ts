@@ -137,7 +137,12 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Real Backend-Generated Vector PDF En
     expect(clerkDetail.fifoConsumptions).toHaveLength(0);
 
     /* Receipt, Bill, Payment & Party Statement PDFs + detail JSON endpoints */
-    expect((await appA.request(`/api/sales/receipts/${rcp.receiptId}/detail`)).status).toBe(200);
+    const rcpDetail = await appA.request(`/api/sales/receipts/${rcp.receiptId}/detail`);
+
+    expect(rcpDetail.status).toBe(200);
+    expect(await rcpDetail.json()).toMatchObject({
+      receipt: { status: 'posted' }, allocations: expect.arrayContaining([expect.objectContaining({ invoiceId: inv.invoiceId })]),
+    });
     await assertValidPdf(await appA.request(`/api/sales/receipts/${rcp.receiptId}/pdf?template=a4`), rcp.voucherNo);
     await assertValidPdf(await appA.request(`/api/sales/receipts/${rcp.receiptId}/pdf?template=mini80mm`), rcp.voucherNo);
     await assertValidPdf(await appA.request(`/api/sales/customers/${cust.customer.id}/statement/pdf?fromDate=${today}&toDate=${today}`), 'statement');

@@ -1,4 +1,4 @@
-type SalesRegister = 'customer' | 'customers' | 'customer-edit' | 'invoice-customers' | 'invoice' | 'invoices' | 'receipts' | 'dashboard' | 'invoice-preview';
+type SalesRegister = 'customer' | 'customers' | 'customer-edit' | 'invoice-customers' | 'invoice' | 'invoices' | 'receipt' | 'receipts' | 'dashboard' | 'invoice-preview';
 type OtherRegister = 'suppliers' | 'bills' | 'payments' | 'receipt-banks';
 
 export const queryKeys = {

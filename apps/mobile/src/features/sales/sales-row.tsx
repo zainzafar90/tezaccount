@@ -20,6 +20,7 @@ export function SalesDocumentRow({ item }: { item: SalesRow }) {
         badge={receiptBadge(item)}
         tone={voided ? 'muted' : 'money'}
         trailing={<SharePdf kind="receipt" id={item.id} label={`Share Receipt ${item.voucherNo}`} compact />}
+        onPress={() => router.push({ pathname: '/receipt-detail', params: { receiptId: item.id } })}
       />
     );
   }

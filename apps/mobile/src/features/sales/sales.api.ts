@@ -8,6 +8,7 @@ import {
   invoiceDetailSchema, invoicesSchema, nextSalesOffset,
   receiptsSchema, salesPath, type SalesFilters,
 } from './sales-register';
+import { receiptDetailSchema } from './receipt-detail';
 
 export function useSalesRegister(filters: SalesFilters) {
   const { session, scope, online } = useWorkspace();
@@ -31,5 +32,16 @@ export function useInvoiceDetail(invoiceId: string, enabled = true) {
     queryKey: queryKeys.salesRegister(scope, 'invoice', invoiceId),
     enabled: enabled && online && validId && accessFor(session).invoices,
     queryFn: () => requestJson(`/api/sales/invoices/${encodeURIComponent(invoiceId)}/detail`, invoiceDetailSchema),
+  });
+}
+
+export function useReceiptDetail(receiptId: string) {
+  const { session, scope, online } = useWorkspace();
+  const validId = z.string().uuid().safeParse(receiptId).success;
+
+  return useQuery({
+    queryKey: queryKeys.salesRegister(scope, 'receipt', receiptId),
+    enabled: online && validId && accessFor(session).receipts,
+    queryFn: () => requestJson(`/api/sales/receipts/${encodeURIComponent(receiptId)}/detail`, receiptDetailSchema),
   });
 }
