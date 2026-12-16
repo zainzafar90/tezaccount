@@ -99,6 +99,12 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('PostgreSQL 17 Trigram Search, Pagina
 
     expect(invByCust.invoices.length).toBeGreaterThan(0);
     expect(invByCust.invoices.every((r) => r.customerName === 'Shop 25')).toBe(true);
+    const names = async (q: string) => ((await (await getReq(app, `/api/sales/invoices?q=${q}&limit=50&slim=1`)).json()) as {
+      invoices: Array<{ customerName: string }>;
+    }).invoices.map((r) => r.customerName);
+
+    expect(new Set(await names('shop%202'))).toContain('Shop 20');
+    expect(new Set(await names('shop%202%2F'))).toEqual(new Set(['Shop 2']));
     expect((await getReq(app, '/api/masters?limit=1.5')).status).toBe(400);
     expect((await getReq(app, '/api/sales/invoices?limit=1.5')).status).toBe(400);
     expect((await getReq(app, '/api/purchases/overview?offset=-5')).status).toBe(400);

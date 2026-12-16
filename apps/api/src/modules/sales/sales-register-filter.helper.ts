@@ -12,6 +12,43 @@ type SalesDocumentFilters = ListRanges & Pick<ParsedPageQuery,
 export type SalesInvoiceFilterOpts = SalesDocumentFilters & Pick<ParsedPageQuery, 'docType' | 'statusFilter'>;
 export type SalesReceiptFilterOpts = SalesDocumentFilters & { paymentMode?: string; bankAccountId?: string };
 
+/* Trailing slash means exact customer name */
+export function exactCustomerName(q?: string): string | undefined {
+  const trimmed = q?.trim() ?? '';
+
+  if (!trimmed.endsWith('/')) {
+    return undefined;
+  }
+
+  return trimmed.replace(/\/+$/, '').trim().toLowerCase() || undefined;
+}
+
+function documentSearch(organizationId: string, kind: 'invoices' | 'receipts', q: string): SQL | undefined {
+  const invoice = kind === 'invoices';
+  const table = invoice ? salesInvoices : salesReceipts;
+  const number = invoice ? salesInvoices.invoiceNumber : salesReceipts.voucherNo;
+  const exactName = exactCustomerName(q);
+
+  if (exactName) {
+    return sql`${table.customerId} IN (
+      SELECT c.id FROM customers c WHERE c.organization_id = ${organizationId} AND LOWER(TRIM(c.business_name)) = ${exactName}
+    )`;
+  }
+
+  const esc = '%' + escapeLikeToken(q.toLowerCase()) + '%';
+  const customerTokens = buildSearchTextTokenSql(q, 'c.search_text');
+
+  return or(
+    sql`LOWER(${number}) LIKE ${esc}`,
+    sql`LOWER(${table.reference}) LIKE ${esc}`,
+    sql`LOWER(${table.notes}) LIKE ${esc}`,
+    sql`${table.customerId} IN (
+      SELECT c.id FROM customers c WHERE c.organization_id = ${organizationId}
+      AND (${customerTokens} OR LOWER(c.mobile) LIKE ${esc})
+    )`
+  );
+}
+
 function salesDocumentWhere(organizationId: string, kind: 'invoices' | 'receipts', opts: SalesDocumentFilters) {
   const invoice = kind === 'invoices';
   const table = invoice ? salesInvoices : salesReceipts;
@@ -20,26 +57,10 @@ function salesDocumentWhere(organizationId: string, kind: 'invoices' | 'receipts
   const amount = invoice ? salesInvoices.totalMinor : salesReceipts.cashAmountMinor;
   const balance = invoice ? salesInvoices.balanceDueMinor : salesReceipts.unallocatedMinor;
   const q = opts.q?.trim();
-  let search: SQL | undefined;
-
-  if (q) {
-    const esc = '%' + escapeLikeToken(q.toLowerCase()) + '%';
-    const customerTokens = buildSearchTextTokenSql(q, 'c.search_text');
-
-    search = or(
-      sql`LOWER(${number}) LIKE ${esc}`,
-      sql`LOWER(${table.reference}) LIKE ${esc}`,
-      sql`LOWER(${table.notes}) LIKE ${esc}`,
-      sql`${table.customerId} IN (
-        SELECT c.id FROM customers c WHERE c.organization_id = ${organizationId}
-        AND (${customerTokens} OR LOWER(c.mobile) LIKE ${esc})
-      )`
-    );
-  }
 
   return and(
     eq(table.organizationId, organizationId),
-    search,
+    q ? documentSearch(organizationId, kind, q) : undefined,
     listDocumentReference(table.reference, opts.docNo),
     opts.customerId ? eq(table.customerId, opts.customerId) : undefined,
     opts.customerIds?.length ? inArray(table.customerId, opts.customerIds) : undefined,
