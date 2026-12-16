@@ -15,6 +15,8 @@ import { SheetDialog } from '../../components/ui/sheet-dialog';
 import { TableContainer } from '../../components/ui/table-container';
 import { usePostingForm } from '../../components/ui/use-posting-form';
 import { ReviewOption } from '../governance/document-review';
+import { mergeMatrixRows, type MatrixLinePick } from '../masters/family-matrix-grid';
+import { ProductFamilyMatrixAdderButton } from '../masters/product-family-matrix-adder';
 import type { PurchasesOverviewDto } from './purchases.types';
 
 export interface PurchaseOrderDrawerProps {
@@ -68,13 +70,21 @@ function PurchaseOrderLines({ lines, products, setLines }: PurchaseOrderLinesPro
     lineKeys.onPicked();
   }
 
+  function handleMatrixAdd(picks: MatrixLinePick[]) {
+    setLines((prev) => mergeMatrixRows(prev, picks, (pick, idx) => ({
+      key: `pomx-${Date.now()}-${idx}`, productId: pick.member.id, qty: String(pick.qty),
+      unitCostMajor: pick.member.purchaseCost > 0 ? String(pick.member.purchaseCost) : '',
+    }), (row) => !isPoLineTouched(row)));
+  }
+
   return (
     <div className="rounded-lg bg-ui-bg-base shadow-elevation-card-rest">
       <div className="flex items-center justify-between gap-2 border-b border-ui-border-base px-4 py-3">
         <h3 className="text-sm font-semibold text-ui-fg-base">{t('order.orderLines')}</h3>
-        <Button type="button" size="xs" variant="outline" onClick={onAdd}>
-          <Plus className="size-3.5" /> {t('actions.addLine')}
-        </Button>
+        <div className="flex items-center gap-2">
+          <ProductFamilyMatrixAdderButton mode="purchase" onAddRows={handleMatrixAdd} />
+          <Button type="button" size="xs" variant="outline" onClick={onAdd}><Plus className="size-3.5" /> {t('actions.addLine')}</Button>
+        </div>
       </div>
       <TableContainer flush>
         <table className="w-full text-sm">
@@ -107,9 +117,7 @@ function PurchaseOrderLines({ lines, products, setLines }: PurchaseOrderLinesPro
                 </td>
                 <td data-line-actions="" className="w-px py-2 ps-2 pe-4 text-end">
                   <IconButton variant="transparent" size="xs" aria-label={t('order.removeLine', { number: idx + 1 })} disabled={lines.length === 1}
-                    onClick={() => setLines((prev) => prev.filter((_, i) => i !== idx))}>
-                    <Trash2 />
-                  </IconButton>
+                    onClick={() => setLines((prev) => prev.filter((_, i) => i !== idx))}><Trash2 /></IconButton>
                 </td>
               </tr>
             ))}
@@ -183,9 +191,7 @@ export function PurchaseOrderDrawer({ isOpen, data, onClose }: PurchaseOrderDraw
         <ReviewOption checked={requestApproval} onChange={setRequestApproval} />
         <div className="flex justify-end gap-2 pt-2">
           <Button type="button" size="sm" variant="outline" onClick={onClose}>{t('common:actions.cancel')}</Button>
-          <Button {...postButtonProps} size="sm" variant="primary" disabled={submitting}>
-            {submitting ? t('actions.creatingPo') : t('actions.createPurchaseOrder')}
-          </Button>
+          <Button {...postButtonProps} size="sm" variant="primary" disabled={submitting}>{submitting ? t('actions.creatingPo') : t('actions.createPurchaseOrder')}</Button>
         </div>
       </form>
     </SheetDialog>

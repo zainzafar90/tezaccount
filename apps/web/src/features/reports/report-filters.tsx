@@ -7,6 +7,7 @@ import { Select } from '../../components/ui/select';
 import { AssetFilters, NominalFilters, ProjectFilter } from './analytical-filters';
 import { useWarehousesOverview } from '../inventory/warehouses.queries';
 import { useMastersOverview } from '../masters/masters.queries';
+import { useProductFamilies } from '../masters/product-families.queries';
 import { useWorkforceOverview } from '../workforce-recurring/workforce-recurring.queries';
 import { AuditFilters } from '../governance/audit-filters';
 import { BankFilters, MemberReportFilters, ReportDocumentTypeFilter } from './report-record-filters';
@@ -54,6 +55,7 @@ export function ReportFilters({ fields, values, invalidRange, onChange }: Filter
   const { t } = useTranslation(['reports', 'common', 'sales']);
   const { locale } = useLocale();
   const { data } = useMastersOverview({ status: 'all' }, Boolean(fields.fieldSource || fields.party || fields.product || fields.businessUnit || fields.bank));
+  const familiesQuery = useProductFamilies(Boolean(fields.inventory));
   const { party, sales, bills } = fields;
   const lookup = createCatalogLookup(locale);
   const customers = data?.customers ?? [];
@@ -146,6 +148,12 @@ export function ReportFilters({ fields, values, invalidRange, onChange }: Filter
         <ReportMultiSelect
           label={t('columns.category')} value={values.categoryIds} allLabel={all} onChange={categoryIds => onChange({ categoryIds })}
           options={(data?.categories ?? []).map(c => ({ value: c.id, label: c.name }))}
+        />
+      )}
+      {fields.inventory && (familiesQuery.data?.families.length ?? 0) > 0 && (
+        <ReportMultiSelect
+          label={t('columns.family')} value={values.familyIds} allLabel={all} onChange={familyIds => onChange({ familyIds })}
+          options={(familiesQuery.data?.families ?? []).map(f => ({ value: f.id, label: f.name }))}
         />
       )}
       {fields.product && (

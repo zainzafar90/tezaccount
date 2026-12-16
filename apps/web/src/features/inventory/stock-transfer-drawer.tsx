@@ -9,6 +9,8 @@ import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
 import { usePostingForm } from '../../components/ui/use-posting-form';
+import { mergeMatrixRows, type MatrixLinePick } from '../masters/family-matrix-grid';
+import { ProductFamilyMatrixAdderButton } from '../masters/product-family-matrix-adder';
 import { attemptFor, exceedsCombinedStock, onHandAt, previewTransfer, type TransferAttempts, type TransferLine } from './stock-transfer-plan';
 import type { WarehousesOverviewDto } from './warehouses.api';
 import { useWarehouseMutations, useWarehousesOverview } from './warehouses.queries';
@@ -141,9 +143,27 @@ export function StockTransferDrawer({ isOpen, initialProductId, onClose }: Stock
             />
           ))}
           {isLocked && <p className="rounded-lg bg-amber-500/10 p-2 text-xs text-amber-800 dark:text-amber-300">{t('drawers.transfer.pendingRetry')}</p>}
-          <Button type="button" size="xs" variant="outline" disabled={isLocked} onClick={() => setLines((prev) => [...prev, newLine()])}>
-            <Plus className="size-3" /> {t('drawers.transfer.addProduct')}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" size="xs" variant="outline" disabled={isLocked} onClick={() => setLines((prev) => [...prev, newLine()])}>
+              <Plus className="size-3" /> {t('drawers.transfer.addProduct')}
+            </Button>
+            <ProductFamilyMatrixAdderButton
+              mode="transfer"
+              warehouseId={fromId || undefined}
+              disabled={isLocked}
+              onAddRows={(picks: MatrixLinePick[]) =>
+                unlessLocked(() =>
+                  setLines((prev) =>
+                    mergeMatrixRows(
+                      prev,
+                      picks,
+                      (pick) => ({ key: crypto.randomUUID(), productId: pick.member.id, qty: String(pick.qty) }),
+                      (row) => !row.productId
+                    )
+                  )
+                )}
+            />
+          </div>
           <Input label={t('common:fields.notes')} value={notes} onChange={(e) => unlessLocked(() => setNotes(e.target.value))} placeholder={t('drawers.transfer.notesPlaceholder')} />
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="outline" onClick={onClose}>{t('common:actions.cancel')}</Button>

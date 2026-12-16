@@ -17,6 +17,7 @@ export interface MastersOverviewParams {
   status?: 'active' | 'inactive' | 'all';
   categoryId?: string;
   brandId?: string;
+  familyId?: string;
   businessUnitId?: string;
   minAmount?: string;
   maxAmount?: string;
@@ -44,7 +45,7 @@ function overviewQueryString(p: MastersOverviewParams = {}) {
   const pairs: Array<[string, string | number | undefined]> = [
     ['limit', p.limit], ['offset', p.offset || undefined], ['q', p.q?.trim() || undefined],
     ['stockFilter', p.stockFilter !== 'all' ? p.stockFilter || undefined : undefined], ['status', p.status || undefined],
-    ['brandId', p.brandId || undefined], ['categoryId', p.categoryId || undefined], ['businessUnitId', p.businessUnitId || undefined],
+    ['brandId', p.brandId || undefined], ['familyId', p.familyId || undefined], ['categoryId', p.categoryId || undefined], ['businessUnitId', p.businessUnitId || undefined],
     ['minAmount', p.minAmount], ['maxAmount', p.maxAmount], ['entity', p.entity || undefined],
     ['customerId', p.customerId || undefined], ['supplierId', p.supplierId || undefined], ['slim', p.slim ? '1' : undefined],
     ['sortBy', p.sortBy || undefined], ['sortDir', p.sortBy ? p.sortDir ?? 'asc' : undefined],

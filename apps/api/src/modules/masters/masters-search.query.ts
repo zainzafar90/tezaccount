@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray, ne, sql, type SQL } from 'drizzle-orm';
 import {
-  customers, inventoryCostLayers, products, stockLots, suppliers, warehouses,
+  customers, inventoryCostLayers, productFamilies, products, stockLots, suppliers, warehouses,
   withTenantTx, type TezAccountDb,
 } from '@tezaccount/db';
 import { minorToNumber } from '@tezaccount/shared';
@@ -147,9 +147,11 @@ export async function searchMastersEntity(
         : [asc(products.code), asc(products.id)];
       const [[cnt], rows] = await Promise.all([
         tx.select({ cnt: sql<number>`COUNT(*)::int` }).from(products).where(whereClause),
-        tx.select().from(products).where(whereClause).orderBy(...orderCols).limit(limit).offset(offset),
+        tx.select({ product: products, familyName: productFamilies.name }).from(products)
+          .leftJoin(productFamilies, and(eq(productFamilies.organizationId, organizationId), eq(productFamilies.id, products.familyId)))
+          .where(whereClause).orderBy(...orderCols).limit(limit).offset(offset),
       ]);
-      const prodIds = rows.map((p) => p.id);
+      const prodIds = rows.map((r) => r.product.id);
       const [stockAgg, lotRows] = prodIds.length > 0
         ? await Promise.all([
             tx
@@ -177,9 +179,9 @@ export async function searchMastersEntity(
 
       return {
         type: 'products' as const, query: q, total: cnt?.cnt ?? 0, limit, offset,
-        items: rows.map((p) => ({
+        items: rows.map(({ product: p, familyName }) => ({
           id: p.id, code: p.code, sku: p.sku, barcode: p.barcode, name: p.name, productType: p.productType,
-          categoryId: p.categoryId, defaultBusinessUnitId: p.defaultBusinessUnitId,
+          categoryId: p.categoryId, familyId: p.familyId, familyName, optionValues: p.optionValues, defaultBusinessUnitId: p.defaultBusinessUnitId,
           salePrice: minorToNumber(p.salePriceMinor), salePriceMinor: p.salePriceMinor.toString(), itemDiscountBps: p.itemDiscountBps,
           purchaseCost: hideCost ? 0 : minorToNumber(p.purchaseCostMinor), lowStockThreshold: p.lowStockThreshold,
           stockOnHand: stockByProd.get(p.id) ?? 0, lots: lotsByProd.get(p.id) ?? [], status: p.status,

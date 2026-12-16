@@ -1,7 +1,7 @@
 import { matchesSelection, reportProductFilterTx } from './report-selection.js';
 import { masterFieldFilter } from './master-field-filter.js';
 import { and, desc, eq, gte, inArray, lte, notInArray, sql, type SQL } from 'drizzle-orm';
-import { categories, products, customers, invoiceUnitSlices, salesInvoiceLines, salesInvoices, type TezAccountTx } from '@tezaccount/db';
+import { categories, productFamilies, products, customers, invoiceUnitSlices, salesInvoiceLines, salesInvoices, type TezAccountTx } from '@tezaccount/db';
 import { listNumberRange } from '../../infra/list-range.helper.js';
 import type { ReportRunRequest } from './report-types.js';
 
@@ -82,6 +82,7 @@ export async function querySalesLinesTx(tx: TezAccountTx, req: ReportRunRequest,
   return tx.select({
     lineId: l.id, branchId: i.branchId, reference: i.reference,
     categoryId: categories.id, category: categories.name,
+    familyId: productFamilies.id, family: productFamilies.name,
     invoiceId: i.id, date: i.invoiceDate, number: i.invoiceNumber, docType: i.docType,
     customerId: i.customerId, customer: customers.businessName, account: customers.accountNumber, line: l.lineNo,
     productId: l.productId, code: sql<string>`COALESCE(${l.soldProductCode}, ${products.code})`,
@@ -92,6 +93,7 @@ export async function querySalesLinesTx(tx: TezAccountTx, req: ReportRunRequest,
     .innerJoin(l, and(eq(l.invoiceId, i.id), eq(l.organizationId, req.organizationId)))
     .innerJoin(products, and(eq(products.id, l.productId), eq(products.organizationId, req.organizationId)))
     .leftJoin(categories, and(eq(categories.id, products.categoryId), eq(categories.organizationId, req.organizationId)))
+    .leftJoin(productFamilies, and(eq(productFamilies.id, products.familyId), eq(productFamilies.organizationId, req.organizationId)))
     .where(and(salesWhere(req), extra, await reportProductFilterTx(tx, req),
       req.businessUnitId ? eq(l.businessUnitId, req.businessUnitId) : undefined))
     .orderBy(desc(i.invoiceDate), desc(i.createdAt), i.id, l.lineNo);

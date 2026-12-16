@@ -5,6 +5,8 @@ import { formatDisplayCurrency, isolateLtr } from '../../../app/format-currency'
 import { Button } from '../../../components/ui/button';
 import type { ComboboxOption } from '../../../components/ui/combobox';
 import type { SearchProductHit } from '../../masters/masters-search.api';
+import type { MatrixLinePick } from '../../masters/family-matrix-grid';
+import { ProductFamilyMatrixAdderButton } from '../../masters/product-family-matrix-adder';
 import type { InvoicePreviewResponse } from '../sales-preview.api';
 import { computeSalesDraftTotals, isValidSalesLineQty, type PricedSalesProduct, type SalesDraftLine } from './sales-line-draft.reducer';
 import { SalesLineRow } from './sales-line-row';
@@ -28,6 +30,7 @@ export interface SalesLinesEditorProps {
   showTax?: boolean;
   onCreateProduct?: (idx: number, query: string) => void;
   onAddLine: () => void;
+  onAddMatrixRows?: (picks: MatrixLinePick[]) => void;
   onSelectProduct: (idx: number, productId: string, hit?: SearchProductHit) => void;
   onUpdateLine: (idx: number, patch: Partial<SalesDraftLine>) => void;
   onRemoveLine: (idx: number) => void;
@@ -36,7 +39,7 @@ export interface SalesLinesEditorProps {
 export function SalesLinesEditor({
   kind, lines, selectedProducts, fallbackProductOptions, businessUnits = [], currencyPrefix, defaultCustomerDiscountPct = 0,
   roundOffSales = false, preview, persistedDocument, readOnly = false, warnOnOversale = false, canViewCost = false, customerId,
-  showDiscount = true, showTax = true, onCreateProduct, onAddLine, onSelectProduct, onUpdateLine, onRemoveLine,
+  showDiscount = true, showTax = true, onCreateProduct, onAddLine, onAddMatrixRows, onSelectProduct, onUpdateLine, onRemoveLine,
 }: SalesLinesEditorProps) {
   const { t } = useTranslation(['sales', 'common']);
   const [showAdvancedCols, setShowAdvancedCols] = useState(false);
@@ -123,6 +126,7 @@ export function SalesLinesEditor({
               <SlidersHorizontal className="size-3.5" /> {advancedLabel}
             </Button>
           )}
+          {!readOnly && onAddMatrixRows && <ProductFamilyMatrixAdderButton mode="sale" onAddRows={onAddMatrixRows} />}
           {!readOnly && (
             <Button type="button" size="xs" variant="outline" onClick={handleAddAndFocus}>
               <Plus className="size-3.5" /> {t('lines.addLine')}

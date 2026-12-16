@@ -157,7 +157,7 @@ export function reportFilters(engineId: string, presetName?: string, dataset?: P
   const productGroup = detailGroup && ((order || note) && variant.endsWith('_detail') || variant === 'sales_detail');
   const category = salesAnalysis || invoiceStatement || assembly || productPivot || taxProducts || inventory || order || note
     || variant.startsWith('bills_products_') || ['sales_detail', 'sales_party_lines', 'sales_customer_products', 'sales_invoice_lines',
-      'sales_products', 'sales_categories', 'sales_batches', 'sales_customer_history'].includes(variant);
+      'sales_products', 'sales_categories', 'sales_families', 'sales_batches', 'sales_customer_history'].includes(variant);
   const directory = variant.endsWith('_directory');
   const dates = engineId === 'warranty_claims_rma' || imports || engineId === 'budget_variance' || assembly || assets || (project && variant !== 'project_listing') || variant === 'audit_log' || (workforce && variant !== 'employee_rates') || Boolean(pivot) || warehouseStock || (engineId === 'party_statements' && !directory) || ledger || sales || bank || note || order || serial || asOf ||
     ['purchase_payables', 'receivables_aging', 'tax_compliance', 'wht_compliance'].includes(engineId);

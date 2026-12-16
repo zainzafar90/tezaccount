@@ -10,6 +10,8 @@ import { TextField } from '../../design/text-field';
 import { colors, font, space } from '../../design/tokens';
 import { useWorkspace } from '../auth/workspace-context';
 import { CatalogEmpty } from '../catalog/catalog-empty';
+import { buildCatalogDisplayItems, familyCartQty, type CatalogFamilyGroup } from '../catalog/catalog-families';
+import { FamilyPickerSheet, FamilyRow } from '../catalog/family-picker-sheet';
 import { searchCatalog } from '../catalog/catalog-search';
 import { useCatalog } from '../catalog/use-catalog';
 import { cartItemCount, type CartAction, type CartLine } from '../pos/pos-cart';
@@ -74,7 +76,12 @@ export function InvoiceProducts({ lines, dispatch, onDone }: ProductsProps) {
   const catalog = useCatalog(organization.id);
   const [search, setSearch] = useState('');
   const [limit, setLimit] = useState(PAGE_SIZE);
+  const [activeFamily, setActiveFamily] = useState<CatalogFamilyGroup | null>(null);
   const results = useMemo(() => searchCatalog(catalog.index, search, limit + 1), [catalog.index, search, limit]);
+  const displayItems = useMemo(
+    () => buildCatalogDisplayItems(results.slice(0, limit), Boolean(search.trim())),
+    [results, limit, search]
+  );
   const selected = new Map(lines.map((line) => [line.productId, line.qty]));
   const count = cartItemCount(lines);
   const estimate = priceCart(lines);
@@ -95,16 +102,20 @@ export function InvoiceProducts({ lines, dispatch, onDone }: ProductsProps) {
       <FlatList
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
-        data={denied ? [] : results.slice(0, limit)}
-        keyExtractor={(product) => product.id}
+        data={denied ? [] : displayItems}
+        keyExtractor={(item) => item.key}
         contentContainerStyle={styles.customers}
-        ListHeaderComponent={results.length ? <CardTop /> : undefined}
+        ListHeaderComponent={displayItems.length ? <CardTop /> : undefined}
         refreshControl={<RefreshControl refreshing={catalog.isFetching} onRefresh={() => void catalog.refetch()} />}
         renderItem={({ item, index }) => (
           <CardCell divider={index > 0}>
-            <ProductRow product={item} qtyInCart={selected.get(item.id) ?? 0}
-              onAdd={(product) => dispatch({ type: 'add', product })}
-              onRemove={(productId) => dispatch({ type: 'step', productId, delta: -1 })} />
+            {item.kind === 'family' ? (
+              <FamilyRow family={item.family} cartQty={familyCartQty(item.family, selected)} onPress={setActiveFamily} />
+            ) : (
+              <ProductRow product={item.product} qtyInCart={selected.get(item.product.id) ?? 0}
+                onAdd={(product) => dispatch({ type: 'add', product })}
+                onRemove={(productId) => dispatch({ type: 'step', productId, delta: -1 })} />
+            )}
           </CardCell>
         )}
         ListEmptyComponent={!catalog.error ? (
@@ -112,12 +123,19 @@ export function InvoiceProducts({ lines, dispatch, onDone }: ProductsProps) {
         ) : undefined}
         ListFooterComponent={
           <View>
-            {results.length ? <CardBottom /> : null}
+            {displayItems.length ? <CardBottom /> : null}
             {!denied && results.length > limit ? (
               <Button label="Load more" tone="quiet" onPress={() => setLimit(limit + PAGE_SIZE)} />
             ) : null}
           </View>
         }
+      />
+      <FamilyPickerSheet
+        family={activeFamily}
+        qtyById={selected}
+        onAdd={(product) => dispatch({ type: 'add', product })}
+        onRemove={(productId) => dispatch({ type: 'step', productId, delta: -1 })}
+        onClose={() => setActiveFamily(null)}
       />
       <View style={styles.footer}>
         {count > 0 ? (

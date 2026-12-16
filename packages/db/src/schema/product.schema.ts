@@ -1,9 +1,11 @@
+import type { OptionValuesRecord, ProductFamilyOption } from '@tezaccount/shared';
 import { sql } from 'drizzle-orm';
 import {
   bigint,
   boolean,
   index,
   integer,
+  jsonb,
   numeric,
   pgTable,
   smallint,
@@ -90,6 +92,22 @@ export const productBrands = pgTable(
   ]
 );
 
+export const productFamilies = pgTable(
+  'product_families',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: uuid('organization_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+    name: varchar('name', { length: 160 }).notNull(),
+    options: jsonb('options').$type<ProductFamilyOption[]>().notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex('uq_product_families_org_name').on(t.organizationId, sql`lower(${t.name})`),
+    uniqueIndex('uq_product_families_org_id').on(t.organizationId, t.id),
+  ]
+);
+
 export const products = pgTable(
   'products',
   {
@@ -108,6 +126,8 @@ export const products = pgTable(
     ),
     productType: varchar('product_type', { length: 24 }).notNull().default('stock'),
     brandId: uuid('brand_id'),
+    familyId: uuid('family_id'),
+    optionValues: jsonb('option_values').$type<OptionValuesRecord>(),
     categoryId: uuid('category_id').references(() => categories.id),
     defaultBusinessUnitId: uuid('default_business_unit_id').references(() => businessUnits.id),
     baseUomId: uuid('base_uom_id').references(() => uoms.id),
@@ -141,6 +161,7 @@ export const products = pgTable(
   (t) => [
     index('idx_products_org_unit').on(t.organizationId, t.defaultBusinessUnitId),
     index('idx_products_org_brand').on(t.organizationId, t.brandId),
+    index('idx_products_org_family').on(t.organizationId, t.familyId),
     index('idx_products_org_category').on(t.organizationId, t.categoryId),
     uniqueIndex('uq_products_org_code').on(t.organizationId, t.code),
   ]

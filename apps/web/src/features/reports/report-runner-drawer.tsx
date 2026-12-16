@@ -108,7 +108,7 @@ export function ReportRunnerDrawer({ engine, initialPreset }: ReportRunnerDrawer
       bankAccountIds: target.bank ? values.bankAccountIds : undefined, bankGroup: undefined, bankDisplay: undefined, includePending: undefined,
       docType: target.saleType ? values.docType : undefined,
       docTypes: target.docType && target.bills === fields.bills ? values.docTypes : undefined,
-      productIds: target.product ? values.productIds : undefined, categoryIds: target.inventory ? values.categoryIds : undefined,
+      productIds: target.product ? values.productIds : undefined, categoryIds: target.inventory ? values.categoryIds : undefined, familyIds: target.inventory ? values.familyIds : undefined,
       warehouseId: target.warehouse ? values.warehouseId : undefined, serialNumber: target.serial ? values.serialNumber : undefined,
       toDate: target.dates ? values.toDate : undefined, businessUnitId: target.businessUnit ? values.businessUnitId : undefined,
       fromDate: (target.asOf && !target.datedBalance) || !target.dates ? undefined : values.fromDate,

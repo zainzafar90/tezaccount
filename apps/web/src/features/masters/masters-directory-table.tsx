@@ -99,6 +99,15 @@ export function MastersDirectoryTable({
               <TableCell className="font-mono-num text-ui-fg-subtle">{row.code}</TableCell>
               <TableCell className="max-w-96">
                 <span title={row.name} className="block truncate font-medium text-ui-fg-base">{row.name}</span>
+                {row.optionBadges && row.optionBadges.length > 0 && (
+                  <div className="mt-1 flex flex-wrap gap-1">
+                    {row.optionBadges.map((badge) => (
+                      <span key={badge} className="rounded bg-ui-tag-neutral-bg px-1.5 py-0.5 text-[11px] font-medium text-ui-fg-subtle">
+                        {badge}
+                      </span>
+                    ))}
+                  </div>
+                )}
               </TableCell>
               {isProducts ? (
                 <>

@@ -26,13 +26,13 @@ const AUDIT_ENTITIES = [
   'commission_payout', 'contra_payment', 'employee', 'exchange_rate', 'fixed_asset', 'fulfillment_note', 'fx_revaluation',
   'integration_config', 'journal_entry', 'landed_cost', 'letter_of_credit', 'org_addon', 'org_member_policy',
   'org_smart_settings', 'org_subscription', 'organization', 'outbound_message', 'post_dated_cheque', 'price_list',
-  'price_list_customers', 'price_list_rates', 'project', 'purchase_order', 'quarantine_lot_rma', 'recurring_template', 'role', 'role_permissions',
+  'price_list_customers', 'price_list_rates', 'product_family', 'project', 'purchase_order', 'quarantine_lot_rma', 'recurring_template', 'role', 'role_permissions',
   'sales_credit', 'sales_invoice', 'sales_order', 'sales_quotation', 'sales_receipt', 'receipt_batch', 'sales_target', 'stock_adjustment',
   'stock_transfer', 'supplier_bill', 'supplier_credit', 'supplier_payment', 'supplier_rma', 'task', 'tax_rate', 'uom',
   'warehouse', 'wht_remittance',
 ];
 
-export const GENERATED_VALUE_CODES = ['shop_cashbox', 'direct_claim', 'unassigned_lot', 'uncategorized'] as const;
+export const GENERATED_VALUE_CODES = ['shop_cashbox', 'direct_claim', 'unassigned_lot', 'uncategorized', 'unassigned_family'] as const;
 
 export type GeneratedValueCode = (typeof GENERATED_VALUE_CODES)[number];
 

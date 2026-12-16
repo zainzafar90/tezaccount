@@ -8,7 +8,8 @@
     "e2e/pos-sale-integrity.spec.ts",
     "e2e/golden-workflows.spec.ts",
     "e2e/goods-receipt.spec.ts",
-    "e2e/claims-rma.spec.ts"
+    "e2e/claims-rma.spec.ts",
+    "e2e/product-families.spec.ts"
   ],
   "routes": {
     "dashboard": "e2e/uat-uncovered-features.spec.ts",

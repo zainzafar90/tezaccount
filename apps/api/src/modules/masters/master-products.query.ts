@@ -1,5 +1,5 @@
 import { and, asc, count, eq, gt, inArray, ne, sql, type SQL } from 'drizzle-orm';
-import { categories, inventoryCostLayers, productBrands, products, warehouses, type TezAccountTx } from '@tezaccount/db';
+import { categories, inventoryCostLayers, productBrands, productFamilies, products, warehouses, type TezAccountTx } from '@tezaccount/db';
 import { listAmountRange } from '../../infra/list-range.helper.js';
 import { buildAllowlistedOrder, type SortDirection } from '../../infra/list-sort.helper.js';
 import { buildSearchTextTokenSql } from '../../infra/pagination.helper.js';
@@ -16,6 +16,7 @@ export interface MastersOverviewOptions {
   maxAmount?: string;
   categoryId?: string;
   brandId?: string;
+  familyId?: string;
   businessUnitId?: string;
   customerId?: string;
   supplierId?: string;
@@ -69,6 +70,7 @@ export async function listMasterProductsTx(
     buildSearchTextTokenSql(opts.q ?? ''),
     opts.recordStatus && opts.recordStatus !== 'all' ? eq(products.status, opts.recordStatus) : undefined,
     opts.brandId ? eq(products.brandId, opts.brandId) : undefined,
+    opts.familyId ? eq(products.familyId, opts.familyId) : undefined,
     categoryIds ? inArray(products.categoryId, categoryIds) : undefined,
     opts.businessUnitId ? eq(products.defaultBusinessUnitId, opts.businessUnitId) : undefined,
     listAmountRange(products.salePriceMinor, opts.minAmount, opts.maxAmount),
@@ -85,11 +87,12 @@ export async function listMasterProductsTx(
     sortBy: opts.sortBy, sortDir: opts.sortDir, fallback: [asc(products.name), asc(products.id)], tieBreaker: products.id,
   });
   const query = tx.select({
-    product: products, brandName: productBrands.name,
+    product: products, brandName: productBrands.name, familyName: productFamilies.name,
     qty: joinStock ? quantity : sql`0`,
     total: sql<number>`COUNT(*) OVER ()::int`,
   }).from(products)
-    .leftJoin(productBrands, and(eq(productBrands.organizationId, organizationId), eq(productBrands.id, products.brandId)));
+    .leftJoin(productBrands, and(eq(productBrands.organizationId, organizationId), eq(productBrands.id, products.brandId)))
+    .leftJoin(productFamilies, and(eq(productFamilies.organizationId, organizationId), eq(productFamilies.id, products.familyId)));
 
   if (joinStock) {
     query.leftJoin(stock, eq(stock.productId, products.id));
@@ -115,8 +118,8 @@ export async function listMasterProductsTx(
 
   return {
     total,
-    rows: rows.map(({ product, qty, brandName }) => ({
-      ...serializeProduct(product, stockById.get(product.id) ?? Number(qty), hideCost), brandName,
+    rows: rows.map(({ product, qty, brandName, familyName }) => ({
+      ...serializeProduct(product, stockById.get(product.id) ?? Number(qty), hideCost), brandName, familyName,
     })),
   };
 }

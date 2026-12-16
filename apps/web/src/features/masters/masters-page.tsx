@@ -18,6 +18,7 @@ import { CategoriesDrawer } from './categories-drawer';
 import { MasterCreateDrawer } from './master-create-drawer';
 import { buildDirectoryRows, findDirectoryRecord, MASTER_TABS, normalizeMasterTab, type DirectoryRow } from './masters-directory-rows';
 import { ProductBrandsButton } from './product-brands-button';
+import { ProductFamiliesButton } from './product-families-button';
 import { MastersDirectoryTable } from './masters-directory-table';
 import { MastersFilterBar, useMasterProductFilters } from './masters-filter-bar';
 import { useMastersOverview, useToggleMasterStatusMutation } from './masters.queries';
@@ -40,7 +41,7 @@ export function MastersPage({ lockedTab, initialStockFilter, initialAction, acti
   const filters = useDirectoryFilters(isProducts ? 'products' : 'masters');
   const { list, status: statusFilter, sort } = filters;
   const product = useMasterProductFilters(filters.resetPage, initialStockFilter);
-  const { stockFilter, brandId, categoryId, businessUnitId } = product;
+  const { stockFilter, brandId, familyId, categoryId, businessUnitId } = product;
   const [showCategories, setShowCategories] = useState(false);
   const [transferProductId, setTransferProductId] = useState<string | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
@@ -55,6 +56,7 @@ export function MastersPage({ lockedTab, initialStockFilter, initialAction, acti
     ...filters.params,
     stockFilter: isProducts ? stockFilter : undefined,
     brandId: isProducts && brandId ? brandId : undefined,
+    familyId: isProducts && familyId ? familyId : undefined,
     categoryId: isProducts && categoryId ? categoryId : undefined,
     businessUnitId: isProducts && businessUnitId && showDivisions ? businessUnitId : undefined,
     entity: activeTab !== 'units' ? activeTab : undefined,
@@ -124,6 +126,7 @@ export function MastersPage({ lockedTab, initialStockFilter, initialAction, acti
           actions={(
             <>
               {isProducts && <ProductBrandsButton filter={brandId} onFilter={product.setBrandId} />}
+              {isProducts && <ProductFamiliesButton data={data} filter={familyId} onFilter={product.setFamilyId} />}
               {isProducts && onBarcodeLabels && (
                 <Button size="sm" variant="outline" onClick={onBarcodeLabels}>
                   <Barcode className="size-4" /> {t('masters:page.barcodeLabels')}

@@ -7,6 +7,7 @@ import { fetchMastersSearch, type SearchPartyHit, type SearchProductHit } from '
 import { emptyReceipt } from './inline-receipt-rows';
 import type { PostedInvoice } from './new-sales-invoice-parts';
 import { createEmptySalesLine, type SalesDraftLine } from './sales-lines/sales-line-draft.reducer';
+import { memberToSearchProductHit, mergeMatrixRows, type MatrixLinePick } from '../masters/family-matrix-grid';
 import type { SalesInvoiceDetailResponse } from './sales-register.api';
 import type { Settlement } from './settlement-plan';
 import { useDocumentDraft } from '../drafts/use-document-draft';
@@ -143,9 +144,29 @@ export function useInvoiceForm(initialCustomerId?: string, copy?: SalesInvoiceDe
     setLines((p) => p.map((r, i) => (i === idx ? { ...r, productId, lotId: '' } : r)));
   }
 
+  function handleAddMatrixRows(picks: MatrixLinePick[]) {
+    setSelectedProducts((prev) => {
+      const next = new Map(prev);
+
+      for (const pick of picks) {
+        next.set(pick.member.id, memberToSearchProductHit(pick.member, pick.familyName));
+      }
+
+      return next;
+    });
+    setLines((prev) =>
+      mergeMatrixRows(
+        prev,
+        picks,
+        (pick, idx) => ({ ...createEmptySalesLine(`mx-${Date.now()}-${idx}`), productId: pick.member.id, qty: String(pick.qty) }),
+        (row) => !row.productId && !row.unitPrice.trim()
+      )
+    );
+  }
+
   return {
     customerId, selectedCustomer, selectedProducts, hdr, setHdr, lines, setLines, settlementChoice, setSettlementChoice,
     receipts, setReceipts, moreOpen, setMoreOpen, overrideCreditLimit, setOverrideCreditLimit, posted, setPosted, quick,
-    idemKeyRef, drafts, resetForm, restore, handleCustomerChange, handleSelectProduct,
+    idemKeyRef, drafts, resetForm, restore, handleCustomerChange, handleSelectProduct, handleAddMatrixRows,
   };
 }

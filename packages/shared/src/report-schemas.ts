@@ -81,6 +81,8 @@ export const runReportSchema = z.object({
   serialNumber: z.string().trim().min(1).max(120).optional(),
   categoryId: z.string().uuid().optional(),
   categoryIds: reportIds,
+  familyId: z.string().uuid().optional(),
+  familyIds: reportIds,
   rateCode: z.string().trim().min(1).max(32).optional(),
   regionCode: z.string().trim().min(1).max(16).optional(),
   status: z.string().min(1).max(32).optional(),
@@ -166,9 +168,9 @@ export const runReportSchema = z.object({
     && (!(value.numberFrom || value.numberTo) || f.numbers)
     && (!value.rateCode || f.rateCode) && (!value.regionCode || f.regionCode)
     && (!value.businessUnitId || f.businessUnit)
-    && !(value.productId && value.productIds) && !(value.categoryId && value.categoryIds)
+    && !(value.productId && value.productIds) && !(value.categoryId && value.categoryIds) && !(value.familyId && value.familyIds)
     && (!(value.productId || value.productIds) || f.product) && (!(value.bankAccountId || value.bankAccountIds) || f.bank)
-    && (!(value.categoryId || value.categoryIds) || f.inventory) && (!value.warehouseId || f.warehouse) && (!value.serialNumber || f.serial)
+    && (!(value.categoryId || value.categoryIds || value.familyId || value.familyIds) || f.inventory) && (!value.warehouseId || f.warehouse) && (!value.serialNumber || f.serial)
     && (!value.status || f.statuses.includes(value.status));
 }, {
   path: ['engineId'], message: 'Invalid filters for selected report',

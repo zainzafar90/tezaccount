@@ -16,6 +16,7 @@ import { ReviewOption } from '../governance/document-review';
 import { InlineReceiptPanel } from '../sales/inline-receipt-panel';
 import { InvoicePrintModal, type PrintTemplateKind } from '../sales/invoice-print-modal';
 import { createEmptySalesLine } from '../sales/sales-lines/sales-line-draft.reducer';
+import { memberToSearchProductHit, mergeMatrixRows, type MatrixLinePick } from '../masters/family-matrix-grid';
 import { SalesLinesEditor } from '../sales/sales-lines/sales-lines-editor';
 import { useSmartSettings } from '../settings/smart-settings.queries';
 import { QuotationPrintModal } from './quotation-print-modal';
@@ -70,6 +71,26 @@ export function QuotationWorkbenchPage({ onNavigate, quoteId, initialDocType = '
   const backSection = wb.docType === 'SO' ? 'sales-orders' : 'sales-quotations';
   const newTitle = wb.docType === 'SO' ? t('pipeline.newOrder') : t('pipeline.newQuotation');
 
+  function handleMatrixAdd(picks: MatrixLinePick[]) {
+    wb.setSelectedProducts((prev) => {
+      const next = new Map(prev);
+
+      for (const pick of picks) {
+        next.set(pick.member.id, memberToSearchProductHit(pick.member, pick.familyName));
+      }
+
+      return next;
+    });
+    wb.setLines((prev) =>
+      mergeMatrixRows(
+        prev,
+        picks,
+        (pick, idx) => ({ ...createEmptySalesLine(`qmx-${Date.now()}-${idx}`), productId: pick.member.id, qty: String(pick.qty) }),
+        (row) => !row.productId && !row.unitPrice.trim()
+      )
+    );
+  }
+
   return (
     <form {...formProps} className="space-y-5">
       <SectionHeader
@@ -123,6 +144,7 @@ export function QuotationWorkbenchPage({ onNavigate, quoteId, initialDocType = '
         persistedDocument={!wb.isEditable && d ? { total: d.quotation.total, totalQty: d.quotation.totalQty, lineTotalsByKey: new Map(d.lines.map((l) => [l.id, l.lineTotal])) } : undefined}
         canViewCost={Boolean(sessionQuery.data?.canViewCost)}
         onAddLine={() => wb.setLines((p) => [...p, createEmptySalesLine(`ql-${Date.now()}-${p.length}`)])}
+        onAddMatrixRows={handleMatrixAdd}
         onSelectProduct={(idx, productId, hit) => {
           if (hit) {
             wb.setSelectedProducts((prev) => new Map(prev).set(productId, hit));

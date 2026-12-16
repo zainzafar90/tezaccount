@@ -334,6 +334,7 @@
     "sales_party_lines": "Sale Invoices/Credits Detail (By Customer/Product)",
     "sales_products": "Product Sale Summary",
     "sales_categories": "Category Sale Summary",
+    "sales_families": "Family Sale Summary",
     "sales_batches": "Product Sale Summary (By Batch)",
     "sales_customer_history": "Customer Products",
     "sales_customer_products": "Customer Products Sale Summary",
@@ -633,6 +634,7 @@
     "sales_party_lines": "Sale Invoices/Credits Detail (By Customer/Product)",
     "sales_products": "Product Sale Summary",
     "sales_categories": "Category Sale Summary",
+    "sales_families": "Family Sale Summary",
     "sales_batches": "Product Sale Summary (By Batch)",
     "sales_customer_history": "Customer Products",
     "sales_customer_products": "Customer Products Sale Summary",
@@ -933,6 +935,7 @@
     "budget": "Budget",
     "cash_paid_recvd": "Cash Paid/Recvd",
     "category": "Category",
+    "family": "Family",
     "cheque_date": "Cheque Date",
     "cheque_no": "Cheque #",
     "claim_no": "Claim #",
@@ -1507,6 +1510,7 @@
       "price_list": "Price List",
       "price_list_customers": "Price List Customers",
       "price_list_rates": "Price List Rates",
+      "product_family": "Product Family",
       "project": "Project",
       "purchase_order": "Purchase Order",
       "quarantine_lot_rma": "Quarantine Lot RMA",
@@ -1538,6 +1542,7 @@
     "generated": {
       "unassigned_lot": "No confirmed batch",
       "uncategorized": "Uncategorized",
+      "unassigned_family": "No Family",
       "shop_cashbox": "Shop Cashbox",
       "direct_claim": "Direct"
     }

@@ -50,6 +50,14 @@ _Avoid_: Pending cheque
 
 ### Inventory, Warranty & Claims
 
+**Product Family**:
+A named grouping of related Products sharing one base UOM and structured Options (such as Size or Color), where each individual Product remains its own stockable, priceable, and invoiceable SKU. Use a Product UOM instead when stock converts by a fixed pack factor.
+_Avoid_: Variant group, product template, parent variant
+
+**Option** / **Option Value**:
+An attribute axis defined on a Product Family (for example `Size` or `Color`) and the canonical value assigned to a member Product (for example `XL` or `Red`).
+_Avoid_: Variant attribute, variant tag
+
 **Stock Lot**:
 A received batch of a Product carrying a physical Shelf Expiry clock and a Supplier Shelf-Warranty clock.
 _Avoid_: Batch record, shipment item

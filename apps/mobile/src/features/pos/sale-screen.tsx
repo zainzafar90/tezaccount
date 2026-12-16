@@ -12,6 +12,8 @@ import { useWorkspace } from '../auth/workspace-context';
 import { CatalogEmpty } from '../catalog/catalog-empty';
 import { CatalogStatus } from '../catalog/catalog-status';
 import { findByScan, searchCatalog } from '../catalog/catalog-search';
+import { buildCatalogDisplayItems, familyCartQty, type CatalogFamilyGroup } from '../catalog/catalog-families';
+import { FamilyPickerSheet, FamilyRow } from '../catalog/family-picker-sheet';
 import type { CatalogProduct } from '../catalog/catalog.types';
 import { useCatalog } from '../catalog/use-catalog';
 import { CartBar } from './cart-bar';
@@ -24,7 +26,9 @@ export function SaleScreen() {
   const catalog = useCatalog(organization.id);
   const { cart, cartDispatch } = usePos();
   const [query, setQuery] = useState('');
+  const [activeFamily, setActiveFamily] = useState<CatalogFamilyGroup | null>(null);
   const results = useMemo(() => searchCatalog(catalog.index, query), [catalog.index, query]);
+  const displayItems = useMemo(() => buildCatalogDisplayItems(results, Boolean(query.trim())), [results, query]);
   const qtyById = useMemo(() => new Map(cart.map((line) => [line.productId, line.qty])), [cart]);
 
   const addProduct = useCallback((product: CatalogProduct) => {
@@ -87,14 +91,18 @@ export function SaleScreen() {
         </View>
       </View>
       <FlatList
-        data={results}
-        keyExtractor={(product) => product.id}
+        data={displayItems}
+        keyExtractor={(item) => item.key}
         contentContainerStyle={styles.list}
-        ListHeaderComponent={results.length ? <CardTop /> : undefined}
-        ListFooterComponent={results.length ? <CardBottom /> : undefined}
+        ListHeaderComponent={displayItems.length ? <CardTop /> : undefined}
+        ListFooterComponent={displayItems.length ? <CardBottom /> : undefined}
         renderItem={({ item, index }) => (
           <CardCell divider={index > 0}>
-            <ProductRow product={item} qtyInCart={qtyById.get(item.id) ?? 0} onAdd={addProduct} onRemove={removeOne} />
+            {item.kind === 'family' ? (
+              <FamilyRow family={item.family} cartQty={familyCartQty(item.family, qtyById)} onPress={setActiveFamily} />
+            ) : (
+              <ProductRow product={item.product} qtyInCart={qtyById.get(item.product.id) ?? 0} onAdd={addProduct} onRemove={removeOne} />
+            )}
           </CardCell>
         )}
         keyboardShouldPersistTaps="handled"
@@ -106,6 +114,13 @@ export function SaleScreen() {
             onClear={() => setQuery('')}
           />
         }
+      />
+      <FamilyPickerSheet
+        family={activeFamily}
+        qtyById={qtyById}
+        onAdd={addProduct}
+        onRemove={removeOne}
+        onClose={() => setActiveFamily(null)}
       />
       <CartBar />
     </Screen>

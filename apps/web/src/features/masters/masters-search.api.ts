@@ -11,6 +11,9 @@ export interface SearchProductHit {
   name: string;
   productType: string;
   categoryId?: string | null;
+  familyId?: string | null;
+  familyName?: string | null;
+  optionValues?: Record<string, string> | null;
   defaultBusinessUnitId: string | null;
   salePrice: number;
   salePriceMinor?: string;

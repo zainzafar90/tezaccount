@@ -167,7 +167,7 @@ export function PosPage({ data }: { data: KhataOverviewResponse }) {
         showShortcuts={isWorkstation} workstationMode={workstationMode} onWorkstationModeChange={handleWorkstationModeChange}
         taxRatePct={draft.taxRatePct} isOffline={isOffline} cartCount={cart.length} offlineCount={offline.items.length}
         isBusy={posCheckout.isBusy} isSyncing={offline.isSyncing} canReprint={receipt.canReprint} onReprint={receipt.reprint}
-        onTaxRateChange={(v) => patchDraft({ taxRatePct: v })} onClearCart={handleClearCart} onSync={() => void offline.sync()}
+        onTaxRateChange={(v) => patchDraft({ taxRatePct: v })} onClearCart={handleClearCart} onSync={() => void offline.sync()} onAddMatrixProduct={posCart.add}
       />
 
       {hasQueueAttention && (
