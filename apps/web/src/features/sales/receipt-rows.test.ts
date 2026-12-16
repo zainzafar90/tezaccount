@@ -19,6 +19,13 @@ describe('Receipt by Rows contracts', () => {
     }
   });
 
+  it('accepts an optional UUID businessUnitId per row and rejects non-UUID values', () => {
+    const unitId = '3e5c78a1-8c1a-4b4e-9df2-8f6b51223344';
+
+    expect(receiptRowsSchema.parse({ ...input, rows: [{ ...row, businessUnitId: unitId }] }).rows[0]?.businessUnitId).toBe(unitId);
+    expect(receiptRowsSchema.safeParse({ ...input, rows: [{ ...row, businessUnitId: 'not-a-uuid' }] }).success).toBe(false);
+  });
+
   it('rejects missing advance consent, client-supplied tenant fields and incomplete acknowledgements', () => {
     expect(receiptRowsSchema.safeParse({ ...input, allowAdvance: undefined }).success).toBe(false);
     expect(receiptRowsSchema.safeParse({ ...input, rows: [{ ...row, organizationId: customerId }] }).success).toBe(false);

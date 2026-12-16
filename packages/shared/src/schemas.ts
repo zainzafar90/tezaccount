@@ -92,6 +92,7 @@ export const recordTranchePaymentSchema = z.object({
   paymentMode: z.enum(PAYMENT_MODES).default('cash'),
   bankAccountCode: z.string().min(1).optional(),
   allocationMode: z.enum(TRANCHE_ALLOCATION_MODES).default('pro_rata'),
+  businessUnitId: z.string().uuid().optional(),
   manualSplits: z.array(z.object({
     businessUnitId: z.string().min(1),
     amountMajor: decimalMoneySchema.optional(),

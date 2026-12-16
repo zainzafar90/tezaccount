@@ -30,25 +30,21 @@ interface PlannedBill {
   allocation: TrancheAllocationResult;
 }
 
-export function toCoreSlices(invoice: InvoiceView): DivisionSlice[] {
+const sliceMinor = (raw: string | undefined, fallback: number): MinorUnits =>
+  (raw ? minorStringToBigInt(raw) : toMinor(fallback.toFixed(2)));
+
+export function toCoreSlices(invoice: InvoiceView, businessUnitId?: string): DivisionSlice[] {
   return invoice.unitSlices
+    .filter((slice) => !businessUnitId || slice.businessUnitId === businessUnitId)
     .filter((slice) => (slice.remainingMinor ? minorStringToBigInt(slice.remainingMinor) > 0n : slice.remaining > 0))
     .map((slice) => ({
       businessUnitId: slice.businessUnitId,
       businessUnitName: slice.businessUnitName,
       priorityRank: slice.priorityRank,
-      originalAmountMinor: slice.originalMinor
-        ? minorStringToBigInt(slice.originalMinor)
-        : toMinor(slice.original.toFixed(2)),
-      creditedAmountMinor: slice.creditedMinor
-        ? minorStringToBigInt(slice.creditedMinor)
-        : toMinor(slice.credited.toFixed(2)),
-      paidAmountMinor: slice.paidMinor
-        ? minorStringToBigInt(slice.paidMinor)
-        : toMinor(slice.paid.toFixed(2)),
-      remainingAmountMinor: slice.remainingMinor
-        ? minorStringToBigInt(slice.remainingMinor)
-        : toMinor(slice.remaining.toFixed(2)),
+      originalAmountMinor: sliceMinor(slice.originalMinor, slice.original),
+      creditedAmountMinor: sliceMinor(slice.creditedMinor, slice.credited),
+      paidAmountMinor: sliceMinor(slice.paidMinor, slice.paid),
+      remainingAmountMinor: sliceMinor(slice.remainingMinor, slice.remaining),
     }))
     .sort((a, b) => a.priorityRank - b.priorityRank || a.businessUnitId.localeCompare(b.businessUnitId));
 }
@@ -57,15 +53,36 @@ export function oldestFirst(invoices: InvoiceView[]): InvoiceView[] {
   return [...invoices].sort((a, b) => a.invoiceDate.localeCompare(b.invoiceDate) || a.id.localeCompare(b.id));
 }
 
-export function sumOpenMinor(invoices: InvoiceView[]): MinorUnits {
+export function sumOpenMinor(invoices: InvoiceView[], businessUnitId?: string): MinorUnits {
   return invoices.reduce(
-    (sum, inv) => sum + toCoreSlices(inv).reduce((s, slice) => s + slice.remainingAmountMinor, 0n),
+    (sum, inv) => sum + toCoreSlices(inv, businessUnitId).reduce((s, slice) => s + slice.remainingAmountMinor, 0n),
     0n
   );
 }
 
-export function invalidInvoicePicks(openInvoices: InvoiceView[], picks: Record<string, string>): boolean {
-  const open = new Map(openInvoices.map(inv => [inv.id, sumOpenMinor([inv])]));
+export function openDivisionBalances(invoices: InvoiceView[]): Array<{ id: string; name: string; remainingMinor: MinorUnits }> {
+  const byUnit = new Map<string, { id: string; name: string; priorityRank: number; remainingMinor: MinorUnits }>();
+
+  for (const inv of invoices) {
+    for (const slice of toCoreSlices(inv)) {
+      const prev = byUnit.get(slice.businessUnitId);
+
+      byUnit.set(slice.businessUnitId, {
+        id: slice.businessUnitId,
+        name: slice.businessUnitName ?? slice.businessUnitId,
+        priorityRank: prev ? Math.min(prev.priorityRank, slice.priorityRank) : slice.priorityRank,
+        remainingMinor: (prev?.remainingMinor ?? 0n) + slice.remainingAmountMinor,
+      });
+    }
+  }
+
+  return [...byUnit.values()]
+    .sort((a, b) => a.priorityRank - b.priorityRank || a.name.localeCompare(b.name))
+    .map(({ id, name, remainingMinor }) => ({ id, name, remainingMinor }));
+}
+
+export function invalidInvoicePicks(openInvoices: InvoiceView[], picks: Record<string, string>, businessUnitId?: string): boolean {
+  const open = new Map(openInvoices.map(inv => [inv.id, sumOpenMinor([inv], businessUnitId)]));
 
   return Object.entries(picks).some(([id, amount]) =>
     amount.trim() !== '' && (!isMoneyInput(amount) || parseMinorOrZero(amount) > (open.get(id) ?? 0n))
@@ -80,16 +97,18 @@ export function parseMinorOrZero(value: string): MinorUnits {
   }
 }
 
-function planByOldest(invoices: InvoiceView[], totalMinor: MinorUnits, mode: AutoSplitMode): PlannedBill[] {
-  const core = invoices.map((inv) => ({ invoiceId: inv.id, invoiceDate: inv.invoiceDate, slices: toCoreSlices(inv) }));
+function planByOldest(invoices: InvoiceView[], totalMinor: MinorUnits, mode: AutoSplitMode, businessUnitId?: string): PlannedBill[] {
+  const core = invoices
+    .map((inv) => ({ invoiceId: inv.id, invoiceDate: inv.invoiceDate, slices: toCoreSlices(inv, businessUnitId) }))
+    .filter((inv) => inv.slices.length > 0);
 
   return allocateLumpSumAcrossInvoices(core, totalMinor, mode).perInvoice;
 }
 
-function planByPicks(invoices: InvoiceView[], picks: Record<string, string>, mode: AutoSplitMode): PlannedBill[] {
+function planByPicks(invoices: InvoiceView[], picks: Record<string, string>, mode: AutoSplitMode, businessUnitId?: string): PlannedBill[] {
   return oldestFirst(invoices).flatMap((inv) => {
     const pickMinor = parseMinorOrZero(picks[inv.id] ?? '');
-    const slices = toCoreSlices(inv);
+    const slices = toCoreSlices(inv, businessUnitId);
     const openMinor = slices.reduce((s, slice) => s + slice.remainingAmountMinor, 0n);
 
     if (pickMinor <= 0n || openMinor <= 0n) {
@@ -116,12 +135,8 @@ function collectDivisions(invoices: InvoiceView[], planned: PlannedBill[]): Rece
 }
 
 export function buildReceivePlan(
-  openInvoices: InvoiceView[],
-  totalMinor: MinorUnits,
-  mode: SplitMode,
-  picks?: Record<string, string>,
-  manualSplits?: Record<string, string>,
-  manualTargetId?: string | null
+  openInvoices: InvoiceView[], totalMinor: MinorUnits, mode: SplitMode,
+  picks?: Record<string, string>, manualSplits?: Record<string, string>, manualTargetId?: string | null, businessUnitId?: string
 ): ReceivePlan {
   if (mode === 'manual') {
     return buildManualReceivePlan({
@@ -129,13 +144,14 @@ export function buildReceivePlan(
     });
   }
 
+  const targetUnit = businessUnitId || undefined;
   const usePicks = picks !== undefined && Object.values(picks).some((v) => parseMinorOrZero(v) > 0n);
   let planned: PlannedBill[] = [];
 
   if (usePicks) {
-    planned = planByPicks(openInvoices, picks, mode);
+    planned = planByPicks(openInvoices, picks, mode, targetUnit);
   } else if (totalMinor > 0n) {
-    planned = planByOldest(openInvoices, totalMinor, mode);
+    planned = planByOldest(openInvoices, totalMinor, mode, targetUnit);
   }
 
   const applied = planned.reduce((sum, bill) => sum + bill.allocation.appliedMinor, 0n);

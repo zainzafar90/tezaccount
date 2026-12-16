@@ -88,6 +88,8 @@ test('Sales Invoice and Receipt drafts resume from the server and templates excl
   await page.goto('/sales/receipts/new?customerId=' + customerId + '&invoiceId=' + invoiceId);
   const drawer = page.getByRole('dialog', { name: 'Receive Payment' });
 
+  await expect(drawer.getByLabel('Amount', { exact: true })).toHaveValue('');
+  await drawer.getByRole('button', { name: /Full invoice/i }).click();
   await expect(drawer.getByLabel('Amount', { exact: true })).toHaveValue('22.07');
   const receipts = await openDrafts(page, 'Receipt drafts');
 

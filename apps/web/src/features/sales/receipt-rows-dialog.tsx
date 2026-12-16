@@ -19,11 +19,13 @@ import { selectableBankAccounts } from '../khata/receive-payment-plan';
 import { createPostingSession } from '../khata/receive-payment-session';
 import type { SearchPartyHit } from '../masters/masters-search.api';
 
+type ReceiptBusinessUnit = { id: string; code: string; name: string; status?: string };
+
 function blankRow() {
-  return { key: crypto.randomUUID(), customerId: '', name: '', amountMajor: '', bankAccountCode: '', reference: '' };
+  return { key: crypto.randomUUID(), customerId: '', name: '', businessUnitId: '', amountMajor: '', bankAccountCode: '', reference: '' };
 }
 
-export function ReceiptRowsButton() {
+export function ReceiptRowsButton({ businessUnits = [] }: { businessUnits?: ReceiptBusinessUnit[] }) {
   const { t } = useTranslation('sales');
   const [open, setOpen] = useState(false);
   const session = useSessionQuery().data;
@@ -35,12 +37,12 @@ export function ReceiptRowsButton() {
   return (
     <>
       <Button size="sm" onClick={() => setOpen(true)}>{t('rows.title')}</Button>
-      {open && <ReceiptRowsDialog onClose={() => setOpen(false)} />}
+      {open && <ReceiptRowsDialog businessUnits={businessUnits} onClose={() => setOpen(false)} />}
     </>
   );
 }
 
-function ReceiptRowsDialog({ onClose }: { onClose: () => void }) {
+function ReceiptRowsDialog({ businessUnits, onClose }: { businessUnits: ReceiptBusinessUnit[]; onClose: () => void }) {
   const { t } = useTranslation(['sales', 'common']);
   const { currencyPrefix } = useLocale();
   const qc = useQueryClient();
@@ -65,10 +67,18 @@ function ReceiptRowsDialog({ onClose }: { onClose: () => void }) {
     ...selectableBankAccounts(banks.data?.accounts ?? []).filter(bank => bank.allowPaymentReceipt)
       .map(bank => ({ value: bank.code, label: bank.name })),
   ];
+  const activeUnits = businessUnits.filter(unit => unit.status !== 'inactive');
+  const showDivision = activeUnits.length > 1;
+  const divisionOptions = [
+    { value: '', label: t('rows.allDivisions') },
+    ...activeUnits.map(unit => ({ value: unit.id, label: unit.name })),
+  ];
   const input = receiptRowsSchema.safeParse({
     paymentDate, allowAdvance,
-    rows: rows.map(({ customerId, amountMajor, bankAccountCode, reference }) => ({
-      customerId, amountMajor, bankAccountCode: bankAccountCode || undefined, reference: reference.trim() || undefined,
+    rows: rows.map(({ customerId, businessUnitId, amountMajor, bankAccountCode, reference }) => ({
+      customerId, amountMajor, bankAccountCode: bankAccountCode || undefined,
+      businessUnitId: showDivision && businessUnitId ? businessUnitId : undefined,
+      reference: reference.trim() || undefined,
     })),
   });
   const total = input.success ? input.data.rows.reduce((sum, row) => sum + toMinor(row.amountMajor), 0n) : null;
@@ -117,15 +127,27 @@ function ReceiptRowsDialog({ onClose }: { onClose: () => void }) {
   return (
     <SheetDialog isOpen title={t('rows.title')} subtitle={t('rows.description')} size="2xl" onClose={close}>
       <fieldset disabled={locked} className="min-w-0 space-y-3">
-        <div className="max-w-52">
-          <Input label={t('common:fields.date')} type="date" value={paymentDate} max={todayPktIsoDate()} onChange={e => setPaymentDate(e.target.value)} />
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="w-52">
+            <Input label={t('common:fields.date')} type="date" value={paymentDate} max={todayPktIsoDate()} onChange={e => setPaymentDate(e.target.value)} />
+          </div>
+          {activeUnits.length === 1 && activeUnits[0] && (
+            <p className="text-xs text-ui-fg-muted">{t('lines.soleDivisionHint', { division: activeUnits[0].name })}</p>
+          )}
         </div>
         {rows.map((row, i) => (
-          <div key={row.key} className="grid min-w-0 items-end gap-2 rounded-lg border border-ui-border-base p-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1.5fr_1fr_auto]">
+          <div
+            key={row.key}
+            className={`grid min-w-0 items-end gap-2 rounded-lg border border-ui-border-base p-3 sm:grid-cols-2 ${showDivision ? 'lg:grid-cols-[2fr_1.2fr_1fr_1.3fr_1fr_auto]' : 'lg:grid-cols-[2fr_1fr_1.5fr_1fr_auto]'}`}
+          >
             <AsyncEntityCombobox<SearchPartyHit> label={t('common:fields.customer')} entityType="customers"
               value={row.customerId} placeholder={t('header.customerPlaceholder')} disabled={locked}
               mapOption={customer => ({ value: customer.id, label: customer.businessName, description: customer.accountNumber })}
               onSelect={(customerId, customer) => change(i, { customerId, name: customer?.businessName ?? '' })} />
+            {showDivision && (
+              <Select label={t('rows.division')} options={divisionOptions} value={row.businessUnitId} disabled={locked}
+                onChange={businessUnitId => change(i, { businessUnitId })} />
+            )}
             <Input label={t('common:fields.amount')} value={row.amountMajor} inputMode="decimal" maxLength={15}
               onChange={e => change(i, { amountMajor: e.target.value })} />
             <Select label={t('common:fields.account')} options={options} value={row.bankAccountCode} disabled={locked}

@@ -4,6 +4,8 @@
     "description": "Enter up to 50 receipts. Each row pays the oldest open Sales Invoices first. All rows post together.",
     "posted": "Receipts posted",
     "cash": "Cash",
+    "division": "Division",
+    "allDivisions": "All divisions",
     "reference": "Reference",
     "remove": "Remove",
     "add": "Add row",

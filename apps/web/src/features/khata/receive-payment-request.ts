@@ -16,6 +16,7 @@ export interface ReceiveFormValues {
   chequeDate: string;
   notes: string;
   splitMode: SplitMode;
+  businessUnitId?: string;
 }
 
 export type ReceiveRequest =
@@ -37,6 +38,7 @@ function buildTrancheBody(values: ReceiveFormValues, plan: ReceivePlan, today: s
   const hasWht = wht !== '' && Number(wht) > 0;
   const hasBill = plan.allocations.length > 0;
   const isManual = values.splitMode === 'manual' && Boolean(plan.manualInvoiceId);
+  const businessUnitId = !isManual && values.businessUnitId ? values.businessUnitId : undefined;
   const invoiceAllocations = !isManual && hasBill ? plan.allocations : undefined;
 
   return {
@@ -48,6 +50,7 @@ function buildTrancheBody(values: ReceiveFormValues, plan: ReceivePlan, today: s
     paymentMode: PAYMENT_MODE[values.method],
     bankAccountCode: values.method === 'cash' ? undefined : values.bankCode,
     allocationMode: values.splitMode,
+    businessUnitId,
     invoiceAllocations,
     manualSplits: isManual ? plan.manualSplits : undefined,
     holdAsAdvance: isManual || hasBill ? undefined : true,
@@ -117,6 +120,10 @@ export function isReceiveReady({ values, plan, route, keepAdvance, hasPicks = fa
   }
 
   if (values.splitMode === 'manual' && (plan.manualError !== undefined || !plan.manualInvoiceId)) {
+    return false;
+  }
+
+  if (values.splitMode !== 'manual' && values.businessUnitId && plan.appliedMinor <= 0n) {
     return false;
   }
 

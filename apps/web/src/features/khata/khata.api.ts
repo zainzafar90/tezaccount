@@ -48,6 +48,7 @@ export interface RecordTranchePayload {
   paymentMode: string;
   bankAccountCode?: string;
   allocationMode: TrancheMode;
+  businessUnitId?: string;
   manualSplits?: Array<{ businessUnitId: string; amountMajor: string | number }>;
   reference?: string;
   notes?: string;

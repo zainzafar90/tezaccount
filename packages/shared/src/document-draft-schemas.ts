@@ -57,6 +57,7 @@ const receiptDraftSchema = z.object({
     customerId: id, paymentDate: field, amount: field, wht: field, method: z.enum(['cash', 'bank', 'cheque']),
     bankCode: field, chequeNo: z.string().max(64), chequeBank: z.string().max(120), chequeDate: field,
     notes: z.string().max(500), splitMode: z.enum(['pro_rata', 'priority_waterfall', 'manual']),
+    businessUnitId: id.optional(),
   }),
   picks: z.record(z.string().uuid(), field).refine(value => Object.keys(value).length <= 500),
   manualSplits: z.record(z.string().uuid(), field).refine(value => Object.keys(value).length <= 100).optional(),

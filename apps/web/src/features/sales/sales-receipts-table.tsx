@@ -65,7 +65,10 @@ export function SalesReceiptsTable({
                 </TableCell>
                 <TableCell hidden={columns.hidden('customer')} className="min-w-36">
                   <p className="max-w-36 truncate font-medium text-ui-fg-base" title={r.customerName}>{r.customerName}</p>
-                  <p className="font-mono-num text-xs text-ui-fg-muted">{r.customerAccountNo}</p>
+                  <p className="text-xs text-ui-fg-muted">
+                    <span className="font-mono-num">{r.customerAccountNo}</span>
+                    {r.divisions && r.divisions.length > 0 && ` · ${r.divisions.join(', ')}`}
+                  </p>
                 </TableCell>
                 <TableCell hidden={columns.hidden('paymentMode')} className="w-44">
                   <p className="max-w-36 truncate" title={r.bankName}>{r.bankName}</p>

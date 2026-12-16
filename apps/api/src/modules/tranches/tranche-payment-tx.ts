@@ -7,8 +7,28 @@ import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { buildTrancheJournalLines } from './tranche-journal.js';
-import { assertActiveUnitCashboxes, buildTranchePlan, lockDocumentSlicesTx, resolveMoneyMinor } from './tranche-plan.js';
+import { buildTranchePlan, lockDocumentSlicesTx, resolveMoneyMinor } from './tranche-plan.js';
 import { applyPlannedSlicesTx } from './tranche-slice-writer.js';
+
+function assertActiveUnitCashboxes(
+  unitRows: Array<typeof businessUnits.$inferSelect>,
+  acctRows: Array<typeof accounts.$inferSelect>,
+  targetUnitIds: Set<string>
+): void {
+  const accountById = new Map(acctRows.map((row) => [row.id, row]));
+
+  for (const unit of unitRows) {
+    if (!targetUnitIds.has(unit.id) || !unit.defaultCashAccountId) {
+      continue;
+    }
+
+    const acct = accountById.get(unit.defaultCashAccountId);
+
+    if (!acct || !acct.isBankOrCash || acct.status !== 'active' || !acct.allowPaymentReceipt) {
+      throw new DomainError(`Business unit ${unit.code} default cashbox is inactive or not payment-enabled`, 400, 'INVALID_UNIT_CASHBOX');
+    }
+  }
+}
 
 export interface RecordTrancheCommand extends RecordTranchePaymentInput {
   organizationId: string;
@@ -51,6 +71,11 @@ export async function recordTranchePaymentInTx(tx: TezAccountTx, input: RecordTr
 
   const unitRows = await tx.select().from(businessUnits);
   const unitById = new Map(unitRows.map((unit) => [unit.id, unit]));
+
+  if (input.businessUnitId && !unitById.has(input.businessUnitId)) {
+    throw new NotFoundError('Business unit not found');
+  }
+
   const requestedIds = input.invoiceAllocations?.map((item) => item.invoiceId) ?? [];
   const targetInvoices = input.invoiceId
     ? await tx
@@ -97,13 +122,19 @@ export async function recordTranchePaymentInTx(tx: TezAccountTx, input: RecordTr
   const invoiceIds = targetInvoices.map((inv) => inv.id);
   const invoiceSlicesMap = await lockDocumentSlicesTx(tx, 'SI', invoiceIds);
 
-  const { plans, unallocatedMinor } = !input.holdAsAdvance && (targetInvoices.length > 0 || requestedIds.length > 0)
+  if (input.holdAsAdvance && input.businessUnitId && !input.invoiceId && requestedIds.length === 0) {
+    throw new DomainError('Advance receipts without open invoices cannot target a single division', 400, 'ADVANCE_CANNOT_TARGET_UNIT');
+  }
+
+  const shouldPlan = !input.holdAsAdvance && (targetInvoices.length > 0 || requestedIds.length > 0 || Boolean(input.businessUnitId));
+  const { plans, unallocatedMinor } = shouldPlan
     ? await buildTranchePlan(tx, input.paymentDate, {
         targetInvoices,
         invoiceSlicesMap,
         unitById,
         totalSettledMinor,
         allocationMode: input.allocationMode,
+        businessUnitId: input.businessUnitId,
         explicitInvoiceId: input.invoiceId,
         holdAsAdvance: input.holdAsAdvance,
         invoiceAllocations: input.invoiceAllocations,
@@ -154,7 +185,11 @@ export async function recordTranchePaymentInTx(tx: TezAccountTx, input: RecordTr
 
   await tx.insert(auditLogs).values({
     organizationId: input.organizationId, actorId: input.actorId, eventType: 'post', entityType: 'sales_receipt',
-    entityId: receipt.id, diffJson: { voucherNo, totalSettledMinor: totalSettledMinor.toString(), mode: input.allocationMode },
+    entityId: receipt.id,
+    diffJson: {
+      voucherNo, totalSettledMinor: totalSettledMinor.toString(), mode: input.allocationMode,
+      ...(input.businessUnitId ? { businessUnitId: input.businessUnitId } : {}),
+    },
   });
 
   return { receiptId: receipt.id, voucherNo };

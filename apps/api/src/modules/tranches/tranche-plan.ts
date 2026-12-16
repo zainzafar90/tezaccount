@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import { allocateTranche, type DivisionSlice } from '@tezaccount/accounting-core';
-import { invoiceUnitSlices, type accounts, type businessUnits, type salesInvoices, type TezAccountTx } from '@tezaccount/db';
+import { invoiceUnitSlices, type businessUnits, type salesInvoices, type TezAccountTx } from '@tezaccount/db';
 import { minorStringToBigInt, toMinor, type MinorUnits, type TrancheAllocationMode } from '@tezaccount/shared';
 import { DomainError } from '../../infra/errors.js';
 import { allocateAvailableTx } from '../ledger/settlement-availability.js';
@@ -8,26 +8,6 @@ import { allocateAvailableTx } from '../ledger/settlement-availability.js';
 type InvoiceRow = typeof salesInvoices.$inferSelect;
 type SliceRow = typeof invoiceUnitSlices.$inferSelect;
 type UnitRow = typeof businessUnits.$inferSelect;
-
-export function assertActiveUnitCashboxes(
-  unitRows: UnitRow[],
-  acctRows: Array<typeof accounts.$inferSelect>,
-  targetUnitIds?: Set<string>
-): void {
-  const accountById = new Map(acctRows.map((row) => [row.id, row]));
-
-  for (const unit of unitRows) {
-    if ((targetUnitIds && !targetUnitIds.has(unit.id)) || !unit.defaultCashAccountId) {
-      continue;
-    }
-
-    const acct = accountById.get(unit.defaultCashAccountId);
-
-    if (!acct || !acct.isBankOrCash || acct.status !== 'active' || !acct.allowPaymentReceipt) {
-      throw new DomainError(`Business unit ${unit.code} default cashbox is inactive or not payment-enabled`, 400, 'INVALID_UNIT_CASHBOX');
-    }
-  }
-}
 
 export interface PlannedInvoiceAllocation {
   invoice: InvoiceRow;
@@ -40,6 +20,7 @@ export interface TranchePlanInput {
   unitById: Map<string, UnitRow>;
   totalSettledMinor: MinorUnits;
   allocationMode: TrancheAllocationMode;
+  businessUnitId?: string;
   explicitInvoiceId?: string;
   holdAsAdvance?: boolean;
   invoiceAllocations?: Array<{ invoiceId: string; amountMajor: string | number }>;
@@ -80,12 +61,7 @@ export function toDomainSlices(rows: SliceRow[], unitById: Map<string, UnitRow>,
   }));
 }
 
-export function resolveMoneyMinor(
-  minorStr: string | undefined,
-  majorVal: string | number | undefined,
-  field: string,
-  scale = 2
-): MinorUnits {
+export function resolveMoneyMinor(minorStr: string | undefined, majorVal: string | number | undefined, field: string, scale = 2): MinorUnits {
   if (minorStr !== undefined) {
     return minorStringToBigInt(minorStr);
   }
@@ -103,6 +79,25 @@ function resolveSplitMinor(split: { amountMajor?: string | number; amountMinor?:
   }
 
   return resolveMoneyMinor(split.amountMinor, split.amountMajor, 'manual split');
+}
+
+function slicesForInvoice(input: TranchePlanInput, invoice: InvoiceRow): DivisionSlice[] {
+  const slices = toDomainSlices(input.invoiceSlicesMap.get(invoice.id) ?? [], input.unitById);
+
+  return input.businessUnitId ? slices.filter((slice) => slice.businessUnitId === input.businessUnitId) : slices;
+}
+
+function requireTargetSlices(input: TranchePlanInput, invoice: InvoiceRow) {
+  const slices = slicesForInvoice(input, invoice);
+  const openMinor = input.businessUnitId
+    ? slices.reduce((sum, slice) => sum + slice.remainingAmountMinor, 0n)
+    : invoice.balanceDueMinor;
+
+  if (input.businessUnitId && openMinor <= 0n) {
+    throw new DomainError(`No open balance for the selected division on ${invoice.invoiceNumber}`, 400, 'NO_OPEN_UNIT_SLICE');
+  }
+
+  return { slices, openMinor };
 }
 
 function planRequestedInvoices(input: TranchePlanInput, requests: NonNullable<TranchePlanInput['invoiceAllocations']>) {
@@ -127,9 +122,10 @@ function planRequestedInvoices(input: TranchePlanInput, requests: NonNullable<Tr
       throw new DomainError(`Open invoice not found: ${req.invoiceId}`, 404, 'INVOICE_NOT_FOUND');
     }
 
+    const { slices, openMinor } = requireTargetSlices(input, invoice);
     const amtMinor = toMinor(req.amountMajor);
 
-    if (amtMinor > invoice.balanceDueMinor) {
+    if (amtMinor > openMinor) {
       throw new DomainError(`Allocation exceeds open balance on ${invoice.invoiceNumber}`, 400, 'ALLOCATION_EXCEEDS_BALANCE');
     }
 
@@ -139,8 +135,6 @@ function planRequestedInvoices(input: TranchePlanInput, requests: NonNullable<Tr
       throw new DomainError('Total invoice allocations exceed receipt amount', 400, 'ALLOCATION_EXCEEDS_RECEIPT');
     }
 
-    const slices = toDomainSlices(input.invoiceSlicesMap.get(invoice.id) ?? [], input.unitById);
-
     plans.push({ invoice, allocation: allocateTranche(slices, amtMinor, input.allocationMode) });
   }
 
@@ -149,19 +143,24 @@ function planRequestedInvoices(input: TranchePlanInput, requests: NonNullable<Tr
   return { plans, unallocatedMinor: input.totalSettledMinor - totalApplied };
 }
 
-export async function buildTranchePlan(tx: TezAccountTx, date: string, input: TranchePlanInput): Promise<{
-  plans: PlannedInvoiceAllocation[];
-  unallocatedMinor: MinorUnits;
-}> {
+export async function buildTranchePlan(
+  tx: TezAccountTx, date: string, input: TranchePlanInput
+): Promise<{ plans: PlannedInvoiceAllocation[]; unallocatedMinor: MinorUnits }> {
+  if (input.businessUnitId && input.allocationMode === 'manual') {
+    throw new DomainError('Manual division splits cannot be combined with a single division filter', 400, 'INVALID_ALLOCATION_MODE');
+  }
+
   if (input.invoiceAllocations && input.invoiceAllocations.length > 0) {
     return planRequestedInvoices(input, input.invoiceAllocations);
   }
 
   if (input.holdAsAdvance && !input.explicitInvoiceId) {
+    if (input.businessUnitId) {
+      throw new DomainError('Advance receipts without open invoices cannot target a single division', 400, 'ADVANCE_CANNOT_TARGET_UNIT');
+    }
+
     return { plans: [], unallocatedMinor: input.totalSettledMinor };
   }
-
-  const slicesFor = (invoice: InvoiceRow) => toDomainSlices(input.invoiceSlicesMap.get(invoice.id) ?? [], input.unitById);
 
   if (input.explicitInvoiceId) {
     const invoice = input.targetInvoices[0];
@@ -170,8 +169,9 @@ export async function buildTranchePlan(tx: TezAccountTx, date: string, input: Tr
       throw new DomainError(`Target invoice not found: ${input.explicitInvoiceId}`, 404, 'INVOICE_NOT_FOUND');
     }
 
+    const { slices } = requireTargetSlices(input, invoice);
     const manual = input.manualSplits?.map((split) => ({ businessUnitId: split.businessUnitId, amountMinor: resolveSplitMinor(split) }));
-    const allocation = allocateTranche(slicesFor(invoice), input.totalSettledMinor, input.allocationMode, manual);
+    const allocation = allocateTranche(slices, input.totalSettledMinor, input.allocationMode, manual);
 
     return { plans: [{ invoice, allocation }], unallocatedMinor: allocation.unallocatedSurplusMinor };
   }
@@ -180,7 +180,9 @@ export async function buildTranchePlan(tx: TezAccountTx, date: string, input: Tr
     throw new DomainError('Manual allocation requires selecting a specific invoice', 400, 'MANUAL_REQUIRES_INVOICE');
   }
 
-  const openDocs = input.targetInvoices.map((invoice) => ({ invoiceId: invoice.id, invoiceDate: invoice.invoiceDate, slices: slicesFor(invoice) }));
+  const openDocs = input.targetInvoices
+    .map((invoice) => ({ invoiceId: invoice.id, invoiceDate: invoice.invoiceDate, slices: slicesForInvoice(input, invoice) }))
+    .filter((doc) => !input.businessUnitId || doc.slices.some((slice) => slice.remainingAmountMinor > 0n));
   const multi = await allocateAvailableTx(tx, 'SI', date, openDocs, input.totalSettledMinor, input.allocationMode);
   const invById = new Map(input.targetInvoices.map((inv) => [inv.id, inv]));
   const plans = multi.perInvoice.flatMap((item) => {
@@ -188,6 +190,10 @@ export async function buildTranchePlan(tx: TezAccountTx, date: string, input: Tr
 
     return invoice ? [{ invoice, allocation: item.allocation }] : [];
   });
+
+  if (input.businessUnitId && plans.length === 0) {
+    throw new DomainError('No open invoices found for the selected division', 400, 'NO_OPEN_UNIT_BALANCE');
+  }
 
   return { plans, unallocatedMinor: multi.unallocatedCustomerAdvanceMinor };
 }

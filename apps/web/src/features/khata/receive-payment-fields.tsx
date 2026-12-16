@@ -23,6 +23,11 @@ export function ReceivePaymentAmount({ state }: { state: ReceivePaymentState }) 
   const { currencyPrefix } = useLocale();
   const showPaymentDate = state.route !== 'pdc';
   const { amountMinor, creditMinor } = state.full;
+  const { linkedInvoice, linkedOpenMinor, selectedUnit } = state;
+  const divisionOpenMinor = selectedUnit ? selectedUnit.remainingMinor : 0n;
+  const fullTargetMinor = selectedUnit ? divisionOpenMinor : amountMinor;
+  const showLinkedButton = Boolean(linkedInvoice && linkedOpenMinor > 0n);
+  const showFullBalance = !showLinkedButton || (!selectedUnit && fullTargetMinor > 0n && fullTargetMinor !== linkedOpenMinor);
 
   return (
     <div className="space-y-2">
@@ -40,10 +45,18 @@ export function ReceivePaymentAmount({ state }: { state: ReceivePaymentState }) 
       </div>
 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <Button type="button" size="xs" variant="outline" disabled={amountMinor <= 0n} onClick={state.fillFullBalance}>
-          {t('receive.fullBalance')}
-          {amountMinor > 0n && <span className="font-mono-num text-ui-fg-muted">{formatDisplayCurrency(minorToNumber(amountMinor), '')}</span>}
-        </Button>
+        {showLinkedButton && (
+          <Button type="button" size="xs" variant="outline" onClick={state.fillLinkedInvoice}>
+            {selectedUnit ? t('receive.fullDivision', { division: selectedUnit.name }) : t('receive.fullInvoice')}
+            <span className="font-mono-num text-ui-fg-muted">{formatDisplayCurrency(minorToNumber(linkedOpenMinor), '')}</span>
+          </Button>
+        )}
+        {showFullBalance && (
+          <Button type="button" size="xs" variant="outline" disabled={fullTargetMinor <= 0n} onClick={state.fillFullBalance}>
+            {selectedUnit ? t('receive.fullDivision', { division: selectedUnit.name }) : t('receive.fullBalance')}
+            {fullTargetMinor > 0n && <span className="font-mono-num text-ui-fg-muted">{formatDisplayCurrency(minorToNumber(fullTargetMinor), '')}</span>}
+          </Button>
+        )}
         {creditMinor > 0n && (
           <p className="font-mono-num text-xs text-ui-fg-muted">
             {t('receive.includesCredit', { amount: formatDisplayCurrency(minorToNumber(creditMinor), currencyPrefix) })}

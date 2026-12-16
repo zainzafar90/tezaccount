@@ -4,6 +4,8 @@
     "description": "50 tak raseedein darj karein. Pehle purane khule Sales Invoices ada honge. Sab qataarein aik saath post hongi.",
     "posted": "Raseedein post ho gayin",
     "cash": "Naqad",
+    "division": "Division",
+    "allDivisions": "Tamam divisions",
     "reference": "Hawala",
     "remove": "Hataein",
     "add": "Qataar shamil karein",

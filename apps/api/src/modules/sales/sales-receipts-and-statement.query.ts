@@ -32,7 +32,7 @@ export async function listSalesReceiptsRegister(
       }).from(salesReceipts).innerJoin(customers, and(
         eq(customers.organizationId, organizationId), eq(customers.id, salesReceipts.customerId)
       )).where(where).orderBy(...order);
-      const [rcpRows, [totals], acctRows] = await Promise.all([
+      const [rcpRows, [totals], acctRows, unitRows] = await Promise.all([
         limit !== undefined ? page.limit(limit).offset(offset) : page,
         tx.select({
           count: sql<number>`COUNT(*)::int`,
@@ -45,11 +45,15 @@ export async function listSalesReceiptsRegister(
             inArray(accounts.id, tx.select({ id: salesReceipts.bankAccountId }).from(salesReceipts)
               .where(eq(salesReceipts.organizationId, organizationId)))
           )).orderBy(asc(accounts.code)),
+        tx.select({ id: businessUnits.id, code: businessUnits.code, name: businessUnits.name, status: businessUnits.status })
+          .from(businessUnits).where(eq(businessUnits.organizationId, organizationId)).orderBy(asc(businessUnits.priorityRank)),
       ]);
       const pageRcpIds = rcpRows.map(({ receipt }) => receipt.id);
       const allocRows = pageRcpIds.length > 0
         ? await tx.select({
-            settlementId: receiptUnitAllocations.settlementId, invoiceNumber: salesInvoices.invoiceNumber,
+            settlementId: receiptUnitAllocations.settlementId,
+            invoiceNumber: salesInvoices.invoiceNumber,
+            businessUnitId: receiptUnitAllocations.businessUnitId,
           }).from(receiptUnitAllocations).innerJoin(salesInvoices, and(
             eq(salesInvoices.organizationId, organizationId), eq(salesInvoices.id, receiptUnitAllocations.documentId)
           )).where(and(
@@ -60,7 +64,9 @@ export async function listSalesReceiptsRegister(
         : [];
 
       const bankById = new Map(acctRows.map((a) => [a.id, `${a.code} · ${a.name}`]));
+      const unitById = new Map(unitRows.map((u) => [u.id, u.name]));
       const invsByReceipt = new Map<string, string[]>();
+      const divsByReceipt = new Map<string, string[]>();
 
       for (const alloc of allocRows) {
         const list = invsByReceipt.get(alloc.settlementId) ?? [];
@@ -71,10 +77,19 @@ export async function listSalesReceiptsRegister(
         }
 
         invsByReceipt.set(alloc.settlementId, list);
+        const unitName = unitById.get(alloc.businessUnitId) ?? 'Unit';
+        const divs = divsByReceipt.get(alloc.settlementId) ?? [];
+
+        if (!divs.includes(unitName)) {
+          divs.push(unitName);
+        }
+
+        divsByReceipt.set(alloc.settlementId, divs);
       }
 
       return {
         bankAccounts: acctRows,
+        businessUnits: unitRows,
         totalReceipts: totals?.count ?? rcpRows.length,
         totalCollected: minorToNumber(BigInt(totals?.cash ?? '0')),
         totalWht: minorToNumber(BigInt(totals?.wht ?? '0')),
@@ -86,6 +101,7 @@ export async function listSalesReceiptsRegister(
           cashAmount: minorToNumber(r.cashAmountMinor), whtAmount: minorToNumber(r.whtAmountMinor),
           totalSettled: minorToNumber(r.totalSettledMinor), unallocated: minorToNumber(r.unallocatedMinor),
           reference: r.reference ?? '', notes: r.notes ?? '', allocatedInvoices: invsByReceipt.get(r.id) ?? [],
+          divisions: divsByReceipt.get(r.id) ?? [],
         })),
       };
     },

@@ -5,7 +5,7 @@ import { formatDisplayCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import { FIELD_CLASSES } from '../../components/ui/field-styles';
 import { Select } from '../../components/ui/select';
-import { toCoreSlices, type SplitMode } from './receive-payment-plan';
+import { toCoreSlices } from './receive-payment-plan';
 import type { ReceivePaymentState } from './use-receive-payment';
 
 const ALERT_CLS = 'rounded-lg border border-ui-tag-red-border bg-ui-tag-red-bg px-3 py-2 text-xs text-ui-tag-red-text';
@@ -90,7 +90,8 @@ function ManualDivisionInputs({ state }: { state: ReceivePaymentState }) {
 
 export function ReceivePaymentDivisionSplit({ state }: { state: ReceivePaymentState }) {
   const { t } = useTranslation('ledger');
-  const { divisionStatus, effective: values, patch, route } = state;
+  const { currencyPrefix } = useLocale();
+  const { divisionStatus, effective: values, route, openUnits, activeBusinessUnitId } = state;
 
   if (route === 'pdc' || divisionStatus.kind === 'none') {
     return null;
@@ -112,17 +113,30 @@ export function ReceivePaymentDivisionSplit({ state }: { state: ReceivePaymentSt
     );
   }
 
+  let selectedValue: string = values.splitMode;
+
+  if (values.splitMode !== 'manual' && activeBusinessUnitId) {
+    selectedValue = `unit:${activeBusinessUnitId}`;
+  }
+
   return (
     <div className="space-y-3">
       <Select
-        label={t('receive.split')}
-        value={values.splitMode}
+        label={t('receive.division')}
+        value={selectedValue}
         options={[
-          { value: 'pro_rata', label: t('receive.splitProportional') },
-          { value: 'priority_waterfall', label: t('receive.splitPriority') },
+          { value: 'pro_rata', label: t('receive.divisionProportional') },
+          { value: 'priority_waterfall', label: t('receive.divisionPriority') },
+          ...openUnits.map((unit) => ({
+            value: `unit:${unit.id}`,
+            label: t('receive.divisionOnlyOption', {
+              division: unit.name,
+              amount: formatDisplayCurrency(minorToNumber(unit.remainingMinor), currencyPrefix),
+            }),
+          })),
           { value: 'manual', label: t('receive.splitManual') },
         ]}
-        onChange={(splitMode) => patch({ splitMode: splitMode as SplitMode })}
+        onChange={state.selectDivision}
       />
 
       {values.splitMode === 'manual' && <ManualDivisionInputs state={state} />}

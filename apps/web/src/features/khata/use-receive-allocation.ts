@@ -7,58 +7,32 @@ import { parseMinorOrZero, sumOpenMinor, toCoreSlices, type AutoSplitMode, type 
 export interface ReceiveAllocationParams {
   invoiceId?: string;
   openInvoices: InvoiceView[];
-  isFetching: boolean;
   totalMinor: bigint;
   effectiveSplit: SplitMode;
   autoFallback: AutoSplitMode;
+  activeBusinessUnitId?: string;
   onPrefillAmount: (amount: string) => void;
   onClearAdvance: () => void;
   onSplitChoice: (mode: SplitMode | undefined) => void;
 }
 
 export function useReceiveAllocation(params: ReceiveAllocationParams) {
-  const { openInvoices, isFetching, totalMinor, effectiveSplit, autoFallback, onPrefillAmount, onClearAdvance, onSplitChoice } = params;
+  const { openInvoices, totalMinor, effectiveSplit, autoFallback, activeBusinessUnitId, onPrefillAmount, onClearAdvance, onSplitChoice } = params;
   const [picks, setPicks] = useState<Record<string, string>>({});
   const [manualSplits, setManualSplits] = useState<Record<string, string>>({});
   const [manualTargetId, setManualTargetId] = useState<string | null>(null);
-  const prefilled = useRef(false);
-  const userTypedAmountRef = useRef(false);
-  const linkedInvoiceIdRef = useRef<string | null>(null);
+  const [linkedInvoiceId, setLinkedInvoiceId] = useState<string | null>(params.invoiceId ?? null);
   const manualDirtyRef = useRef(false);
   const lastAutoModeRef = useRef<AutoSplitMode>(autoFallback);
   const hasPicks = Object.values(picks).some((v) => parseMinorOrZero(v) > 0n);
-  const manualInvoice = resolveManualInvoice(openInvoices, hasPicks ? picks : undefined, parseMinorOrZero, manualTargetId);
+  const linkedInvoice = linkedInvoiceId ? openInvoices.find((inv) => inv.id === linkedInvoiceId) : undefined;
+  const manualInvoice = resolveManualInvoice(openInvoices, hasPicks ? picks : undefined, parseMinorOrZero, manualTargetId ?? linkedInvoice?.id);
 
   useEffect(() => {
     if (effectiveSplit !== 'manual') {
       lastAutoModeRef.current = effectiveSplit;
     }
   }, [effectiveSplit]);
-
-  useEffect(() => {
-    const match = openInvoices.find((inv) => inv.id === params.invoiceId);
-
-    if (!params.invoiceId || prefilled.current || isFetching || !match) {
-      return;
-    }
-
-    prefilled.current = true;
-    linkedInvoiceIdRef.current = match.id;
-
-    if (userTypedAmountRef.current) {
-      const openMinor = sumOpenMinor([match]);
-      const capped = totalMinor < openMinor ? totalMinor : openMinor;
-
-      setPicks(capped > 0n ? { [match.id]: minorToDecimalString(capped) } : {});
-
-      return;
-    }
-
-    const dueStr = match.balanceDue.toFixed(2);
-
-    onPrefillAmount(dueStr);
-    setPicks({ [match.id]: dueStr });
-  }, [params.invoiceId, openInvoices, isFetching, totalMinor, onPrefillAmount]);
 
   function selectManualInvoice(invoiceId: string) {
     const target = openInvoices.find((inv) => inv.id === invoiceId);
@@ -70,8 +44,7 @@ export function useReceiveAllocation(params: ReceiveAllocationParams) {
     const openMinor = sumOpenMinor([target]);
     const seedAmount = totalMinor > 0n && totalMinor < openMinor ? totalMinor : openMinor;
 
-    prefilled.current = true;
-    linkedInvoiceIdRef.current = null;
+    setLinkedInvoiceId(null);
 
     if (hasPicks) {
       setPicks({});
@@ -103,15 +76,12 @@ export function useReceiveAllocation(params: ReceiveAllocationParams) {
     setManualSplits(seedManualSplits(toCoreSlices(target), nextTotal, lastAutoModeRef.current));
   }
 
-  function syncOnAmountChange(nextTotal: bigint, isManual: boolean) {
-    userTypedAmountRef.current = true;
-    const linked = linkedInvoiceIdRef.current ? openInvoices.find((inv) => inv.id === linkedInvoiceIdRef.current) : undefined;
-
-    if (linked) {
-      const openMinor = sumOpenMinor([linked]);
+  function syncOnAmountChange(nextTotal: bigint, isManual: boolean, unitId = activeBusinessUnitId) {
+    if (linkedInvoice) {
+      const openMinor = sumOpenMinor([linkedInvoice], unitId);
       const capped = nextTotal < openMinor ? nextTotal : openMinor;
 
-      setPicks(capped > 0n ? { [linked.id]: minorToDecimalString(capped) } : {});
+      setPicks(capped > 0n ? { [linkedInvoice.id]: minorToDecimalString(capped) } : {});
     }
 
     if (isManual && !manualDirtyRef.current && manualInvoice) {
@@ -119,8 +89,67 @@ export function useReceiveAllocation(params: ReceiveAllocationParams) {
     }
   }
 
+  function syncOnDivisionChange(nextUnitId: string | undefined, currentTotal: bigint) {
+    if (linkedInvoice) {
+      const openMinor = sumOpenMinor([linkedInvoice], nextUnitId);
+
+      if (openMinor <= 0n) {
+        setLinkedInvoiceId(null);
+        setPicks({});
+
+        return;
+      }
+
+      const capped = currentTotal < openMinor ? currentTotal : openMinor;
+
+      setPicks(capped > 0n ? { [linkedInvoice.id]: minorToDecimalString(capped) } : {});
+
+      return;
+    }
+
+    if (!hasPicks) {
+      return;
+    }
+
+    const nextPicks: Record<string, string> = {};
+
+    for (const inv of openInvoices) {
+      const picked = parseMinorOrZero(picks[inv.id] ?? '');
+      const openMinor = sumOpenMinor([inv], nextUnitId);
+
+      if (picked > 0n && openMinor > 0n) {
+        nextPicks[inv.id] = minorToDecimalString(picked < openMinor ? picked : openMinor);
+      }
+    }
+
+    setPicks(nextPicks);
+  }
+
+  function fillLinkedInvoice(unitId = activeBusinessUnitId) {
+    if (!linkedInvoice) {
+      return;
+    }
+
+    const openMinor = sumOpenMinor([linkedInvoice], unitId);
+
+    if (openMinor <= 0n) {
+      return;
+    }
+
+    const dueStr = minorToDecimalString(openMinor);
+
+    setPicks({ [linkedInvoice.id]: dueStr });
+
+    if (effectiveSplit === 'manual' && !manualDirtyRef.current) {
+      setManualSplits(seedManualSplits(toCoreSlices(linkedInvoice), openMinor, lastAutoModeRef.current));
+    }
+
+    onPrefillAmount(dueStr);
+    onClearAdvance();
+  }
+
   function handlePick(id: string, value: string) {
-    linkedInvoiceIdRef.current = null;
+    setLinkedInvoiceId(null);
     setPicks((p) => ({ ...p, [id]: value }));
     onClearAdvance();
   }
@@ -132,7 +161,7 @@ export function useReceiveAllocation(params: ReceiveAllocationParams) {
   }
 
   function resetPicks(clearSplit = false) {
-    linkedInvoiceIdRef.current = null;
+    setLinkedInvoiceId(null);
     manualDirtyRef.current = false;
     setPicks({});
     setManualSplits({});
@@ -146,8 +175,7 @@ export function useReceiveAllocation(params: ReceiveAllocationParams) {
   }
 
   function restorePicks(nextPicks: Record<string, string>, nextManual?: Record<string, string>, nextManualId?: string) {
-    prefilled.current = true;
-    linkedInvoiceIdRef.current = null;
+    setLinkedInvoiceId(null);
     manualDirtyRef.current = Boolean(nextManual && Object.keys(nextManual).length > 0);
     setPicks(nextPicks);
     setManualSplits(nextManual ?? {});
@@ -155,7 +183,8 @@ export function useReceiveAllocation(params: ReceiveAllocationParams) {
   }
 
   return {
-    picks, manualSplits, manualTargetId, hasPicks, manualInvoice,
-    selectManualInvoice, applyManualSeed, syncOnAmountChange, handlePick, setManualSplit, resetPicks, restorePicks,
+    picks, manualSplits, manualTargetId, hasPicks, linkedInvoice, manualInvoice,
+    selectManualInvoice, applyManualSeed, syncOnAmountChange, syncOnDivisionChange,
+    fillLinkedInvoice, handlePick, setManualSplit, resetPicks, restorePicks,
   };
 }

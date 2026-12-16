@@ -58,7 +58,7 @@ export function SalesReceiptsPage({ onNavigate }: SalesReceiptsPageProps) {
           subtitle={t('receipts.subtitle', { count: totalReceipts, total: totalReceipts.toLocaleString(), collected: isolateLtr(formatDisplayCurrency(query.data?.totalCollected ?? 0, currencyPrefix)) })}
           actions={!review && (
             <>
-              <ReceiptRowsButton />
+              <ReceiptRowsButton businessUnits={query.data?.businessUnits ?? []} />
               <Button size="sm" variant="primary" onClick={() => onNavigate('record-receipt')}>
                 <Plus className="size-3.5" /> {t('invoices.recordReceipt')}
               </Button>

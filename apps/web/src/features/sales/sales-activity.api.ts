@@ -52,6 +52,7 @@ export interface SalesReceiptsQueryParams extends SalesListParams {
 export interface SalesReceiptsRegisterResponse {
   totalReceipts?: number;
   bankAccounts: Array<{ id: string; code: string; name: string }>;
+  businessUnits?: Array<{ id: string; code: string; name: string; status?: string }>;
   totalCollected: number;
   totalWht: number;
   receipts: Array<{
@@ -74,6 +75,7 @@ export interface SalesReceiptsRegisterResponse {
     reference: string;
     notes: string;
     allocatedInvoices: string[];
+    divisions?: string[];
   }>;
 }
 

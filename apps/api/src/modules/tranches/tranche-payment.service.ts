@@ -29,6 +29,7 @@ export async function recordTranchePayment(db: TezAccountDb, input: RecordTranch
         whtMinor: input.whtMinor ?? null,
         paymentMode: input.paymentMode,
         allocationMode: input.allocationMode,
+        businessUnitId: input.businessUnitId ?? null,
         bankAccountCode: input.bankAccountCode ?? NOMINAL_CODES.CASH_ON_HAND,
         manualSplits: input.manualSplits ?? null,
         reference: input.reference ?? null,

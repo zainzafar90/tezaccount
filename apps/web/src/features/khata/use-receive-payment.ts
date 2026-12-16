@@ -8,7 +8,7 @@ import { useActiveBankAccounts } from '../accounting/accounts.queries';
 import { useKhataOverview, useReceivePaymentMutation } from './khata.queries';
 import { describeDivisionStatus } from './receive-payment-manual';
 import {
-  buildReceivePlan, describeFullBalance, invalidInvoicePicks, oldestFirst, parseMinorOrZero,
+  buildReceivePlan, describeFullBalance, invalidInvoicePicks, oldestFirst, openDivisionBalances, parseMinorOrZero,
   resolveReceiptRoute, resolveSplitMode, selectableBankAccounts, sumOpenMinor, toCoreSlices,
   type AutoSplitMode, type SplitMode,
 } from './receive-payment-plan';
@@ -19,7 +19,7 @@ import { useReceiveAllocation } from './use-receive-allocation';
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMPTY: ReceiveFormValues = {
   customerId: '', paymentDate: '', amount: '', wht: '', method: 'cash', bankCode: '', chequeNo: '', chequeBank: '',
-  chequeDate: '', notes: '', splitMode: 'pro_rata',
+  chequeDate: '', notes: '', splitMode: 'pro_rata', businessUnitId: '',
 };
 
 export function useReceivePayment(params: { partyId?: string; invoiceId?: string; onClose: () => void }) {
@@ -60,18 +60,29 @@ export function useReceivePayment(params: { partyId?: string; invoiceId?: string
   });
   const rawSplit: SplitMode = splitMode ?? values.splitMode;
   const effectiveSplit: SplitMode = rawSplit === 'manual' && divisionStatus.kind !== 'multi_unit' ? autoFallback : rawSplit;
+  const allOpenUnits = useMemo(() => openDivisionBalances(openInvoices), [openInvoices]);
+  const activeBusinessUnitId = effectiveSplit !== 'manual' && divisionStatus.kind === 'multi_unit' && allOpenUnits.some((u) => u.id === values.businessUnitId)
+    ? values.businessUnitId
+    : undefined;
   const totalMinor = parseMinorOrZero(values.amount) + parseMinorOrZero(values.wht);
   const onPrefillAmount = useCallback((amount: string) => setValues((v) => ({ ...v, amount })), []);
   const onClearAdvance = useCallback(() => setKeepAdvance(false), []);
   const alloc = useReceiveAllocation({
-    invoiceId: params.invoiceId, openInvoices, isFetching: khata.isFetching, totalMinor, effectiveSplit, autoFallback,
+    invoiceId: params.invoiceId, openInvoices, totalMinor, effectiveSplit, autoFallback, activeBusinessUnitId,
     onPrefillAmount, onClearAdvance, onSplitChoice: setSplitChoice,
   });
+  const linkedUnits = useMemo(() => (alloc.linkedInvoice ? openDivisionBalances([alloc.linkedInvoice]) : []), [alloc.linkedInvoice]);
+  const openUnits = linkedUnits.length > 1 ? linkedUnits : allOpenUnits;
+  const selectedUnit = openUnits.find((unit) => unit.id === activeBusinessUnitId);
   const full = describeFullBalance(sumOpenMinor(openInvoices), customer ? toMinor(customer.openReceivable.toFixed(2)) : 0n);
-  const stalePicks = invalidInvoicePicks(openInvoices, alloc.picks);
-  const plan = buildReceivePlan(openInvoices, totalMinor, effectiveSplit, alloc.hasPicks ? alloc.picks : undefined, alloc.manualSplits, alloc.manualTargetId);
+  const linkedOpenMinor = alloc.linkedInvoice ? sumOpenMinor([alloc.linkedInvoice], activeBusinessUnitId) : 0n;
+  const stalePicks = invalidInvoicePicks(openInvoices, alloc.picks, activeBusinessUnitId);
+  const plan = buildReceivePlan(
+    openInvoices, totalMinor, effectiveSplit, alloc.hasPicks ? alloc.picks : undefined,
+    alloc.manualSplits, alloc.manualTargetId ?? alloc.linkedInvoice?.id, activeBusinessUnitId
+  );
   const pdcBlocked = route === 'pdc' && (alloc.hasPicks || parseMinorOrZero(values.wht) > 0n);
-  const effective = { ...values, paymentDate: activePaymentDate, chequeDate: activeChequeDate, splitMode: effectiveSplit };
+  const effective = { ...values, paymentDate: activePaymentDate, chequeDate: activeChequeDate, splitMode: effectiveSplit, businessUnitId: activeBusinessUnitId ?? '' };
   const dateValid = route === 'pdc' || (activePaymentDate !== '' && activePaymentDate <= today);
   const ready = isReceiveReady({ values: effective, plan, route, keepAdvance, hasPicks: alloc.hasPicks, splitKnown: splitMode !== undefined })
     && today !== '' && dateValid && !mutation.isPending && !drafts.open && !stalePicks && Boolean(customer) && !khata.isFetching;
@@ -79,37 +90,53 @@ export function useReceivePayment(params: { partyId?: string; invoiceId?: string
   function patch(next: Partial<ReceiveFormValues>) {
     const nextValues = { ...values, ...next };
     const nextTotal = parseMinorOrZero(nextValues.amount) + parseMinorOrZero(nextValues.wht);
-    const nextSplit = next.splitMode ?? effectiveSplit;
-
-    if (next.splitMode) {
-      setSplitChoice(next.splitMode);
-
-      if (next.splitMode === 'manual') {
-        alloc.applyManualSeed(nextTotal);
-      }
-    }
 
     if (next.amount !== undefined || next.wht !== undefined) {
-      alloc.syncOnAmountChange(nextTotal, nextSplit === 'manual');
+      alloc.syncOnAmountChange(nextTotal, effectiveSplit === 'manual', activeBusinessUnitId);
     }
 
     setValues(nextValues);
     setKeepAdvance(false);
   }
 
+  function selectDivision(choice: string) {
+    const isUnit = choice.startsWith('unit:');
+    let nextMode: SplitMode = choice === 'priority_waterfall' ? 'priority_waterfall' : 'pro_rata';
+
+    if (choice === 'manual') {
+      nextMode = 'manual';
+    } else if (isUnit) {
+      nextMode = autoFallback;
+    }
+
+    const nextUnitId = isUnit ? choice.slice(5) : '';
+
+    setSplitChoice(nextMode);
+    setValues((v) => ({ ...v, splitMode: nextMode, businessUnitId: nextUnitId }));
+    setKeepAdvance(false);
+
+    if (nextMode === 'manual') {
+      alloc.applyManualSeed(totalMinor);
+    } else {
+      alloc.syncOnDivisionChange(nextUnitId || undefined, totalMinor);
+    }
+  }
+
   function selectCustomer(id: string) {
     alloc.resetPicks(true);
-    setValues((v) => ({ ...v, customerId: id, amount: '' }));
+    setValues((v) => ({ ...v, customerId: id, amount: '', businessUnitId: '' }));
   }
 
   function changePaymentDate(paymentDate: string) {
     alloc.resetPicks(effectiveSplit === 'manual');
-    setValues((v) => ({ ...v, paymentDate }));
+    setValues((v) => ({ ...v, paymentDate, businessUnitId: '' }));
   }
 
   function fillFullBalance() {
     alloc.resetPicks(effectiveSplit === 'manual');
-    setValues((v) => ({ ...v, amount: minorToDecimalString(full.amountMinor) }));
+    const amountMinor = selectedUnit ? sumOpenMinor(openInvoices, selectedUnit.id) : full.amountMinor;
+
+    setValues((v) => ({ ...v, amount: minorToDecimalString(amountMinor) }));
   }
 
   function restore(row: SavedDocumentDraft) {
@@ -118,7 +145,7 @@ export function useReceivePayment(params: { partyId?: string; invoiceId?: string
     }
 
     alloc.restorePicks(row.payload.picks, row.payload.manualSplits, row.payload.manualInvoiceId);
-    setValues(row.payload.values);
+    setValues({ ...EMPTY, ...row.payload.values, businessUnitId: row.payload.values.businessUnitId ?? '' });
     setSplitChoice(row.payload.values.splitMode);
     setKeepAdvance(false);
     setMoreOpen(true);
@@ -158,10 +185,11 @@ export function useReceivePayment(params: { partyId?: string; invoiceId?: string
 
   return {
     drafts, restore, stalePicks, clearPicks: () => alloc.resetPicks(effectiveSplit === 'manual'),
-    values, effective, picks: alloc.picks, manualSplits: alloc.manualSplits, manualInvoice: alloc.manualInvoice,
+    values, effective, picks: alloc.picks, manualSplits: alloc.manualSplits, linkedInvoice: alloc.linkedInvoice, manualInvoice: alloc.manualInvoice,
     keepAdvance, setKeepAdvance, moreOpen, setMoreOpen, pending, khata, bankQuery, mutation, today,
-    activePaymentDate, activeChequeDate, route, customer, openInvoices, banks, full, hasPicks: alloc.hasPicks,
-    plan, pdcBlocked, ready, divisionStatus, patch, selectCustomer, changePaymentDate, fillFullBalance,
+    activePaymentDate, activeChequeDate, route, customer, openInvoices, banks, full, linkedOpenMinor, hasPicks: alloc.hasPicks,
+    plan, pdcBlocked, ready, divisionStatus, openUnits, activeBusinessUnitId, selectedUnit, patch, selectDivision,
+    selectCustomer, changePaymentDate, fillFullBalance, fillLinkedInvoice: () => alloc.fillLinkedInvoice(activeBusinessUnitId),
     handlePick: alloc.handlePick, setManualSplit: alloc.setManualSplit, selectManualInvoice: alloc.selectManualInvoice,
     handlePost, startOver, retryLoad,
   };

@@ -8,6 +8,7 @@ export const receiptRowsSchema = z.object({
     customerId: z.string().uuid(),
     amountMajor: z.string().trim().regex(/^\d{1,12}(\.\d{1,2})?$/).refine(value => /[1-9]/.test(value)),
     bankAccountCode: z.string().trim().min(1).max(32).optional(),
+    businessUnitId: z.string().uuid().optional(),
     reference: z.string().trim().max(120).optional(),
   }).strict()).min(1).max(50),
 }).strict();
