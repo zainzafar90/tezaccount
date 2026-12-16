@@ -3,6 +3,7 @@ import type { z } from 'zod';
 import { ApiError, apiErrorFromResponse, toApiError } from './api-error';
 import { resolveApiUrl } from './api-url';
 import { readSessionToken } from './auth-token-store';
+import { demoHeaders } from './isolated-demo';
 
 const REQUEST_TIMEOUT_MS = 15_000;
 
@@ -27,9 +28,11 @@ export function apiBaseUrl(): string {
   return baseUrl;
 }
 
-async function buildHeaders(request: ApiRequest): Promise<Record<string, string>> {
+async function buildHeaders(path: string, request: ApiRequest): Promise<Record<string, string>> {
   const token = await readSessionToken();
-  const headers: Record<string, string> = { Accept: 'application/json', ...request.headers };
+  const headers: Record<string, string> = {
+    Accept: 'application/json', ...demoHeaders(path, request.method ?? 'GET'), ...request.headers,
+  };
 
   if (token) {
     headers.Authorization = `Bearer ${token}`;
@@ -44,7 +47,7 @@ async function buildHeaders(request: ApiRequest): Promise<Record<string, string>
 
 async function readResponse<T>(path: string, request: ApiRequest, read: (response: Response) => Promise<T>): Promise<T> {
   const url = `${apiBaseUrl()}${path}`;
-  const headers = await buildHeaders(request);
+  const headers = await buildHeaders(path, request);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), request.timeoutMs ?? REQUEST_TIMEOUT_MS);
 

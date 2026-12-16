@@ -1,9 +1,10 @@
 import { ApiError, isTransientFailure } from '../../core/api-error';
 import { clearSessionToken, readSessionToken, saveSessionToken } from '../../core/auth-token-store';
 import { parseJson, requestJson, sendRequest } from '../../core/http-client';
+import { bindIsolatedDemo } from '../../core/isolated-demo';
 import { deleteJsonFile, readJsonFile, writeJsonFile } from '../../core/json-file-store';
 import { z } from 'zod';
-import { sessionSchema, toSessionState, type SessionState } from './session.types';
+import { sessionSchema, toSessionState, type Session, type SessionState } from './session.types';
 
 const SESSION_FILE = 'session.json';
 
@@ -30,7 +31,14 @@ export async function signInWithEmail(email: string, password: string): Promise<
   await saveSessionToken(token);
 }
 
+function activateSession(session: Session, offline: boolean): SessionState {
+  bindIsolatedDemo(session.organization?.isolatedDemo === true);
+
+  return toSessionState(session, offline);
+}
+
 async function clearLocalSession(): Promise<void> {
+  bindIsolatedDemo(false);
   deleteJsonFile(SESSION_FILE);
   await clearSessionToken();
 }
@@ -45,7 +53,7 @@ export async function loadSession(): Promise<SessionState> {
 
     writeJsonFile(SESSION_FILE, session);
 
-    return toSessionState(session, false);
+    return activateSession(session, false);
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) {
       await clearLocalSession();
@@ -56,7 +64,7 @@ export async function loadSession(): Promise<SessionState> {
     const cached = isTransientFailure(error) ? readJsonFile(SESSION_FILE, sessionSchema) : null;
 
     if (cached?.status === 'ok') {
-      return toSessionState(cached.value, true);
+      return activateSession(cached.value, true);
     }
 
     throw error;
