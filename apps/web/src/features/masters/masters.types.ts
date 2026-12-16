@@ -48,6 +48,9 @@ export interface ProductMasterDto {
   categoryId?: string | null;
   brandId?: string | null;
   brandName?: string | null;
+  familyId?: string | null;
+  familyName?: string | null;
+  optionValues?: Record<string, string> | null;
   defaultBusinessUnitId: string | null;
   baseUomId: string | null;
   salePriceMinor: string;

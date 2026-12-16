@@ -20,6 +20,9 @@ export function toCatalogProduct(hit: ProductSearchHit): CatalogProduct {
     itemDiscountBps: Math.min(Math.max(hit.itemDiscountBps ?? 0, 0), 10_000),
     stockOnHand: hit.stockOnHand,
     isService: hit.productType === 'service',
+    familyId: hit.familyId ?? null,
+    familyName: hit.familyName ?? null,
+    optionValues: hit.optionValues ?? null,
   };
 }
 

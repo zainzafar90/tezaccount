@@ -24,6 +24,7 @@ const pageQuerySchema = z.object({
   stockFilter: z.enum(['all', 'in_stock', 'low_stock', 'out_of_stock', 'oversold']).optional(),
   categoryId: z.string().uuid().optional(),
   brandId: z.string().uuid().optional(),
+  familyId: z.string().uuid().optional(),
   businessUnitId: z.string().uuid().optional(),
   entity: z.enum(['customers', 'suppliers', 'products']).optional(),
   customerId: z.string().uuid().optional(),
@@ -57,6 +58,7 @@ export interface ParsedPageQuery extends ListRanges {
   stockFilter?: 'all' | 'in_stock' | 'low_stock' | 'out_of_stock' | 'oversold';
   categoryId?: string;
   brandId?: string;
+  familyId?: string;
   businessUnitId?: string;
   entity?: 'customers' | 'suppliers' | 'products';
   customerId?: string;
@@ -107,6 +109,7 @@ export function parseListPageQuery(raw: Record<string, string | undefined>): Par
     stockFilter: opt(raw.stockFilter),
     categoryId: opt(raw.categoryId),
     brandId: opt(raw.brandId),
+    familyId: opt(raw.familyId),
     businessUnitId: opt(raw.businessUnitId),
     entity: opt(raw.entity),
     customerId: opt(raw.customerId),
@@ -136,7 +139,7 @@ export function parseListPageQuery(raw: Record<string, string | undefined>): Par
   const slim = parsed.data.slim === '1' || parsed.data.slim === 'true';
   const q = parsed.data.q?.trim() || undefined;
   const {
-    docType, statusFilter, status: rawStatus, stockFilter, categoryId, brandId, businessUnitId,
+    docType, statusFilter, status: rawStatus, stockFilter, categoryId, brandId, familyId, businessUnitId,
     entity, customerId, supplierId, paymentMode, tab, sortBy, sortDir, dateFrom, dateTo,
   } = parsed.data;
   const recordStatus: 'active' | 'inactive' | 'all' | undefined =
@@ -150,9 +153,7 @@ export function parseListPageQuery(raw: Record<string, string | undefined>): Par
     Boolean(statusFilter && statusFilter !== 'all') ||
     Boolean(recordStatus) ||
     Boolean(stockFilter && stockFilter !== 'all') ||
-    Boolean(categoryId) ||
-    Boolean(brandId) ||
-    Boolean(businessUnitId) ||
+    Boolean(categoryId || brandId || familyId || businessUnitId) ||
     Boolean(entity) ||
     Boolean(customerId) ||
     Boolean(customerIds) ||
@@ -173,9 +174,7 @@ export function parseListPageQuery(raw: Record<string, string | undefined>): Par
     statusFilter,
     recordStatus,
     stockFilter,
-    categoryId,
-    brandId,
-    businessUnitId,
+    categoryId, brandId, familyId, businessUnitId,
     entity,
     customerId,
     customerIds,

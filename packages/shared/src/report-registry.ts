@@ -27,7 +27,7 @@ export const REPORT_ENGINE_CATALOG = [
       ['Sale Invoices/Credits (By Date)', 'sales_by_date'], ['Sale Summary (By Customers)', 'sales_by_customer'],
       ['Sale Invoices/Credits Detail (By Date)', 'sales_detail'], ['Sale Summary (By Date)', 'sales_daily'],
       ['Sale Invoices/Credits Detail (By Customer/Product)', 'sales_party_lines'], ['Customer Products Sale Summary', 'sales_customer_products'],
-      ['Product Sale Summary', 'sales_products'], ['Category Sale Summary', 'sales_categories'], ['Product Sale Summary (By Batch)', 'sales_batches'],
+      ['Product Sale Summary', 'sales_products'], ['Category Sale Summary', 'sales_categories'], ['Family Sale Summary', 'sales_families'], ['Product Sale Summary (By Batch)', 'sales_batches'],
       ['Customer Products', 'sales_customer_history'], ['Sale Invoices/Credits Detail (By Invoice)', 'sales_invoice_lines'],
       ['Unpaid Sale Invoices/Credits (By Date)', 'sales_unpaid'], ['Part Paid Sale Invoices/Credits (By Date)', 'sales_partial'],
       ['Sale Invoices/Credits with Recovery Detail (By Date)', 'sales_recovery_date'],

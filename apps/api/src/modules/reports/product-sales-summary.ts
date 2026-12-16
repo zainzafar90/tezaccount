@@ -24,12 +24,17 @@ export async function productSalesSummary(
   tx: TezAccountTx, req: ReportRunRequest, variant: string, lines: SignedSale[], baseDigits: number
 ): Promise<ReportExecutionResult> {
   const byCategory = variant === 'sales_categories';
+  const byFamily = variant === 'sales_families';
   const byCustomer = variant === 'sales_customer_history';
   const byBatch = variant === 'sales_batches';
   const entries = byBatch ? await salesByBatchTx(tx, req.organizationId, lines) : lines;
   const groups = groupRows(entries, line => {
     if (byCategory) {
       return line.categoryId ?? '';
+    }
+
+    if (byFamily) {
+      return line.familyId ?? '';
     }
 
     return [line.productId, byCustomer ? line.customerId : '', line.lotId].join('/');
@@ -43,6 +48,8 @@ export async function productSalesSummary(
 
   if (byCategory) {
     columns.push({ key: 'category', label: 'Category' });
+  } else if (byFamily) {
+    columns.push({ key: 'family', label: 'Family' });
   } else {
     columns.push({ key: 'code', label: 'Code' }, { key: 'product', label: 'Product' });
   }
@@ -61,6 +68,10 @@ export async function productSalesSummary(
       return (a.category ?? '').localeCompare(b.category ?? '');
     }
 
+    if (byFamily) {
+      return (a.family ?? '').localeCompare(b.family ?? '');
+    }
+
     const party = byCustomer ? a.customer.localeCompare(b.customer) : 0;
 
     return party || a.code.localeCompare(b.code) || (a.lot ?? '').localeCompare(b.lot ?? '');
@@ -68,9 +79,13 @@ export async function productSalesSummary(
 
   const rows = groups.map(group => {
     const first = group[0];
-    const identity: Record<string, string> = byCategory
-      ? { category: first.category ?? 'Uncategorized', ...!first.categoryId ? { categoryValueCode: 'uncategorized' } : {} }
-      : { code: first.code, product: first.product };
+    let identity: Record<string, string> = { code: first.code, product: first.product };
+
+    if (byCategory) {
+      identity = { category: first.category ?? 'Uncategorized', ...!first.categoryId ? { categoryValueCode: 'uncategorized' } : {} };
+    } else if (byFamily) {
+      identity = { family: first.family ?? 'No Family', ...!first.familyId ? { familyValueCode: 'unassigned_family' } : {} };
+    }
 
     return {
       ...identity,

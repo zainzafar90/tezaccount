@@ -1,6 +1,6 @@
 import { masterFieldFilter } from './master-field-filter.js';
 import { and, eq, sql } from 'drizzle-orm';
-import { categories, products, productUoms, uoms, type TezAccountTx } from '@tezaccount/db';
+import { categories, productFamilies, products, productUoms, uoms, type TezAccountTx } from '@tezaccount/db';
 import { minorToNumber } from '@tezaccount/shared';
 import { reportProductFilterTx } from './report-selection.js';
 import { reportTable } from './report-table.js';
@@ -37,9 +37,10 @@ export async function productDirectoryTx(tx: TezAccountTx, req: ReportRunRequest
   }
 
   const items = await tx.select({
-    ...base, barcode: products.barcode, hsCode: products.hsCode, productType: products.productType, status: products.status,
+    ...base, family: productFamilies.name, barcode: products.barcode, hsCode: products.hsCode, productType: products.productType, status: products.status,
     purchaseCost: products.purchaseCostMinor, salePrice: products.salePriceMinor, unit: uoms.code,
   }).from(products).leftJoin(categories, category)
+    .leftJoin(productFamilies, and(eq(productFamilies.organizationId, req.organizationId), eq(productFamilies.id, products.familyId)))
     .leftJoin(uoms, and(eq(uoms.organizationId, req.organizationId), eq(uoms.id, products.baseUomId)))
     .where(filter).orderBy(products.code);
 
@@ -53,10 +54,10 @@ export async function productDirectoryTx(tx: TezAccountTx, req: ReportRunRequest
     ], rows, { products: rows.length });
   }
 
-  const rows = items.map(({ sku, product, category, unit, barcode, hsCode, productType, status }) =>
-    ({ sku, product, category, unit, barcode, hsCode, productType, status }));
+  const rows = items.map(({ sku, product, category, family, unit, barcode, hsCode, productType, status }) =>
+    ({ sku, product, category, family, unit, barcode, hsCode, productType, status }));
 
-  return reportTable(req, [...identity, { key: 'unit', label: 'UOM' }, { key: 'barcode', label: 'Barcode' },
+  return reportTable(req, [...identity, { key: 'family', label: 'Family' }, { key: 'unit', label: 'UOM' }, { key: 'barcode', label: 'Barcode' },
     { key: 'hsCode', label: 'HS Code' }, { key: 'productType', label: 'Product Type' }, { key: 'status', label: 'Status' },
   ], rows, { products: rows.length });
 }

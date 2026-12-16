@@ -6,6 +6,9 @@ import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { useDateFormat } from '../../components/ui/date-text';
 import { Select } from '../../components/ui/select';
+import { memberToSearchProductHit, type MatrixLinePick } from '../masters/family-matrix-grid';
+import type { SearchProductHit } from '../masters/masters-search.api';
+import { ProductFamilyMatrixAdderButton } from '../masters/product-family-matrix-adder';
 import { orderRevisionFingerprint, type QueuedPosOrder } from './pos-offline-queue';
 import { PosShortcutsPopover } from './pos-shortcuts-popover';
 
@@ -15,6 +18,7 @@ export interface PosPageHeaderProps {
   showShortcuts: boolean; workstationMode?: PosWorkstationMode; onWorkstationModeChange?: (mode: PosWorkstationMode) => void;
   taxRatePct: number; isOffline: boolean; cartCount: number; offlineCount: number; isBusy: boolean; isSyncing: boolean; canReprint: boolean;
   onReprint: () => void; onTaxRateChange: (next: number) => void; onClearCart: () => void; onSync: () => void;
+  onAddMatrixProduct?: (prod: SearchProductHit, qty: number) => boolean | void;
 }
 
 export interface PosQueueAttentionProps {
@@ -97,6 +101,17 @@ export function PosPageHeader(props: PosPageHeaderProps) {
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
+        {props.onAddMatrixProduct && (
+          <ProductFamilyMatrixAdderButton
+            mode="sale"
+            disabled={isBusy || props.isOffline}
+            onAddRows={(picks: MatrixLinePick[]) => {
+              for (const pick of picks) {
+                props.onAddMatrixProduct?.(memberToSearchProductHit(pick.member, pick.familyName), pick.qty);
+              }
+            }}
+          />
+        )}
         <Select
           compact ariaLabel={t('page.taxRateLabel')} value={String(props.taxRatePct)} className="w-32"
           options={[{ value: '0', label: t('page.tax.none') }, { value: '18', label: t('page.tax.sales') }, { value: '5', label: t('page.tax.reduced') }]}

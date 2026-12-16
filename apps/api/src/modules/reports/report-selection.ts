@@ -24,6 +24,7 @@ export async function reportProductFilterTx(tx: TezAccountTx, req: ReportRunRequ
 
   return and(
     matchesSelection(products.id, req.productId, req.productIds),
+    matchesSelection(products.familyId, req.familyId, req.familyIds),
     ids ? inArray(products.categoryId, ids) : undefined
   );
 }

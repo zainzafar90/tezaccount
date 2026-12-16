@@ -12,6 +12,7 @@ export interface DirectoryRow {
   code: string;
   name: string;
   details: string;
+  optionBadges?: string[];
   categoryLabel?: string;
   salePrice?: number;
   qtyOnHand?: number;
@@ -132,8 +133,11 @@ export function buildDirectoryRows(params: {
         ? t('details.productWithCategory', { category: catLabel, unit: unitLabel, stock: stockLabel, price: priceLabel })
         : t('details.product', { unit: unitLabel, stock: stockLabel, price: priceLabel });
 
+      const optionBadges = p.optionValues ? Object.entries(p.optionValues).map(([k, v]) => `${k}: ${v}`) : undefined;
+
       return {
         id: p.id, entity: 'products', code: p.code, name: p.name,
+        optionBadges,
         categoryLabel: [p.brandName, catLabel ?? unitLabel].filter(Boolean).join(' · '),
         salePrice: p.salePrice,
         qtyOnHand: p.stockOnHand ?? 0,

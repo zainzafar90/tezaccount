@@ -7,6 +7,8 @@ import { IconButton } from '../../components/ui/icon-button';
 import { Input } from '../../components/ui/input';
 import { useLineEntryKeys } from '../../components/ui/line-entry-keys';
 import { TableContainer } from '../../components/ui/table-container';
+import { mergeMatrixRows, type MatrixLinePick } from '../masters/family-matrix-grid';
+import { ProductFamilyMatrixAdderButton } from '../masters/product-family-matrix-adder';
 import type { PurchasesOverviewDto } from './purchases.types';
 import { emptyBillProdRow, isBillProdRowComplete, type BillProdRow } from './supplier-bill-rows';
 
@@ -44,13 +46,34 @@ export function SupplierBillProductRows({
     lineKeys.onPicked();
   }
 
+  function handleMatrixAdd(picks: MatrixLinePick[]) {
+    const isBaseCcy = !billCurrency || billCurrency === 'PKR';
+
+    setProdRows((prev) =>
+      mergeMatrixRows(
+        prev,
+        picks,
+        (pick, idx) => ({
+          ...emptyBillProdRow(`pmx-${Date.now()}-${idx}`),
+          productId: pick.member.id,
+          qty: String(pick.qty),
+          unitCost: isBaseCcy && pick.member.purchaseCost > 0 ? String(pick.member.purchaseCost) : '',
+        }),
+        (row) => !row.productId && !row.unitCost.trim()
+      )
+    );
+  }
+
   return (
     <div className="rounded-lg bg-ui-bg-base shadow-elevation-card-rest">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ui-border-base px-4 py-3">
         <h3 className="text-sm font-semibold text-ui-fg-base">{t('lines.productsTitle')}</h3>
-        <Button type="button" size="xs" variant="outline" className="shrink-0" onClick={onAddProd}>
-          <Plus className="size-3.5" /> {t('lines.addProduct')}
-        </Button>
+        <div className="flex items-center gap-2">
+          <ProductFamilyMatrixAdderButton mode="purchase" onAddRows={handleMatrixAdd} />
+          <Button type="button" size="xs" variant="outline" className="shrink-0" onClick={onAddProd}>
+            <Plus className="size-3.5" /> {t('lines.addProduct')}
+          </Button>
+        </div>
       </div>
       <TableContainer flush>
         <table className="w-full text-sm">

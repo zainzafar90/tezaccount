@@ -19,6 +19,9 @@ const productHitSchema = z.object({
   itemDiscountBps: z.number().optional(),
   stockOnHand: z.number(),
   status: z.string(),
+  familyId: z.string().nullable().optional(),
+  familyName: z.string().nullable().optional(),
+  optionValues: z.record(z.string(), z.string()).nullable().optional(),
 });
 const searchPageSchema = z.object({ total: z.number(), items: z.array(productHitSchema) });
 

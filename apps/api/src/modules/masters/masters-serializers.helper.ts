@@ -38,6 +38,7 @@ export function serializeProduct(row: typeof products.$inferSelect, stockOnHand 
   return {
     id: row.id, code: row.code, sku: row.sku, customFields: row.customFields, barcode: row.barcode, hsCode: row.hsCode,
     name: row.name, productType: row.productType, categoryId: row.categoryId, brandId: row.brandId,
+    familyId: row.familyId, optionValues: row.optionValues,
     defaultBusinessUnitId: row.defaultBusinessUnitId, baseUomId: row.baseUomId, salePriceMinor: row.salePriceMinor.toString(),
     salePrice: minorToNumber(row.salePriceMinor), purchaseCostMinor: hideCost ? '0' : row.purchaseCostMinor.toString(),
     purchaseCost: hideCost ? 0 : minorToNumber(row.purchaseCostMinor), lowStockThreshold: row.lowStockThreshold, stockOnHand,

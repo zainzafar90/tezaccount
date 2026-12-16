@@ -334,6 +334,7 @@
     "sales_party_lines": "Sale Invoices/Credits Tafseel (Gahak ke mutabiq/Product)",
     "sales_products": "Product Farokht ka Khulasa",
     "sales_categories": "Category Farokht ka Khulasa",
+    "sales_families": "Family Farokht ka Khulasa",
     "sales_batches": "Product Farokht ka Khulasa (Batch ke mutabiq)",
     "sales_customer_history": "Gahak ki Products",
     "sales_customer_products": "Customer Products Sale Khulasa",
@@ -633,6 +634,7 @@
     "sales_party_lines": "Sale Invoices/Credits Tafseel (Gahak ke mutabiq/Product)",
     "sales_products": "Product Farokht ka Khulasa",
     "sales_categories": "Category Farokht ka Khulasa",
+    "sales_families": "Family Farokht ka Khulasa",
     "sales_batches": "Product Farokht ka Khulasa (Batch ke mutabiq)",
     "sales_customer_history": "Gahak ki Products",
     "sales_customer_products": "Customer Products Sale Khulasa",
@@ -933,6 +935,7 @@
     "budget": "Budget",
     "cash_paid_recvd": "Cash Ada/Wasool",
     "category": "Category",
+    "family": "Family",
     "cheque_date": "Cheque ki Tareekh",
     "cheque_no": "Cheque #",
     "claim_no": "Claim #",
@@ -1507,6 +1510,7 @@
       "price_list": "Price list",
       "price_list_customers": "Price list customers",
       "price_list_rates": "Price list rates",
+      "product_family": "Product Family",
       "project": "Project",
       "purchase_order": "Purchase order",
       "quarantine_lot_rma": "Quarantine lot RMA",
@@ -1538,6 +1542,7 @@
     "generated": {
       "unassigned_lot": "Batch ki tasdeeq nahi",
       "uncategorized": "Category ke baghair",
+      "unassigned_family": "Baghair Family",
       "shop_cashbox": "Dukaan ka cashbox",
       "direct_claim": "Direct"
     }

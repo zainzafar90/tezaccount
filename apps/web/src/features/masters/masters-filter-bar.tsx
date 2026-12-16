@@ -25,6 +25,7 @@ export interface MastersFilterBarProps {
 export function useMasterProductFilters(resetPage: () => void, initialStockFilter?: StockFilterValue) {
   const [rawStock, setStock] = useUrlParam('stockFilter', 'all');
   const [brandId, setBrand] = useUrlParam('brandId', '');
+  const [familyId, setFamily] = useUrlParam('familyId', '');
   const [categoryId, setCategory] = useUrlParam('categoryId', '');
   const [businessUnitId, setUnit] = useUrlParam('businessUnitId', '');
   const stockFilter = STOCK_FILTER_OPTIONS.find((opt) => opt.id === rawStock)?.id ?? initialStockFilter ?? 'all';
@@ -39,13 +40,14 @@ export function useMasterProductFilters(resetPage: () => void, initialStockFilte
   function clear() {
     setUnit('');
     setBrand('');
+    setFamily('');
     setCategory('');
     setStock('all');
   }
 
   return {
-    stockFilter, brandId, categoryId, businessUnitId, clear,
-    setStockFilter: paged(setStock), setBrandId: paged(setBrand), setCategoryId: paged(setCategory), setBusinessUnitId: paged(setUnit),
+    stockFilter, brandId, familyId, categoryId, businessUnitId, clear,
+    setStockFilter: paged(setStock), setBrandId: paged(setBrand), setFamilyId: paged(setFamily), setCategoryId: paged(setCategory), setBusinessUnitId: paged(setUnit),
   };
 }
 

@@ -66,4 +66,27 @@ describe('toCatalogProduct', () => {
     expect(isSellable({ ...hit, status: 'archived' })).toBe(false);
     expect(isSellable({ ...hit, salePriceMinor: '-5' })).toBe(false);
   });
+
+  it('handles Product Family SKUs with distinct prices, token search, and barcode scans', () => {
+    const familyHits: Array<ProductSearchHit & { familyId: string; optionValues: Record<string, string> }> = [
+      {
+        id: 'pf1', code: 'POLO-RED-S', sku: 'POLO-RED-S', barcode: '8964009001',
+        name: 'Cotton Polo — Red / S', productType: 'stock', salePrice: 1500, salePriceMinor: '150000',
+        itemDiscountBps: 0, stockOnHand: 8, status: 'active',
+        familyId: 'fam-1', optionValues: { Color: 'Red', Size: 'S' },
+      },
+      {
+        id: 'pf2', code: 'POLO-RED-XL', sku: 'POLO-RED-XL', barcode: '8964009002',
+        name: 'Cotton Polo — Red / XL', productType: 'stock', salePrice: 1800, salePriceMinor: '180000',
+        itemDiscountBps: 0, stockOnHand: 4, status: 'active',
+        familyId: 'fam-1', optionValues: { Color: 'Red', Size: 'XL' },
+      },
+    ];
+    const mapped = familyHits.filter(isSellable).map(toCatalogProduct);
+    const familyIndex = buildCatalogIndex(mapped);
+
+    expect(mapped.map((p) => p.priceMinor)).toEqual(['150000', '180000']);
+    expect(searchCatalog(familyIndex, 'polo xl red').map((p) => p.id)).toEqual(['pf2']);
+    expect(findByScan(familyIndex, '8964009002')?.priceMinor).toBe('180000');
+  });
 });

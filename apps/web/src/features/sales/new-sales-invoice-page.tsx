@@ -43,7 +43,7 @@ export function NewSalesInvoicePage({ onNavigate, initialCustomerId, initialCopy
   const {
     customerId, selectedCustomer, selectedProducts, hdr, setHdr, lines, setLines, settlementChoice, setSettlementChoice,
     receipts, setReceipts, moreOpen, setMoreOpen, overrideCreditLimit, setOverrideCreditLimit, posted, setPosted, quick,
-    idemKeyRef, drafts, resetForm, restore, handleCustomerChange, handleSelectProduct,
+    idemKeyRef, drafts, resetForm, restore, handleCustomerChange, handleSelectProduct, handleAddMatrixRows,
   } = useInvoiceForm(initialCustomerId, copyQuery.data);
   const initCustQuery = useCustomerStatement(initialCustomerId && !selectedCustomer ? initialCustomerId : null);
 
@@ -126,6 +126,7 @@ export function NewSalesInvoicePage({ onNavigate, initialCustomerId, initialCopy
           customerId={customerId} showDiscount={moreOpen} showTax={moreOpen && hasTaxId}
           onCreateProduct={(idx, name) => quick.setProductTarget({ idx, name })}
           onAddLine={() => setLines((p) => [...p, createEmptySalesLine(`l-${Date.now()}-${p.length}`)])}
+          onAddMatrixRows={handleAddMatrixRows}
           onSelectProduct={handleSelectProduct}
           onUpdateLine={(idx, patch) => setLines((p) => p.map((r, i) => (i === idx ? { ...r, ...patch } : r)))}
           onRemoveLine={(idx) => setLines((p) => p.filter((_, i) => i !== idx))}

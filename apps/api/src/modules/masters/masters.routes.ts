@@ -11,6 +11,7 @@ import { createCustomer, updateCustomer } from './customer-masters.service.js';
 import { createMasterCardRoutes } from './master-card.routes.js';
 import { getMastersOverview } from './masters.query.js';
 import { createBrandRoutes } from './product-brands.routes.js';
+import { createProductFamilyRoutes } from './product-families.routes.js';
 import { createProduct, updateProduct } from './product-masters.service.js';
 import { createSupplier, updateSupplier } from './supplier-masters.service.js';
 import { actorOf, apiRoute, idParamSchema } from '../../infra/route-helpers.js';
@@ -22,6 +23,7 @@ export function createMastersRoutes(db: TezAccountDb) {
   router.post('/api/masters/*', requireRoles('owner', 'manager'));
   router.patch('/api/masters/*', requireRoles('owner', 'manager'));
   router.route('/', createBrandRoutes(db));
+  router.route('/', createProductFamilyRoutes(db));
 
   router.openapi(
     apiRoute({ method: 'get', path: '/api/masters', tag: 'Masters', summary: 'Customers, suppliers, products, business units, banks, and UOMs' }),

@@ -77,6 +77,10 @@ export async function updateProduct(
       ? await resolveBaseUomIdTx(tx, input.organizationId, input.baseUomId)
       : existing.baseUomId;
 
+    if (existing.familyId && uomId !== existing.baseUomId) {
+      throw new DomainError('Base UOM cannot be changed while product belongs to a Product Family', 409, 'FAMILY_UOM_MISMATCH');
+    }
+
     await assertSupplierTx(tx, input.organizationId, input.preferredSupplierId);
     await assertCategoryTx(tx, input.organizationId, input.categoryId);
 

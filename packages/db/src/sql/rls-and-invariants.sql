@@ -1519,6 +1519,21 @@ BEGIN
       FOREIGN KEY (organization_id, brand_id) REFERENCES product_brands (organization_id, id);
   END IF;
 
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_products_org_family') THEN
+    ALTER TABLE products ADD CONSTRAINT fk_products_org_family
+      FOREIGN KEY (organization_id, family_id) REFERENCES product_families (organization_id, id);
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_products_family_option_pair') THEN
+    ALTER TABLE products ADD CONSTRAINT chk_products_family_option_pair
+      CHECK ((family_id IS NULL) = (option_values IS NULL));
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_product_families_shape') THEN
+    ALTER TABLE product_families ADD CONSTRAINT chk_product_families_shape
+      CHECK (length(trim(name)) > 0 AND jsonb_typeof(options) = 'array' AND jsonb_array_length(options) BETWEEN 1 AND 3);
+  END IF;
+
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_sil_org_brand') THEN
     ALTER TABLE sales_invoice_lines ADD CONSTRAINT fk_sil_org_brand
       FOREIGN KEY (organization_id, sold_brand_id) REFERENCES product_brands (organization_id, id);
@@ -2082,6 +2097,10 @@ ALTER TABLE suppliers
     LOWER(COALESCE(account_number, '') || ' ' || COALESCE(business_name, '') || ' ' || COALESCE(phone, ''))
   ) STORED;
 
+CREATE UNIQUE INDEX IF NOT EXISTS uq_products_org_family_options
+  ON products (organization_id, family_id, option_values)
+  WHERE family_id IS NOT NULL;
+
 CREATE INDEX IF NOT EXISTS idx_products_search_trgm
   ON products USING gin (search_text gin_trgm_ops);
 
@@ -2269,7 +2288,7 @@ DECLARE
     'assembly_jobs', 'depreciation_runs', 'commission_payouts', 'recurring_executions',
     'fulfillment_notes', 'integration_configs', 'outbound_messages', 'import_batches',
     'portal_payment_notifications',
-    'product_brands', 'price_lists', 'price_list_items', 'price_list_customers',
+    'product_brands', 'product_families', 'price_lists', 'price_list_items', 'price_list_customers',
     'org_smart_settings', 'supplier_bill_expense_lines'
   ];
 BEGIN

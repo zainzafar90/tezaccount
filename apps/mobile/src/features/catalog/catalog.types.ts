@@ -10,6 +10,9 @@ export const catalogProductSchema = z.object({
   itemDiscountBps: z.number().int().min(0).max(10_000),
   stockOnHand: z.number(),
   isService: z.boolean(),
+  familyId: z.string().nullable().optional(),
+  familyName: z.string().nullable().optional(),
+  optionValues: z.record(z.string(), z.string()).nullable().optional(),
 });
 
 export type CatalogProduct = z.infer<typeof catalogProductSchema>;
@@ -33,4 +36,7 @@ export interface ProductSearchHit {
   itemDiscountBps?: number;
   stockOnHand: number;
   status: string;
+  familyId?: string | null;
+  familyName?: string | null;
+  optionValues?: Record<string, string> | null;
 }

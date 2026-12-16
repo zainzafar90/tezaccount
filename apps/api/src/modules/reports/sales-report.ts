@@ -68,7 +68,7 @@ export async function runSalesReport(tx: TezAccountTx, req: ReportRunRequest, va
     ...l, qty: toMinor(l.qty, 4) * direction(l), tax: l.tax * direction(l), discount: l.discount * direction(l), total: l.total * direction(l),
   }));
 
-  if (['sales_products', 'sales_categories', 'sales_batches', 'sales_customer_history'].includes(variant)) {
+  if (['sales_products', 'sales_categories', 'sales_families', 'sales_batches', 'sales_customer_history'].includes(variant)) {
     return productSalesSummary(tx, req, variant, lines, baseDigits);
   }
 
