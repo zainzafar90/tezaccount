@@ -29,9 +29,7 @@ export interface SessionResponse {
   permissions?: Record<string, string[]>;
 }
 
-export function workspaceScope(session?: SessionResponse | null) {
-  const org = session?.organization;
-
+export function organizationScope(org?: SessionResponse['organization'] | null): string {
   if (!org) {
     return '';
   }
@@ -41,6 +39,10 @@ export function workspaceScope(session?: SessionResponse | null) {
   }
 
   return org.isolatedDemo ? org.id + ':isolated-demo' : org.id;
+}
+
+export function workspaceScope(session?: SessionResponse | null) {
+  return organizationScope(session?.organization);
 }
 
 type MaybeSession = SessionResponse | null | undefined;

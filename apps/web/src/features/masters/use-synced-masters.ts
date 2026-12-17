@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { getActiveBranchId, subscribeActiveBranch } from '../../app/active-branch';
+import { useWorkspaceScope } from '../../app/review-mode';
 import { workspaceScope } from '../auth/auth.api';
 import { useSessionQuery } from '../auth/auth.queries';
 import type { SearchPartyHit, SearchProductHit } from './masters-search.api';
@@ -27,7 +28,7 @@ export function useSyncedMasters<T extends SearchPartyHit | SearchProductHit>(
 ) {
   const session = useSessionQuery().data;
   const branchKey = useSyncExternalStore(subscribeActiveBranch, getActiveBranchId, getActiveBranchId) ?? '';
-  const scope = workspaceScope(session);
+  const scope = useWorkspaceScope() || workspaceScope(session);
   const key = enabled ? buildSyncScopeKey(session?.user.id, scope, branchKey, Boolean(session?.canViewCost), type) : '';
 
   const state = useSyncExternalStore(

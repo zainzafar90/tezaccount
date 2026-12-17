@@ -72,7 +72,7 @@ async function pullDeltaPages(type: SyncEntityType, since: string | null, runEpo
 
     const res = await requestJson<SyncPageRes<SyncRecord>>(`/api/masters/sync?${qs.toString()}`);
 
-    if (runEpoch !== epoch) {
+    if (runEpoch !== epoch || !Array.isArray(res?.items)) {
       return null;
     }
 
@@ -188,8 +188,4 @@ export function clearMastersSyncCache() {
   hydrated.clear();
   pendingForce.clear();
   void clearAllSyncSnapshots();
-
-  for (const key of listeners.keys()) {
-    emit(key);
-  }
 }

@@ -2,7 +2,7 @@ import { createContext, useContext } from 'react';
 import { ClipboardList, LockKeyhole } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../components/ui/button';
-import type { SessionResponse } from '../features/auth/auth.api';
+import { organizationScope, type SessionResponse } from '../features/auth/auth.api';
 import { formatDisplayDate } from './format-date';
 import type { NavigateFn } from './nav-items';
 
@@ -10,6 +10,10 @@ export const ActiveOrganization = createContext<SessionResponse['organization']>
 
 export function useIsolatedDemo() {
   return Boolean(useContext(ActiveOrganization)?.isolatedDemo);
+}
+
+export function useWorkspaceScope() {
+  return organizationScope(useContext(ActiveOrganization));
 }
 
 export function useCanDeliver() {

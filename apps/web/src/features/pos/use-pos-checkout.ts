@@ -30,6 +30,7 @@ export interface UsePosCheckoutParams {
 export function usePosCheckout(params: UsePosCheckoutParams) {
   const { t } = useTranslation('pos');
   const qc = useQueryClient();
+  const cartOrgRef = useRef(params.orgId);
   const clientOfflineIdRef = useRef<string | null>(params.initialClientOfflineId);
   const submittedRef = useRef<SubmittedPosSale | null>(params.initialSubmitted);
   const inFlightRef = useRef(false);
@@ -47,6 +48,10 @@ export function usePosCheckout(params: UsePosCheckoutParams) {
   }
 
   useEffect(() => {
+    if (params.orgId !== cartOrgRef.current) {
+      return;
+    }
+
     const drafts = params.lineDrafts && Object.keys(params.lineDrafts).length > 0 ? params.lineDrafts : undefined;
 
     savePosCart(params.orgId, {
