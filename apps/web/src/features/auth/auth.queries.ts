@@ -3,6 +3,7 @@ import { bindActiveBranchOrg } from '../../app/active-branch';
 import { bindApiWorkspace } from '../../app/http-client';
 import { clearAllIdempotencyKeys } from '../../app/idempotent-mutation';
 import { queryKeys } from '../../app/query-keys';
+import { clearMastersSyncCache } from '../masters/masters-sync-store';
 import {
   fetchSession,
   onboardOrganization,
@@ -15,6 +16,7 @@ import {
 
 function removeScopedQueries(queryClient: QueryClient) {
   clearAllIdempotencyKeys();
+  clearMastersSyncCache();
   queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== queryKeys.session[0] });
 }
 

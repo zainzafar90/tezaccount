@@ -58,8 +58,8 @@ test('Sales Orders keep scoped filters across reload, quotations and dispatch', 
   await page.getByRole('checkbox', { name: new RegExp(suffix) }).click();
   await page.keyboard.press('Escape');
   await pick('Status', 'Open');
-  await pick('Sort by', 'Total');
-  await page.getByRole('button', { name: 'Sort ascending' }).click();
+  await page.getByRole('button', { name: 'Total', exact: true }).click();
+  await page.getByRole('button', { name: 'Total', exact: true }).click();
   await expect(page).toHaveURL(/sortDir=asc/);
   await search.fill('Collect ' + suffix);
   await expect(page.getByText(/Collect /).filter({ hasText: suffix }).first()).toHaveText('Collect ' + suffix + '-1');

@@ -1,8 +1,8 @@
-import { useState, type FormEvent } from 'react';
-import { GitBranch, Plus } from 'lucide-react';
+import { useRef, useState, type FormEvent } from 'react';
+import { GitBranch, Plus, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { isCategoryDescendant, MAX_CATEGORY_DEPTH, suggestOctalCategorySplits } from '@tezaccount/shared';
+import { MAX_CATEGORY_DEPTH, suggestOctalCategorySplits } from '@tezaccount/shared';
 import { apiErrorMessage } from '../../app/api-error-message';
 import { Button } from '../../components/ui/button';
 import { cn } from '../../components/ui/cn';
@@ -10,7 +10,7 @@ import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
 import { CategoriesTableRow } from './categories-table-row';
-import { categoryOptionLabel, orderedCategoriesOf } from './category-options';
+import { categoryOptionLabel, categorySubtreeHeight, isValidCategoryParent, orderedCategoriesOf } from './category-options';
 import { CategorySplitPreview } from './category-split-preview';
 import { useCreateCategoryMutation } from './masters.queries';
 import type { CategoryMasterDto } from './masters.types';
@@ -49,9 +49,12 @@ export function CategoriesDrawer({ isOpen, categories, onClose, onFilterByCatego
   const [editName, setEditName] = useState('');
   const [editParentId, setEditParentId] = useState('');
   const [busyIds, setBusyIds] = useState<ReadonlySet<string>>(() => new Set());
+  const addInputRef = useRef<HTMLInputElement | null>(null);
   const createMut = useCreateCategoryMutation();
 
   const ordered = orderedCategoriesOf(categories);
+  const byId = new Map(ordered.map((c) => [c.id, c]));
+  const activeParent = parentId ? byId.get(parentId) : undefined;
   const activeCount = ordered.filter((c) => c.status === 'active').length;
   const splitSuggestions = suggestOctalCategorySplits(ordered);
   const q = search.trim().toLowerCase();
@@ -66,11 +69,7 @@ export function CategoriesDrawer({ isOpen, categories, onClose, onFilterByCatego
     { id: 'all', label: t('masters:categories.filterAll', { count: ordered.length }) },
   ];
   const visibleCategories = ordered.filter((cat) => {
-    if (filter === 'active' && cat.status !== 'active') {
-      return false;
-    }
-
-    if (filter === 'inactive' && cat.status === 'active') {
+    if ((filter === 'active' && cat.status !== 'active') || (filter === 'inactive' && cat.status === 'active')) {
       return false;
     }
 
@@ -106,30 +105,31 @@ export function CategoriesDrawer({ isOpen, categories, onClose, onFilterByCatego
         <div className="space-y-3">
           <form onSubmit={(e) => void handleAdd(e)} className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <div className="flex-1">
-              <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={t('masters:categories.placeholder')} aria-label={t('masters:categories.placeholder')} />
+              <Input ref={addInputRef} value={name} onChange={(e) => setName(e.target.value)} placeholder={t('masters:categories.placeholder')} aria-label={t('masters:categories.placeholder')} />
             </div>
-            <div className="w-full sm:w-52">
-              <Select
-                compact searchable ariaLabel={t('masters:categories.parentLabel')} value={parentId} onChange={setParentId}
-                options={parentOptionsOf((c) => (c.depth ?? 0) < MAX_CATEGORY_DEPTH)}
-              />
+            <div className="w-full sm:w-64">
+              <Select compact searchable ariaLabel={t('masters:categories.parentLabel')} value={parentId} onChange={setParentId} options={parentOptionsOf((c) => (c.depth ?? 0) < MAX_CATEGORY_DEPTH)} />
             </div>
             <Button type="submit" size="sm" variant="primary" disabled={createMut.isPending || name.trim().length < 2}>
               <Plus className="size-4" /> {t('common:actions.add')}
             </Button>
           </form>
 
+          {activeParent && (
+            <div className="flex items-center justify-between gap-2 rounded-md border border-ui-border-base bg-ui-bg-subtle px-3 py-1.5 text-xs text-ui-fg-subtle">
+              <span>{t('masters:categories.addingUnder', { parent: categoryOptionLabel(activeParent) })}</span>
+              <button type="button" onClick={() => setParentId('')} className="inline-flex cursor-pointer items-center gap-1 font-medium text-ui-fg-base hover:text-ui-fg-interactive">
+                <X className="size-3" /> {t('common:actions.clear')}
+              </button>
+            </div>
+          )}
+
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="inline-flex rounded-lg border border-ui-border-base bg-ui-tag-neutral-bg p-0.5">
               {filterTabs.map((tab) => (
                 <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setFilter(tab.id)}
-                  className={cn(
-                    'cursor-pointer rounded-md px-3 py-1 text-xs font-semibold transition-colors',
-                    filter === tab.id ? 'bg-ui-bg-base text-ui-fg-base shadow-xs' : 'text-ui-fg-muted hover:text-ui-fg-base'
-                  )}
+                  key={tab.id} type="button" onClick={() => setFilter(tab.id)}
+                  className={cn('cursor-pointer rounded-md px-3 py-1 text-xs font-semibold transition-colors', filter === tab.id ? 'bg-ui-bg-base text-ui-fg-base shadow-xs' : 'text-ui-fg-muted hover:text-ui-fg-base')}
                 >
                   {tab.label}
                 </button>
@@ -158,26 +158,32 @@ export function CategoriesDrawer({ isOpen, categories, onClose, onFilterByCatego
             <p className="px-4 py-8 text-center text-xs text-ui-fg-muted">{filter === 'inactive' ? t('masters:categories.emptyArchived') : t('masters:categories.empty')}</p>
           ) : (
             <ul className="divide-y divide-ui-border-base">
-              {visibleCategories.map((cat) => (
-                <CategoriesTableRow
-                  key={cat.id} category={cat} isExpanded={!collapsedIds.has(cat.id)} isEditing={editingId === cat.id}
-                  editName={editName} editParentId={editParentId} onEditNameChange={setEditName} onEditParentIdChange={setEditParentId}
-                  parentOptions={parentOptionsOf((c) => !isCategoryDescendant(c, cat))}
-                  isBusy={busyIds.has(cat.id)} onBusyChange={(busy) => setBusyIds((prev) => withMember(prev, cat.id, busy))}
-                  onToggleExpand={() => setCollapsedIds((prev) => withMember(prev, cat.id, !prev.has(cat.id)))}
-                  onAddSubcategory={() => {
-                    setParentId(cat.id);
-                    setCollapsedIds((prev) => withMember(prev, cat.id, false));
-                  }}
-                  onStartEdit={() => {
-                    setEditingId(cat.id);
-                    setEditName(cat.name);
-                    setEditParentId(cat.parentId ?? '');
-                  }}
-                  onEndEdit={() => setEditingId((curr) => (curr === cat.id ? null : curr))}
-                  onFilterByCategory={onFilterByCategory} onCategoryArchived={onCategoryArchived}
-                />
-              ))}
+              {visibleCategories.map((cat) => {
+                const height = categorySubtreeHeight(cat, ordered);
+
+                return (
+                  <CategoriesTableRow
+                    key={cat.id} category={cat} isExpanded={!collapsedIds.has(cat.id)} isEditing={editingId === cat.id}
+                    editName={editName} editParentId={editParentId} onEditNameChange={setEditName} onEditParentIdChange={setEditParentId}
+                    parentOptions={parentOptionsOf((c) => isValidCategoryParent(c, cat, height))}
+                    isBusy={busyIds.has(cat.id)} onBusyChange={(busy) => setBusyIds((prev) => withMember(prev, cat.id, busy))}
+                    onToggleExpand={() => setCollapsedIds((prev) => withMember(prev, cat.id, !prev.has(cat.id)))}
+                    onAddSubcategory={() => {
+                      setParentId(cat.id);
+                      setCollapsedIds((prev) => withMember(prev, cat.id, false));
+                      addInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                      addInputRef.current?.focus();
+                    }}
+                    onStartEdit={() => {
+                      setEditingId(cat.id);
+                      setEditName(cat.name);
+                      setEditParentId(cat.parentId ?? '');
+                    }}
+                    onEndEdit={() => setEditingId((curr) => (curr === cat.id ? null : curr))}
+                    onFilterByCategory={onFilterByCategory} onCategoryArchived={onCategoryArchived}
+                  />
+                );
+              })}
             </ul>
           )}
         </div>

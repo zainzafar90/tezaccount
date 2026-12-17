@@ -12,6 +12,7 @@ import {
 } from './entity-crud.service.js';
 import { listCategoryOptions } from './masters.query.js';
 import { searchMastersEntity } from './masters-search.query.js';
+import { syncMastersDelta } from './masters-sync.query.js';
 import { actorOf, apiRoute, idParamSchema } from '../../infra/route-helpers.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -33,6 +34,12 @@ const mastersSearchQuery = z.object({
       'ids must be a comma-separated list of valid UUIDs'
     )
     .optional(),
+});
+const mastersSyncQuery = z.object({
+  type: z.enum(['products', 'customers', 'suppliers']),
+  updatedAfter: z.string().max(64).optional(),
+  cursorId: z.string().regex(UUID_RE, 'cursorId must be a valid UUID').optional(),
+  limit: z.coerce.number().int().min(1).max(1000).optional(),
 });
 
 export function createEntityCrudRoutes(db: TezAccountDb) {
@@ -70,6 +77,25 @@ export function createEntityCrudRoutes(db: TezAccountDb) {
             categoryIds: q.categoryId ? q.categoryId.split(',').map((s) => s.trim()).slice(0, 50) : undefined,
             ids: ids && ids.length > 0 ? ids : undefined,
           },
+          actorOf(c)
+        )
+      );
+    }
+  );
+
+  router.openapi(
+    apiRoute({
+      method: 'get', path: '/api/masters/sync', tag: 'Masters', summary: 'Incremental delta sync for customers, suppliers, or products',
+      query: mastersSyncQuery,
+    }),
+    async (c) => {
+      const q = c.req.valid('query');
+
+      return c.json(
+        await syncMastersDelta(
+          db,
+          c.get('organizationId'),
+          { type: q.type, updatedAfter: q.updatedAfter, cursorId: q.cursorId, limit: q.limit },
           actorOf(c)
         )
       );

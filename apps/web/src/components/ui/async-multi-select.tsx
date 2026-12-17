@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Popover, PopoverButton, PopoverPanel } from '@headlessui/react';
 import { Check, ChevronDown, Search } from 'lucide-react';
 import { useDebouncedValue } from '../../app/use-debounced-value';
 import { useMastersSearch, type SearchPartyHit } from '../../features/masters/masters-search.api';
+import { filterSyncedParties } from '../../features/masters/masters-sync-filter';
+import { useSyncedMasters } from '../../features/masters/use-synced-masters';
 import { cn } from './cn';
 import { FIELD_CLASSES } from './field-styles';
 import { summarizeSelection } from './multi-select';
@@ -29,11 +31,18 @@ export function AsyncMultiSelect({
   ariaLabel, entityType, value, allLabel, searchPlaceholder, countLabel, clearLabel, className, mapOption, onChange,
 }: AsyncMultiSelectProps) {
   const [searchText, setSearchText] = useState('');
+  const synced = useSyncedMasters<SearchPartyHit>(entityType, true);
+  const useLocal = synced.ready && !synced.capped;
   const debounced = useDebouncedValue(searchText, 160);
-  const query = useMastersSearch<SearchPartyHit>(entityType, debounced, true, 40);
+  const query = useMastersSearch<SearchPartyHit>(entityType, debounced, !useLocal, 40);
   const picked = new Set(value.map((v) => v.value));
-  const found = (query.data?.items ?? []).map(mapOption).filter((opt) => !picked.has(opt.value));
-  const rows = debounced ? found : [...value, ...found];
+  const rawItems = useMemo(
+    () => (useLocal ? filterSyncedParties(synced.items, searchText, 60).items : (query.data?.items ?? [])),
+    [useLocal, synced.items, searchText, query.data]
+  );
+  const found = rawItems.map(mapOption).filter((opt) => !picked.has(opt.value));
+  const activeQuery = useLocal ? searchText.trim() : debounced;
+  const rows = activeQuery ? found : [...value, ...found];
   const summary = summarizeSelection(value.map((v) => v.value), value, allLabel, countLabel);
 
   return (

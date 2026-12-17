@@ -50,6 +50,9 @@ export function Combobox({
   }, [options, query, value, serverFiltered, totalCount]);
 
   const selectedLabel = selected?.label ?? '';
+  const latestLabelRef = useRef(selectedLabel);
+
+  latestLabelRef.current = selectedLabel;
 
   useEffect(() => {
     const input = inputRef.current;
@@ -75,6 +78,9 @@ export function Combobox({
           return;
         }
 
+        const nextOpt = options.find((opt) => opt.value === next);
+
+        latestLabelRef.current = nextOpt?.label ?? '';
         onChange(next);
 
         if (next) {
@@ -86,7 +92,7 @@ export function Combobox({
         onSearchChange?.('');
 
         if (inputRef.current) {
-          inputRef.current.value = selectedLabel;
+          inputRef.current.value = latestLabelRef.current;
         }
       }}
     >

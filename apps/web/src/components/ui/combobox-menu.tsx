@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Check, Plus } from 'lucide-react';
 import type { ComboboxOption } from './combobox-filter';
 
-export const MAX_VISIBLE_OPTIONS = 80;
+export const MAX_VISIBLE_OPTIONS = 250;
 
 interface ComboboxMenuProps {
   options: ComboboxOption[];

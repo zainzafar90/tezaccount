@@ -53,9 +53,29 @@ test.describe('Wave 4A: Multi-level Category Tree & Subtree Product Filtering', 
     await splitBtn.click();
     await expect(dialog.getByText(`Cables ${sfx} › Type-C`)).toBeVisible();
     await dialog.getByRole('button', { name: /Apply Split/i }).click();
-    await expect(dialog.getByRole('button', { name: /Apply Split/i })).toBeHidden();
+    const splitPop = page.locator('[data-confirm-popover="true"]');
+
+    await expect(splitPop).toBeVisible();
+    await splitPop.getByRole('button', { name: /Apply Split/i }).click();
+    await expect(dialog.getByRole('button', { name: /Apply Split/i })).toHaveCount(0);
     await expect(dialog.locator('li', { hasText: flatName })).toHaveCount(0);
     await expect(dialog.locator('li', { hasText: 'Type-C' }).first()).toBeVisible();
+
+    const midRow = dialog.locator('li', { hasText: midName }).first();
+
+    await midRow.getByRole('button', { name: 'Edit', exact: true }).click();
+    await dialog.locator('ul').getByLabel('Parent category').click();
+    await page.getByRole('option', { name: 'Top-level category', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Save & Move', exact: true }).click();
+    await page.locator('[data-confirm-popover="true"]').getByRole('button', { name: 'Move Category', exact: true }).click();
+    await expect(dialog.getByRole('button', { name: 'Save & Move', exact: true })).toHaveCount(0);
+
+    await dialog.locator('li', { hasText: midName }).first().getByRole('button', { name: 'Edit', exact: true }).click();
+    await dialog.locator('ul').getByLabel('Parent category').click();
+    await page.getByRole('option', { name: rootName, exact: true }).click();
+    await dialog.getByRole('button', { name: 'Save & Move', exact: true }).click();
+    await page.locator('[data-confirm-popover="true"]').getByRole('button', { name: 'Move Category', exact: true }).click();
+    await expect(dialog.getByRole('button', { name: 'Save & Move', exact: true })).toHaveCount(0);
 
     const rootRow = dialog.locator('li', { hasText: rootName }).first();
 

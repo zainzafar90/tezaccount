@@ -29,6 +29,11 @@ describe('hasPartialBillRows', () => {
     expect(hasPartialBillRows([], [{ ...blankExp, lineRole: 'landed_cost_clearing', description: 'Customs duty', amount: '150000' }])).toBe(false);
   });
 
+  it('accepts a same-bill capitalize_stock freight line without an account code', () => {
+    expect(hasPartialBillRows([], [{ ...blankExp, lineRole: 'capitalize_stock', allocationMethod: 'by_value', description: 'Air Freight', amount: '4000' }])).toBe(false);
+    expect(hasPartialBillRows([], [{ ...blankExp, lineRole: 'capitalize_stock', allocationMethod: 'by_qty', description: 'Air Freight', amount: '' }])).toBe(true);
+  });
+
   it('requires assetCode on fixed asset bill lines and positive wdvRatePct for WDV', () => {
     expect(hasPartialBillRows([], [{ ...blankExp, lineRole: 'fixed_asset', accountCode: 'FA-ACCT', description: 'Van', amount: '500000' }])).toBe(true);
     expect(hasPartialBillRows([], [{ ...blankExp, lineRole: 'fixed_asset', accountCode: 'FA-ACCT', description: 'Van', amount: '500000', assetCode: 'FA-1', usefulLifeMonths: '60' }])).toBe(false);

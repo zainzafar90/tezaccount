@@ -6,13 +6,24 @@ export function nextSortState(
   currentBy: string,
   currentDir: SortDir,
   clickedKey: string,
-  defaultDir: SortDir = 'asc'
+  defaultDir: SortDir = 'asc',
+  resetTo?: { sortBy: string; sortDir: SortDir }
 ): { sortBy: string; sortDir: SortDir } {
   if (currentBy !== clickedKey) {
     return { sortBy: clickedKey, sortDir: defaultDir };
   }
 
-  return { sortBy: clickedKey, sortDir: currentDir === 'asc' ? 'desc' : 'asc' };
+  const oppositeDir: SortDir = defaultDir === 'asc' ? 'desc' : 'asc';
+
+  if (currentDir === defaultDir) {
+    return { sortBy: clickedKey, sortDir: oppositeDir };
+  }
+
+  if (resetTo && clickedKey !== resetTo.sortBy) {
+    return resetTo;
+  }
+
+  return { sortBy: clickedKey, sortDir: defaultDir };
 }
 
 export interface SortableHeaderProps {

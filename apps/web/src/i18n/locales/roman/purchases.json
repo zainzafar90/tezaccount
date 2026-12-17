@@ -176,9 +176,16 @@
     "expiryOptional": "Expiry (ikhtiyari)",
     "warrantyDays": "Warranty (din)",
     "taxPct": "Tax %",
-    "expensesTitle": "Akhrajaat ki Tafseel (Freight, Utilities aur Seedhe Overheads)",
+    "expensesTitle": "Akhrajaat aur Freight ki Tafseel",
+    "expenseAccountingNote": "Direct P&L Expense seedha kharch account mein jata hai (product cost nahi badalti). Freight ko products ki qeemat mein shamil karne ke liye Add to Product Cost chunein.",
     "addExpense": "Expense Line Add Karein",
-    "expenseHint": "Ikhtiyari — freight, kiraya ya overhead seedha is bill par post karne ke liye Expense Line Add Karein par click karein.",
+    "expenseHint": "Ikhtiyari — freight ko product stock cost mein shamil karein ya seedhe overhead kharch post karein.",
+    "roleExpense": "Direct P&L Expense",
+    "roleCapitalizeValue": "Product Cost mein Shamil (Qeemat ke Hisaab)",
+    "roleCapitalizeQty": "Product Cost mein Shamil (Miqdaar ke Hisaab)",
+    "roleClearing": "Landed Cost Clearing",
+    "roleFixedAsset": "Fixed Asset",
+    "stockCostTarget": "Stock Cost mein Taqseem (FIFO)",
     "expenseAccount": "Expense account",
     "searchExpenseAccount": "Expense account talaash karein...",
     "descriptionPlaceholder": "misaal: Air Freight / Bijli",
@@ -267,5 +274,23 @@
   "postSave": {
     "billTitle": "Bill post ho gaya",
     "billShare": "Bill {{number}}"
+  },
+  "viewDrawer": {
+    "action": "Tafseel Dekhein",
+    "billTitle": "Supplier Bill",
+    "creditTitle": "Supplier Credit",
+    "due": "Due",
+    "subtotal": "Subtotal",
+    "tax": "Tax",
+    "paidLabel": "Ada Shuda {{paid}}",
+    "product": "Product",
+    "lotWarranty": "Lot / Warranty / Expiry",
+    "qty": "Miqdaar",
+    "unitCost": "Unit Qeemat",
+    "amount": "Raqam",
+    "expenseAccount": "Kharch Account",
+    "description": "Tafseel",
+    "noLines": "Koi line item darj nahi hai.",
+    "journalHeading": "Journal Entries ({{count}} lines)"
   }
 }

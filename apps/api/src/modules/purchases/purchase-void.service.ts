@@ -12,6 +12,7 @@ import { landedCostLayersTx } from '../inventory/landed-cost-availability.js';
 import { requireRestoredStockTx } from '../inventory/stock-restoration.js';
 import { assertSettlementsReversedTx } from '../ledger/settlement-availability.js';
 import { reverseSubledgerJournalTx } from '../ledger/subledger-reversal.helper.js';
+import { reverseSameBillLandedCostsTx } from './bill-freight-capitalize.helper.js';
 import { lockOrderTx, reverseBillOrderTx } from './purchase-order-progress.js';
 
 export { voidSupplierPayment } from './supplier-payment-void.service.js';
@@ -96,13 +97,21 @@ export async function voidSupplierBill(
 
         await requireRestoredStockTx(tx, layerIds, voidDate);
         const charged = await landedCostLayersTx(tx, layerIds);
+        const hasLanded = layers.some(layer => layer.landedCostPerUnitMinor > 0n) || charged.size > 0;
 
-        if (layers.some(layer => layer.landedCostPerUnitMinor > 0n) || charged.size) {
-          throw new DomainError('Cannot void supplier bill with allocated Landed Costs (LND)', 400, 'BILL_HAS_LANDED_COSTS');
+        if (hasLanded) {
+          const reversedSameBill = await reverseSameBillLandedCostsTx(tx, {
+            organizationId: input.organizationId, billNumber: bill.billNumber, billDate: bill.billDate,
+            layerIds, voidDate, reason: input.reason, actorId: input.actorId,
+          });
+
+          if (!reversedSameBill) {
+            throw new DomainError('Cannot void supplier bill with allocated Landed Costs (LND)', 400, 'BILL_HAS_LANDED_COSTS');
+          }
         }
 
         for (const layer of layers) {
-          await tx.update(inventoryCostLayers).set({ qtyRemainingBase: '0.0000', remainingCostMinor: 0n }).where(eq(inventoryCostLayers.id, layer.id));
+          await tx.update(inventoryCostLayers).set({ qtyRemainingBase: '0.0000', landedCostPerUnitMinor: 0n, remainingCostMinor: 0n }).where(eq(inventoryCostLayers.id, layer.id));
 
           if (layer.lotId) {
             await tx.update(stockLots).set({ qtyRemainingBase: '0.0000' }).where(and(eq(stockLots.id, layer.lotId), eq(stockLots.organizationId, input.organizationId)));

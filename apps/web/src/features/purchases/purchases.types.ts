@@ -119,3 +119,41 @@ export interface PurchasesOverviewDto {
   fixedAssetAccounts?: Array<{ id: string; code: string; name: string }>;
   clearingAccountCode?: string;
 }
+
+export interface SupplierBillDetailDto {
+  bill: {
+    id: string;
+    docType: 'VI' | 'VC';
+    billNumber: string;
+    billDate: string;
+    dueDate: string;
+    status: string;
+    currencyCode: string;
+    exchangeRate: number;
+    shipmentRef: string | null;
+    reference: string;
+    notes: string;
+    totalTxn: number;
+    balanceDueTxn: number;
+    subtotal: number;
+    tax: number;
+    total: number;
+    paid: number;
+    credited: number;
+    balanceDue: number;
+  };
+  supplier: { id: string; name: string; accountNumber: string; phone: string; address: string };
+  lines: Array<{
+    productCode: string;
+    productName: string;
+    lotCode: string;
+    qty: number;
+    unitCost: number;
+    lineTotal: number;
+    shelfExpiryDate: string | null;
+    supplierWarrantyUntil: string | null;
+  }>;
+  expenseLines: Array<{ accountCode: string; accountName: string; description: string; amount: number; tax: number }>;
+  slices: Array<{ unitName: string; original: number; paid: number; remaining: number }>;
+  journalLines: Array<{ code: string; account: string; description: string; debit: number; credit: number }>;
+}

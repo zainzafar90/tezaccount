@@ -287,6 +287,10 @@ test.describe('TezAccount Golden Browser Workflows + Deterministic DB Invariants
     await expect(page.getByText(/already exists/i).first()).toBeVisible();
 
     await renamedRow.getByRole('button', { name: /Archive/i }).click();
+    const archivePop = page.locator('[data-confirm-popover="true"]');
+
+    await expect(archivePop).toBeVisible();
+    await archivePop.getByRole('button', { name: /Archive/i }).click();
     await expect(dialog.locator('li', { hasText: renamedName })).toHaveCount(0);
 
     await dialog.getByRole('button', { name: /Archived/i }).click();

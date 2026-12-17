@@ -3,6 +3,7 @@ import { useIdempotentMutation } from '../../app/idempotent-mutation';
 import { queryKeys } from '../../app/query-keys';
 import {
   fetchInventoryPage,
+  fetchStockAdjustmentDetail,
   fetchWarehousesOverview,
   patchWarehouse,
   postProductUom,
@@ -31,6 +32,14 @@ function usePagedInventoryQuery<T>(kind: string, path: string, params: PageParam
 
 export function useStockAdjustments(params: PageParams) {
   return usePagedInventoryQuery<StockAdjustmentsPageDto>('adjustments', 'adjustments', params);
+}
+
+export function useStockAdjustmentDetail(id: string | null) {
+  return useQuery({
+    queryKey: [...queryKeys.warehousesOverview, 'adjustment-detail', id],
+    queryFn: ({ signal }) => fetchStockAdjustmentDetail(id ?? '', signal),
+    enabled: Boolean(id),
+  });
 }
 
 export function useWarehousesPage(params: PageParams) {

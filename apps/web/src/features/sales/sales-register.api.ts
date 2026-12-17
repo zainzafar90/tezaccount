@@ -67,6 +67,7 @@ export interface SalesRegisterResponse {
 
 export interface SalesInvoiceDetailResponse {
   org: { name: string; currency: string; fiscalMode: string };
+  hideCostAndMargin?: boolean;
   invoice: {
     id: string;
     historical?: boolean;
@@ -79,6 +80,7 @@ export interface SalesInvoiceDetailResponse {
     notes: string;
     priceListId?: string | null;
     priceListName?: string | null;
+    fbrInvoiceNumber?: string;
     subtotal: number;
     discount: number;
     tax: number;

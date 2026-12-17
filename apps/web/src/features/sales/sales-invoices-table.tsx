@@ -1,4 +1,4 @@
-import { Ban, Copy, FileMinus, FileText, Printer, Receipt, RotateCcw, Undo2 } from 'lucide-react';
+import { Ban, Copy, Eye, FileMinus, FileText, Printer, Receipt, RotateCcw, Undo2 } from 'lucide-react';
 import type { ParseKeys } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { useReviewMode } from '../../app/review-mode';
@@ -35,6 +35,7 @@ export interface SalesInvoicesTableProps {
   emptyLabel: string;
   currencyPrefix: string;
   defaultTpl: PrintTemplateKind;
+  onView: (invoiceId: string) => void;
   onPrint: (invoiceId: string, tpl: PrintTemplateKind, manualStyle?: boolean) => void;
   onRecordReceipt: (customerId: string, invoiceId: string) => void;
   onDuplicate: (invoiceId: string) => void;
@@ -44,14 +45,20 @@ export interface SalesInvoicesTableProps {
   onVoid: (target: VoidDocumentTarget) => void;
 }
 
-function DocumentCell({ inv }: { inv: SalesRegisterInvoiceRow }) {
+function DocumentCell({ inv, onView }: { inv: SalesRegisterInvoiceRow; onView: (invoiceId: string) => void }) {
   const { t } = useTranslation('sales');
 
   return (
     <>
       <div className="flex items-center gap-1.5">
         <Badge color={inv.docType === 'SC' ? 'amber' : 'zinc'}>{inv.docType === 'SC' ? t('print.creditNote') : t('print.invoice')}</Badge>
-        <span className="font-mono-num font-medium text-ui-fg-base">{inv.invoiceNumber}</span>
+        <button
+          type="button"
+          onClick={() => onView(inv.id)}
+          className="cursor-pointer font-mono-num font-medium text-ui-fg-base hover:text-ui-fg-interactive hover:underline"
+        >
+          {inv.invoiceNumber}
+        </button>
       </div>
       <p className="mt-0.5 text-xs text-ui-fg-muted">
         <DateText value={inv.invoiceDate} /> · {t('invoices.due')} <DateText value={inv.dueDate} />
@@ -99,7 +106,10 @@ function RowActions({ inv, showVoidBadge, props }: { inv: SalesRegisterInvoiceRo
   const canIssueCredit = !review && isInvoice && inv.status !== 'voided' && inv.status !== 'draft';
   const canOffsetCredit = !review && inv.docType === 'SC' && inv.status !== 'voided' && inv.total - inv.credited > 0.005;
   const groups: RowActionGroup[] = [
-    [{ label: t('common:actions.print'), icon: <Printer />, onClick: () => props.onPrint(inv.id, props.defaultTpl) }],
+    [
+      { label: t('viewDrawer.action'), icon: <Eye />, onClick: () => props.onView(inv.id) },
+      { label: t('common:actions.print'), icon: <Printer />, onClick: () => props.onPrint(inv.id, props.defaultTpl) },
+    ],
     PRINT_OPTIONS.map((opt) => ({ label: t(opt.labelKey), icon: <FileText />, onClick: () => props.onPrint(inv.id, opt.tpl, true) })),
     [
       !review && isInvoice && { label: t('rowActions.duplicate'), icon: <Copy />, onClick: () => props.onDuplicate(inv.id) },
@@ -156,7 +166,7 @@ export function SalesInvoicesTable(props: SalesInvoicesTableProps) {
 
           return (
             <TableRow key={inv.id} data-voided={isVoided ? 'true' : undefined} className={cn(isVoided && 'opacity-65 [&_td:not(:last-child)]:line-through')}>
-              <TableCell hidden={columns.hidden('date')}><DocumentCell inv={inv} /></TableCell>
+              <TableCell hidden={columns.hidden('date')}><DocumentCell inv={inv} onView={props.onView} /></TableCell>
               <TableCell hidden={columns.hidden('customer')}><CustomerCell inv={inv} /></TableCell>
               <TableCell hidden={columns.hidden('total')} isNumeric><Money amount={inv.total} prefix={currencyPrefix} className="text-ui-fg-base" /></TableCell>
               <TableCell hidden={columns.hidden('balanceDue')} isNumeric><Money amount={inv.balanceDue} prefix={currencyPrefix} mode="signed" /></TableCell>

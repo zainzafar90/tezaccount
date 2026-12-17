@@ -91,7 +91,7 @@ export function useTradeRegister(area: TradeArea) {
   }
 
   function handleSort(key: string) {
-    const next = nextSortState(sortBy, sortDir, key, ['date', 'total', 'remaining'].includes(key) ? 'desc' : 'asc');
+    const next = nextSortState(sortBy, sortDir, key, ['date', 'total', 'remaining'].includes(key) ? 'desc' : 'asc', { sortBy: 'date', sortDir: 'desc' });
 
     setSort(next.sortBy);
     setDir(next.sortDir);
@@ -106,6 +106,8 @@ export function useTradeRegister(area: TradeArea) {
     setTo('');
     setFieldKey('');
     setPartyKey('');
+    setSort('date');
+    setDir('desc');
     ranges.clear();
   }
 
@@ -147,7 +149,7 @@ export function TradeRegisterFilters({ filters }: { filters: ReturnType<typeof u
           options={[{ value: '', label: t('trade.allTypes') }, ...types]} />
         <Select ariaLabel={t('trade.status')} className="min-w-0" value={status} onChange={filters.onStatus}
           options={[{ value: '', label: t('trade.allStates') }, ...states.map(value => ({ value, label: t(`common:status.${value}`) }))]} />
-        <div className="flex min-w-0 items-center gap-1">
+        <div className="flex min-w-0 items-center gap-1 lg:hidden">
           <Select ariaLabel={t('trade.sort')} className="min-w-0 flex-1" value={filters.sortBy}
             options={sortOptions} onChange={filters.handleSort} />
           <Button variant="outline" aria-label={t(sortDir === 'asc' ? 'trade.descending' : 'trade.ascending')}

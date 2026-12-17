@@ -30,13 +30,10 @@ export interface PostedInvoice {
 export interface NewSalesInvoiceHeaderProps {
   isDuplicate: boolean;
   fiscalMode: string;
-  isPosting: boolean;
-  canPost: boolean;
   onBack: () => void;
-  onSaveAndNew: () => void;
 }
 
-export function NewSalesInvoiceHeader({ isDuplicate, fiscalMode, isPosting, canPost, onBack, onSaveAndNew }: NewSalesInvoiceHeaderProps) {
+export function NewSalesInvoiceHeader({ isDuplicate, fiscalMode, onBack }: NewSalesInvoiceHeaderProps) {
   const { t } = useTranslation(['sales', 'common']);
   const fbrPill = FBR_PILL[fiscalMode];
 
@@ -46,19 +43,50 @@ export function NewSalesInvoiceHeader({ isDuplicate, fiscalMode, isPosting, canP
       subtitle={t('newInvoice.subtitle')}
       badge={fbrPill ? <Badge color={fbrPill.color}>{t(fbrPill.labelKey)}</Badge> : undefined}
       actions={(
-        <div className="flex items-center gap-2">
-          <Button type="button" size="xs" variant="outline" onClick={onBack}>
-            <ArrowLeft className="size-3.5 rtl:rotate-180" /> {t('newInvoice.backToInvoices')}
-          </Button>
-          <Button type="button" size="xs" variant="outline" disabled={isPosting || !canPost} onClick={onSaveAndNew}>
-            {t('newInvoice.saveAndNew')}
-          </Button>
-          <Button type="submit" name="post" size="xs" variant="primary" disabled={isPosting || !canPost}>
-            {isPosting ? t('common:states.posting') : t('newInvoice.postInvoice')}
-          </Button>
-        </div>
+        <Button type="button" size="xs" variant="outline" onClick={onBack}>
+          <ArrowLeft className="size-3.5 rtl:rotate-180" /> {t('newInvoice.backToInvoices')}
+        </Button>
       )}
     />
+  );
+}
+
+export interface NewSalesInvoiceFooterProps {
+  lineCount: number;
+  totalQty: number;
+  total: number;
+  currencyPrefix: string;
+  settlementLabel: string;
+  isPosting: boolean;
+  canPost: boolean;
+  onSaveAndNew: () => void;
+}
+
+export function NewSalesInvoiceFooter({
+  lineCount, totalQty, total, currencyPrefix, settlementLabel, isPosting, canPost, onSaveAndNew,
+}: NewSalesInvoiceFooterProps) {
+  const { t } = useTranslation(['sales', 'common']);
+
+  return (
+    <div className="sticky bottom-[calc(67px+env(safe-area-inset-bottom))] z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-ui-border-base bg-ui-bg-base/95 px-4 py-3 shadow-elevation-flyout backdrop-blur lg:bottom-3">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+        <Badge color="zinc">{settlementLabel}</Badge>
+        <span className="font-mono-num text-xs text-ui-fg-muted">
+          {lineCount} · {t('lines.totalQty', { qty: totalQty })}
+        </span>
+        <span className="font-mono-num text-base font-bold text-ui-fg-base">
+          {formatCurrency(total, currencyPrefix)}
+        </span>
+      </div>
+      <div className="flex items-center gap-2">
+        <Button type="button" size="sm" variant="outline" disabled={isPosting || !canPost} onClick={onSaveAndNew}>
+          {t('newInvoice.saveAndNew')}
+        </Button>
+        <Button type="submit" name="post" size="sm" variant="primary" disabled={isPosting || !canPost}>
+          {isPosting ? t('common:states.posting') : t('newInvoice.postInvoice')}
+        </Button>
+      </div>
+    </div>
   );
 }
 

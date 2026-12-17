@@ -21,6 +21,7 @@ type AdjustmentRow = {
   kind: string;
   date: string;
   products: string | null;
+  item_count: number;
   reference: string;
   value: string;
   total: string;
@@ -32,6 +33,7 @@ function historicalAdjustments(org: string, cutoff: string) {
     SELECT coalesce(m.journal_id, m.source_document) AS id, m.doc_type AS kind,
       min(m.effective_date)::text AS date, coalesce(j.voucher_no, min(m.reference)) AS voucher,
       coalesce(j.reference, j.memo, '') AS reference, j.created_at,
+      count(DISTINCT m.product_id)::int AS item_count,
       string_agg(DISTINCT p.code || ' · ' || p.name, ', ' ORDER BY p.code || ' · ' || p.name) AS products
     FROM imported.movements m
     JOIN products p ON (p.organization_id, p.id) = (m.organization_id, m.product_id)
@@ -60,6 +62,7 @@ export async function listStockAdjustments(db: TezAccountDb, organizationId: str
         WITH documents AS (
           SELECT j.id, j.voucher_type::text AS kind, j.entry_date AS date, j.voucher_no AS voucher,
             coalesce(j.reference, j.memo, '') AS reference, j.created_at,
+            count(DISTINCT l.product_id)::int AS item_count,
             string_agg(DISTINCT p.code || ' · ' || p.name, ', ' ORDER BY p.code || ' · ' || p.name) AS products
           FROM journal_entries j
           LEFT JOIN journal_lines l ON (l.organization_id, l.journal_entry_id) = (j.organization_id, j.id)
@@ -92,8 +95,8 @@ export async function listStockAdjustments(db: TezAccountDb, organizationId: str
         filteredTotalValue: hideCost ? null : minorToNumber(BigInt(rows[0]?.total ?? 0)),
         adjustments: rows.flatMap(row => row.id ? [{
           id: row.id, voucherNo: row.voucher, direction: row.kind === 'ADI' ? 'in' : 'out',
-          date: row.date, productName: row.products ?? 'Stock Adjustment', reference: row.reference,
-          value: hideCost ? null : minorToNumber(BigInt(row.value)),
+          date: row.date, productName: row.products ?? 'Stock Adjustment', itemCount: row.item_count ?? 1,
+          reference: row.reference, value: hideCost ? null : minorToNumber(BigInt(row.value)),
         }] : []),
       };
     },

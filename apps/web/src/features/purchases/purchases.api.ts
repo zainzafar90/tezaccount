@@ -3,7 +3,7 @@ import type { DocumentDraftRef, CreateSupplierBillInput, ListRanges, RecordSuppl
 import { requestJson } from '../../app/http-client';
 import { clearIdempotencyScope, idempotencyHeaders, useIdempotentMutation } from '../../app/idempotent-mutation';
 import { invalidateLedgerQueries, queryKeys } from '../../app/query-keys';
-import type { PurchasesOverviewDto } from './purchases.types';
+import type { PurchasesOverviewDto, SupplierBillDetailDto } from './purchases.types';
 
 export interface PurchasesOverviewParams extends ListRanges {
   registerOnly?: boolean;
@@ -77,6 +77,14 @@ export function usePurchasesOverview(params?: PurchasesOverviewParams, enabled =
     queryFn: ({ signal }) => fetchPurchasesOverview(params, signal),
     enabled,
     placeholderData: (prev) => prev,
+  });
+}
+
+export function useSupplierBillDetail(billId: string | null) {
+  return useQuery({
+    queryKey: [...queryKeys.purchases, 'bill-detail', billId],
+    queryFn: ({ signal }) => requestJson<SupplierBillDetailDto>(`/api/purchases/bills/${encodeURIComponent(billId ?? '')}/detail`, { signal }),
+    enabled: Boolean(billId),
   });
 }
 

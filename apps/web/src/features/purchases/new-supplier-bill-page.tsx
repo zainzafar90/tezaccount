@@ -39,10 +39,13 @@ export function NewSupplierBillPage({ onNavigate, initialPoId }: NewSupplierBill
   const sessionQuery = useSessionQuery();
   const modules = useSmartSettings().data?.modules;
   const fxEnabled = Boolean(modules?.fx);
-  const allowLineRoles = fxEnabled || Boolean(modules?.fixedAssets);
+  const allowClearing = fxEnabled || Boolean(modules?.manufacturing);
+  const allowAssets = Boolean(modules?.fixedAssets);
   const entry = useBillEntry(ovQuery.data, initialPoId);
   const { payload, draft, setPay } = entry;
   const { sourcePoId, fxFields, prodRows, expRows, settlement, pay } = payload;
+  const hasStockLines = prodRows.some((r) => Boolean(r.productId && Number(r.qty) > 0 && Number(r.unitCost) > 0)) || expRows.some((r) => r.lineRole === 'capitalize_stock');
+  const allowLineRoles = hasStockLines || allowClearing || allowAssets;
   const [posted, setPosted] = useState<PostedBill | null>(null);
   const [extraSuppliers, setExtraSuppliers] = useState<PurchasesSupplierDto[]>([]);
   const [extraProducts, setExtraProducts] = useState<BillProduct[]>([]);
@@ -100,11 +103,7 @@ export function NewSupplierBillPage({ onNavigate, initialPoId }: NewSupplierBill
         <SectionHeader
           title={t('newBill.title')} subtitle={t('newBill.subtitle')}
           actions={
-            <div className="flex items-center gap-2">
-              <Button type="button" size="xs" variant="outline" onClick={() => onNavigate('purchases')}><ArrowLeft className="size-3.5 rtl:rotate-180" /> {t('newBill.back')}</Button>
-              <Button type="button" size="xs" variant="outline" disabled={isPending} onClick={() => void post('new')}>{t('newBill.saveAndNew')}</Button>
-              <Button {...postButtonProps} size="xs" variant="primary" disabled={isPending}>{isPending ? t('common:states.posting') : t('actions.postBill')}</Button>
-            </div>
+            <Button type="button" size="xs" variant="outline" onClick={() => onNavigate('purchases')}><ArrowLeft className="size-3.5 rtl:rotate-180" /> {t('newBill.back')}</Button>
           }
         />
         <DocumentDraftPanel state={draft} payload={payload} onRestore={entry.restore} disabled={isPending} />
@@ -119,17 +118,11 @@ export function NewSupplierBillPage({ onNavigate, initialPoId }: NewSupplierBill
         {(entry.moreOpen || expRows.length > 0 || allowLineRoles) && (
           <SupplierBillExpenseRows
             expAccounts={data.expenseAccounts ?? []} fixedAssetAccounts={data.fixedAssetAccounts ?? []} clearingAccountCode={data.clearingAccountCode}
-            expRows={expRows} showTax={showTax} allowRoles={allowLineRoles} setExpRows={entry.setExpRows}
+            expRows={expRows} showTax={showTax} allowRoles={allowLineRoles}
+            canCapitalizeStock={hasStockLines} allowClearing={allowClearing} allowAssets={allowAssets}
+            setExpRows={entry.setExpRows}
           />
         )}
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-ui-bg-base px-4 py-3 text-sm shadow-elevation-card-rest">
-          <span className="text-xs text-ui-fg-muted">{t('lines.totals', { products: display(prodMinor), expenses: display(expMinor) })}</span>
-          <div className="text-end">
-            <span className="font-mono-num font-bold text-ui-fg-base">{t('lines.billTotal', { total: display(totalMinor) })}</span>
-            {basePreviewTotal !== null && <p className="font-mono-num text-[11px] text-ui-fg-muted">≈ {formatDisplayCurrency(basePreviewTotal, currencyPrefix)}</p>}
-          </div>
-        </div>
-
         {settlement === 'now' && (
           <InlineReceiptPanel
             alwaysOpen isOpen onToggle={() => undefined} bankAccounts={data.bankAccounts}
@@ -140,6 +133,19 @@ export function NewSupplierBillPage({ onNavigate, initialPoId }: NewSupplierBill
             onChangeAmount={(amount) => setPay((p) => ({ ...p, amount }))}
           />
         )}
+        <div className="sticky bottom-[calc(67px+env(safe-area-inset-bottom))] z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-ui-border-base bg-ui-bg-base/95 px-4 py-3 shadow-elevation-flyout backdrop-blur lg:bottom-3">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <span className="text-xs text-ui-fg-muted">{t('lines.totals', { products: display(prodMinor), expenses: display(expMinor) })}</span>
+            <div>
+              <span className="font-mono-num text-base font-bold text-ui-fg-base">{t('lines.billTotal', { total: display(totalMinor) })}</span>
+              {basePreviewTotal !== null && <p className="font-mono-num text-[11px] text-ui-fg-muted">≈ {formatDisplayCurrency(basePreviewTotal, currencyPrefix)}</p>}
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button type="button" size="sm" variant="outline" disabled={isPending} onClick={() => void post('new')}>{t('newBill.saveAndNew')}</Button>
+            <Button {...postButtonProps} size="sm" variant="primary" disabled={isPending}>{isPending ? t('common:states.posting') : t('actions.postBill')}</Button>
+          </div>
+        </div>
       </form>
       <QuickCreatePartyDialog
         kind="supplier" open={newSupplierName !== null} initialName={newSupplierName ?? ''}

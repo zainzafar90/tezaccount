@@ -192,7 +192,20 @@
     "splitHint": "Har \"Parent : Child\" ya \"Parent - Child\" naam check karein. Jo flat rakhni ho usay uncheck karein — products khud-ba-khud juray rahenge.",
     "selectAll": "Sab chunein",
     "applySplit": "Taqseem Lagayein ({{count}})",
-    "splitSuccess": "{{count}} categories tree mein tarteeb ho gayin"
+    "splitSuccess": "{{count}} categories tree mein tarteeb ho gayin",
+    "nameLabel": "Category ka naam",
+    "addingUnder": "Nayi subcategory is ke neeche banegi: {{parent}}",
+    "childrenExcludeHint": "Loop se bachne ke liye is ki apni subcategories parent list mein nahi dikhtin. Zaroorat ho to pehle unhein bahar move karein.",
+    "saveMove": "Save & Move",
+    "confirmMoveTitle": "Category move karein?",
+    "confirmMoveDesc": "\"{{name}}\" ({{count}} products) ko {{target}} ke neeche move karein?",
+    "confirmMoveAction": "Move Karein",
+    "moved": "\"{{name}}\" ko {{target}} ke neeche move kar diya gaya",
+    "confirmArchiveTitle": "Category archive karein?",
+    "confirmArchiveDesc": "\"{{name}}\" archive karein? {{count}} products mehfooz rahenge, aur aap kabhi bhi active kar sakte hain.",
+    "confirmArchiveWithChildren": "\"{{name}}\" archive karein? Is mein subcategories aur {{count}} products maujood hain. Aap kabhi bhi active kar sakte hain.",
+    "confirmSplitTitle": "{{count}} flat categories taqseem karein?",
+    "confirmSplitDesc": "Is se parent categories banengi, subcategories move hongi, aur duplicate leaves archive ho jayengi."
   },
   "titles": {
     "create": {

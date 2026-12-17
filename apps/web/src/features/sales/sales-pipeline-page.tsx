@@ -121,7 +121,10 @@ export function SalesPipelinePage({
         </ContainerSection>
         {!showQuotes && (
           <>
-            <SalesOrderList data={data} mutations={muts} refreshing={pending || orders.isFetching} />
+            <SalesOrderList
+              data={data} mutations={muts} refreshing={pending || orders.isFetching}
+              sortBy={filters.sortBy} sortDir={filters.sortDir} onSort={filters.handleSort}
+            />
             <PaginationBar flush page={filters.page} pageSize={filters.pageSize} total={data.totalOrders} onPageChange={filters.setPage} />
           </>
         )}

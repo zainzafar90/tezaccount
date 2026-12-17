@@ -59,8 +59,9 @@ export const createPurchaseOrderSchema = z.object({
     .min(1),
 });
 
-export const SUPPLIER_BILL_LINE_ROLES = ['expense', 'landed_cost_clearing', 'fixed_asset'] as const;
+export const SUPPLIER_BILL_LINE_ROLES = ['expense', 'capitalize_stock', 'landed_cost_clearing', 'fixed_asset'] as const;
 export type SupplierBillLineRole = (typeof SUPPLIER_BILL_LINE_ROLES)[number];
+export type BillFreightAllocationMethod = 'by_value' | 'by_qty';
 
 export const billFixedAssetMetaSchema = z.object({
   assetCode: z.string().trim().min(2).max(40),
@@ -80,6 +81,7 @@ export const supplierBillExpenseLineSchema = z
   .object({
     accountCode: z.string().trim().min(3).max(32).optional(),
     lineRole: z.enum(SUPPLIER_BILL_LINE_ROLES).default('expense'),
+    allocationMethod: z.enum(['by_value', 'by_qty']).optional(),
     description: z.string().trim().min(1).max(240),
     businessUnitId: z.string().uuid().optional(),
     shipmentRef: z.string().trim().max(64).optional(),
@@ -87,7 +89,7 @@ export const supplierBillExpenseLineSchema = z
     taxRatePct: z.number().min(0).max(100).default(0),
     assetMeta: billFixedAssetMetaSchema.optional(),
   })
-  .refine((v) => v.lineRole === 'landed_cost_clearing' || Boolean(v.accountCode), {
+  .refine((v) => v.lineRole === 'landed_cost_clearing' || v.lineRole === 'capitalize_stock' || Boolean(v.accountCode), {
     message: 'Account code is required for expense and fixed asset lines',
   });
 

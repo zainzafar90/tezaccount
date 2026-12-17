@@ -192,7 +192,20 @@
     "splitHint": "Review each detected \"Parent : Child\" or \"Parent - Child\" name. Uncheck any you prefer to keep flat — products stay linked automatically.",
     "selectAll": "Select all",
     "applySplit": "Apply Split ({{count}})",
-    "splitSuccess": "Organized {{count}} categories into hierarchy"
+    "splitSuccess": "Organized {{count}} categories into hierarchy",
+    "nameLabel": "Category name",
+    "addingUnder": "Adding new subcategory under: {{parent}}",
+    "childrenExcludeHint": "Subcategories under this category are hidden as parent choices to prevent a loop. Move them out first if needed.",
+    "saveMove": "Save & Move",
+    "confirmMoveTitle": "Move category?",
+    "confirmMoveDesc": "Move \"{{name}}\" ({{count}} products in subtree) under {{target}}?",
+    "confirmMoveAction": "Move Category",
+    "moved": "Moved \"{{name}}\" under {{target}}",
+    "confirmArchiveTitle": "Archive category?",
+    "confirmArchiveDesc": "Archive \"{{name}}\"? {{count}} linked products will stay intact, and you can reactivate anytime.",
+    "confirmArchiveWithChildren": "Archive \"{{name}}\"? It has subcategories and {{count}} linked products. You can reactivate anytime.",
+    "confirmSplitTitle": "Split {{count}} flat categories?",
+    "confirmSplitDesc": "This creates parent categories, moves matching subcategories, and archives duplicate merged leaves."
   },
   "titles": {
     "create": {

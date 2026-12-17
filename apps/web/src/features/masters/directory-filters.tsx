@@ -22,7 +22,7 @@ export function useDirectoryFilters(view: 'party' | 'products' | 'masters') {
 
   function onSort(key: string) {
     const numeric = ['creditLimit', 'balance', 'stockOnHand', 'salePrice'].includes(key);
-    const next = nextSortState(sortBy, sortDir, key, numeric ? 'desc' : 'asc');
+    const next = nextSortState(sortBy, sortDir, key, numeric ? 'desc' : 'asc', { sortBy: '', sortDir: 'asc' });
 
     setSortBy(next.sortBy);
     setSortDir(next.sortDir);

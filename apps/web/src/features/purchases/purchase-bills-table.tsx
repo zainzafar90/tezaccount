@@ -1,4 +1,4 @@
-import { Ban, BookOpen, FileText, PackageCheck } from 'lucide-react';
+import { Ban, BookOpen, Eye, FileText, PackageCheck } from 'lucide-react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
@@ -21,11 +21,12 @@ export interface PurchaseBillsTableProps {
   today: string;
   hideCost?: boolean;
   canVoid?: boolean;
+  onViewBill: (billId: string) => void;
   onOpenPdf: (target: PurchasePdfTarget) => void;
   onOpenVoid: (target: VoidDocumentTarget) => void;
 }
 
-interface ActionContext extends Pick<PurchaseBillsTableProps, 'currencyPrefix' | 'today' | 'hideCost' | 'canVoid' | 'onOpenPdf' | 'onOpenVoid'> {
+interface ActionContext extends Pick<PurchaseBillsTableProps, 'currencyPrefix' | 'today' | 'hideCost' | 'canVoid' | 'onViewBill' | 'onOpenPdf' | 'onOpenVoid'> {
   t: TFunction<['purchases', 'common']>;
   sup?: Supplier;
 }
@@ -37,6 +38,7 @@ function billActions(bill: SupplierBillDto, ctx: ActionContext): RowActionGroup[
 
   return [
     [
+      !hideCost && { label: t('viewDrawer.action'), icon: <Eye />, onClick: () => ctx.onViewBill(bill.id) },
       !hideCost && {
         label: t('actions.pdf'), icon: <FileText />, onClick: () => onOpenPdf({
           title: t('bills.pdfTitle', { number: bill.billNumber }), url: `${billUrl}/pdf`, filename: bill.billNumber,
@@ -87,7 +89,17 @@ export function PurchaseBillsTable({ bills, columns, supById, hideCost = false, 
           <TableRow key={bill.id} className={bill.status === 'voided' ? 'opacity-55' : undefined}>
             <TableCell hidden={columns.hidden('number')} className="min-w-44">
               <div className="flex items-center gap-1.5">
-                <span className="font-mono-num font-medium text-ui-fg-base">{bill.billNumber}</span>
+                {hideCost ? (
+                  <span className="font-mono-num font-medium text-ui-fg-base">{bill.billNumber}</span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => rest.onViewBill(bill.id)}
+                    className="cursor-pointer font-mono-num font-medium text-ui-fg-base hover:text-ui-fg-interactive hover:underline"
+                  >
+                    {bill.billNumber}
+                  </button>
+                )}
                 {isForeign && <Badge color="sky">{bill.currencyCode}</Badge>}
               </div>
               {sub && <p className="max-w-56 truncate text-xs text-ui-fg-muted" title={sub}>{sub}</p>}

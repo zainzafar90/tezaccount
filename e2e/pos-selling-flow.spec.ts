@@ -90,9 +90,14 @@ test.describe('POS selling by keyboard', () => {
     const customer = page.locator('#pos-customer-input');
     const options = page.getByRole('option');
     const lookup = (url: URL) => url.pathname === '/api/masters/search' && url.searchParams.get('q') === 'Bism';
+    const syncGate = Promise.withResolvers<void>();
     const gate = Promise.withResolvers<void>();
     const pending = Promise.withResolvers<void>();
 
+    await page.route('**/api/masters/sync*type=customers*', async route => {
+      await syncGate.promise;
+      await route.continue();
+    });
     await page.route(lookup, async route => {
       pending.resolve();
       await gate.promise;
@@ -110,6 +115,7 @@ test.describe('POS selling by keyboard', () => {
       expect(await options.count()).toBe(0);
     } finally {
       gate.resolve();
+      syncGate.resolve();
     }
 
     await expect(options.first()).toContainText('Bismillah');

@@ -11,6 +11,7 @@ import { InvoicePrintModal, type PrintTemplateKind } from './invoice-print-modal
 import { QuickReturnDrawer } from './quick-return/quick-return-drawer';
 import { CreditOffsetDrawer, type CreditOffsetTarget } from './receipt-allocate-drawer';
 import { SalesCreditDrawer } from './sales-credit-drawer';
+import { SalesInvoiceViewDrawer } from './sales-invoice-view-drawer';
 import { SalesInvoicesTable } from './sales-invoices-table';
 import { SalesRegisterFilters } from './sales-register-filters';
 import { useSalesRegister } from './sales-register.queries';
@@ -29,6 +30,7 @@ interface PartyInvoiceTarget {
 }
 
 export function useSalesInvoicesDrawers() {
+  const [viewInvoiceId, setViewInvoiceId] = useState<string | null>(null);
   const [print, setPrint] = useState<PrintTarget | null>(null);
   const [creditInvoiceId, setCreditInvoiceId] = useState<string | null>(null);
   const [quickReturn, setQuickReturn] = useState<PartyInvoiceTarget | null>(null);
@@ -38,7 +40,7 @@ export function useSalesInvoicesDrawers() {
   const [voidTarget, setVoidTarget] = useState<VoidDocumentTarget | null>(null);
 
   return {
-    print, setPrint, creditInvoiceId, setCreditInvoiceId, quickReturn, setQuickReturn,
+    viewInvoiceId, setViewInvoiceId, print, setPrint, creditInvoiceId, setCreditInvoiceId, quickReturn, setQuickReturn,
     offset, setOffset, receipt, setReceipt, batchOpen, setBatchOpen, voidTarget, setVoidTarget,
   };
 }
@@ -47,12 +49,13 @@ export interface SalesInvoicesDrawersProps {
   drawers: ReturnType<typeof useSalesInvoicesDrawers>;
   defaultTpl: PrintTemplateKind;
   currencyPrefix: string;
+  onDuplicate: (invoiceId: string) => void;
   onPostedClaim?: (claimId: string) => void;
   onViewClaim?: (claimNumber: string) => void;
 }
 
-export function SalesInvoicesDrawers({ drawers, defaultTpl, currencyPrefix, onPostedClaim, onViewClaim }: SalesInvoicesDrawersProps) {
-  const { print, quickReturn, offset, receipt, batchOpen, voidTarget, creditInvoiceId } = drawers;
+export function SalesInvoicesDrawers({ drawers, defaultTpl, currencyPrefix, onDuplicate, onPostedClaim, onViewClaim }: SalesInvoicesDrawersProps) {
+  const { viewInvoiceId, print, quickReturn, offset, receipt, batchOpen, voidTarget, creditInvoiceId } = drawers;
   const offsetQuery = useSalesRegister({ customerId: offset?.customerId, docType: 'SI', statusFilter: 'open', slim: true }, Boolean(offset));
   const batchQuery = useSalesRegister(undefined, batchOpen);
   const openForOffset = offset && !offsetQuery.isPending
@@ -62,6 +65,15 @@ export function SalesInvoicesDrawers({ drawers, defaultTpl, currencyPrefix, onPo
 
   return (
     <>
+      <SalesInvoiceViewDrawer
+        invoiceId={viewInvoiceId}
+        currencyPrefix={currencyPrefix}
+        onClose={() => drawers.setViewInvoiceId(null)}
+        onPrint={(id) => drawers.setPrint({ id, template: defaultTpl })}
+        onDuplicate={onDuplicate}
+        onRecordReceipt={(customerId, invoiceId) => drawers.setReceipt({ customerId, invoiceId })}
+        onQuickReturn={(customerId, invoiceId) => drawers.setQuickReturn({ customerId, invoiceId })}
+      />
       <InvoicePrintModal
         invoiceId={print?.id ?? null} initialTemplate={print?.template ?? defaultTpl}
         manualStyle={print?.manualStyle} onClose={() => drawers.setPrint(null)}
@@ -127,6 +139,7 @@ export function SalesRegisterPanel({
           emptyLabel={query.isPending ? t('invoices.loading') : t('invoices.empty')}
           currencyPrefix={currencyPrefix}
           defaultTpl={defaultTpl}
+          onView={drawers.setViewInvoiceId}
           onPrint={(id, template, manualStyle) => drawers.setPrint({ id, template, manualStyle })}
           onRecordReceipt={(customerId, invoiceId) => drawers.setReceipt({ customerId, invoiceId })}
           onDuplicate={onDuplicate}

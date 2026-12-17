@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { toMinor } from '@tezaccount/shared';
 import type { InvoiceView } from './khata.types';
 import { buildReceivePlan, invalidInvoicePicks, openDivisionBalances, sumOpenMinor } from './receive-payment-plan';
+import { resolveDivisionAutoFill } from './receive-payment-division';
 import { buildReceiveRequest, isReceiveReady, type ReceiveFormValues } from './receive-payment-request';
 
 function makeBill(id: string, date: string, slices: Array<{ id: string; name: string; rank: number; remaining: number }>): InvoiceView {
@@ -76,5 +77,31 @@ describe('Single-division receipt planning', () => {
     const emptyPlan = buildReceivePlan([], toMinor('5000'), 'pro_rata', undefined, undefined, null, 'u-pan');
 
     expect(isReceiveReady({ values: baseValues, plan: emptyPlan, route: 'tranche', keepAdvance: true })).toBe(false);
+  });
+
+  it('auto-fills division due balance on selection without overwriting a user-typed amount', () => {
+    const filled = resolveDivisionAutoFill({
+      nextUnitId: 'u-bat', currentAmount: '', wasAutoFilled: false, linkedUnitDueMinor: 0n, allUnitDueMinor: toMinor('1600'),
+    });
+
+    expect(filled).toEqual({ amount: '1600.00', autoFilled: true });
+
+    const switched = resolveDivisionAutoFill({
+      nextUnitId: 'u-pan', currentAmount: '1600.00', wasAutoFilled: true, linkedUnitDueMinor: toMinor('4000'), allUnitDueMinor: toMinor('12000'),
+    });
+
+    expect(switched).toEqual({ amount: '4000.00', autoFilled: true });
+
+    const cleared = resolveDivisionAutoFill({
+      nextUnitId: '', currentAmount: '4000.00', wasAutoFilled: true, linkedUnitDueMinor: 0n, allUnitDueMinor: 0n,
+    });
+
+    expect(cleared).toEqual({ amount: '', autoFilled: false });
+
+    const preserved = resolveDivisionAutoFill({
+      nextUnitId: 'u-bat', currentAmount: '1500', wasAutoFilled: false, linkedUnitDueMinor: toMinor('3000'), allUnitDueMinor: toMinor('3000'),
+    });
+
+    expect(preserved).toEqual({ amount: '1500', autoFilled: false });
   });
 });

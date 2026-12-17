@@ -164,6 +164,7 @@ export function SalesInvoicesPage({ onNavigate, returnsMode = false, initialActi
         drawers={drawers}
         defaultTpl={defaultTpl}
         currencyPrefix={currencyPrefix}
+        onDuplicate={(invoiceId) => onNavigate('new-invoice', { invoiceId })}
         onPostedClaim={returnsMode ? handlePostedClaim : undefined}
         onViewClaim={!returnsMode && (!session || hasSessionPermission(session, 'customer_claims', 'view'))
           ? (claimNumber) => onNavigate('sales-returns', { view: 'claims', highlight: claimNumber })

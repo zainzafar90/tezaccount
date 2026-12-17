@@ -151,7 +151,7 @@ export function SalesRegisterFilters({ filters, bankAccounts = [], trailing }: S
             <X className="size-3.5" /> {t('invoices.filters.clear')}
           </Button>
         )}
-        <div className="ms-auto flex items-center gap-1">
+        <div className="ms-auto flex items-center gap-1 lg:hidden">
           <Select compact searchable={false} className="w-40" ariaLabel={t('register.sortBy')} options={sorts} value={sortBy} onChange={handleSort} />
           <Button
             type="button" size="xs" variant="outline" onClick={() => handleSort(sortBy)}
@@ -160,7 +160,7 @@ export function SalesRegisterFilters({ filters, bankAccounts = [], trailing }: S
             <Direction className="size-4" />
           </Button>
         </div>
-        {trailing}
+        {trailing && <div className="lg:ms-auto">{trailing}</div>}
       </div>
     </div>
   );

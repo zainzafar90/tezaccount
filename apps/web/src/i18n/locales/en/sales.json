@@ -692,5 +692,21 @@
       "openLedger": "Open customer ledger",
       "viewRma": "View Supplier RMA"
     }
+  },
+  "viewDrawer": {
+    "title": "Document Details",
+    "action": "View Details",
+    "total": "Total",
+    "paid": "Paid",
+    "credited": "Credited",
+    "balanceDue": "Balance Due",
+    "product": "Product",
+    "division": "Division",
+    "qty": "Qty",
+    "rate": "Rate",
+    "lineTotal": "Amount",
+    "noLines": "No line items recorded.",
+    "divisionsHeading": "Division Balances",
+    "journalHeading": "Journal Entries ({{count}} lines)"
   }
 }

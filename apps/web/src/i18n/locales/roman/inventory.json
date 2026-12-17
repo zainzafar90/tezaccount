@@ -249,7 +249,18 @@
       "unitsPerPack": "Units / Pack",
       "packPrice": "Pack Price"
     },
-    "filteredTotal": "{{count}} adjustments · {{amount}}"
+    "filteredTotal": "{{count}} adjustments · {{amount}}",
+    "detailTitle": "Stock Adjustment Tafseel",
+    "viewDetail": "Adjustment ki tafseel dekhein",
+    "itemsCount": "{{count}} items",
+    "totalQty": "Miqdaar: {{qty}}",
+    "filterItems": "Is adjustment ke items talaash karein...",
+    "detailWarehouse": "Warehouse",
+    "detailLot": "Lot / Serial",
+    "detailUnitCost": "Unit Qeemat",
+    "journalBreakdown": "Journal Entries ({{count}} lines)",
+    "detailDebit": "Debit",
+    "detailCredit": "Credit"
   },
   "drawers": {
     "subtitle": "Dual-Clock lot expiry aur FIFO cost layers mehfooz rehti hain",

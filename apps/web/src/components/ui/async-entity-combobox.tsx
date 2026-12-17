@@ -5,6 +5,8 @@ import {
   type SearchPartyHit,
   type SearchProductHit,
 } from '../../features/masters/masters-search.api';
+import { filterSyncedParties } from '../../features/masters/masters-sync-filter';
+import { useSyncedMasters } from '../../features/masters/use-synced-masters';
 import { Combobox, type ComboboxOption } from './combobox';
 
 export interface AsyncEntityComboboxProps<T extends { id: string }> {
@@ -72,19 +74,28 @@ export function AsyncEntityCombobox<T extends SearchProductHit | SearchPartyHit>
   onSelect,
 }: AsyncEntityComboboxProps<T>) {
   const [searchText, setSearchText] = useState('');
+  const syncEnabled = entityType === 'customers' || entityType === 'suppliers';
+  const synced = useSyncedMasters<SearchPartyHit>(syncEnabled ? entityType : 'customers', syncEnabled);
+  const useLocal = syncEnabled && synced.ready && !synced.capped;
   const debounced = useDebouncedValue(searchText, 160);
-  const query = useMastersSearch<T>(entityType, debounced, true, 40, inStock ? { inStock: true } : undefined);
+  const query = useMastersSearch<T>(entityType, debounced, !useLocal, 40, inStock ? { inStock: true } : undefined);
   const [pinned, setPinned] = useState<T | null>(null);
   const term = searchText.trim();
-  const pending = term !== debounced.trim() || query.isPlaceholderData || query.isLoading;
+  const pending = useLocal ? false : term !== debounced.trim() || query.isPlaceholderData || query.isLoading;
   const pinValue = term ? '' : value;
 
-  const { options, itemById } = useMemo(() => {
-    const items = query.data?.items ?? [];
+  const { options, itemById, totalCount } = useMemo(() => {
+    const localResult = useLocal ? filterSyncedParties(synced.items, searchText, 60) : null;
+    const items = (localResult ? localResult.items : (query.data?.items ?? [])) as T[];
     const byId = new Map<string, T>(items.map((it) => [it.id, it]));
+    const localSelected = useLocal && pinValue ? (synced.items.find((it) => it.id === pinValue) as T | undefined) ?? null : null;
 
-    return { options: buildAsyncOptions(items, pinValue, pinned, fallbackOption, mapOption), itemById: byId };
-  }, [query.data, mapOption, pinValue, pinned, fallbackOption]);
+    return {
+      options: buildAsyncOptions(items, pinValue, pinned ?? localSelected, fallbackOption, mapOption),
+      itemById: byId,
+      totalCount: localResult ? localResult.total : query.data?.total,
+    };
+  }, [useLocal, synced.items, searchText, query.data, mapOption, pinValue, pinned, fallbackOption]);
 
   return (
     <Combobox
@@ -93,7 +104,7 @@ export function AsyncEntityCombobox<T extends SearchProductHit | SearchPartyHit>
       ariaLabel={ariaLabel}
       value={value}
       options={options}
-      totalCount={pending ? undefined : query.data?.total}
+      totalCount={pending ? undefined : totalCount}
       loading={pending}
       serverFiltered
       placeholder={placeholder}

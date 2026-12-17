@@ -1,7 +1,7 @@
 import { calculateDocumentLine, convertTxnToBaseMinor } from '@tezaccount/accounting-core';
 import {
   CURRENCY_BY_CODE, minorToDecimalString, minorToNumber, mulBps, normalizeExchangeRateString, pctToBps, toMinor,
-  type SupplierBillLineRole,
+  type BillFreightAllocationMethod, type SupplierBillLineRole,
 } from '@tezaccount/shared';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import type { PurchaseOrderDto, PurchasesOverviewDto } from './purchases.types';
@@ -21,6 +21,7 @@ export interface BillProdRow {
 export interface BillExpRow {
   key: string;
   lineRole?: SupplierBillLineRole;
+  allocationMethod?: BillFreightAllocationMethod;
   accountCode: string;
   description: string;
   amount: string;
@@ -124,7 +125,7 @@ function isPartialExp(r: BillExpRow): boolean {
     return false;
   }
 
-  if (role === 'landed_cost_clearing') {
+  if (role === 'landed_cost_clearing' || role === 'capitalize_stock') {
     return !(r.description.trim() && Number(r.amount) > 0);
   }
 

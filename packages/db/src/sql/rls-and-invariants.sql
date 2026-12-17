@@ -2110,6 +2110,18 @@ CREATE INDEX IF NOT EXISTS idx_customers_search_trgm
 CREATE INDEX IF NOT EXISTS idx_suppliers_search_trgm
   ON suppliers USING gin (search_text gin_trgm_ops);
 
+CREATE INDEX IF NOT EXISTS idx_customers_org_updated_id
+  ON customers (organization_id, updated_at, id);
+
+CREATE INDEX IF NOT EXISTS idx_suppliers_org_updated_id
+  ON suppliers (organization_id, updated_at, id);
+
+CREATE INDEX IF NOT EXISTS idx_products_org_updated_id
+  ON products (organization_id, updated_at, id);
+
+CREATE INDEX IF NOT EXISTS idx_icl_org_updated_product
+  ON inventory_cost_layers (organization_id, updated_at, product_id);
+
 -- 4b. Epoch-fenced closed-month GL snapshot tables, FKs, grants, and past-month invalidation trigger
 CREATE TABLE IF NOT EXISTS account_month_epochs (
   organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,

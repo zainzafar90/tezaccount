@@ -21,7 +21,8 @@ export const billDraftSchema = z.object({
     warrantyDays: field, shelfExpiryDate: field.optional(), serialNumber: z.string().max(120).optional(),
   })).max(500),
   expRows: z.array(z.object({
-    key, lineRole: z.enum(['expense', 'landed_cost_clearing', 'fixed_asset']).optional(),
+    key, lineRole: z.enum(['expense', 'capitalize_stock', 'landed_cost_clearing', 'fixed_asset']).optional(),
+    allocationMethod: z.enum(['by_value', 'by_qty']).optional(),
     accountCode: field, description: z.string().max(240), amount: field, taxRatePct: field,
     assetCode: field.optional(), assetCategory: z.string().max(64).optional(), usefulLifeMonths: field.optional(),
     depreciationMethod: z.enum(['slm', 'wdv']).optional(), wdvRatePct: field.optional(),

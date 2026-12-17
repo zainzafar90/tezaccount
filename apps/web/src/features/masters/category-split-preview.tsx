@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import type { FlatCategorySplitSuggestion } from '@tezaccount/shared';
 import { apiErrorMessage } from '../../app/api-error-message';
 import { Button } from '../../components/ui/button';
+import { ConfirmPopover } from '../../components/ui/confirm-popover';
 import { useSplitFlatCategoriesMutation } from './masters.queries';
 
 export interface CategorySplitPreviewProps {
@@ -84,9 +85,17 @@ export function CategorySplitPreview({ suggestions, onClose }: CategorySplitPrev
         <Button size="xs" variant="outline" disabled={splitMut.isPending} onClick={onClose}>
           {t('common:actions.cancel')}
         </Button>
-        <Button size="xs" variant="primary" disabled={splitMut.isPending || selectedIds.size === 0} onClick={() => void handleApply()}>
-          {t('masters:categories.applySplit', { count: selectedIds.size })}
-        </Button>
+        <ConfirmPopover
+          triggerLabel={t('masters:categories.applySplit', { count: selectedIds.size })}
+          triggerVariant="primary"
+          disabled={splitMut.isPending || selectedIds.size === 0}
+          pending={splitMut.isPending}
+          title={t('masters:categories.confirmSplitTitle', { count: selectedIds.size })}
+          description={t('masters:categories.confirmSplitDesc')}
+          confirmLabel={t('masters:categories.applySplit', { count: selectedIds.size })}
+          cancelLabel={t('common:actions.cancel')}
+          onConfirm={handleApply}
+        />
       </div>
     </div>
   );

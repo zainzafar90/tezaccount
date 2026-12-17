@@ -176,9 +176,16 @@
     "expiryOptional": "Expiry (optional)",
     "warrantyDays": "Warranty (days)",
     "taxPct": "Tax %",
-    "expensesTitle": "Expenses Details (Freight, Utilities & Direct Overheads)",
+    "expensesTitle": "Expenses & Freight Details",
+    "expenseAccountingNote": "Direct P&L Expense posts to the expense account (product cost unchanged). Choose Add to Product Cost to divide freight into stock costs by value or quantity.",
     "addExpense": "Add Expense Line",
-    "expenseHint": "Optional — click Add Expense Line to post freight, rent, or overhead directly on this bill.",
+    "expenseHint": "Optional — add freight to capitalize into product stock cost, or post direct overhead expenses on this bill.",
+    "roleExpense": "Direct P&L Expense",
+    "roleCapitalizeValue": "Add to Product Cost (By Value)",
+    "roleCapitalizeQty": "Add to Product Cost (By Qty)",
+    "roleClearing": "Landed Cost Clearing",
+    "roleFixedAsset": "Fixed Asset",
+    "stockCostTarget": "Allocated to Stock Cost (FIFO)",
     "expenseAccount": "Expense account",
     "searchExpenseAccount": "Search expense account...",
     "descriptionPlaceholder": "e.g. Air Freight / Electricity",
@@ -267,5 +274,23 @@
   "postSave": {
     "billTitle": "Bill posted",
     "billShare": "Bill {{number}}"
+  },
+  "viewDrawer": {
+    "action": "View Details",
+    "billTitle": "Supplier Bill",
+    "creditTitle": "Supplier Credit",
+    "due": "Due",
+    "subtotal": "Subtotal",
+    "tax": "Tax",
+    "paidLabel": "Paid {{paid}}",
+    "product": "Product",
+    "lotWarranty": "Lot / Warranty / Expiry",
+    "qty": "Qty",
+    "unitCost": "Unit Cost",
+    "amount": "Amount",
+    "expenseAccount": "Expense Account",
+    "description": "Description",
+    "noLines": "No line items recorded.",
+    "journalHeading": "Journal Entries ({{count}} lines)"
   }
 }

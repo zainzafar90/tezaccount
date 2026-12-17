@@ -77,14 +77,46 @@ export interface StockAdjustmentsPageDto {
     direction: 'in' | 'out';
     date: string;
     productName: string;
+    itemCount?: number;
+    reference?: string;
     value: number | null;
   }>;
+}
+
+export interface StockAdjustmentDetailDto {
+  hideCostAndMargin: boolean;
+  adjustment: {
+    id: string;
+    voucherNo: string;
+    direction: 'in' | 'out';
+    date: string;
+    reference: string;
+    memo: string;
+    itemCount: number;
+    totalQty: number;
+    totalValue: number | null;
+  };
+  lines: Array<{
+    productCode: string;
+    productName: string;
+    warehouseName: string;
+    lotCode: string | null;
+    serialNumber: string | null;
+    qty: number;
+    unitCost: number | null;
+    lineValue: number | null;
+  }>;
+  journalLines: Array<{ code: string; account: string; description: string; debit: number; credit: number }>;
 }
 
 type Payload = Record<string, unknown>;
 
 export function fetchWarehousesOverview(signal?: AbortSignal): Promise<WarehousesOverviewDto> {
   return requestJson<WarehousesOverviewDto>('/api/inventory/warehouses-overview', { signal });
+}
+
+export function fetchStockAdjustmentDetail(id: string, signal?: AbortSignal): Promise<StockAdjustmentDetailDto> {
+  return requestJson<StockAdjustmentDetailDto>(`/api/inventory/adjustments/${encodeURIComponent(id)}`, { signal });
 }
 
 export function fetchInventoryPage<T>(path: string, p: PageParams, signal?: AbortSignal): Promise<T> {

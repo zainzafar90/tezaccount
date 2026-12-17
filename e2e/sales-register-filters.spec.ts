@@ -83,7 +83,7 @@ test('Sales Invoices, Returns and Customer Receipts retain their own filters and
   await page.goto('/sales/returns?docType=SI&q=' + suffix);
   await expect(rows).toHaveCount(1);
   await expect(rows).toContainText(credit.creditNumber);
-  await select('Sort by', 'Number');
+  await page.getByRole('button', { name: 'Total', exact: true }).click();
   await page.reload();
   await expect(rows).toContainText(credit.creditNumber);
   await page.goBack();
@@ -104,8 +104,8 @@ test('Sales Invoices, Returns and Customer Receipts retain their own filters and
   await apply.click();
   await expect(rows).toHaveCount(1);
   await expect(rows).toContainText('REC-1-' + suffix);
-  await select('Sort by', 'Tax Withheld');
-  await page.getByRole('button', { name: 'Sort ascending' }).click();
+  await page.getByRole('button', { name: 'Tax Withheld', exact: true }).click();
+  await page.getByRole('button', { name: 'Tax Withheld', exact: true }).click();
   await page.getByRole('button', { name: 'Record Receipt' }).first().click();
   await expect(page).toHaveURL(/sales\/receipts\/new/);
   await page.goBack();

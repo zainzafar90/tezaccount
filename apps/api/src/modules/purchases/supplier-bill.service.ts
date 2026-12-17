@@ -12,6 +12,7 @@ import { persistBillFixedAssetsTx } from '../fixed-assets/bill-asset-persist.hel
 import { resolveEffectiveExchangeRateTx } from '../fx/fx-context.helper.js';
 import { nextDocumentNumberTx } from '../ledger/document-sequence.js';
 import { postJournalInTx } from '../ledger/journal-writer.js';
+import { capitalizeBillFreightTx } from './bill-freight-capitalize.helper.js';
 import { persistSupplierBillExpenseLinesTx, prepareSupplierBillExpenseLinesTx } from './supplier-bill-expense.helper.js';
 import { appendCreditorJournalLines, prepareSupplierBillLines } from './supplier-bill-helpers.js';
 import { prepareOrderBillTx } from './goods-receipt-billing.js';
@@ -160,10 +161,15 @@ export async function createSupplierBill(db: TezAccountDb, input: CreateSupplier
 
         const stockLines = prepared.filter(row => row.isStock);
         const lotBusinessUnits = Object.fromEntries(lots.map((id, index) => [id, stockLines[index]?.businessUnitId]));
+        const landedCostVouchers = await capitalizeBillFreightTx(tx, {
+          organizationId, branchId: defaults.branchId, billId: bill.id, billNumber, billDate: payload.billDate,
+          supplierId: supplier.id, shipmentRef: payload.shipmentRef ?? null, actorId, lotBusinessUnits,
+          capitalizableFreight: expRes.capitalizableFreight,
+        });
 
         await tx.insert(auditLogs).values({
           organizationId, actorId, eventType: 'post', entityType: 'supplier_bill', entityId: bill.id,
-          diffJson: { billNumber, lotBusinessUnits, receiptId: payload.sourceReceiptId, currencyCode: fx.currencyCode, exchangeRate: fx.rateStr, totalTxnMinor: totalTxnMinor.toString(), totalMinor: totalMinor.toString(), lotsCreated: lots.length, expenseLines: expRes.preparedExpenses.length, assetsCreated },
+          diffJson: { billNumber, lotBusinessUnits, receiptId: payload.sourceReceiptId, currencyCode: fx.currencyCode, exchangeRate: fx.rateStr, totalTxnMinor: totalTxnMinor.toString(), totalMinor: totalMinor.toString(), lotsCreated: lots.length, expenseLines: expRes.preparedExpenses.length, assetsCreated, landedCostVouchers },
         });
 
         if (payload.inlinePayment) {

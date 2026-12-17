@@ -62,7 +62,7 @@ export function usePurchasesFilters(tab: PurchasesTab, onNavigate: NavigateFn) {
   };
 
   function handleSort(key: string) {
-    const next = nextSortState(sortBy, sortDir, key, key === 'supplier' ? 'asc' : 'desc');
+    const next = nextSortState(sortBy, sortDir, key, key === 'supplier' ? 'asc' : 'desc', { sortBy: 'date', sortDir: 'desc' });
 
     setSortBy(next.sortBy);
     setSortDir(next.sortDir);

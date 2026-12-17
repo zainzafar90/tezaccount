@@ -21,6 +21,7 @@ import { PurchasePaymentsTable, type PurchasePdfTarget } from './purchase-paymen
 import { PurchasesFilterBar, usePurchasesFilters, type PurchasesTab } from './purchases-filter-bar';
 import { usePurchasesOverview } from './purchases.api';
 import { SupplierCreditDrawer } from './supplier-credit-drawer';
+import { SupplierBillViewDrawer } from './supplier-bill-view-drawer';
 import type { PurchasesOverviewDto } from './purchases.types';
 import { SupplierPaymentDrawer } from './supplier-payment-drawer';
 import { hasSessionPermission } from '../auth/auth.api';
@@ -66,6 +67,7 @@ export function PurchasesPage({
   const [isPoOpen, setIsPoOpen] = useState(false);
   const [isVcOpen, setIsVcOpen] = useState(false);
   const [paySupplierId, setPaySupplierId] = useState<string | undefined>(initialSupplierId);
+  const [viewBillId, setViewBillId] = useState<string | null>(null);
   const [pdfTarget, setPdfTarget] = useState<PurchasePdfTarget | null>(null);
   const [voidTarget, setVoidTarget] = useState<VoidDocumentTarget | null>(null);
   const { currencyPrefix } = useLocale();
@@ -147,7 +149,7 @@ export function PurchasesPage({
             trailing={tab !== 'orders' && columns.editor}
           />
         </ContainerSection>
-        {tab === 'bills' && <PurchaseBillsTable bills={data.bills} columns={columns} canVoid={can('supplier_bills', 'void')} {...pdfProps} />}
+        {tab === 'bills' && <PurchaseBillsTable bills={data.bills} columns={columns} canVoid={can('supplier_bills', 'void')} onViewBill={setViewBillId} {...pdfProps} />}
         {tab === 'orders' && (
           <PurchaseOrdersTable
             orders={data.purchaseOrders} currencyPrefix={currencyPrefix} hideCost={hideCost}
@@ -167,6 +169,17 @@ export function PurchasesPage({
           initialSupplierId={paySupplierId} onClose={() => setIsPayOpen(false)}
         />
       )}
+      <SupplierBillViewDrawer
+        billId={hideCost ? null : viewBillId}
+        currencyPrefix={currencyPrefix}
+        canPay={can('supplier_payments', 'add')}
+        onClose={() => setViewBillId(null)}
+        onOpenPdf={setPdfTarget}
+        onPaySupplier={(supplierId) => {
+          setPaySupplierId(supplierId);
+          setIsPayOpen(true);
+        }}
+      />
       <VoucherPdfModal
         isOpen={Boolean(pdf)} title={pdf?.title ?? t('page.documentPdf')} basePdfUrl={pdf?.url ?? null}
         filename={pdf?.filename ?? 'purchase-document'} documentType={pdf?.documentType} supportsThermal={pdf?.supportsThermal ?? true}

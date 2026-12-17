@@ -27,6 +27,12 @@ export interface PreparedBillExpenseLine {
   taxMinor: bigint;
 }
 
+export interface CapitalizableBillFreight {
+  allocationMethod: 'by_value' | 'by_qty';
+  description: string;
+  amountMinor: bigint;
+}
+
 export async function prepareSupplierBillExpenseLinesTx(
   tx: TezAccountTx,
   params: {
@@ -43,22 +49,27 @@ export async function prepareSupplierBillExpenseLinesTx(
 ): Promise<{
   preparedExpenses: PreparedBillExpenseLine[];
   pendingAssets: PendingBillFixedAsset[];
+  capitalizableFreight: CapitalizableBillFreight[];
   subtotalTxnMinor: bigint;
   taxTxnMinor: bigint;
   subtotalMinor: bigint;
   taxMinor: bigint;
 }> {
   if (params.expenseLines.length === 0) {
-    return { preparedExpenses: [], pendingAssets: [], subtotalTxnMinor: 0n, taxTxnMinor: 0n, subtotalMinor: 0n, taxMinor: 0n };
+    return {
+      preparedExpenses: [], pendingAssets: [], capitalizableFreight: [],
+      subtotalTxnMinor: 0n, taxTxnMinor: 0n, subtotalMinor: 0n, taxMinor: 0n,
+    };
   }
 
-  const hasClearing = params.expenseLines.some((e) => e.lineRole === 'landed_cost_clearing');
+  const usesClearing = (role?: string) => role === 'landed_cost_clearing' || role === 'capitalize_stock';
+  const hasClearing = params.expenseLines.some((e) => usesClearing(e.lineRole));
 
   if (hasClearing) {
     await ensureDefaultCoaAccountsTx(tx, params.organizationId, [NOMINAL_CODES.LANDED_COST_CLEARING]);
   }
 
-  const codes = [...new Set(params.expenseLines.map((e) => e.accountCode ?? NOMINAL_CODES.LANDED_COST_CLEARING))];
+  const codes = [...new Set(params.expenseLines.map((e) => (usesClearing(e.lineRole) ? NOMINAL_CODES.LANDED_COST_CLEARING : (e.accountCode ?? ''))))];
   const acctRows = await tx
     .select()
     .from(accounts)
@@ -66,6 +77,7 @@ export async function prepareSupplierBillExpenseLinesTx(
   const activeByCode = new Map(acctRows.filter((a) => a.status === 'active').map((a) => [a.code, a]));
   const preparedExpenses: PreparedBillExpenseLine[] = [];
   const pendingAssets: PendingBillFixedAsset[] = [];
+  const capitalizableFreight: CapitalizableBillFreight[] = [];
   let subtotalTxnMinor = 0n;
   let taxTxnMinor = 0n;
   let subtotalMinor = 0n;
@@ -73,14 +85,15 @@ export async function prepareSupplierBillExpenseLinesTx(
 
   for (const exp of params.expenseLines) {
     const role = exp.lineRole ?? 'expense';
-    const resolvedCode = exp.accountCode ?? (role === 'landed_cost_clearing' ? NOMINAL_CODES.LANDED_COST_CLEARING : '');
+    const isClearing = usesClearing(role);
+    const resolvedCode = isClearing ? NOMINAL_CODES.LANDED_COST_CLEARING : (exp.accountCode ?? '');
     const acct = activeByCode.get(resolvedCode);
 
     if (!acct) {
       throw new DomainError(`Bill line account not found or inactive: ${resolvedCode}`, 400, 'INVALID_EXPENSE_ACCOUNT');
     }
 
-    if (role === 'landed_cost_clearing') {
+    if (isClearing) {
       if (acct.code !== NOMINAL_CODES.LANDED_COST_CLEARING) {
         throw new DomainError(
           `Landed cost clearing line must use ${NOMINAL_CODES.LANDED_COST_CLEARING}`,
@@ -150,20 +163,17 @@ export async function prepareSupplierBillExpenseLinesTx(
       });
     }
 
+    if (role === 'capitalize_stock') {
+      capitalizableFreight.push({ allocationMethod: exp.allocationMethod ?? 'by_value', description: exp.description, amountMinor: amountBaseMinor });
+    }
+
     preparedExpenses.push({
-      accountId: acct.id,
-      businessUnitId: unitId,
-      lineRole: role,
-      shipmentRef: exp.shipmentRef ?? params.shipmentRef ?? null,
-      description: exp.description,
-      amountTxnMinor,
-      taxTxnMinor: lineTaxTxn,
-      amountMinor: amountBaseMinor,
-      taxMinor: lineTaxBase,
+      accountId: acct.id, businessUnitId: unitId, lineRole: role, shipmentRef: exp.shipmentRef ?? params.shipmentRef ?? null,
+      description: exp.description, amountTxnMinor, taxTxnMinor: lineTaxTxn, amountMinor: amountBaseMinor, taxMinor: lineTaxBase,
     });
   }
 
-  return { preparedExpenses, pendingAssets, subtotalTxnMinor, taxTxnMinor, subtotalMinor, taxMinor };
+  return { preparedExpenses, pendingAssets, capitalizableFreight, subtotalTxnMinor, taxTxnMinor, subtotalMinor, taxMinor };
 }
 
 export async function persistSupplierBillExpenseLinesTx(
@@ -175,18 +185,6 @@ export async function persistSupplierBillExpenseLinesTx(
   }
 
   await tx.insert(supplierBillExpenseLines).values(
-    params.expenses.map((e) => ({
-      organizationId: params.organizationId,
-      billId: params.billId,
-      accountId: e.accountId,
-      businessUnitId: e.businessUnitId,
-      lineRole: e.lineRole,
-      shipmentRef: e.shipmentRef,
-      description: e.description,
-      amountTxnMinor: e.amountTxnMinor,
-      taxTxnMinor: e.taxTxnMinor,
-      amountMinor: e.amountMinor,
-      taxMinor: e.taxMinor,
-    }))
+    params.expenses.map((e) => ({ organizationId: params.organizationId, billId: params.billId, ...e }))
   );
 }

@@ -249,7 +249,18 @@
       "unitsPerPack": "Units / Pack",
       "packPrice": "Pack Price"
     },
-    "filteredTotal": "{{count}} adjustments · {{amount}}"
+    "filteredTotal": "{{count}} adjustments · {{amount}}",
+    "detailTitle": "Stock Adjustment Details",
+    "viewDetail": "View adjustment details",
+    "itemsCount": "{{count}} items",
+    "totalQty": "Qty: {{qty}}",
+    "filterItems": "Filter items in this adjustment...",
+    "detailWarehouse": "Warehouse",
+    "detailLot": "Lot / Serial",
+    "detailUnitCost": "Unit Cost",
+    "journalBreakdown": "Journal Entries ({{count}} lines)",
+    "detailDebit": "Debit",
+    "detailCredit": "Credit"
   },
   "drawers": {
     "subtitle": "Preserves Dual-Clock lot expiry & FIFO cost layers",

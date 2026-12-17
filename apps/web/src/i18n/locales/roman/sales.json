@@ -692,5 +692,21 @@
       "openLedger": "Customer ledger kholein",
       "viewRma": "Supplier RMA dekhein"
     }
+  },
+  "viewDrawer": {
+    "title": "Document Tafseel",
+    "action": "Tafseel Dekhein",
+    "total": "Kul Raqam",
+    "paid": "Ada Shuda",
+    "credited": "Credit Shuda",
+    "balanceDue": "Baqaya",
+    "product": "Product",
+    "division": "Division",
+    "qty": "Miqdaar",
+    "rate": "Rate",
+    "lineTotal": "Raqam",
+    "noLines": "Koi line item darj nahi hai.",
+    "divisionsHeading": "Division Baqaya",
+    "journalHeading": "Journal Entries ({{count}} lines)"
   }
 }

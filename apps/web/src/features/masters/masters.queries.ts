@@ -7,6 +7,7 @@ import type {
 import { requestJson } from '../../app/http-client';
 import { idempotencyHeaders, useIdempotentMutation } from '../../app/idempotent-mutation';
 import { invalidateLedgerQueries, queryKeys } from '../../app/query-keys';
+import { refreshMastersSync } from './masters-sync-store';
 import type { CustomerMasterDto, MastersOverviewDto, ProductMasterDto, SupplierMasterDto } from './masters.types';
 
 export interface MastersOverviewParams {
@@ -77,6 +78,7 @@ function useMasterInvalidator() {
     void queryClient.invalidateQueries({ queryKey: queryKeys.masters });
     void queryClient.invalidateQueries({ queryKey: queryKeys.priceLists });
     void queryClient.invalidateQueries({ queryKey: ['pos-customer-prices'] });
+    refreshMastersSync();
     invalidateLedgerQueries(queryClient);
   };
 }

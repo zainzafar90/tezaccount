@@ -6,6 +6,7 @@ import { useLocale } from '../../app/locale-context';
 import { StatusDot } from '../../components/ui/badge';
 import { DateText } from '../../components/ui/date-text';
 import { RowActionMenu } from '../../components/ui/row-action-menu';
+import { SortableHeader, type SortDir } from '../../components/ui/sortable-header';
 import { StatusBadge } from '../../components/ui/status-badge';
 import {
   Table, TableActionsCell, TableActionsHeaderCell, TableBody, TableCell, TableEmptyRow, TableHead, TableHeaderCell, TableRow,
@@ -25,6 +26,9 @@ interface Props {
   data: SalesOrderRegister;
   mutations: ReturnType<typeof useSalesPipelineMutations>;
   refreshing: boolean;
+  sortBy: string;
+  sortDir: SortDir;
+  onSort: (key: string) => void;
 }
 
 function OrderStatus({ status }: { status: string }) {
@@ -37,7 +41,7 @@ function OrderStatus({ status }: { status: string }) {
   return <StatusBadge status={status} />;
 }
 
-export function SalesOrderList({ data, mutations, refreshing }: Props) {
+export function SalesOrderList({ data, mutations, refreshing, sortBy, sortDir, onSort }: Props) {
   const { t } = useTranslation(['sales', 'common']);
   const { currencyPrefix } = useLocale();
   const { data: session } = useSessionQuery();
@@ -55,11 +59,11 @@ export function SalesOrderList({ data, mutations, refreshing }: Props) {
         <Table>
           <TableHead>
             <tr>
-              <TableHeaderCell className="w-56">{t('pipeline.columns.order')}</TableHeaderCell>
-              <TableHeaderCell className="min-w-52">{t('common:fields.customer')}</TableHeaderCell>
+              <SortableHeader className="w-56 px-4 py-3" label={t('pipeline.columns.order')} sortKey="date" activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} />
+              <SortableHeader className="min-w-52 px-4 py-3" label={t('common:fields.customer')} sortKey="customer" activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} />
               <TableHeaderCell className="min-w-64">{t('pipeline.columns.progress')}</TableHeaderCell>
-              <TableHeaderCell className="w-36" align="end">{t('common:fields.total')}</TableHeaderCell>
-              <TableHeaderCell className="w-44">{t('common:fields.status')}</TableHeaderCell>
+              <SortableHeader className="w-36 px-4 py-3" align="end" label={t('common:fields.total')} sortKey="total" activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} />
+              <SortableHeader className="w-44 px-4 py-3" label={t('common:fields.status')} sortKey="status" activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} />
               <TableActionsHeaderCell />
             </tr>
           </TableHead>

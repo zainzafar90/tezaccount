@@ -16,7 +16,7 @@ import { buildInvoiceLines, receiptMinor } from './invoice-post-payload';
 import { InvoicePreviewFeedback } from './invoice-preview-feedback';
 import { CreditLimitBanner, InvoiceHeaderCard } from './invoice-header-card';
 import type { PrintTemplateKind } from './invoice-print-modal';
-import { InvoicePostSave, InvoiceQuickCreate, NewSalesInvoiceHeader } from './new-sales-invoice-parts';
+import { InvoicePostSave, InvoiceQuickCreate, NewSalesInvoiceFooter, NewSalesInvoiceHeader } from './new-sales-invoice-parts';
 import { createEmptySalesLine } from './sales-lines/sales-line-draft.reducer';
 import { SalesLinesEditor } from './sales-lines/sales-lines-editor';
 import { toPriceListOverride, useInvoicePreview } from './sales-preview.api';
@@ -98,13 +98,14 @@ export function NewSalesInvoicePage({ onNavigate, initialCustomerId, initialCopy
   }
 
   const data = regQuery.data;
+  const filledLines = lines.filter((l) => Boolean(l.productId));
+  const totalQty = filledLines.reduce((sum, l) => sum + (Number(l.qty) || 0), 0);
 
   return (
     <>
       <form {...formProps} className="space-y-5">
         <NewSalesInvoiceHeader
-          isDuplicate={Boolean(initialCopyInvoiceId)} fiscalMode={org?.fiscalMode ?? 'off'} isPosting={isPending}
-          canPost={!drafts.open && previewQuery.status === 'ready'} onBack={() => onNavigate('sales-invoices')} onSaveAndNew={() => void post('new')}
+          isDuplicate={Boolean(initialCopyInvoiceId)} fiscalMode={org?.fiscalMode ?? 'off'} onBack={() => onNavigate('sales-invoices')}
         />
         <DocumentDraftPanel state={drafts} payload={{ kind: 'invoice', customerId, hdr, lines, settlement, receipts }}
           disabled={isPending || copyQuery.isFetching} onRestore={restore} />
@@ -141,6 +142,11 @@ export function NewSalesInvoicePage({ onNavigate, initialCustomerId, initialCopy
             canSplit={Boolean(data.supportsSplitReceipts)} totalMinor={preview?.totalMinor} currencyPrefix={currencyPrefix}
           />
         )}
+        <NewSalesInvoiceFooter
+          lineCount={filledLines.length} totalQty={totalQty} total={preview?.total ?? 0} currencyPrefix={currencyPrefix}
+          settlementLabel={settlement === 'now' ? t('settlement.cash') : t('settlement.credit')}
+          isPosting={isPending} canPost={!drafts.open && previewQuery.status === 'ready'} onSaveAndNew={() => void post('new')}
+        />
       </form>
       <InvoiceQuickCreate
         customerName={quick.customerName} productTarget={quick.productTarget} businessUnits={data.businessUnits}

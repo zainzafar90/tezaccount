@@ -6,10 +6,11 @@ import {
   createWarehouseSchema,
   upsertProductUomSchema,
 } from '@tezaccount/shared';
-import { requirePermission, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
+import { requireAnyPermission, requirePermission, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { buildPdfHeaders } from '../pdf/pdf-core.helper.js';
 import { parseListPageQuery, resolvePage } from '../../infra/pagination.helper.js';
 import { renderShelfLabelsPdf } from './inventory-labels-pdf.service.js';
+import { getStockAdjustmentDetail } from './stock-adjustment-detail.query.js';
 import { listStockAdjustments } from './stock-adjustments.query.js';
 import { createUom, getWarehousesAndUomsOverview, upsertProductUom } from './uom-labels.service.js';
 import { createWarehouse, transferStockBetweenWarehouses } from './warehouse-transfer.service.js';
@@ -18,6 +19,7 @@ import { apiRoute, idParamSchema, writeActorOf } from '../../infra/route-helpers
 export function createWarehouseRoutes(db: TezAccountDb) {
   const router = new OpenAPIHono<ApiEnv>();
 
+  router.get('/api/inventory/adjustments/:id', requireAnyPermission(['stock_adjust_in', 'stock_adjust_out', 'products', 'warehouses'], 'view'));
   router.get('/api/inventory/labels/pdf', requirePermission('barcode_labels', 'print'));
   router.post('/api/inventory/warehouses', requireRoles('owner', 'manager'));
   router.post('/api/inventory/transfers', requireRoles('owner', 'manager', 'clerk'));
@@ -60,6 +62,22 @@ export function createWarehouseRoutes(db: TezAccountDb) {
         )
       );
     }
+  );
+
+  router.openapi(
+    apiRoute({
+      method: 'get', path: '/api/inventory/adjustments/{id}', tag: 'Inventory & Warehouses',
+      summary: 'Stock adjustment line items and journal breakdown', params: idParamSchema,
+    }),
+    async (c) =>
+      c.json(
+        await getStockAdjustmentDetail(db, c.get('organizationId'), c.req.valid('param').id, {
+          actorId: c.get('actorId'),
+          actorRole: c.get('actorRole'),
+          hideCostAndMargin: c.get('hideCostAndMargin'),
+          permissions: c.get('permissions'),
+        })
+      )
   );
 
   router.openapi(

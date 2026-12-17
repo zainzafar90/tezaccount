@@ -59,10 +59,11 @@ export function useSalesRegisterFilters(kind: Register) {
   const sortBy = sortKeys.includes(sort) ? sort : 'date';
   const sortDir: SortDir = dir === 'asc' ? 'asc' : 'desc';
   const hasFilters = Boolean(list.search || customerIds.length || dateFrom || dateTo || paymentMode || bankAccountId
-    || (kind === 'invoices' && docType) || statusFilter || documentStatus || Object.values(ranges.params).some(Boolean));
+    || (kind === 'invoices' && docType) || statusFilter || documentStatus || Object.values(ranges.params).some(Boolean)
+    || sortBy !== 'date' || sortDir !== 'desc');
 
   function handleSort(key: string) {
-    const next = nextSortState(sortBy, sortDir, key, key === 'customer' || key === 'accountNumber' ? 'asc' : 'desc');
+    const next = nextSortState(sortBy, sortDir, key, key === 'customer' || key === 'accountNumber' ? 'asc' : 'desc', { sortBy: 'date', sortDir: 'desc' });
 
     setSort(next.sortBy);
     setDir(next.sortDir);
@@ -99,6 +100,8 @@ export function useSalesRegisterFilters(kind: Register) {
     onStatusChange('all');
     setMode('all');
     setBankId('');
+    setSort('date');
+    setDir('desc');
     ranges.clear();
   }
 

@@ -63,6 +63,7 @@ function renderRow(row: SalesRegisterInvoiceRow, reviewOrg: SessionResponse['org
           emptyLabel="No invoices"
           currencyPrefix="PKR"
           defaultTpl="mini"
+          onView={vi.fn()}
           onPrint={vi.fn()}
           onRecordReceipt={vi.fn()}
           onDuplicate={vi.fn()}
@@ -89,6 +90,7 @@ const REVIEW_ORG: SessionResponse['organization'] = {
 describe('SalesInvoicesTable direct Pay action', () => {
   it('shows Pay only on open non-draft invoices outside review mode', () => {
     expect(renderRow(makeRow({ id: 'inv-open', balanceDue: 2500 }))).toContain('>Pay</button>');
+    expect(renderRow(makeRow({ id: 'inv-open', invoiceNumber: 'SI-2627-0020' }))).toContain('>SI-2627-0020</button>');
     expect(renderRow(makeRow({ id: 'inv-draft', balanceDue: 2500, status: 'draft' }))).not.toContain('>Pay</button>');
     expect(renderRow(makeRow({ id: 'inv-open', balanceDue: 2500 }), REVIEW_ORG)).not.toContain('>Pay</button>');
     expect(renderRow(makeRow({ id: 'inv-paid', balanceDue: 0, paid: 5000, status: 'paid' }))).not.toContain('>Pay</button>');

@@ -101,10 +101,13 @@ export function useBillPost(input: BillPostInput, idemKeyRef: MutableRefObject<s
         })),
         expenseLines: validExps.map((r) => {
           const role = r.lineRole ?? 'expense';
+          const autoClearing = role === 'landed_cost_clearing' || role === 'capitalize_stock';
 
           return {
-            accountCode: role === 'landed_cost_clearing' ? undefined : r.accountCode,
-            lineRole: role, description: r.description.trim(), shipmentRef, amountMajor: r.amount, taxRatePct: Number(r.taxRatePct) || 0,
+            accountCode: autoClearing ? undefined : r.accountCode,
+            lineRole: role,
+            allocationMethod: role === 'capitalize_stock' ? (r.allocationMethod ?? 'by_value') : undefined,
+            description: r.description.trim(), shipmentRef, amountMajor: r.amount, taxRatePct: Number(r.taxRatePct) || 0,
             assetMeta: role === 'fixed_asset'
               ? {
                   assetCode: (r.assetCode ?? '').trim(),
