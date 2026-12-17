@@ -35,14 +35,17 @@ export interface SupplierStatementTableProps {
   hasData: boolean;
   isPending: boolean;
   currencyPrefix: string;
+  baseCurrency?: string;
 }
 
-function PaymentBreakdown({ detail, currencyPrefix }: { detail: SupplierPaymentStatementDetailDto; currencyPrefix: string }) {
+function PaymentBreakdown({
+  detail, currencyPrefix, baseCurrency,
+}: { detail: SupplierPaymentStatementDetailDto; currencyPrefix: string; baseCurrency: string }) {
   const { t } = useTranslation(['purchases', 'sales', 'ledger']);
   const knownMode = PAYMENT_MODES.find((m) => m === detail.paymentMode);
   const modeLabel = knownMode ? t(`sales:paymentModes.${knownMode}`) : formatPaymentModeLabel(detail.paymentMode);
   const bankLabel = [detail.bankCode, detail.bankName].filter(Boolean).join(' · ');
-  const isForeign = Boolean(detail.currencyCode && detail.currencyCode !== 'PKR');
+  const isForeign = Boolean(detail.currencyCode && detail.currencyCode.toUpperCase() !== baseCurrency);
   const allocLabel = formatAllocationModeLabel(detail.allocationMode);
 
   return (
@@ -84,9 +87,10 @@ function PaymentBreakdown({ detail, currencyPrefix }: { detail: SupplierPaymentS
 }
 
 export function SupplierStatementTable({
-  fromDate, broughtForward, totalDebit, totalCredit, closingBalance, rows, hasData, isPending, currencyPrefix,
+  fromDate, broughtForward, totalDebit, totalCredit, closingBalance, rows, hasData, isPending, currencyPrefix, baseCurrency,
 }: SupplierStatementTableProps) {
   const { t } = useTranslation(['purchases', 'sales', 'common']);
+  const orgCurrency = (baseCurrency || 'PKR').toUpperCase();
   const itemLabels = {
     discount: t('sales:statement.itemDiscount'),
     tax: t('sales:statement.itemTax'),
@@ -131,7 +135,7 @@ export function SupplierStatementTable({
               <TableCell className="whitespace-normal">
                 <p className="font-medium text-ui-fg-base">{row.details || row.reference || '—'}</p>
                 {row.notes && <p className="mt-0.5 text-xs text-ui-fg-muted">{row.notes}</p>}
-                {row.paymentDetail && <PaymentBreakdown detail={row.paymentDetail} currencyPrefix={currencyPrefix} />}
+                {row.paymentDetail && <PaymentBreakdown detail={row.paymentDetail} currencyPrefix={currencyPrefix} baseCurrency={orgCurrency} />}
                 {row.items && row.items.length > 0 && (
                   <ul className="mt-1 space-y-0.5 border-s-2 border-ui-border-strong ps-2 text-xs text-ui-fg-muted">
                     {row.items.map((item, iIdx) => (

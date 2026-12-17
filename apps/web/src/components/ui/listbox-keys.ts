@@ -48,3 +48,16 @@ export function openTriggerOnArrow(event: KeyboardEvent<HTMLButtonElement>, isOp
     event.currentTarget.click();
   }
 }
+
+export function scrollListboxOption(
+  list: { querySelector: (selector: string) => Pick<Element, 'scrollIntoView'> | null } | null,
+  activeId: string | undefined
+): void {
+  if (!list || !activeId) {
+    return;
+  }
+
+  const escaped = typeof CSS !== 'undefined' && typeof CSS.escape === 'function' ? CSS.escape(activeId) : activeId;
+
+  list.querySelector(`[id="${escaped}"]`)?.scrollIntoView({ block: 'nearest' });
+}

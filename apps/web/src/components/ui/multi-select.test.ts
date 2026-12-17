@@ -1,10 +1,10 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { parseCsvValues } from '../../app/url-list-param';
 import { changeAppLocale } from '../../i18n';
 import { toggleOption } from './async-multi-select';
-import { clampActiveIndex, nextListboxIndex, stepActiveIndex } from './listbox-keys';
+import { clampActiveIndex, nextListboxIndex, scrollListboxOption, stepActiveIndex } from './listbox-keys';
 import { summarizeSelection, toggleValue } from './multi-select';
 import { MultiSelectOptionRow, MultiSelectSelectedChips } from './multi-select-chrome';
 
@@ -56,6 +56,14 @@ describe('listbox keyboard helpers', () => {
     expect(nextListboxIndex('Home', 2, 4, true)).toBeNull();
     expect(nextListboxIndex('End', 0, 4, true)).toBeNull();
     expect(nextListboxIndex('ArrowDown', 0, 0, false)).toBeNull();
+
+    const scrollIntoView = vi.fn();
+    const fakeList = { querySelector: vi.fn(() => ({ scrollIntoView })) };
+
+    scrollListboxOption(fakeList, 'list-1-2');
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
+    scrollListboxOption(fakeList, undefined);
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
   });
 });
 

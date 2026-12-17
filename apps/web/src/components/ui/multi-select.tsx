@@ -3,7 +3,7 @@ import { Popover, PopoverPanel } from '@headlessui/react';
 import { useTranslation } from 'react-i18next';
 import { cn } from './cn';
 import { filterComboboxOptions } from './combobox-filter';
-import { clampActiveIndex, nextListboxIndex } from './listbox-keys';
+import { clampActiveIndex, nextListboxIndex, scrollListboxOption } from './listbox-keys';
 import {
   MULTI_SELECT_PANEL_CLASSES, MultiSelectFooter, MultiSelectOptionRow,
   MultiSelectSearchInput, MultiSelectSelectedChips, MultiSelectTrigger,
@@ -93,6 +93,7 @@ function MultiSelectPanelBody({
   const [rawActiveIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const listRef = useRef<HTMLUListElement | null>(null);
+  const keyboardNavRef = useRef(false);
   const showSearch = searchable ?? true;
   const { visible } = showSearch ? filterComboboxOptions(options, query, MAX_VISIBLE_OPTIONS) : { visible: options };
   const placeholder = searchPlaceholder ?? t('combobox.placeholder');
@@ -106,11 +107,21 @@ function MultiSelectPanelBody({
     }
   }, [showSearch, isOpen]);
 
+  useEffect(() => {
+    if (!keyboardNavRef.current) {
+      return;
+    }
+
+    keyboardNavRef.current = false;
+    scrollListboxOption(listRef.current, activeId);
+  }, [activeId]);
+
   function handleKeyDown(event: KeyboardEvent<HTMLElement>) {
     const next = nextListboxIndex(event.key, activeIndex, visible.length, showSearch && query.length > 0);
 
     if (next !== null) {
       event.preventDefault();
+      keyboardNavRef.current = true;
       setActiveIndex(next);
 
       return;
@@ -129,11 +140,7 @@ function MultiSelectPanelBody({
     <>
       {showSearch && (
         <MultiSelectSearchInput
-          inputRef={inputRef}
-          listId={listId}
-          activeId={activeId}
-          value={query}
-          placeholder={placeholder}
+          inputRef={inputRef} listId={listId} activeId={activeId} value={query} placeholder={placeholder}
           onKeyDown={handleKeyDown}
           onChange={(next) => {
             setQuery(next);
@@ -141,20 +148,11 @@ function MultiSelectPanelBody({
           }}
         />
       )}
-      <MultiSelectSelectedChips
-        selected={selectedOptions}
-        onRemove={(opt) => onChange(toggleValue(value, opt.value))}
-      />
+      <MultiSelectSelectedChips selected={selectedOptions} onRemove={(opt) => onChange(toggleValue(value, opt.value))} />
       <ul
-        ref={listRef}
-        id={listId}
-        role="listbox"
-        tabIndex={showSearch ? undefined : 0}
-        aria-activedescendant={showSearch ? undefined : activeId}
-        onKeyDown={showSearch ? undefined : handleKeyDown}
-        data-open={isOpen ? '' : undefined}
-        aria-multiselectable="true"
-        aria-label={ariaLabel}
+        ref={listRef} id={listId} role="listbox" tabIndex={showSearch ? undefined : 0}
+        aria-activedescendant={showSearch ? undefined : activeId} onKeyDown={showSearch ? undefined : handleKeyDown}
+        data-open={isOpen ? '' : undefined} aria-multiselectable="true" aria-label={ariaLabel}
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-1 outline-none"
       >
         {visible.length === 0 && (
@@ -162,27 +160,21 @@ function MultiSelectPanelBody({
         )}
         {visible.map((opt, idx) => (
           <MultiSelectOptionRow
-            key={opt.value}
-            id={`${listId}-${idx}`}
-            option={opt}
-            isSelected={value.includes(opt.value)}
-            isActive={idx === activeIndex}
-            onHover={() => setActiveIndex(idx)}
+            key={opt.value} id={`${listId}-${idx}`} option={opt}
+            isSelected={value.includes(opt.value)} isActive={idx === activeIndex}
+            onHover={() => {
+              keyboardNavRef.current = false;
+              setActiveIndex(idx);
+            }}
             onSelect={() => onChange(toggleValue(value, opt.value))}
           />
         ))}
       </ul>
       <MultiSelectFooter
-        count={value.length}
-        clearLabel={clearLabel}
+        count={value.length} clearLabel={clearLabel}
         onClear={() => {
           onChange([]);
-
-          if (showSearch) {
-            inputRef.current?.focus();
-          } else {
-            listRef.current?.focus();
-          }
+          (showSearch ? inputRef.current : listRef.current)?.focus();
         }}
       />
     </>

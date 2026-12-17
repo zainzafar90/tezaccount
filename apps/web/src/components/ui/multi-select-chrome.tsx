@@ -158,11 +158,6 @@ export function MultiSelectOptionRow({
   return (
     <li
       id={id} role="option" aria-selected={isSelected} data-focus={isActive ? '' : undefined}
-      ref={(el) => {
-        if (isActive) {
-          el?.scrollIntoView({ block: 'nearest' });
-        }
-      }}
       onMouseEnter={onHover} onMouseDown={(e) => e.preventDefault()} onClick={onSelect}
       className={cn(
         'flex cursor-pointer select-none items-center gap-2 rounded-lg px-2.5 py-1.5 text-start text-sm text-ui-fg-base',

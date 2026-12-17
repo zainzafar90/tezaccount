@@ -17,6 +17,7 @@ import { SheetDialog } from '../../components/ui/sheet-dialog';
 import { SupplierStatementTable, type SupplierStatementRowDto } from './supplier-statement-table';
 
 interface SupplierStatementDto {
+  org?: { currency?: string };
   supplier: { id: string; accountNumber: string; name: string; phone: string; currencyCode?: string };
   broughtForward: number;
   totalDebit: number;
@@ -82,8 +83,9 @@ function SupplierStatementContent({ supplierId, onClose }: { supplierId: string;
         name: data.supplier.name, account: data.supplier.accountNumber, amount: formatCurrency(data.closingBalance, currencyPrefix),
       }))
     : null;
+  const baseCurrency = (data?.org?.currency || 'PKR').toUpperCase();
   const showOpenByUnit = !toDate && Boolean(data?.openByUnit && data.openByUnit.length > 0);
-  const showOpenByCurrency = !toDate && Boolean(data?.openByCurrency && data.openByCurrency.some((b) => b.currencyCode !== 'PKR'));
+  const showOpenByCurrency = !toDate && Boolean(data?.openByCurrency && data.openByCurrency.some((b) => b.currencyCode.toUpperCase() !== baseCurrency));
 
   return (
     <SheetDialog
@@ -149,7 +151,7 @@ function SupplierStatementContent({ supplierId, onClose }: { supplierId: string;
                 {(data?.openByCurrency ?? []).map((b) => (
                   <span key={b.currencyCode} className="inline-flex items-center gap-1 rounded-md bg-ui-bg-base px-2 py-0.5 font-mono-num text-xs font-medium text-ui-fg-base shadow-borders-base">
                     <span>{formatDisplayCurrency(b.remainingTxn, b.currencyCode)}</span>
-                    {b.currencyCode !== 'PKR' && <span className="font-normal text-ui-fg-muted">({formatDisplayCurrency(b.remainingBase, currencyPrefix)})</span>}
+                    {b.currencyCode.toUpperCase() !== baseCurrency && <span className="font-normal text-ui-fg-muted">({formatDisplayCurrency(b.remainingBase, currencyPrefix)})</span>}
                   </span>
                 ))}
               </div>
@@ -172,6 +174,7 @@ function SupplierStatementContent({ supplierId, onClose }: { supplierId: string;
             hasData={Boolean(data)}
             isPending={stmtQuery.isPending}
             currencyPrefix={currencyPrefix}
+            baseCurrency={baseCurrency}
           />
         )}
       </div>

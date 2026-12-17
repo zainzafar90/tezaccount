@@ -82,4 +82,43 @@ describe('SupplierStatementTable details and totals', () => {
     expect(html).toContain('Period Totals');
     expect(html).toContain('PKR 2,500.00');
   });
+
+  it('compares payment currency against the organization baseCurrency instead of hardcoding PKR', () => {
+    const usdHtml = renderToStaticMarkup(
+      <SupplierStatementTable
+        fromDate="2026-12-01" broughtForward={0} totalDebit={500} totalCredit={0} closingBalance={-500}
+        hasData isPending={false} currencyPrefix="USD" baseCurrency="USD"
+        rows={[{
+          date: '2026-12-05', docType: 'VP', details: 'Supplier Payment', voucherNo: 'VP-1', reference: '',
+          debit: 500, credit: 0, balance: -500,
+          paymentDetail: {
+            paymentMode: 'bank_transfer', bankCode: '1102', bankName: 'USD Bank', allocationMode: 'pro_rata',
+            currencyCode: 'USD', exchangeRate: 1, cashAmount: 500, cashAmountTxn: 500,
+            whtAmount: 0, whtAmountMinor: '0', totalSettled: 500, unallocated: 0, unallocatedMinor: '0',
+            realizedFxGainLoss: 0, allocations: [],
+          },
+        }]}
+      />
+    );
+    const eurHtml = renderToStaticMarkup(
+      <SupplierStatementTable
+        fromDate="2026-12-01" broughtForward={0} totalDebit={550} totalCredit={0} closingBalance={-550}
+        hasData isPending={false} currencyPrefix="USD" baseCurrency="USD"
+        rows={[{
+          date: '2026-12-05', docType: 'VP', details: 'Supplier Payment', voucherNo: 'VP-2', reference: '',
+          debit: 550, credit: 0, balance: -550,
+          paymentDetail: {
+            paymentMode: 'bank_transfer', bankCode: '1102', bankName: 'USD Bank', allocationMode: 'pro_rata',
+            currencyCode: 'EUR', exchangeRate: 1.1, cashAmount: 550, cashAmountTxn: 500,
+            whtAmount: 0, whtAmountMinor: '0', totalSettled: 550, unallocated: 0, unallocatedMinor: '0',
+            realizedFxGainLoss: 0, allocations: [],
+          },
+        }]}
+      />
+    );
+
+    expect(usdHtml).not.toContain('@ 1');
+    expect(eurHtml).toContain('EUR 500.00');
+    expect(eurHtml).toContain('@ 1.1');
+  });
 });

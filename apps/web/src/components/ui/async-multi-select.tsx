@@ -1,12 +1,13 @@
-import { useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { Popover, PopoverPanel } from '@headlessui/react';
 import { useTranslation } from 'react-i18next';
 import { useDebouncedValue } from '../../app/use-debounced-value';
 import { useMastersSearch, type SearchPartyHit } from '../../features/masters/masters-search.api';
 import { filterSyncedParties } from '../../features/masters/masters-sync-filter';
+import type { SyncStoreState } from '../../features/masters/masters-sync-store';
 import { useSyncedMasters } from '../../features/masters/use-synced-masters';
 import { cn } from './cn';
-import { clampActiveIndex, nextListboxIndex } from './listbox-keys';
+import { clampActiveIndex, nextListboxIndex, scrollListboxOption } from './listbox-keys';
 import { summarizeSelection } from './multi-select';
 import {
   MULTI_SELECT_PANEL_CLASSES, MultiSelectFooter, MultiSelectOptionRow,
@@ -33,7 +34,8 @@ export function toggleOption(value: SelectOption[], option: SelectOption): Selec
 }
 
 export function AsyncMultiSelect(props: AsyncMultiSelectProps) {
-  const { ariaLabel, value, allLabel, countLabel, compact = false, className, onChange } = props;
+  const { ariaLabel, entityType, value, allLabel, countLabel, compact = false, className, onChange } = props;
+  const synced = useSyncedMasters<SearchPartyHit>(entityType, true);
   const summary = summarizeSelection(value.map((v) => v.value), value, allLabel, countLabel);
 
   return (
@@ -52,7 +54,7 @@ export function AsyncMultiSelect(props: AsyncMultiSelectProps) {
             anchor={{ to: 'bottom start', gap: 6, padding: 12 }}
             className={MULTI_SELECT_PANEL_CLASSES}
           >
-            <AsyncMultiSelectPanelBody {...props} isOpen={open} />
+            <AsyncMultiSelectPanelBody {...props} isOpen={open} synced={synced} />
           </PopoverPanel>
         </>
       )}
@@ -61,14 +63,15 @@ export function AsyncMultiSelect(props: AsyncMultiSelectProps) {
 }
 
 function AsyncMultiSelectPanelBody({
-  ariaLabel, entityType, value, searchPlaceholder, clearLabel, isOpen, mapOption, onChange,
-}: AsyncMultiSelectProps & { isOpen: boolean }) {
+  ariaLabel, entityType, value, searchPlaceholder, clearLabel, isOpen, synced, mapOption, onChange,
+}: AsyncMultiSelectProps & { isOpen: boolean; synced: SyncStoreState<SearchPartyHit> }) {
   const { t } = useTranslation(['ui', 'common']);
   const listId = useId();
   const [searchText, setSearchText] = useState('');
   const [rawActiveIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
-  const synced = useSyncedMasters<SearchPartyHit>(entityType, true);
+  const listRef = useRef<HTMLUListElement | null>(null);
+  const keyboardNavRef = useRef(false);
   const useLocal = synced.ready && !synced.capped;
   const debounced = useDebouncedValue(searchText, 160);
   const query = useMastersSearch<SearchPartyHit>(entityType, debounced, !useLocal, 40);
@@ -84,11 +87,21 @@ function AsyncMultiSelectPanelBody({
   const activeIndex = clampActiveIndex(rawActiveIndex, rows.length);
   const activeId = rows[activeIndex] ? `${listId}-${activeIndex}` : undefined;
 
+  useEffect(() => {
+    if (!keyboardNavRef.current) {
+      return;
+    }
+
+    keyboardNavRef.current = false;
+    scrollListboxOption(listRef.current, activeId);
+  }, [activeId]);
+
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     const next = nextListboxIndex(event.key, activeIndex, rows.length, searchText.length > 0);
 
     if (next !== null) {
       event.preventDefault();
+      keyboardNavRef.current = true;
       setActiveIndex(next);
 
       return;
@@ -121,6 +134,7 @@ function AsyncMultiSelectPanelBody({
         onRemove={(opt) => onChange(toggleOption(value, opt))}
       />
       <ul
+        ref={listRef}
         id={listId}
         role="listbox"
         data-open={isOpen ? '' : undefined}
@@ -141,7 +155,10 @@ function AsyncMultiSelectPanelBody({
             option={opt}
             isSelected={picked.has(opt.value)}
             isActive={idx === activeIndex}
-            onHover={() => setActiveIndex(idx)}
+            onHover={() => {
+              keyboardNavRef.current = false;
+              setActiveIndex(idx);
+            }}
             onSelect={() => onChange(toggleOption(value, opt))}
           />
         ))}
