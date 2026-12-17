@@ -74,7 +74,7 @@ for (const width of [1440, 375]) {
     await launch.click();
     await dialog.getByPlaceholder('Search Brands').fill(name);
     await dialog.getByRole('button', { name: 'View Products' }).click();
-    await expect(page).toHaveURL(new RegExp('brandId=' + id));
+    await expect(page).toHaveURL(new RegExp('brandIds=' + id));
     await page.reload();
     await expect(page.getByText(item, { exact: true }).first()).toBeVisible();
     await page.getByRole('button', { name, exact: true }).click();
