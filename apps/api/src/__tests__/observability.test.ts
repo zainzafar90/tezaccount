@@ -169,6 +169,15 @@ describe('observability and exception tracking', () => {
     });
     expect(webRec?.fingerprint).toMatch(/^[a-f0-9]{24}$/);
     expect(JSON.stringify(webRec)).not.toMatch(/bearer-token-abc123|example.test|Sensitive customer|Buyer data/);
+
+    const syncErrRes = await app.request('/api/public/client-errors', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ source: 'masters_sync', name: 'DOMException', message: 'Quota exceeded', route: '/pos' }),
+    });
+
+    expect(syncErrRes.status).toBe(202);
+    expect(records.some((r) => r.source === 'masters_sync' && r.errorName === 'DOMException')).toBe(true);
   });
 
   it('defaults API host to 127.0.0.1 when dev session fallback is enabled and enforces loopback HOST', () => {

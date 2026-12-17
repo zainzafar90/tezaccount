@@ -1,11 +1,11 @@
 import { z } from 'zod';
 import { requestJson } from '../../core/http-client';
 import { readJsonFile, writeJsonFile } from '../../core/json-file-store';
-import { isSellable, toCatalogProduct } from './catalog-search';
+import { mergeCatalogDelta } from './catalog-search';
 import { catalogSnapshotSchema, type CatalogSnapshot, type ProductSearchHit } from './catalog.types';
 
-const PAGE_SIZE = 100;
-const MAX_PRODUCTS = 5_000;
+const PAGE_SIZE = 500;
+const MAX_PAGES = 20;
 
 const productHitSchema = z.object({
   id: z.string(),
@@ -23,7 +23,13 @@ const productHitSchema = z.object({
   familyName: z.string().nullable().optional(),
   optionValues: z.record(z.string(), z.string()).nullable().optional(),
 });
-const searchPageSchema = z.object({ total: z.number(), items: z.array(productHitSchema) });
+const syncPageSchema = z.object({
+  serverTime: z.string().min(1),
+  full: z.boolean(),
+  hasMore: z.boolean(),
+  nextCursorId: z.string().nullable(),
+  items: z.array(productHitSchema),
+});
 
 function catalogFile(organizationId: string): string {
   return `catalog-${organizationId}.json`;
@@ -35,21 +41,59 @@ export function readCachedCatalog(organizationId: string): CatalogSnapshot | und
   return stored.status === 'ok' ? stored.value : undefined;
 }
 
-export async function fetchCatalog(organizationId: string): Promise<CatalogSnapshot> {
+async function pullSyncPages(since?: string) {
   const hits: ProductSearchHit[] = [];
+  let cursorId: string | null = null;
+  let serverTime = since ?? new Date().toISOString();
+  let full = !since;
+  let capped = false;
 
-  for (let offset = 0; offset < MAX_PRODUCTS; offset += PAGE_SIZE) {
-    const query = new URLSearchParams({ type: 'products', q: '', limit: String(PAGE_SIZE), offset: String(offset), posSellable: '1' });
-    const page = await requestJson(`/api/masters/search?${query.toString()}`, searchPageSchema);
+  for (let page = 0; page < MAX_PAGES; page += 1) {
+    const query = new URLSearchParams({ type: 'products', limit: String(PAGE_SIZE) });
 
-    hits.push(...page.items);
+    if (since) {
+      query.set('updatedAfter', since);
+    }
 
-    if (page.items.length < PAGE_SIZE || hits.length >= page.total) {
+    if (cursorId) {
+      query.set('cursorId', cursorId);
+    }
+
+    const res = await requestJson(`/api/masters/sync?${query.toString()}`, syncPageSchema);
+
+    if (page === 0) {
+      serverTime = res.serverTime;
+      full = res.full;
+    }
+
+    hits.push(...res.items);
+
+    if (!res.hasMore || !res.nextCursorId) {
       break;
     }
+
+    cursorId = res.nextCursorId;
+    capped = page === MAX_PAGES - 1;
   }
 
-  const snapshot: CatalogSnapshot = { savedAt: Date.now(), products: hits.filter(isSellable).map(toCatalogProduct) };
+  return { hits, serverTime, full, capped };
+}
+
+export async function fetchCatalog(organizationId: string): Promise<CatalogSnapshot> {
+  const cached = readCachedCatalog(organizationId);
+  let pulled = await pullSyncPages(cached?.cursor);
+
+  /* Truncated delta falls back to active snapshot */
+  if (pulled.capped && cached?.cursor) {
+    pulled = await pullSyncPages(undefined);
+  }
+
+  const products = mergeCatalogDelta(cached?.products ?? [], pulled.hits, pulled.full);
+  const snapshot: CatalogSnapshot = {
+    savedAt: Date.now(),
+    ...(pulled.capped ? {} : { cursor: pulled.serverTime }),
+    products,
+  };
 
   writeJsonFile(catalogFile(organizationId), snapshot);
 

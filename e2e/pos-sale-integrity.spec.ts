@@ -84,6 +84,13 @@ test.describe('POS sale integrity', () => {
 
   test('a scan that resolves after the sale never lands in the next sale', async ({ page }) => {
     const guard = attachBrowserErrorGuards(page);
+    const syncGate = Promise.withResolvers<void>();
+
+    await page.route('**/api/masters/sync*type=products*', async (route) => {
+      await syncGate.promise;
+      await route.continue();
+    });
+
     const { tiles, search } = await openDesktopPos(page);
     const tileCode = (await tiles.nth(1).locator('p .font-mono-num').first().innerText()).trim();
     const lateCode = tileCode.slice(0, -1);
@@ -94,19 +101,25 @@ test.describe('POS sale integrity', () => {
       await new Promise((resolve) => setTimeout(resolve, 2500));
       await route.continue();
     });
-    await tiles.first().click();
-    await expect(page.locator('[data-pos-checkout-btn="true"]')).toBeEnabled();
-    await search.pressSequentially(lateCode, { delay: 0 });
-    await page.keyboard.press('Enter');
-    await page.keyboard.press('F9');
-    await expect(page.locator('[data-pos-receipt-dialog="true"]')).toHaveCount(0);
-    await page.keyboard.press('Escape');
-    await page.keyboard.press('F9');
-    await expect(page.locator('[data-pos-receipt-dialog="true"]')).toBeVisible();
-    await page.locator('[data-pos-new-sale="true"]').click();
 
-    await page.waitForTimeout(3500);
-    await expect(page.locator('[data-pos-empty-cart="true"]')).toBeVisible();
+    try {
+      await tiles.first().click();
+      await expect(page.locator('[data-pos-checkout-btn="true"]')).toBeEnabled();
+      await search.pressSequentially(lateCode, { delay: 0 });
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('F9');
+      await expect(page.locator('[data-pos-receipt-dialog="true"]')).toHaveCount(0);
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('F9');
+      await expect(page.locator('[data-pos-receipt-dialog="true"]')).toBeVisible();
+      await page.locator('[data-pos-new-sale="true"]').click();
+
+      await page.waitForTimeout(3500);
+      await expect(page.locator('[data-pos-empty-cart="true"]')).toBeVisible();
+    } finally {
+      syncGate.resolve();
+    }
+
     guard.assertClean();
   });
 

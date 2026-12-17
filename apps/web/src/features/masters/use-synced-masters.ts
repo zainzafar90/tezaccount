@@ -30,6 +30,7 @@ export function useSyncedMasters<T extends SearchPartyHit | SearchProductHit>(
   const branchKey = useSyncExternalStore(subscribeActiveBranch, getActiveBranchId, getActiveBranchId) ?? '';
   const scope = useWorkspaceScope() || workspaceScope(session);
   const key = enabled ? buildSyncScopeKey(session?.user.id, scope, branchKey, Boolean(session?.canViewCost), type) : '';
+  const branchId = type === 'products' ? (branchKey || null) : undefined;
 
   const state = useSyncExternalStore(
     (onStoreChange) => (key ? subscribeMastersSync(key, onStoreChange) : () => {}),
@@ -42,16 +43,20 @@ export function useSyncedMasters<T extends SearchPartyHit | SearchProductHit>(
       return;
     }
 
-    void ensureMastersSynced(key, type);
+    void ensureMastersSynced(key, type, false, branchId);
 
-    const onFocus = () => {
-      void ensureMastersSynced(key, type);
+    const onReconnect = () => {
+      void ensureMastersSynced(key, type, false, branchId);
     };
 
-    window.addEventListener('focus', onFocus);
+    window.addEventListener('focus', onReconnect);
+    window.addEventListener('online', onReconnect);
 
-    return () => window.removeEventListener('focus', onFocus);
-  }, [key, type]);
+    return () => {
+      window.removeEventListener('focus', onReconnect);
+      window.removeEventListener('online', onReconnect);
+    };
+  }, [key, type, branchId]);
 
   return state;
 }

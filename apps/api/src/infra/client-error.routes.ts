@@ -7,7 +7,7 @@ import type { ApiEnv } from './tenant-context.js';
 
 const MAX_GLOBAL_PER_MINUTE = 120;
 const GLOBAL_WINDOW_MS = 60_000;
-const knownErrors = new Set(['TypeError', 'ReferenceError', 'SyntaxError', 'RangeError', 'ApiHttpError', 'Error']);
+const knownErrors = new Set(['TypeError', 'ReferenceError', 'SyntaxError', 'RangeError', 'ApiHttpError', 'DOMException', 'Error']);
 const sections = new Set(['sales', 'purchases', 'pos', 'banking', 'reports', 'ledger', 'settings', 'inventory', 'fx', 'dashboard']);
 
 function routeGroup(path: string) {
@@ -21,7 +21,7 @@ function routeGroup(path: string) {
 }
 
 const clientErrorPayloadSchema = z.object({
-  source: z.enum(['react_boundary', 'window_error', 'unhandled_rejection']),
+  source: z.enum(['react_boundary', 'window_error', 'unhandled_rejection', 'masters_sync']),
   name: z.string().trim().min(1).max(120).default('Error'),
   message: z.string().trim().min(1).max(600),
   stack: z.string().max(4000).optional(),

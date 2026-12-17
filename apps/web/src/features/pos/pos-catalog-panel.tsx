@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { useDebouncedValue } from '../../app/use-debounced-value';
 import { Input } from '../../components/ui/input';
 import { MultiSelect } from '../../components/ui/multi-select';
 import { PaginationBar } from '../../components/ui/pagination-bar';
-import { useMastersSearch, type SearchProductHit } from '../masters/masters-search.api';
+import type { SearchProductHit } from '../masters/masters-search.api';
 import { categoryOptionLabel, orderedCategoriesOf } from '../masters/category-options';
 import { useCategoryOptions } from '../masters/masters.queries';
 import { PosCatalogGrid } from './pos-catalog-grid';
-import { cachedPosProductLists, expandCategorySubtree, paginateCachedCatalogPage } from './pos-offline-catalog';
+import { expandCategorySubtree } from './pos-offline-catalog';
+import { usePosProductCatalog } from './use-pos-product-catalog';
 import { runPendingPosScan, useEpochSearchDraft, type PendingSearchHandle } from './use-pos-pending-search';
 import { isPlainEnter, measureGridColumns, parsePosSearchQuery, stepGridIndex, type GridNavDirection, type PosCatalogKeyboardHandle } from './pos-keyboard-utils';
 
@@ -29,7 +29,6 @@ export function PosCatalogPanel({
   cartQtyById, currencyPrefix, isOffline = false, searchInputRef, catalogNavRef, saleEpoch, pendingSearch, onReserveSeq, onAdd, onAdjustLastQty,
 }: PosCatalogPanelProps) {
   const { t } = useTranslation('pos');
-  const qc = useQueryClient();
   const gridRef = useRef<HTMLDivElement | null>(null);
   const { search, searchRef, userMovedSelectionRef, setSearchValue } = useEpochSearchDraft(saleEpoch);
   const [categoryIds, setCategoryIds] = useState<string[]>([]);
@@ -42,13 +41,10 @@ export function PosCatalogPanel({
   const allCategories = useCategoryOptions().data?.categories ?? [];
   const activeCategories = orderedCategoriesOf(allCategories).filter((c) => c.status === 'active');
   const expandedCategoryIds = expandCategorySubtree(categoryIds, allCategories);
-  const catalogQuery = useMastersSearch<SearchProductHit>('products', debouncedTerm, !isOffline, POS_PAGE_SIZE, { posSellable: true, categoryIds }, page * POS_PAGE_SIZE);
-  const queryMatches = !isOffline && !catalogQuery.isPlaceholderData && (catalogQuery.data?.query?.trim().toLowerCase() ?? '') === parsed.term.trim().toLowerCase();
-  const cachedLists = cachedPosProductLists(qc);
-  const offlinePage = isOffline ? paginateCachedCatalogPage(cachedLists, parsed.term, POS_PAGE_SIZE, page, expandedCategoryIds) : null;
-  const activePage = offlinePage ? offlinePage.activePage : page;
-  const catalog = offlinePage ? offlinePage.items : (catalogQuery.data?.items ?? []);
-  const totalCatalog = offlinePage ? offlinePage.total : (catalogQuery.data?.total ?? catalog.length);
+  const catalogSource = usePosProductCatalog({
+    term: parsed.term, debouncedTerm, isOffline, pageSize: POS_PAGE_SIZE, page, categoryIds, expandedCategoryIds,
+  });
+  const { useLocal, items: catalog, total: totalCatalog, activePage, queryMatches, cachedLists } = catalogSource;
 
   useEffect(() => {
     setPage(0);
@@ -85,9 +81,10 @@ export function PosCatalogPanel({
   async function submitSearchAdd() {
     const scanSeq = onReserveSeq?.();
     const submittedRaw = searchRef.current;
+    const submitParsed = parsePosSearchQuery(submittedRaw);
     const preferPickIndex = userMovedSelectionRef.current;
-    const isStale = !isOffline && !queryMatches;
-    const needsAsync = Boolean(parsed.term && !isOffline && (parsed.term !== debouncedTerm || isStale));
+    const isStale = !useLocal && !isOffline && !queryMatches;
+    const needsAsync = Boolean(submitParsed.term && !useLocal && !isOffline && (submitParsed.term !== debouncedTerm || isStale));
 
     if (needsAsync) {
       setSearchValue('');
@@ -95,19 +92,21 @@ export function PosCatalogPanel({
     }
 
     const hit = await runPendingPosScan({
-      items: catalog, term: parsed.term, debouncedTerm, categoryIds, pickIndex: highlightedIndex, isStale,
+      items: useLocal ? catalogSource.resolveScanItems(submitParsed.term) : catalog,
+      term: submitParsed.term, debouncedTerm: useLocal ? submitParsed.term : debouncedTerm,
+      categoryIds, pickIndex: highlightedIndex, isStale,
       options: { preferPickIndex, isOffline, cachedLists, offlineCategoryIds: expandedCategoryIds }, pendingSearch,
       onUnavailable: () => {
         if (!searchRef.current) {
           setSearchValue(submittedRaw);
         }
 
-        toast.error(t('rapid.scanUnavailable', { term: parsed.term }));
+        toast.error(t('rapid.scanUnavailable', { term: submitParsed.term }));
       },
     });
 
     if (hit) {
-      commitAdd(hit.product, parsed.qty, !needsAsync && (hit.matchedTerm || Boolean(submittedRaw)), saleEpoch, scanSeq);
+      commitAdd(hit.product, submitParsed.qty, !needsAsync && (hit.matchedTerm || Boolean(submittedRaw)), saleEpoch, scanSeq);
     }
   }
 

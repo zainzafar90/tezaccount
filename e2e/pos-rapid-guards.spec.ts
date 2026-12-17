@@ -93,6 +93,12 @@ test.describe('POS rapid entry guards', () => {
         checkouts += 1;
       }
     });
+    const syncGate = Promise.withResolvers<void>();
+
+    await page.route('**/api/masters/sync*type=products*', async (route) => {
+      await syncGate.promise;
+      await route.continue();
+    });
     await page.route('**/api/masters/search*type=products*', async (route) => {
       if (delayNext) {
         delayNext = false;
@@ -135,6 +141,8 @@ test.describe('POS rapid entry guards', () => {
     if (releaseDelayed) {
       (releaseDelayed as () => void)();
     }
+
+    syncGate.resolve();
 
     await expect(qtyInput).toHaveValue('2');
     await expect(rateInput).toHaveValue('.50');

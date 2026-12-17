@@ -1,13 +1,10 @@
-import { and, asc, eq, gte, gt, inArray, ne, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, gte, gt, sql, type SQL } from 'drizzle-orm';
 import {
-  customers, inventoryCostLayers, productFamilies, products, suppliers, warehouses,
-  withTenantTx, type TezAccountDb,
+  customers, suppliers, withTenantTx, type TezAccountDb, type TezAccountTx,
 } from '@tezaccount/db';
 import { minorToNumber } from '@tezaccount/shared';
-import { currentRequestBranchId } from '../../infra/request-branch.js';
-import { resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
-import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
 import { assertMastersSearchAccess, type MastersActorContext } from './masters-access.helper.js';
+import { syncProductsDeltaTx } from './masters-sync-products.helper.js';
 
 export interface MastersSyncInput {
   type: 'products' | 'customers' | 'suppliers';
@@ -57,6 +54,33 @@ function pageResult<T extends { id: string }>(
   return { type, serverTime, full, hasMore, nextCursorId: hasMore && last ? last.id : null, items };
 }
 
+/* Pin watermark to oldest open transaction start */
+async function readSafeSyncWatermarkTx(tx: TezAccountTx): Promise<string> {
+  const [clockRow] = await tx
+    .select({
+      now: sql<string>`LEAST(
+        transaction_timestamp(),
+        COALESCE(
+          GREATEST(
+            (
+              SELECT MIN(xact_start)
+              FROM pg_stat_activity
+              WHERE datname = current_database()
+                AND pid <> pg_backend_pid()
+                AND xact_start IS NOT NULL
+                AND state IS DISTINCT FROM 'idle'
+            ),
+            transaction_timestamp() - interval '10 minutes'
+          ),
+          transaction_timestamp()
+        )
+      )::timestamptz::text`,
+    })
+    .from(sql`(SELECT 1) AS _t`);
+
+  return new Date(clockRow?.now ?? Date.now()).toISOString();
+}
+
 export async function syncMastersDelta(
   db: TezAccountDb, organizationId: string, input: MastersSyncInput, actor?: MastersActorContext
 ) {
@@ -70,8 +94,7 @@ export async function syncMastersDelta(
     db,
     organizationId,
     async (tx) => {
-      const [clockRow] = await tx.select({ now: sql<string>`clock_timestamp()::timestamptz::text` }).from(sql`(SELECT 1) AS _t`);
-      const serverTime = new Date(clockRow?.now ?? Date.now()).toISOString();
+      const serverTime = await readSafeSyncWatermarkTx(tx);
 
       if (input.type === 'customers') {
         const rows = await tx.select().from(customers)
@@ -96,62 +119,14 @@ export async function syncMastersDelta(
         })), limit);
       }
 
-      const hideCost = actor
-        ? await isCostHiddenForActorTx(tx, organizationId, actor.actorId, actor.actorRole, actor.permissions, actor.hideCostAndMargin)
-        : true;
-      const defaults = await resolveTenantDefaultsTx(tx, organizationId);
-      const branchWarehouseId = currentRequestBranchId() ? defaults.mainWarehouseId : undefined;
-      const clauses: SQL[] = [eq(products.organizationId, organizationId)];
-
-      if (full) {
-        clauses.push(eq(products.status, 'active'));
-      } else {
-        clauses.push(sql`(
-          ${products.updatedAt} >= ${cutoff}
-          OR ${productFamilies.updatedAt} >= ${cutoff}
-          OR EXISTS (
-            SELECT 1 FROM inventory_cost_layers icl
-            WHERE icl.organization_id = ${organizationId}
-              AND icl.product_id = ${products.id}
-              AND icl.updated_at >= ${cutoff}
-              ${branchWarehouseId ? sql`AND icl.warehouse_id = ${branchWarehouseId}` : sql``}
-          )
-        )`);
-      }
-
-      if (input.cursorId) {
-        clauses.push(gt(products.id, input.cursorId));
-      }
-
-      const rows = await tx
-        .select({ product: products, familyName: productFamilies.name }).from(products)
-        .leftJoin(productFamilies, and(eq(productFamilies.organizationId, organizationId), eq(productFamilies.id, products.familyId)))
-        .where(and(...clauses)).orderBy(asc(products.id)).limit(limit + 1);
-      const hasMore = rows.length > limit;
-      const sliced = hasMore ? rows.slice(0, limit) : rows;
-      const prodIds = sliced.map((r) => r.product.id);
-      const stockAgg = prodIds.length > 0
-        ? await tx
-            .select({ productId: inventoryCostLayers.productId, qty: sql<string>`COALESCE(SUM(${inventoryCostLayers.qtyRemainingBase}), 0)` })
-            .from(inventoryCostLayers).innerJoin(warehouses, eq(warehouses.id, inventoryCostLayers.warehouseId))
-            .where(and(
-              eq(inventoryCostLayers.organizationId, organizationId), inArray(inventoryCostLayers.productId, prodIds),
-              sql`${inventoryCostLayers.qtyRemainingBase} > 0`, ne(warehouses.warehouseType, 'quarantine_claim'),
-              branchWarehouseId ? eq(inventoryCostLayers.warehouseId, branchWarehouseId) : undefined
-            )).groupBy(inventoryCostLayers.productId)
-        : [];
-      const stockByProd = new Map(stockAgg.map((r) => [r.productId, Number(r.qty)]));
-      const items = sliced.map(({ product: p, familyName }) => ({
-        id: p.id, code: p.code, sku: p.sku, barcode: p.barcode, name: p.name, productType: p.productType,
-        categoryId: p.categoryId, familyId: p.familyId, familyName, optionValues: p.optionValues,
-        defaultBusinessUnitId: p.defaultBusinessUnitId, salePrice: minorToNumber(p.salePriceMinor),
-        salePriceMinor: p.salePriceMinor.toString(), itemDiscountBps: p.itemDiscountBps,
-        purchaseCost: hideCost ? 0 : minorToNumber(p.purchaseCostMinor), lowStockThreshold: p.lowStockThreshold,
-        stockOnHand: stockByProd.get(p.id) ?? 0, lots: [], status: p.status,
-      }));
-      const last = items[items.length - 1];
-
-      return { type: 'products' as const, serverTime, full, hasMore, nextCursorId: hasMore && last ? last.id : null, items };
+      return syncProductsDeltaTx(tx, {
+        organizationId,
+        cutoff,
+        cursorId: input.cursorId,
+        limit,
+        serverTime,
+        actor,
+      });
     },
     { isolationLevel: 'repeatable read', accessMode: 'read only' }
   );

@@ -46,7 +46,12 @@ test.describe('POS on a phone: edge cases', () => {
 
   test('offline, search still finds items loaded earlier and builds a sale', async ({ page }) => {
     const guard = attachBrowserErrorGuards(page);
-    const warmed = page.waitForResponse((r) => r.url().includes('/api/masters/search') && r.url().includes('q=&'));
+    const warmed = page.waitForResponse(
+      (r) => r.status() === 200 && (
+        (r.url().includes('/api/masters/sync') && r.url().includes('type=products'))
+        || (r.url().includes('/api/masters/search') && r.url().includes('q=&'))
+      )
+    );
     const search = await openPhonePos(page);
     const [firstName] = await stockedNames(page);
 

@@ -27,7 +27,37 @@ export function toCatalogProduct(hit: ProductSearchHit): CatalogProduct {
 }
 
 export function isSellable(hit: ProductSearchHit): boolean {
-  return hit.status === 'active' && /^\d+$/.test(hit.salePriceMinor ?? '0');
+  return hit.status === 'active'
+    && (hit.productType === 'service' || hit.stockOnHand > 0)
+    && /^\d+$/.test(hit.salePriceMinor ?? '0');
+}
+
+export function mergeCatalogDelta(
+  current: readonly CatalogProduct[],
+  delta: readonly ProductSearchHit[],
+  full: boolean
+): CatalogProduct[] {
+  const byId = new Map<string, CatalogProduct>();
+
+  if (!full) {
+    for (const product of current) {
+      byId.set(product.id, product);
+    }
+  }
+
+  for (const hit of delta) {
+    if (isSellable(hit)) {
+      byId.set(hit.id, toCatalogProduct(hit));
+    } else {
+      byId.delete(hit.id);
+    }
+  }
+
+  return Array.from(byId.values()).sort((a, b) => {
+    const byCode = a.code.localeCompare(b.code, undefined, { sensitivity: 'base' });
+
+    return byCode !== 0 ? byCode : a.id.localeCompare(b.id);
+  });
 }
 
 export function buildCatalogIndex(products: readonly CatalogProduct[]): CatalogEntry[] {

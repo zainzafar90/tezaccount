@@ -52,5 +52,8 @@ describe('client-error-reporter', () => {
     reportClientException({ source: 'window_error', error: new Error('ResizeObserver loop completed with undelivered notifications') });
 
     expect(fetchMock).not.toHaveBeenCalled();
+
+    reportClientException({ source: 'masters_sync', error: new Error('Sync stream failed'), componentStack: 'masters-sync:network' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

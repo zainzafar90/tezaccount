@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useIdempotentMutation } from '../../app/idempotent-mutation';
 import { queryKeys } from '../../app/query-keys';
+import { refreshMastersSync } from '../masters/masters-sync-store';
 import {
   fetchInventoryPage,
   fetchStockAdjustmentDetail,
@@ -60,7 +61,9 @@ export function useWarehouseMutations() {
     void qc.invalidateQueries({ queryKey: queryKeys.warehousesOverview });
     void qc.invalidateQueries({ queryKey: queryKeys.shelfWarranty });
     void qc.invalidateQueries({ queryKey: queryKeys.masters });
+    void qc.invalidateQueries({ queryKey: queryKeys.mastersSearchRoot });
     void qc.invalidateQueries({ queryKey: queryKeys.khata });
+    refreshMastersSync(['products']);
   };
 
   return {

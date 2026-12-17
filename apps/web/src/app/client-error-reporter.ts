@@ -1,6 +1,6 @@
 import { ApiHttpError } from './http-client';
 
-export type ClientExceptionSource = 'react_boundary' | 'window_error' | 'unhandled_rejection';
+export type ClientExceptionSource = 'react_boundary' | 'window_error' | 'unhandled_rejection' | 'masters_sync';
 
 export interface ReportClientExceptionInput {
   source: ClientExceptionSource;

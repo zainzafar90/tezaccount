@@ -5,7 +5,7 @@ import {
   type SearchPartyHit,
   type SearchProductHit,
 } from '../../features/masters/masters-search.api';
-import { filterSyncedParties } from '../../features/masters/masters-sync-filter';
+import { filterSyncedParties, filterSyncedProducts } from '../../features/masters/masters-sync-filter';
 import { useSyncedMasters } from '../../features/masters/use-synced-masters';
 import { Combobox, type ComboboxOption } from './combobox';
 
@@ -52,6 +52,23 @@ export function buildAsyncOptions<T extends { id: string }>(
   return selected ? [selected, ...opts] : opts;
 }
 
+function filterSyncedItems<T extends SearchProductHit | SearchPartyHit>(
+  entityType: 'products' | 'customers' | 'suppliers',
+  items: readonly T[],
+  searchText: string,
+  inStock: boolean | undefined
+): { items: T[]; total: number } {
+  if (entityType === 'products') {
+    const res = filterSyncedProducts(items as readonly SearchProductHit[], searchText, { inStock }, 60);
+
+    return { items: res.items as T[], total: res.total };
+  }
+
+  const res = filterSyncedParties(items as readonly SearchPartyHit[], searchText, 60);
+
+  return { items: res.items as T[], total: res.total };
+}
+
 export function AsyncEntityCombobox<T extends SearchProductHit | SearchPartyHit>({
   id,
   label,
@@ -74,9 +91,8 @@ export function AsyncEntityCombobox<T extends SearchProductHit | SearchPartyHit>
   onSelect,
 }: AsyncEntityComboboxProps<T>) {
   const [searchText, setSearchText] = useState('');
-  const syncEnabled = entityType === 'customers' || entityType === 'suppliers';
-  const synced = useSyncedMasters<SearchPartyHit>(syncEnabled ? entityType : 'customers', syncEnabled);
-  const useLocal = syncEnabled && synced.ready && !synced.capped;
+  const synced = useSyncedMasters<T>(entityType, true);
+  const useLocal = synced.ready && !synced.capped;
   const debounced = useDebouncedValue(searchText, 160);
   const query = useMastersSearch<T>(entityType, debounced, !useLocal, 40, inStock ? { inStock: true } : undefined);
   const [pinned, setPinned] = useState<T | null>(null);
@@ -85,17 +101,17 @@ export function AsyncEntityCombobox<T extends SearchProductHit | SearchPartyHit>
   const pinValue = term ? '' : value;
 
   const { options, itemById, totalCount } = useMemo(() => {
-    const localResult = useLocal ? filterSyncedParties(synced.items, searchText, 60) : null;
-    const items = (localResult ? localResult.items : (query.data?.items ?? [])) as T[];
+    const localResult = useLocal ? filterSyncedItems(entityType, synced.items, searchText, inStock) : null;
+    const items = localResult ? localResult.items : (query.data?.items ?? []);
     const byId = new Map<string, T>(items.map((it) => [it.id, it]));
-    const localSelected = useLocal && pinValue ? (synced.items.find((it) => it.id === pinValue) as T | undefined) ?? null : null;
+    const localSelected = useLocal && pinValue ? synced.items.find((it) => it.id === pinValue) ?? null : null;
 
     return {
       options: buildAsyncOptions(items, pinValue, pinned ?? localSelected, fallbackOption, mapOption),
       itemById: byId,
       totalCount: localResult ? localResult.total : query.data?.total,
     };
-  }, [useLocal, synced.items, searchText, query.data, mapOption, pinValue, pinned, fallbackOption]);
+  }, [useLocal, entityType, synced.items, searchText, inStock, query.data, mapOption, pinValue, pinned, fallbackOption]);
 
   return (
     <Combobox

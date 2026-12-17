@@ -55,16 +55,22 @@ test('UX feedback batch: instant sync search, invoice/bill/adjustment drawers, d
     direction: 'in', date: today, productId: pA.product.id, qty: 3, unitCostMajor: '1000', reference: `Cycle ${sfx}`,
   });
 
-  const syncDone = page.waitForResponse((r) => r.url().includes('/api/masters/sync') && r.url().includes('type=customers') && r.status() === 200);
+  const custSyncDone = page.waitForResponse((r) => r.url().includes('/api/masters/sync') && r.url().includes('type=customers') && r.status() === 200);
+  const prodSyncDone = page.waitForResponse((r) => r.url().includes('/api/masters/sync') && r.url().includes('type=products') && r.status() === 200);
 
   await page.goto('/pos');
-  await syncDone;
+  await Promise.all([custSyncDone, prodSyncDone]);
 
   let serverCustomerLookups = 0;
+  let serverProductLookups = 0;
 
   page.on('request', (req) => {
     if (req.url().includes('/api/masters/search') && req.url().includes('type=customers')) {
       serverCustomerLookups += 1;
+    }
+
+    if (req.url().includes('/api/masters/search') && req.url().includes('type=products')) {
+      serverProductLookups += 1;
     }
   });
 
@@ -74,6 +80,13 @@ test('UX feedback batch: instant sync search, invoice/bill/adjustment drawers, d
   await posCustomer.fill(`Alarab UX ${sfx}`);
   await expect(page.getByRole('option', { name: new RegExp(`Alarab UX ${sfx}`) })).toBeVisible();
   expect(serverCustomerLookups).toBe(0);
+
+  const posProductSearch = page.locator('[data-pos-search="true"]');
+
+  await posProductSearch.click();
+  await posProductSearch.fill(`Alpha Screen ${sfx}`);
+  await expect(page.locator('#pos-rapid-search-listbox [role="option"]', { hasText: `Alpha Screen ${sfx}` }).first()).toBeVisible();
+  expect(serverProductLookups).toBe(0);
 
   await page.goto('/sales/invoices?q=' + encodeURIComponent(inv.invoiceNumber));
   await page.getByRole('button', { name: inv.invoiceNumber, exact: true }).click();

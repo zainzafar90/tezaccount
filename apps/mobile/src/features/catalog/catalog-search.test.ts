@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildCatalogIndex, findByScan, isSellable, searchCatalog, toCatalogProduct } from './catalog-search';
+import { buildCatalogIndex, findByScan, isSellable, mergeCatalogDelta, searchCatalog, toCatalogProduct } from './catalog-search';
 import type { CatalogProduct, ProductSearchHit } from './catalog.types';
 
 function product(id: string, name: string, codes: Partial<Pick<CatalogProduct, 'code' | 'sku' | 'barcode'>> = {}): CatalogProduct {
@@ -61,10 +61,20 @@ describe('toCatalogProduct', () => {
     expect(toCatalogProduct({ ...hit, productType: 'service' }).isService).toBe(true);
   });
 
-  it('only keeps active products with a valid price', () => {
+  it('only keeps active sellable products with a valid price and merges delta updates & removals', () => {
     expect(isSellable(hit)).toBe(true);
+    expect(isSellable({ ...hit, stockOnHand: 0 })).toBe(false);
+    expect(isSellable({ ...hit, productType: 'service', stockOnHand: 0 })).toBe(true);
     expect(isSellable({ ...hit, status: 'archived' })).toBe(false);
     expect(isSellable({ ...hit, salePriceMinor: '-5' })).toBe(false);
+
+    const initial = mergeCatalogDelta([], [hit, { ...hit, id: 'p10', code: 'SRV', productType: 'service', stockOnHand: 0 }], true);
+
+    expect(initial.map((p) => p.id)).toEqual(['p9', 'p10']);
+
+    const afterDelta = mergeCatalogDelta(initial, [{ ...hit, stockOnHand: 0 }], false);
+
+    expect(afterDelta.map((p) => p.id)).toEqual(['p10']);
   });
 
   it('handles Product Family SKUs with distinct prices, token search, and barcode scans', () => {

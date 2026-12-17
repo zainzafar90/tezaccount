@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { useDebouncedValue } from '../../app/use-debounced-value';
-import { useMastersSearch, type SearchProductHit } from '../masters/masters-search.api';
+import type { SearchProductHit } from '../masters/masters-search.api';
 import { canMovePosFocus, parsePosSearchQuery, schedulePosFocus, type PosCatalogKeyboardHandle } from './pos-keyboard-utils';
-import { cachedPosProductLists, searchCachedProducts } from './pos-offline-catalog';
+import { usePosProductCatalog } from './use-pos-product-catalog';
 import { runPendingPosScan, useEpochSearchDraft, type PendingSearchHandle } from './use-pos-pending-search';
 
 const RAPID_PAGE_SIZE = 16;
@@ -24,7 +23,6 @@ export interface UsePosRapidSearchParams {
 export function usePosRapidSearch(params: UsePosRapidSearchParams) {
   const { searchInputRef, catalogNavRef, qtyRefs, activeRowRef, saleEpoch, isOffline = false, pendingSearch, onReserveSeq, onAdd, onAdjustLastQty } = params;
   const { t } = useTranslation('pos');
-  const qc = useQueryClient();
   const { search, searchRef, userMovedSelectionRef, inputGenRef, setSearchValue } = useEpochSearchDraft(saleEpoch);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [highlightedIndex, setHighlightedIndex] = useState(0);
@@ -32,11 +30,9 @@ export function usePosRapidSearch(params: UsePosRapidSearchParams) {
   const keyboardNavRef = useRef(false);
   const parsed = parsePosSearchQuery(search);
   const debouncedTerm = useDebouncedValue(parsed.term, 120);
-  const searchQuery = useMastersSearch<SearchProductHit>('products', debouncedTerm, !isOffline, RAPID_PAGE_SIZE, { posSellable: true }, 0);
-  const queryMatches = !isOffline && !searchQuery.isPlaceholderData && (searchQuery.data?.query?.trim().toLowerCase() ?? '') === parsed.term.trim().toLowerCase();
-  const cachedLists = cachedPosProductLists(qc);
-  const liveItems = queryMatches ? (searchQuery.data?.items ?? []) : [];
-  const catalog = isOffline ? searchCachedProducts(cachedLists, parsed.term, RAPID_PAGE_SIZE) : liveItems;
+  const catalogSource = usePosProductCatalog({ term: parsed.term, debouncedTerm, isOffline, pageSize: RAPID_PAGE_SIZE });
+  const { useLocal, queryMatches, cachedLists } = catalogSource;
+  const catalog = useLocal || isOffline || queryMatches ? catalogSource.items : [];
   const activeOptionId = dropdownOpen && catalog.length > 0 ? `pos-rapid-opt-${Math.min(highlightedIndex, catalog.length - 1)}` : undefined;
 
   useEffect(() => {
@@ -107,8 +103,9 @@ export function usePosRapidSearch(params: UsePosRapidSearchParams) {
     const scanSeq = onReserveSeq?.();
     const submitGen = ++inputGenRef.current;
     const submittedRaw = searchRef.current;
-    const isStale = !isOffline && !queryMatches;
-    const needsAsync = Boolean(parsed.term && !isOffline && (parsed.term !== debouncedTerm || isStale));
+    const submitParsed = parsePosSearchQuery(submittedRaw);
+    const isStale = !useLocal && !isOffline && !queryMatches;
+    const needsAsync = Boolean(submitParsed.term && !useLocal && !isOffline && (submitParsed.term !== debouncedTerm || isStale));
 
     if (needsAsync) {
       setSearchValue('');
@@ -116,19 +113,21 @@ export function usePosRapidSearch(params: UsePosRapidSearchParams) {
     }
 
     const hit = await runPendingPosScan({
-      items: catalog, term: parsed.term, debouncedTerm, categoryIds: [], pickIndex: highlightedIndex, isStale,
+      items: useLocal ? catalogSource.resolveScanItems(submitParsed.term) : catalog,
+      term: submitParsed.term, debouncedTerm: useLocal ? submitParsed.term : debouncedTerm,
+      categoryIds: [], pickIndex: highlightedIndex, isStale,
       options: { preferPickIndex: userMovedSelectionRef.current, isOffline, cachedLists }, pendingSearch,
       onUnavailable: () => {
         if (inputGenRef.current === submitGen && !searchRef.current) {
           setSearchValue(submittedRaw);
         }
 
-        toast.error(t('rapid.scanUnavailable', { term: parsed.term }));
+        toast.error(t('rapid.scanUnavailable', { term: submitParsed.term }));
       },
     });
 
     if (hit) {
-      commitProduct(hit.product, parsed.qty, saleEpoch, !needsAsync, !needsAsync && !hit.matchedTerm, submitGen, scanSeq);
+      commitProduct(hit.product, submitParsed.qty, saleEpoch, !needsAsync, !needsAsync && !hit.matchedTerm, submitGen, scanSeq);
     }
   }
 

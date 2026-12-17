@@ -103,14 +103,22 @@ function productRank(item: SearchProductHit, qLower: string): number {
   return 3;
 }
 
+export interface ProductFilterOptions {
+  inStock?: boolean;
+  posSellable?: boolean;
+  categoryIds?: readonly string[];
+  offset?: number;
+}
+
 export function filterSyncedProducts(
   items: readonly SearchProductHit[],
   query: string,
-  opts?: { inStock?: boolean; posSellable?: boolean },
+  opts?: ProductFilterOptions,
   limit = 60
 ): { items: SearchProductHit[]; total: number } {
   const qLower = query.trim().toLowerCase();
   const tokens = qLower ? qLower.split(/\s+/).filter(Boolean) : [];
+  const allowedCategories = opts?.categoryIds && opts.categoryIds.length > 0 ? new Set(opts.categoryIds) : null;
   const matched: SearchProductHit[] = [];
 
   for (const item of items) {
@@ -119,6 +127,10 @@ export function filterSyncedProducts(
     }
 
     if (opts?.posSellable && item.productType !== 'service' && item.stockOnHand <= 0) {
+      continue;
+    }
+
+    if (allowedCategories && (!item.categoryId || !allowedCategories.has(item.categoryId))) {
       continue;
     }
 
@@ -147,5 +159,22 @@ export function filterSyncedProducts(
     return byCode !== 0 ? byCode : a.id.localeCompare(b.id);
   });
 
-  return { items: matched.slice(0, limit), total: matched.length };
+  const start = Math.max(0, opts?.offset ?? 0);
+
+  return { items: matched.slice(start, start + limit), total: matched.length };
+}
+
+export function paginateSyncedProducts(
+  items: readonly SearchProductHit[],
+  query: string,
+  opts: Omit<ProductFilterOptions, 'offset'> | undefined,
+  pageSize: number,
+  page: number
+): { items: SearchProductHit[]; total: number; activePage: number } {
+  const all = filterSyncedProducts(items, query, opts, Number.MAX_SAFE_INTEGER);
+  const maxPage = Math.max(0, Math.ceil(all.total / pageSize) - 1);
+  const activePage = Math.min(Math.max(0, page), maxPage);
+  const start = activePage * pageSize;
+
+  return { items: all.items.slice(start, start + pageSize), total: all.total, activePage };
 }

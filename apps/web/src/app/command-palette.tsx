@@ -4,7 +4,9 @@ import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 
 import { useTranslation } from 'react-i18next';
 import { hasAnySessionPermission, type SessionResponse } from '../features/auth/auth.api';
 import { useSessionQuery } from '../features/auth/auth.queries';
-import { useMastersSearch, type SearchPartyHit } from '../features/masters/masters-search.api';
+import { useMastersSearch, type SearchPartyHit, type SearchProductHit } from '../features/masters/masters-search.api';
+import { filterSyncedParties, filterSyncedProducts } from '../features/masters/masters-sync-filter';
+import { useSyncedMasters } from '../features/masters/use-synced-masters';
 import type { SmartModulesDto } from '../features/settings/smart-settings.api';
 import type { NavigateFn } from './nav-items';
 import { CommandPaletteOptions } from './command-palette-options';
@@ -18,25 +20,69 @@ const CUSTOMER_SEARCH_KEYS = ['customers', 'sales_invoices', 'pos_counter', 'sal
 const SUPPLIER_SEARCH_KEYS = ['suppliers', 'purchase_orders', 'supplier_bills', 'supplier_credits', 'supplier_payments'] as const;
 const PRODUCT_SEARCH_KEYS = ['products', 'pos_counter', 'sales_invoices', 'purchase_orders', 'supplier_bills', 'warehouses'] as const;
 
+function resolvePaletteHits<T>(
+  allowed: boolean,
+  useLocal: boolean,
+  activeLocal: boolean,
+  activeRemote: boolean,
+  buildLocal: () => { type: 'customers' | 'suppliers' | 'products'; query: string; limit: number; offset: number; items: T[]; total: number },
+  remote: { type: 'customers' | 'suppliers' | 'products'; query: string; limit: number; offset: number; items: T[]; total: number } | undefined
+) {
+  if (!allowed) {
+    return undefined;
+  }
+
+  if (useLocal && activeLocal) {
+    return buildLocal();
+  }
+
+  return activeRemote ? remote : undefined;
+}
+
 function usePaletteSearch(query: string, enabled: boolean, session?: SessionResponse | null): PaletteSearchHits {
-  const debounced = useDebouncedValue(query.trim(), 250);
-  const active = enabled && debounced.length >= MIN_QUERY_LENGTH;
+  const trimmed = query.trim();
+  const debounced = useDebouncedValue(trimmed, 250);
   const allowCustomers = !session || hasAnySessionPermission(session, CUSTOMER_SEARCH_KEYS, 'view');
   const allowSuppliers = !session || hasAnySessionPermission(session, SUPPLIER_SEARCH_KEYS, 'view');
   const allowProducts = !session || hasAnySessionPermission(session, PRODUCT_SEARCH_KEYS, 'view');
-  const customers = useMastersSearch<SearchPartyHit>('customers', debounced, active && allowCustomers, HITS_PER_TYPE);
-  const suppliers = useMastersSearch<SearchPartyHit>('suppliers', debounced, active && allowSuppliers, HITS_PER_TYPE);
-  const products = useMastersSearch('products', debounced, active && allowProducts, HITS_PER_TYPE);
+  const custSync = useSyncedMasters<SearchPartyHit>('customers', enabled && allowCustomers);
+  const supSync = useSyncedMasters<SearchPartyHit>('suppliers', enabled && allowSuppliers);
+  const prodSync = useSyncedMasters<SearchProductHit>('products', enabled && allowProducts);
+  const localCust = custSync.ready && !custSync.capped;
+  const localSup = supSync.ready && !supSync.capped;
+  const localProd = prodSync.ready && !prodSync.capped;
+  const activeRemote = enabled && debounced.length >= MIN_QUERY_LENGTH;
+  const activeLocal = enabled && trimmed.length >= MIN_QUERY_LENGTH;
+  const customers = useMastersSearch<SearchPartyHit>('customers', debounced, activeRemote && allowCustomers && !localCust, HITS_PER_TYPE);
+  const suppliers = useMastersSearch<SearchPartyHit>('suppliers', debounced, activeRemote && allowSuppliers && !localSup, HITS_PER_TYPE);
+  const products = useMastersSearch<SearchProductHit>('products', debounced, activeRemote && allowProducts && !localProd, HITS_PER_TYPE);
 
-  if (!active) {
-    return {};
-  }
+  return useMemo(() => {
+    if (!activeLocal && !activeRemote) {
+      return {};
+    }
 
-  return {
-    customers: allowCustomers ? customers.data : undefined,
-    suppliers: allowSuppliers ? suppliers.data : undefined,
-    products: allowProducts ? products.data : undefined,
-  };
+    return {
+      customers: resolvePaletteHits(
+        allowCustomers, localCust, activeLocal, activeRemote,
+        () => ({ type: 'customers', query: trimmed, limit: HITS_PER_TYPE, offset: 0, ...filterSyncedParties(custSync.items, trimmed, HITS_PER_TYPE) }),
+        customers.data
+      ),
+      suppliers: resolvePaletteHits(
+        allowSuppliers, localSup, activeLocal, activeRemote,
+        () => ({ type: 'suppliers', query: trimmed, limit: HITS_PER_TYPE, offset: 0, ...filterSyncedParties(supSync.items, trimmed, HITS_PER_TYPE) }),
+        suppliers.data
+      ),
+      products: resolvePaletteHits(
+        allowProducts, localProd, activeLocal, activeRemote,
+        () => ({ type: 'products', query: trimmed, limit: HITS_PER_TYPE, offset: 0, ...filterSyncedProducts(prodSync.items, trimmed, undefined, HITS_PER_TYPE) }),
+        products.data
+      ),
+    };
+  }, [
+    activeLocal, activeRemote, allowCustomers, allowSuppliers, allowProducts, localCust, localSup, localProd,
+    trimmed, custSync.items, supSync.items, prodSync.items, customers.data, suppliers.data, products.data,
+  ]);
 }
 
 export interface CommandPaletteProps {

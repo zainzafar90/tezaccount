@@ -2119,8 +2119,16 @@ CREATE INDEX IF NOT EXISTS idx_suppliers_org_updated_id
 CREATE INDEX IF NOT EXISTS idx_products_org_updated_id
   ON products (organization_id, updated_at, id);
 
+CREATE INDEX IF NOT EXISTS idx_product_families_org_updated_id
+  ON product_families (organization_id, updated_at, id);
+
 CREATE INDEX IF NOT EXISTS idx_icl_org_updated_product
   ON inventory_cost_layers (organization_id, updated_at, product_id);
+
+DROP INDEX IF EXISTS idx_stock_lots_org_updated_product;
+
+CREATE INDEX IF NOT EXISTS idx_stock_lots_org_wh_updated_product
+  ON stock_lots (organization_id, warehouse_id, updated_at, product_id);
 
 -- 4b. Epoch-fenced closed-month GL snapshot tables, FKs, grants, and past-month invalidation trigger
 CREATE TABLE IF NOT EXISTS account_month_epochs (

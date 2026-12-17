@@ -1,4 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query';
+import { refreshMastersSync } from '../features/masters/masters-sync-store';
 
 export const queryKeys = {
   session: ['session'] as const,
@@ -50,6 +51,8 @@ export const queryKeys = {
 };
 
 export async function invalidateLedgerQueries(queryClient: QueryClient): Promise<void> {
+  refreshMastersSync(['products']);
+
   await Promise.all([
     queryClient.invalidateQueries({ queryKey: queryKeys.khata }),
     queryClient.invalidateQueries({ queryKey: queryKeys.mastersSearchRoot }),
