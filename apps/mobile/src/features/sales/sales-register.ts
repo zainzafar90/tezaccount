@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { type BadgeTone, documentStatusLabel, documentStatusTone, paymentModeLabel } from '../../design/document-labels';
-import { formatRupees, readMinor } from '../../design/money';
+import { formatMoney, readMinor } from '../../design/money';
+import { divisionSliceSchema, journalLineSchema } from '../../design/statement-period';
 
 export interface SalesFilters {
   kind: 'invoices' | 'receipts';
@@ -13,7 +14,7 @@ export interface SalesFilters {
 const minor = z.string().regex(/^-?\d+$/).nullish();
 const invoice = z.object({
   id: z.string(),
-  docType: z.literal('SI'),
+  docType: z.enum(['SI', 'SC']),
   invoiceNumber: z.string(),
   invoiceDate: z.string(),
   status: z.string(),
@@ -24,7 +25,12 @@ const invoice = z.object({
 });
 const invoiceRow = invoice.extend({
   customerName: z.string(),
-  reference: z.string(),
+  customerAccountNo: z.string().optional(),
+  dueDate: z.string().nullish(),
+  reference: z.string().default(''),
+  notes: z.string().optional(),
+  divisions: z.array(z.string()).optional(),
+  daysPastDue: z.number().nullish(),
 });
 const receiptRow = z.object({
   id: z.string(),
@@ -34,13 +40,27 @@ const receiptRow = z.object({
   customerName: z.string(),
   status: z.string(),
   paymentMode: z.string(),
+  bankName: z.string().optional(),
   cashAmount: z.number(),
   cashAmountMinor: minor,
+  whtAmount: z.number().optional(),
+  totalSettled: z.number().optional(),
+  unallocated: z.number().optional(),
+  reference: z.string().optional(),
+  notes: z.string().optional(),
+  allocatedInvoices: z.array(z.string()).optional(),
+  divisions: z.array(z.string()).optional(),
 });
 
 export const invoiceDetailSchema = z.object({
+  org: z.object({ currency: z.string().optional() }).optional(),
+  hideCostAndMargin: z.boolean().optional(),
   invoice: invoice.extend({
     dueDate: z.string().nullable(),
+    reference: z.string().optional(),
+    notes: z.string().optional(),
+    priceListName: z.string().nullish(),
+    fbrInvoiceNumber: z.string().optional(),
     paid: z.number(),
     paidMinor: minor,
     credited: z.number(),
@@ -52,16 +72,25 @@ export const invoiceDetailSchema = z.object({
     subtotal: z.number(),
     subtotalMinor: minor,
   }),
-  customer: z.object({ id: z.string(), name: z.string(), phone: z.string() }),
+  customer: z.object({ id: z.string(), name: z.string(), phone: z.string(), accountNumber: z.string().optional() }),
   lines: z.array(z.object({
     id: z.string(),
+    productCode: z.string().optional(),
     productName: z.string(),
+    unitName: z.string().optional(),
+    lotCode: z.string().optional(),
+    serialNumber: z.string().nullish(),
     qty: z.number(),
     unitPrice: z.number(),
     unitPriceMinor: minor,
+    discount: z.number().optional(),
+    tax: z.number().optional(),
     lineTotal: z.number(),
     lineTotalMinor: minor,
+    claimExpiresAt: z.string().nullish(),
   })),
+  slices: z.array(divisionSliceSchema).optional(),
+  journalLines: z.array(journalLineSchema).optional(),
 });
 
 export type InvoiceRow = z.infer<typeof invoiceRow>;
@@ -108,8 +137,10 @@ export function salesPath({ kind, q, customerId, status, pos }: SalesFilters, of
   }
 
   if (kind === 'invoices') {
-    params.set('docType', 'SI');
-    params.set('statusFilter', status?.toLowerCase() ?? 'all');
+    const isCredits = status === 'Credits';
+
+    params.set('docType', isCredits ? 'SC' : 'SI');
+    params.set('statusFilter', isCredits ? 'all' : (status?.toLowerCase() ?? 'all'));
 
     if (pos) {
       params.set('docNo', 'POS');
@@ -127,13 +158,21 @@ export function nextSalesOffset(page: SalesPage, offset: number) {
   return page.items.length > 0 && next < page.count ? next : undefined;
 }
 
-export function invoiceStatus(row: z.infer<typeof invoice>) {
+export function invoiceStatus(row: z.infer<typeof invoice>, currency = 'PKR') {
   const due = readMinor(row.balanceDue, row.balanceDueMinor);
-  const open = due > 0n && (row.status === 'approved' || row.status === 'partially_paid');
   const total = readMinor(row.total, row.totalMinor);
 
+  if (row.docType === 'SC') {
+    const label = row.status === 'voided' ? 'Voided' : 'Credit note';
+    const tone: BadgeTone = row.status === 'voided' ? 'danger' : 'info';
+
+    return { due, open: false, total, label, tone };
+  }
+
+  const open = due > 0n && (row.status === 'approved' || row.status === 'partially_paid');
+
   if (open) {
-    return { due, open, total, label: `${formatRupees(due)} due`, tone: 'warn' as BadgeTone };
+    return { due, open, total, label: `${formatMoney(due, currency)} due`, tone: 'warn' as BadgeTone };
   }
 
   if (row.status === 'voided' || due > 0n) {

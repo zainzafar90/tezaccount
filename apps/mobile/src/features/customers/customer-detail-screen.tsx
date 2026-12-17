@@ -1,17 +1,23 @@
+import * as Linking from 'expo-linking';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { z } from 'zod';
+import { logFailure } from '../../core/api-error';
+import { savedData } from '../../core/saved-data';
 import { Button } from '../../design/button';
 import { Card } from '../../design/card';
-import { formatRupees, readMinor } from '../../design/money';
-import { savedData } from '../../core/saved-data';
+import { ExpandRow, type FactItem } from '../../design/expand-row';
+import { formatMajorRupees, formatRupees, readMinor } from '../../design/money';
 import { PageHeader, QueryState } from '../../design/register';
 import { Screen } from '../../design/screen';
 import { ScreenState } from '../../design/screen-state';
+import { useToast } from '../../design/toast';
 import { colors, font, space, typeface } from '../../design/tokens';
 import { accessFor } from '../auth/permissions';
 import { useWorkspace } from '../auth/workspace-context';
-import { ShareKhataLink, SharePdf } from '../sharing/share-pdf';
+import { ShareKhataLink } from '../sharing/share-pdf';
+import { whatsappReminderUrl } from '../sharing/whatsapp-url';
 import { CustomerActivity } from './customer-activity';
 import type { CustomerDetail } from './customer-register';
 import { useCustomer } from './customer.api';
@@ -28,21 +34,51 @@ function balanceText(balance: bigint) {
 
 /* Mirrors web Khata PartyHeader */
 function PartyHeader({ customer }: { customer: CustomerDetail }) {
-  const balance = balanceText(readMinor(customer.openReceivable, customer.openReceivableMinor));
+  const router = useRouter();
+  const toast = useToast();
+  const [unitsOpen, setUnitsOpen] = useState(false);
+  const { organization, online } = useWorkspace();
+  const openMinor = readMinor(customer.openReceivable, customer.openReceivableMinor);
+  const balance = balanceText(openMinor);
   const billed = formatRupees(readMinor(customer.totalBilled, customer.totalBilledMinor));
   const paid = formatRupees(readMinor(customer.totalCollected, customer.totalCollectedMinor));
+  const units = customer.openByUnit ?? [];
+  const unitFacts: FactItem[] = units.map((u) => ({ label: u.unitName, value: formatMajorRupees(u.remaining) }));
+  const canRemind = online && openMinor > 0n && Boolean(customer.phone.trim()) && !organization.reviewAsOf;
+  const subtitle = [customer.accountNumber, customer.phone, `Billed ${billed}`, `Paid ${paid}`].filter(Boolean).join(' · ');
+
+  const openLedger = () => router.push({ pathname: '/customer-statement', params: { customerId: customer.id } });
+  const remind = async () => {
+    try {
+      await Linking.openURL(whatsappReminderUrl(customer.phone, customer.businessName, organization.name, balance.amount));
+    } catch (error) {
+      logFailure('WhatsApp reminder', error);
+      toast('Couldn’t open WhatsApp.');
+    }
+  };
 
   return (
     <Card>
       <View style={styles.party} accessible>
         <Text accessibilityRole="header" style={font.title}>{customer.businessName}</Text>
-        <Text style={styles.subtle}>{[customer.phone, `Billed ${billed}`, `Paid ${paid}`].filter(Boolean).join(' · ')}</Text>
+        <Text style={styles.subtle}>{subtitle}</Text>
         <Text style={[styles.subtle, styles.gap]}>{balance.label}</Text>
         <Text style={[styles.balance, balance.style]}>{balance.amount}</Text>
       </View>
+      {units.length > 1 ? (
+        <ExpandRow
+          title="By division"
+          caption={`${units.length} units`}
+          facts={unitFacts}
+          expanded={unitsOpen}
+          onToggle={() => setUnitsOpen((v) => !v)}
+        />
+      ) : null}
       <View style={styles.actions}>
-        <SharePdf kind="statement" id={customer.id} label="Monthly Ledger" />
-        <ShareKhataLink token={customer.liveKhataToken} />
+        <Button tone="secondary" icon="reader-outline" label="Ledger" style={styles.grow} onPress={openLedger} />
+        {canRemind ? (
+          <Button tone="secondary" icon="logo-whatsapp" label="Remind" style={styles.grow} onPress={() => void remind()} />
+        ) : null}
       </View>
     </Card>
   );
@@ -62,7 +98,7 @@ function PartyActions({ customerId }: { customerId: string }) {
   return (
     <View style={styles.bar}>
       {access.receive ? (
-        <Button icon="arrow-down" label="Receive Payment" style={styles.grow}
+        <Button icon="arrow-down" label="Get Payment" style={styles.grow}
           onPress={() => router.push({ pathname: '/receive-payment', params })} />
       ) : null}
       {access.newInvoice ? (
@@ -88,6 +124,7 @@ export function CustomerDetailScreen() {
     <Screen edges={['top', 'bottom']}>
       <View style={styles.header}>
         <PageHeader title="Khata" back>
+          {customer ? <ShareKhataLink token={customer.liveKhataToken} compact /> : null}
           {customer && accessFor(session).editCustomer ? <Button size="sm" tone="secondary" icon="create-outline" label="Edit" onPress={edit} /> : null}
         </PageHeader>
       </View>
@@ -116,7 +153,7 @@ const styles = StyleSheet.create({
   due: { color: colors.accentText },
   credit: { color: colors.credit },
   settled: { color: colors.muted },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, paddingHorizontal: space.lg, paddingVertical: space.md },
+  actions: { flexDirection: 'row', gap: space.sm, paddingHorizontal: space.lg, paddingVertical: space.md },
   bar: {
     flexDirection: 'row',
     gap: space.sm,

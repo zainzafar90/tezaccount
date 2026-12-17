@@ -8,9 +8,10 @@ import { invoiceStatus, receiptBadge, type SalesRow } from './sales-register';
 export function SalesDocumentRow({ item }: { item: SalesRow }) {
   const router = useRouter();
 
-  if (item.docType !== 'SI') {
+  if ('voucherNo' in item) {
     const voided = item.status === 'voided';
-    const amount = formatRupees(readMinor(item.cashAmount, item.cashAmountMinor));
+    const settled = item.totalSettled ?? item.cashAmount;
+    const amount = formatRupees(readMinor(settled, item.totalSettled ? undefined : item.cashAmountMinor));
 
     return (
       <RegisterRow
@@ -26,13 +27,14 @@ export function SalesDocumentRow({ item }: { item: SalesRow }) {
   }
 
   const { label, tone, total } = invoiceStatus(item);
+  const overdue = Boolean(item.daysPastDue && item.daysPastDue > 0);
 
   return (
     <RegisterRow
       title={item.customerName}
       detail={`${item.invoiceNumber} · ${friendlyDate(item.invoiceDate)}`}
       amount={formatRupees(total)}
-      badge={{ label, tone }}
+      badge={{ label, tone: overdue && tone === 'warn' ? 'danger' : tone }}
       tone={item.status === 'voided' ? 'muted' : 'money'}
       onPress={() => router.push({ pathname: '/invoice-detail', params: { invoiceId: item.id } })}
     />

@@ -32,7 +32,8 @@ export function InvoicesScreen() {
   const first = pages?.[0];
   const rows = pages?.flatMap((page) => page.items) ?? [];
   const title = access.invoices ? 'Sales Invoices' : 'Receipts';
-  const showSummary = first && first.count > 0 && (receipts || status !== 'Paid');
+  const showSummary = first && first.count > 0 && (receipts || (status !== 'Paid' && status !== 'Credits'));
+  const statusFilters = access.salesCredits ? ['All', 'Open', 'Paid', 'Credits'] : ['All', 'Open', 'Paid'];
   const summary = receipts ? 'collected' : 'still to collect';
 
   const refresh = () => void query.refetch();
@@ -67,7 +68,7 @@ export function InvoicesScreen() {
           autoCorrect={false} returnKeyType="search" maxLength={120} value={search} onChangeText={setSearch}
           trailing={search ? <IconButton label="Clear search" icon="close-circle" onPress={() => setSearch('')} /> : null}
         />
-        {!receipts ? <FilterChips options={['All', 'Open', 'Paid']} value={status} onChange={setStatus} /> : null}
+        {!receipts ? <FilterChips options={statusFilters} value={status} onChange={setStatus} /> : null}
       </View>
       <FlatList
         data={rows}

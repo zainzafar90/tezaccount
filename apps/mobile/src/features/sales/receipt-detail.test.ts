@@ -3,12 +3,15 @@ import { receiptDetailSchema, receiptFacts } from './receipt-detail';
 import { receiptBadge } from './sales-register';
 
 const detail = {
+  org: { currency: 'PKR' },
   receipt: {
     id: 'r1', voucherNo: 'SR-0007', docType: 'SR', receiptDate: '2026-12-16', paymentMode: 'cash',
-    bankName: '—', cashAmount: 350, whtAmount: 0, totalSettled: 350, unallocated: 0, reference: ' ', notes: 'Paid at counter',
+    allocationMode: 'pro_rata', bankCode: '1101', bankName: '—',
+    cashAmount: 350, whtAmount: 0, totalSettled: 350, unallocated: 0, reference: ' ', notes: 'Paid at counter',
   },
-  customer: { id: 'c1', name: 'Noori Lab', phone: '' },
+  customer: { id: 'c1', name: 'Noori Lab', phone: '', accountNumber: 'C-001' },
   allocations: [{ invoiceNumber: 'SI-0003', unitName: 'General', allocated: 350 }],
+  journalLines: [{ code: '1101', account: 'Cash', description: 'Receipt', debit: 350, credit: 0 }],
 };
 
 it('reads receipts from servers with and without status and invoice links', () => {
@@ -20,17 +23,20 @@ it('reads receipts from servers with and without status and invoice links', () =
   });
 
   expect(older.allocations[0]?.invoiceId).toBeUndefined();
+  expect(older.allocations[0]?.unitName).toBe('General');
+  expect(older.journalLines).toHaveLength(1);
   expect(newer.allocations[0]?.invoiceId).toBe('i1');
   expect(receiptBadge(older.receipt)).toEqual({ label: 'Cash', tone: 'ok' });
   expect(receiptBadge(newer.receipt)).toEqual({ label: 'Voided', tone: 'danger' });
 });
 
-it('lists only the receipt facts that have a value', () => {
+it('lists payment method, bank account and allocation mode cleanly', () => {
   const receipt = receiptDetailSchema.parse(detail).receipt;
 
   expect(receiptFacts(receipt)).toEqual([
-    { label: 'Payment method', value: 'Cash' },
-    { label: 'Notes', value: 'Paid at counter' },
+    { label: 'Method', value: 'Cash' },
+    { label: 'Allocation', value: 'Proportional' },
   ]);
-  expect(receiptFacts({ ...receipt, bankName: 'Meezan Bank' })).toContainEqual({ label: 'Bank', value: 'Meezan Bank' });
+  expect(receiptFacts({ ...receipt, bankCode: '1102', bankName: 'Meezan Bank' }))
+    .toContainEqual({ label: 'Account', value: '1102 · Meezan Bank' });
 });

@@ -28,9 +28,11 @@ export function useInvoiceDetail(invoiceId: string, enabled = true) {
   const { session, scope, online } = useWorkspace();
   const validId = z.string().uuid().safeParse(invoiceId).success;
 
+  const access = accessFor(session);
+
   return useQuery({
     queryKey: queryKeys.salesRegister(scope, 'invoice', invoiceId),
-    enabled: enabled && online && validId && accessFor(session).invoices,
+    enabled: enabled && online && validId && (access.invoices || access.salesCredits),
     queryFn: () => requestJson(`/api/sales/invoices/${encodeURIComponent(invoiceId)}/detail`, invoiceDetailSchema),
   });
 }

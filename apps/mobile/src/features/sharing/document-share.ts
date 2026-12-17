@@ -2,14 +2,14 @@ import { randomUUID } from 'expo-crypto';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { requestPdf } from '../../core/http-client';
-import { documentPath, type DocumentKind } from './document-path';
+import { documentPath, type DocumentKind, type StatementQuery } from './document-path';
 
-export async function shareDocument(kind: DocumentKind, id: string) {
+export async function shareDocument(kind: DocumentKind, id: string, query?: StatementQuery) {
   if (!await Sharing.isAvailableAsync()) {
     throw new Error('Sharing unavailable');
   }
 
-  const bytes = await requestPdf(documentPath(kind, id));
+  const bytes = await requestPdf(documentPath(kind, id, query));
   const file = new File(Paths.cache, `TezAccount-${kind}-${randomUUID()}.pdf`);
 
   file.create();

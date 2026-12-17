@@ -29,6 +29,7 @@ export function accessFor(session: Session) {
 
   return {
     invoices,
+    salesCredits: can(session, 'sales_credits', 'view'),
     receipts,
     customers,
     suppliers,
@@ -42,6 +43,7 @@ export function accessFor(session: Session) {
     receive: can(session, 'tranche_receipts', 'add'),
     newSupplier: suppliers && can(session, 'suppliers', 'add'),
     bills: cost && can(session, 'supplier_bills', 'view'),
+    supplierCredits: cost && can(session, 'supplier_credits', 'view'),
     payments: cost && can(session, 'supplier_payments', 'view'),
   };
 }

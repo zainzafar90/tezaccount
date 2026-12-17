@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { sessionSchema } from '../auth/session.types';
-import { legalPages, webAppUrl, webAreas } from './web-areas';
+import { appVersionLabel, legalPages, webAppUrl, webAreas } from './web-areas';
 
 const session = sessionSchema.parse({
   authenticated: true,
@@ -62,5 +62,11 @@ describe('web app URL', () => {
     expect(legalPages.map((page) => webAppUrl(page.path, 'https://tezaccount.com', api))).toEqual([
       'https://tezaccount.com/privacy.html', 'https://tezaccount.com/delete-account.html',
     ]);
+  });
+
+  it('formats app version with optional build code and short commit or build id', () => {
+    expect(appVersionLabel({ version: '0.1.2', buildNumber: 9, commitSha: 'abcdef123456' })).toBe('0.1.2 (9) · abcdef12');
+    expect(appVersionLabel({ version: '0.1.2', buildNumber: 9, buildId: 'd1d8848a-3dbc' })).toBe('0.1.2 (9) · d1d8848a');
+    expect(appVersionLabel({ version: '0.1.2' })).toBe('0.1.2');
   });
 });

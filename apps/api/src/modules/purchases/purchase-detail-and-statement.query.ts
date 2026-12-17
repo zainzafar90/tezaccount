@@ -160,17 +160,19 @@ export async function getSupplierPaymentDetail(db: TezAccountDb, organizationId:
       return {
         org,
         payment: {
-          id: pay.id, voucherNo: pay.voucherNo, docType: pay.docType, paymentDate: pay.paymentDate,
+          id: pay.id, voucherNo: pay.voucherNo, docType: pay.docType, status: pay.status, paymentDate: pay.paymentDate,
           currencyCode: pay.currencyCode, exchangeRate: Number(pay.exchangeRate),
           cashAmountTxn: minorToNumber(pay.cashAmountTxnMinor || pay.cashAmountMinor, txnDigits(pay.currencyCode)),
           realizedFxGainLoss: minorToNumber(pay.realizedFxGainLossMinor),
           bankCode: bank?.code ?? '', bankName: bank?.name ?? 'Bank',
-          paymentMode: pay.paymentMode, reference: pay.reference ?? '', notes: pay.notes ?? '',
+          paymentMode: pay.paymentMode, allocationMode: allocRows[0]?.allocationMode ?? 'pro_rata',
+          reference: pay.reference ?? '', notes: pay.notes ?? '',
           cashAmount: minorToNumber(pay.cashAmountMinor), whtAmount: minorToNumber(pay.whtAmountMinor),
           totalSettled: minorToNumber(pay.totalSettledMinor), unallocated: minorToNumber(pay.unallocatedMinor),
         },
         supplier: mapSupplier(sup),
         allocations: allocRows.map((a) => ({
+          billId: a.documentId,
           billNumber: billById.get(a.documentId) ?? 'Bill',
           unitName: unitById.get(a.businessUnitId) ?? 'General',
           allocated: minorToNumber(a.allocatedAmountMinor),

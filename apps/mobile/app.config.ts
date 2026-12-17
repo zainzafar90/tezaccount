@@ -5,7 +5,7 @@ const config: ExpoConfig = {
   slug: 'tezaccount',
   owner: 'zainzafar90',
   scheme: 'tezaccount',
-  version: '0.1.1',
+  version: '0.1.2',
   orientation: 'portrait',
   userInterfaceStyle: 'light',
   icon: './assets/icon.png',
@@ -33,6 +33,7 @@ const config: ExpoConfig = {
     apiUrl: process.env.EXPO_PUBLIC_API_URL ?? '',
     webUrl: process.env.EXPO_PUBLIC_WEB_URL ?? '',
     buildId: process.env.EAS_BUILD_ID ?? '',
+    commitSha: (process.env.EAS_BUILD_GIT_COMMIT_HASH ?? '').slice(0, 8),
     eas: { projectId: '6b6912f0-cef0-47a3-b8c8-0337e9c478f7' },
   },
 };

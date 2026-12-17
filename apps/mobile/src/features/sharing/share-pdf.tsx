@@ -6,29 +6,37 @@ import { Button, IconButton } from '../../design/button';
 import { useToast } from '../../design/toast';
 import { accessFor } from '../auth/permissions';
 import { useWorkspace } from '../auth/workspace-context';
-import { khataLink, type DocumentKind } from './document-path';
+import { khataLink, type DocumentKind, type StatementQuery } from './document-path';
 import { shareDocument } from './document-share';
 
 interface SharePdfProps {
   kind: DocumentKind;
   id: string;
+  query?: StatementQuery;
   compact?: boolean;
   size?: 'sm' | 'md';
   label?: string;
 }
 
-export function SharePdf({ kind, id, compact, size = 'sm', label = `Share ${kind} PDF` }: SharePdfProps) {
+export function SharePdf({ kind, id, query, compact, size = 'sm', label = `Share ${kind} PDF` }: SharePdfProps) {
   const toast = useToast();
   const { session, online } = useWorkspace();
   const share = useMutation({
-    mutationFn: () => shareDocument(kind, id),
+    mutationFn: () => shareDocument(kind, id, query),
     onError: (error) => {
       logFailure(`Share ${kind} PDF`, error);
       toast(error instanceof ApiError ? userMessage(error) : 'Couldn’t open the share sheet. Try again.');
     },
   });
   const access = accessFor(session);
-  const allowed = { invoice: access.invoices, receipt: access.receipts, statement: access.customers && access.khata };
+  const allowed: Record<DocumentKind, boolean> = {
+    invoice: access.invoices || access.salesCredits,
+    receipt: access.receipts,
+    statement: access.customers && access.khata,
+    'supplier-bill': access.bills || access.supplierCredits,
+    'supplier-payment': access.payments,
+    'supplier-statement': access.suppliers && access.cost,
+  };
 
   if (!allowed[kind]) {
     return null;
@@ -48,7 +56,7 @@ export function SharePdf({ kind, id, compact, size = 'sm', label = `Share ${kind
   );
 }
 
-export function ShareKhataLink({ token }: { token?: string | null }) {
+export function ShareKhataLink({ token, compact }: { token?: string | null; compact?: boolean }) {
   const { session, online } = useWorkspace();
   const toast = useToast();
   const share = useMutation({
@@ -62,6 +70,12 @@ export function ShareKhataLink({ token }: { token?: string | null }) {
 
   if (!token || !access.customers || !access.khata || !access.publicKhata) {
     return null;
+  }
+
+  if (compact) {
+    return (
+      <IconButton label="Share Khata link" icon="link-outline" disabled={!online || share.isPending} onPress={() => share.mutate()} />
+    );
   }
 
   return (

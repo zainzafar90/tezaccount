@@ -19,6 +19,7 @@ function AppStack({ access }: { access: ReturnType<typeof accessFor> }) {
       </Stack.Protected>
       <Stack.Protected guard={access.customers && access.khata}>
         <Stack.Screen name="customer-detail" />
+        <Stack.Screen name="customer-statement" />
       </Stack.Protected>
       <Stack.Protected guard={access.newCustomer}>
         <Stack.Screen name="new-customer" options={modal} />
@@ -26,7 +27,7 @@ function AppStack({ access }: { access: ReturnType<typeof accessFor> }) {
       <Stack.Protected guard={access.editCustomer}>
         <Stack.Screen name="edit-customer" options={modal} />
       </Stack.Protected>
-      <Stack.Protected guard={access.invoices}>
+      <Stack.Protected guard={access.invoices || access.salesCredits}>
         <Stack.Screen name="invoice-detail" />
       </Stack.Protected>
       <Stack.Protected guard={access.receipts}>
@@ -41,11 +42,20 @@ function AppStack({ access }: { access: ReturnType<typeof accessFor> }) {
       <Stack.Protected guard={access.suppliers}>
         <Stack.Screen name="suppliers" />
       </Stack.Protected>
+      <Stack.Protected guard={access.suppliers && access.cost}>
+        <Stack.Screen name="supplier-detail" />
+      </Stack.Protected>
       <Stack.Protected guard={access.newSupplier}>
         <Stack.Screen name="new-supplier" options={modal} />
       </Stack.Protected>
       <Stack.Protected guard={access.bills || access.payments}>
         <Stack.Screen name="purchases" />
+      </Stack.Protected>
+      <Stack.Protected guard={access.bills || access.supplierCredits}>
+        <Stack.Screen name="supplier-bill-detail" />
+      </Stack.Protected>
+      <Stack.Protected guard={access.payments}>
+        <Stack.Screen name="supplier-payment-detail" />
       </Stack.Protected>
     </Stack>
   );

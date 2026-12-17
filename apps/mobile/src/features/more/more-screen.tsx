@@ -7,7 +7,7 @@ import { logFailure } from '../../core/api-error';
 import { Button } from '../../design/button';
 import { BrandMark } from '../../design/brand';
 import { Card } from '../../design/card';
-import { PageHeader, SectionTitle } from '../../design/register';
+import { PageHeader, RegisterRow, SectionTitle } from '../../design/register';
 import { Screen } from '../../design/screen';
 import { useToast } from '../../design/toast';
 import { colors, font, radius, space, typeface } from '../../design/tokens';
@@ -16,7 +16,7 @@ import { useSignOut } from '../auth/use-session';
 import { useWorkspace } from '../auth/workspace-context';
 import { usePos } from '../pos/pos-provider';
 import { unsyncedCount } from '../pos/pos-queue';
-import { legalPages, webAppUrl, webAreas } from './web-areas';
+import { appVersionLabel, legalPages, webAppUrl, webAreas } from './web-areas';
 
 function SignOut({ waiting = 0 }: { waiting?: number }) {
   const signOut = useSignOut();
@@ -81,6 +81,13 @@ export function MoreScreen() {
   const toast = useToast();
   const access = accessFor(session);
   const links = webAreas(session);
+  const config = Constants.expoConfig;
+  const versionLabel = appVersionLabel({
+    version: config?.version,
+    buildNumber: config?.android?.versionCode ?? Constants.platform?.android?.versionCode ?? config?.ios?.buildNumber,
+    buildId: config?.extra?.buildId,
+    commitSha: config?.extra?.commitSha,
+  });
 
   const open = async (path: string) => {
     if (!online) {
@@ -137,6 +144,7 @@ export function MoreScreen() {
         ) : null}
         <Card>
           <SectionTitle title="About" />
+          <RegisterRow title="Version" caption={versionLabel} />
           {legalPages.map(({ path, title, description }) => (
             <AreaLink key={path} title={title} description={description} external onPress={() => void open(path)} />
           ))}

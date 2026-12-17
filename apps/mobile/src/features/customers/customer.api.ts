@@ -6,8 +6,10 @@ import { queryKeys } from '../../core/query-keys';
 import { useRequestKey } from '../../core/use-request-key';
 import { accessFor } from '../auth/permissions';
 import { useWorkspace } from '../auth/workspace-context';
+import { statementQueryParams } from '../../design/statement-period';
 import {
-  customerDetailSchema, customerDirectorySchema, customerInput, customerKhataSchema, customerPath, nextCustomerPage,
+  customerDetailSchema, customerDirectorySchema, customerInput, customerKhataSchema,
+  customerPath, customerStatementSchema, nextCustomerPage,
 } from './customer-register';
 
 const saved = z.object({ ok: z.literal(true), customer: z.object({ id: z.string().uuid() }) });
@@ -40,6 +42,27 @@ export function useCustomer(customerId: string, enabled = true) {
       const { customer } = await requestJson(path, customerDetailSchema, { timeoutMs: 30_000 });
 
       return customer;
+    },
+  });
+}
+
+export function useCustomerStatement(customerId: string, range: { fromDate?: string; toDate?: string }, detailed: boolean) {
+  const { scope, session, online } = useWorkspace();
+  const access = accessFor(session);
+  const valid = validId.safeParse(customerId).success;
+
+  return useQuery({
+    queryKey: queryKeys.salesRegister(scope, 'customer-statement', customerId, range.fromDate ?? '', range.toDate ?? '', detailed),
+    enabled: online && access.customers && access.khata && valid,
+    queryFn: () => {
+      const qs = statementQueryParams(range, detailed);
+      const join = qs ? '&' : '?';
+
+      return requestJson(
+        `/api/sales/customers/${validId.parse(customerId)}/statement${qs}${join}includeClaimItems=1`,
+        customerStatementSchema,
+        { timeoutMs: 30_000 }
+      );
     },
   });
 }

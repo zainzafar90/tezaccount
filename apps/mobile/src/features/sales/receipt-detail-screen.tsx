@@ -1,10 +1,12 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { z } from 'zod';
-import { Card } from '../../design/card';
-import { friendlyDate } from '../../design/friendly-date';
-import { formatRupees, readMinor } from '../../design/money';
 import { savedData } from '../../core/saved-data';
+import { Card } from '../../design/card';
+import { DetailsCard, type FactItem } from '../../design/expand-row';
+import { friendlyDate } from '../../design/friendly-date';
+import { CollapsibleJournal } from '../../design/journal-card';
+import { formatMajorMoney, formatMoney, readMinor } from '../../design/money';
 import { PageHeader, QueryState, RegisterRow, SectionTitle } from '../../design/register';
 import { Screen } from '../../design/screen';
 import { ScreenState } from '../../design/screen-state';
@@ -17,9 +19,12 @@ import { receiptFacts, type ReceiptDetail } from './receipt-detail';
 import { receiptBadge } from './sales-register';
 import { useReceiptDetail } from './sales.api';
 
-function Headline({ receipt }: Pick<ReceiptDetail, 'receipt'>) {
+function Headline({ receipt, currency }: { receipt: ReceiptDetail['receipt']; currency: string }) {
   const badge = receiptBadge(receipt);
   const refund = receipt.docType === 'RSR';
+  const cash = readMinor(receipt.cashAmount);
+  const wht = readMinor(receipt.whtAmount);
+  const settled = receipt.totalSettled !== undefined ? readMinor(receipt.totalSettled) : cash + wht;
 
   return (
     <View style={styles.headline} accessible>
@@ -29,18 +34,24 @@ function Headline({ receipt }: Pick<ReceiptDetail, 'receipt'>) {
       </View>
       <Text style={styles.caption}>{refund ? 'Refund paid' : 'Amount received'}</Text>
       <Text style={[styles.amount, receipt.status === 'voided' && styles.voided]}>
-        {formatRupees(readMinor(receipt.cashAmount))}
+        {formatMoney(settled, currency)}
       </Text>
     </View>
   );
 }
 
-function ReceiptBody({ receipt, customer, allocations }: ReceiptDetail) {
+function ReceiptBody({ org, receipt, customer, allocations, journalLines }: ReceiptDetail) {
   const router = useRouter();
   const { session } = useWorkspace();
   const access = accessFor(session);
+  const currency = (org?.currency || 'PKR').toUpperCase();
+  const cash = readMinor(receipt.cashAmount);
   const withheld = readMinor(receipt.whtAmount);
   const unapplied = readMinor(receipt.unallocated);
+  const units = [...new Set(allocations.map((a) => a.unitName).filter(Boolean))];
+  const showUnit = units.length > 1 || (units.length === 1 && units[0] !== 'General');
+  const detailRows: FactItem[] = receipt.reference.trim() ? [{ label: 'Reference', value: receipt.reference.trim() }] : [];
+  const invoiceCount = new Set(allocations.map((a) => a.invoiceNumber)).size;
 
   const viewCustomer = () => router.push({ pathname: '/customer-detail', params: { customerId: customer.id } });
   const viewInvoice = (invoiceId: string) => router.push({ pathname: '/invoice-detail', params: { invoiceId } });
@@ -48,7 +59,7 @@ function ReceiptBody({ receipt, customer, allocations }: ReceiptDetail) {
   return (
     <>
       <Card>
-        <Headline receipt={receipt} />
+        <Headline receipt={receipt} currency={currency} />
         <RegisterRow
           title={customer.name}
           detail={customer.phone}
@@ -57,24 +68,29 @@ function ReceiptBody({ receipt, customer, allocations }: ReceiptDetail) {
       </Card>
       <SharePdf kind="receipt" id={receipt.id} label="Share PDF" size="md" />
       <Card>
-        <SectionTitle title="Paid against" />
+        <SectionTitle title="Paid against" detail={invoiceCount > 0 ? `${invoiceCount} ${invoiceCount === 1 ? 'invoice' : 'invoices'}` : undefined} />
         {allocations.map((allocation, index) => (
           <RegisterRow
-            key={allocation.invoiceId ?? `${allocation.invoiceNumber}-${index}`}
+            key={allocation.invoiceId ? `${allocation.invoiceId}-${allocation.unitName ?? ''}-${index}` : `${allocation.invoiceNumber}-${index}`}
             title={allocation.invoiceNumber}
-            amount={formatRupees(readMinor(allocation.allocated))}
+            detail={showUnit ? allocation.unitName : undefined}
+            amount={formatMajorMoney(allocation.allocated, currency)}
             onPress={access.invoices && allocation.invoiceId ? () => viewInvoice(allocation.invoiceId ?? '') : undefined}
           />
         ))}
-        {allocations.length === 0 ? <ScreenState title="Not applied to an invoice" /> : null}
+        {allocations.length === 0 && unapplied === 0n ? <ScreenState title="Not applied to an invoice" /> : null}
+        {unapplied > 0n ? <RegisterRow title="Not yet applied" amount={formatMoney(unapplied, currency)} tone="positive" /> : null}
       </Card>
       <Card>
+        <SectionTitle title="Payment" />
         {receiptFacts(receipt).map((fact) => (
           <RegisterRow key={fact.label} title={fact.label} caption={fact.value} />
         ))}
-        {withheld ? <RegisterRow title="Tax withheld" amount={formatRupees(withheld)} /> : null}
-        {unapplied ? <RegisterRow title="Not yet applied" amount={formatRupees(unapplied)} tone="positive" /> : null}
+        {withheld > 0n ? <RegisterRow title="Cash received" amount={formatMoney(cash, currency)} /> : null}
+        {withheld > 0n ? <RegisterRow title="Tax withheld" amount={formatMoney(withheld, currency)} /> : null}
       </Card>
+      <DetailsCard rows={detailRows} notes={receipt.notes} />
+      {journalLines && journalLines.length > 0 ? <CollapsibleJournal lines={journalLines} currency={currency} /> : null}
     </>
   );
 }

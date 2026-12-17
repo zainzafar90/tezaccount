@@ -47,7 +47,7 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Supplier multi-select, payment metad
       lines: [{ productId: prodB.id, qty: 1, unitCostMajor: '500', taxRatePct: 0 }],
     });
 
-    const { payment } = await post<{ payment: { voucherNo: string } }>('purchases/payments', {
+    const { payment } = await post<{ payment: { id: string; voucherNo: string } }>('purchases/payments', {
       supplierId: f.supplierId, billId: billA.id, paymentDate: today,
       amountMajor: '500', whtMajor: '50', paymentMode: 'bank_transfer',
       bankAccountCode: NOMINAL_CODES.CURRENT_BANK, allocationMode: 'pro_rata', notes: 'Partial bank IBFT',
@@ -115,6 +115,17 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Supplier multi-select, payment metad
       paymentMode: 'bank_transfer', bankCode: NOMINAL_CODES.CURRENT_BANK, cashAmount: 500, whtAmount: 50, whtAmountMinor: '5000',
     });
     expect(payStmtRow?.paymentDetail?.allocations).toHaveLength(2);
+
+    const payDetailRes = await f.request(`purchases/payments/${payment.id}/detail`);
+
+    expect(payDetailRes.status).toBe(200);
+    const payDetail = await payDetailRes.json() as {
+      payment: { status?: string; allocationMode?: string };
+      allocations: Array<{ billId?: string; billNumber: string }>;
+    };
+
+    expect(payDetail.payment).toMatchObject({ status: 'posted', allocationMode: 'pro_rata' });
+    expect(payDetail.allocations.every((a) => a.billId === billA.id)).toBe(true);
 
     const pdfRes = await f.request(`purchases/suppliers/${f.supplierId}/statement/pdf?detailed=1&fromDate=${today}&toDate=${today}`);
 

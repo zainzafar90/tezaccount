@@ -23,11 +23,15 @@ export function purchasePath({ tab, search, supplierId, status }: PurchaseFilter
   }
 
   if (tab === 'bills') {
-    params.set('billType', 'VI');
-  }
+    const isCredits = status === 'Credits';
 
-  if (status && status !== 'All') {
-    params.set(tab === 'bills' ? 'statusFilter' : 'purchaseStatus', status.toLowerCase());
+    params.set('billType', isCredits ? 'VC' : 'VI');
+
+    if (status && status !== 'All' && !isCredits) {
+      params.set('statusFilter', status.toLowerCase());
+    }
+  } else if (status && status !== 'All') {
+    params.set('purchaseStatus', status.toLowerCase());
   }
 
   return `/api/purchases/overview?${params.toString()}`;

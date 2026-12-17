@@ -99,3 +99,19 @@ export function webAppUrl(path: string, webUrl: unknown, apiUrl: unknown) {
 
   return base.href.replace(/\/+$/, '') + path;
 }
+
+export function appVersionLabel(info: {
+  version?: string | null;
+  buildNumber?: string | number | null;
+  buildId?: unknown;
+  commitSha?: unknown;
+}): string {
+  const version = info.version?.trim() || '0.0.0';
+  const buildNum = info.buildNumber !== null && info.buildNumber !== undefined ? String(info.buildNumber).trim() : '';
+  const sha = typeof info.commitSha === 'string' ? info.commitSha.trim().slice(0, 8) : '';
+  const id = typeof info.buildId === 'string' ? info.buildId.trim().slice(0, 8) : '';
+  const suffix = sha || id;
+  const base = buildNum ? `${version} (${buildNum})` : version;
+
+  return suffix ? `${base} · ${suffix}` : base;
+}

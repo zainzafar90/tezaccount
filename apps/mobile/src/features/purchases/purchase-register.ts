@@ -1,11 +1,14 @@
 import { createSupplierSchema } from '@tezaccount/shared';
-import { z } from 'zod';
+import type { z } from 'zod';
 import { ApiError } from '../../core/api-error';
 import { documentStatusLabel, documentStatusTone, paymentModeLabel } from '../../design/document-labels';
 import { friendlyDate } from '../../design/friendly-date';
-import { formatRupees, readMinor } from '../../design/money';
+import { formatMajorMoney, formatRupees, readMinor } from '../../design/money';
 import type { RowTone } from '../../design/register';
 import type { Badge } from '../../design/status-badge';
+import { billsSchema, paymentsSchema, suppliersSchema } from './purchase-register.schemas';
+
+export { billsSchema, paymentsSchema, suppliersSchema };
 
 export interface PurchaseEntry {
   id: string;
@@ -22,51 +25,6 @@ export interface PurchasePage {
   total: number;
   payable?: bigint;
 }
-
-const minor = z.string().regex(/^-?\d+$/).nullish();
-const party = z.object({ id: z.uuid(), supplierName: z.string(), status: z.string() });
-
-export const suppliersSchema = z.object({
-  totalSuppliers: z.number(),
-  showBalance: z.boolean(),
-  totalPayables: z.number(),
-  totalPayablesMinor: minor,
-  suppliers: z.array(z.object({
-    id: z.uuid(),
-    businessName: z.string(),
-    accountNumber: z.string(),
-    phone: z.string().nullable(),
-    mobile: z.string().nullable(),
-    status: z.string(),
-    balanceDue: z.number(),
-    balanceDueMinor: minor,
-  })),
-});
-
-export const billsSchema = z.object({
-  hideCostAndMargin: z.boolean(),
-  totalBills: z.number(),
-  bills: z.array(party.extend({
-    billNumber: z.string(),
-    billDate: z.string(),
-    total: z.number(),
-    totalMinor: minor,
-    balanceDue: z.number(),
-    balanceDueMinor: minor,
-  })),
-});
-
-export const paymentsSchema = z.object({
-  hideCostAndMargin: z.boolean(),
-  totalPayments: z.number(),
-  payments: z.array(party.extend({
-    voucherNo: z.string(),
-    paymentDate: z.string(),
-    paymentMode: z.string(),
-    totalSettled: z.number(),
-    totalSettledMinor: minor,
-  })),
-});
 
 function payableTone(balance: bigint): RowTone {
   if (balance === 0n) {
@@ -106,15 +64,28 @@ export function billPage(data: z.infer<typeof billsSchema>): PurchasePage {
   }
 
   const rows = data.bills.map((bill): PurchaseEntry => {
+    const ccy = (bill.currencyCode || 'PKR').toUpperCase();
+    const isForeign = ccy !== 'PKR' && bill.totalTxn !== undefined;
     const balance = readMinor(bill.balanceDue, bill.balanceDueMinor);
-    const open = balance > 0n && bill.status !== 'voided' && bill.status !== 'draft';
-    const badge: Badge = open
-      ? { label: `${formatRupees(balance)} due`, tone: 'warn' }
-      : { label: documentStatusLabel(bill.status), tone: documentStatusTone(bill.status) };
+    const open = balance > 0n && bill.status !== 'voided' && bill.status !== 'draft' && bill.docType !== 'VC';
+    const dueLabel = isForeign && bill.balanceDueTxn !== undefined
+      ? formatMajorMoney(bill.balanceDueTxn, ccy)
+      : formatRupees(balance);
+    let badge: Badge = { label: documentStatusLabel(bill.status), tone: documentStatusTone(bill.status) };
+
+    if (bill.docType === 'VC' && bill.status !== 'voided') {
+      badge = { label: 'Credit note', tone: 'info' };
+    } else if (open) {
+      badge = { label: `${dueLabel} due`, tone: 'warn' };
+    }
+
+    const amount = isForeign && bill.totalTxn !== undefined
+      ? formatMajorMoney(bill.totalTxn, ccy)
+      : formatRupees(readMinor(bill.total, bill.totalMinor));
 
     return {
       id: bill.id, title: bill.supplierName, detail: `${bill.billNumber} · ${friendlyDate(bill.billDate)}`,
-      amount: formatRupees(readMinor(bill.total, bill.totalMinor)), badge, tone: bill.status === 'voided' ? 'muted' : 'money',
+      amount, badge, tone: bill.status === 'voided' ? 'muted' : 'money',
     };
   });
 

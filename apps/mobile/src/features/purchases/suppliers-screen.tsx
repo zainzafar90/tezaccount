@@ -10,6 +10,12 @@ export function SuppliersScreen() {
   const access = accessFor(session);
 
   const openSupplier = (supplierId: string) => {
+    if (access.cost) {
+      router.push({ pathname: '/supplier-detail', params: { supplierId } });
+
+      return;
+    }
+
     const tab = access.bills ? 'bills' : 'payments';
 
     router.push({ pathname: '/purchases', params: { supplierId, tab } });
@@ -20,7 +26,7 @@ export function SuppliersScreen() {
       tab="suppliers"
       title="Suppliers"
       placeholder="Supplier name, code or phone"
-      onSelect={access.bills || access.payments ? openSupplier : undefined}
+      onSelect={access.cost || access.bills || access.payments ? openSupplier : undefined}
       action={access.newSupplier ? <Button size="sm" icon="add" label="New" onPress={() => router.push('/new-supplier')} /> : null}
     />
   );

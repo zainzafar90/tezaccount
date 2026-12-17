@@ -1,9 +1,41 @@
 import { z } from 'zod';
 import { resolveApiUrl } from '../../core/api-url';
 
-export type DocumentKind = 'invoice' | 'receipt' | 'statement';
+export type DocumentKind =
+  | 'invoice' | 'receipt' | 'statement'
+  | 'supplier-bill' | 'supplier-payment' | 'supplier-statement';
 
-export function documentPath(kind: DocumentKind, id: string): string {
+export interface StatementQuery {
+  fromDate?: string;
+  toDate?: string;
+  detailed?: boolean;
+}
+
+function statementSuffix(query?: StatementQuery): string {
+  if (!query) {
+    return '';
+  }
+
+  const params = new URLSearchParams();
+
+  if (query.fromDate) {
+    params.set('fromDate', query.fromDate);
+  }
+
+  if (query.toDate) {
+    params.set('toDate', query.toDate);
+  }
+
+  if (query.detailed) {
+    params.set('detailed', '1');
+  }
+
+  const suffix = params.toString();
+
+  return suffix ? `?${suffix}` : '';
+}
+
+export function documentPath(kind: DocumentKind, id: string, query?: StatementQuery): string {
   const key = z.string().uuid().parse(id);
 
   switch (kind) {
@@ -12,7 +44,13 @@ export function documentPath(kind: DocumentKind, id: string): string {
     case 'receipt':
       return `/api/sales/receipts/${key}/pdf`;
     case 'statement':
-      return `/api/sales/customers/${key}/statement/pdf`;
+      return `/api/sales/customers/${key}/statement/pdf${statementSuffix(query)}`;
+    case 'supplier-bill':
+      return `/api/purchases/bills/${key}/pdf`;
+    case 'supplier-payment':
+      return `/api/purchases/payments/${key}/pdf`;
+    case 'supplier-statement':
+      return `/api/purchases/suppliers/${key}/statement/pdf${statementSuffix(query)}`;
   }
 }
 

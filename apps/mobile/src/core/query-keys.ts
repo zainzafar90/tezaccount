@@ -1,5 +1,7 @@
-type SalesRegister = 'customer' | 'customers' | 'customer-edit' | 'invoice-customers' | 'invoice' | 'invoices' | 'receipt' | 'receipts' | 'dashboard' | 'invoice-preview';
-type OtherRegister = 'suppliers' | 'bills' | 'payments' | 'receipt-banks';
+type SalesRegister =
+  | 'customer' | 'customers' | 'customer-edit' | 'customer-statement'
+  | 'invoice-customers' | 'invoice' | 'invoices' | 'receipt' | 'receipts' | 'dashboard' | 'invoice-preview';
+type OtherRegister = 'suppliers' | 'supplier-statement' | 'bills' | 'supplier-bill' | 'payments' | 'supplier-payment' | 'receipt-banks';
 
 export const queryKeys = {
   session: ['session'] as const,

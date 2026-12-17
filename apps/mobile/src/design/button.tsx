@@ -13,11 +13,15 @@ const BUTTON_ICONS = {
   'arrow-down': 'arrow-down-thick',
   'barcode-outline': 'barcode-scan',
   'cart-outline': 'cart-outline',
+  'cash-outline': 'cash-multiple',
   checkmark: 'check-bold',
   close: 'close-thick',
   'create-outline': 'pencil-outline',
+  'document-text-outline': 'file-document-outline',
   'link-outline': 'link-variant',
   'log-out-outline': 'logout',
+  'logo-whatsapp': 'whatsapp',
+  'reader-outline': 'book-open-page-variant-outline',
   'share-outline': 'export-variant',
 } as const satisfies Record<string, HeavyIconName>;
 
@@ -82,7 +86,7 @@ export function Button({ label, onPress, icon, tone = 'primary', size = 'md', di
     >
       {busy ? <ActivityIndicator size="small" color={text} /> : null}
       {icon && !busy ? <MaterialCommunityIcons name={BUTTON_ICONS[icon]} size={size === 'sm' ? 16 : 18} color={text} /> : null}
-      <Text style={[styles.label, size === 'sm' && styles.smLabel, { color: text }]}>{label}</Text>
+      <Text numberOfLines={1} style={[styles.label, size === 'sm' && styles.smLabel, { color: text }]}>{label}</Text>
     </Pressable>
   );
 }

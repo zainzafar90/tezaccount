@@ -53,15 +53,25 @@ describe('purchase registers', () => {
   const bills = billsSchema.parse({ bills: [bill], totalBills: 1, hideCostAndMargin: false });
   const payments = paymentsSchema.parse({ payments: [payment], totalPayments: 1, hideCostAndMargin: false });
 
-  it('displays due balances and avoids marking voided bills as open', () => {
+  it('displays due balances, FX metadata, credit notes and avoids marking voided bills as open', () => {
     expect(billPage(bills).rows[0]).toMatchObject({
       amount: 'PKR 1,200.10', detail: expect.stringMatching(/^VI-9 · 1 Jun/), badge: { label: 'PKR 700.25 due', tone: 'warn' },
+    });
+    const fxBills = billsSchema.parse({
+      bills: [{ ...bill, currencyCode: 'USD', totalTxn: 100, balanceDueTxn: 50, shipmentRef: 'CONT-7' }],
+      totalBills: 1, hideCostAndMargin: false,
+    });
+
+    expect(billPage(fxBills).rows[0]).toMatchObject({
+      amount: 'USD 100.00', badge: { label: 'USD 50.00 due', tone: 'warn' },
     });
     expect(billPage({ ...bills, bills: [{ ...bill, status: 'voided' }] }).rows[0]).toMatchObject({ badge: { label: 'Voided', tone: 'danger' }, tone: 'muted' });
   });
 
-  it('shows the settled amount for payments and labels voided entries', () => {
-    expect(paymentPage(payments).rows[0]).toMatchObject({ amount: 'PKR 499.85', badge: { label: 'Bank transfer', tone: 'ok' } });
+  it('shows settled amounts for payments and labels voided entries', () => {
+    expect(paymentPage(payments).rows[0]).toMatchObject({
+      amount: 'PKR 499.85', badge: { label: 'Bank transfer', tone: 'ok' },
+    });
     expect(paymentPage({ ...payments, payments: [{ ...payment, status: 'voided' }] }).rows[0]).toMatchObject({ badge: { label: 'Voided', tone: 'danger' }, tone: 'muted' });
   });
 
@@ -76,12 +86,14 @@ describe('purchase URLs', () => {
     expect(purchasePath({ tab: 'suppliers', search: '  A & B ' }, 30)).toBe('/api/purchases/suppliers?q=A+%26+B&offset=30&limit=30');
   });
 
-  it('scopes a register to a supplier, excludes credits and filters bills and payments separately', () => {
+  it('scopes a register to a supplier and filters bills, credits and payments separately', () => {
     const filters = { search: '', supplierId };
     const bills = purchasePath({ ...filters, tab: 'bills', status: 'Open' }, 0);
+    const credits = purchasePath({ ...filters, tab: 'bills', status: 'Credits' }, 0);
     const payments = purchasePath({ ...filters, tab: 'payments', status: 'Posted' }, 30);
 
     expect(bills).toContain(`tab=bills&slim=1&registerOnly=1&supplierId=${supplierId}&billType=VI&statusFilter=open`);
+    expect(credits).toContain(`supplierId=${supplierId}&billType=VC`);
     expect(payments).toContain(`tab=payments&slim=1&registerOnly=1&supplierId=${supplierId}&purchaseStatus=posted`);
     expect(() => purchasePath({ tab: 'payments', search: '', supplierId: 'bad' }, 0)).toThrow();
   });

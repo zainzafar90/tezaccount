@@ -1,14 +1,15 @@
 import { useRouter } from 'expo-router';
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
 import { Card } from '../../design/card';
-import { paymentModeLabel } from '../../design/document-labels';
+import { documentStatusLabel, paymentModeLabel } from '../../design/document-labels';
+import { ExpandRow, type FactItem } from '../../design/expand-row';
 import { friendlyDate } from '../../design/friendly-date';
-import { formatRupees, readMinor } from '../../design/money';
+import { formatMajorRupees, formatRupees, readMinor } from '../../design/money';
 import { RegisterRow, SectionTitle } from '../../design/register';
 import { colors, font, space, typeface } from '../../design/tokens';
 import { accessFor } from '../auth/permissions';
 import { useWorkspace } from '../auth/workspace-context';
-import { SharePdf } from '../sharing/share-pdf';
 import type { CustomerDetail } from './customer-register';
 
 const RECENT = 5;
@@ -21,12 +22,36 @@ function ViewAll({ label, onPress }: { label: string; onPress: () => void }) {
   );
 }
 
+function claimFacts(claim: NonNullable<CustomerDetail['claims']>[number]): FactItem[] {
+  const facts: FactItem[] = [
+    { label: 'Division', value: claim.businessUnitName },
+    { label: 'Resolution', value: documentStatusLabel(claim.resolution) },
+  ];
+
+  if (claim.reason.trim()) {
+    facts.push({ label: 'Reason', value: claim.reason.trim() });
+  }
+
+  for (const clearing of claim.interUnitClearings) {
+    facts.push({
+      label: `${clearing.fromUnitName} → ${clearing.toUnitName}`,
+      value: formatMajorRupees(clearing.amount),
+    });
+  }
+
+  return facts;
+}
+
 export function CustomerActivity({ customer }: { customer: CustomerDetail }) {
   const router = useRouter();
+  const [openClaimId, setOpenClaimId] = useState<string | null>(null);
   const { session } = useWorkspace();
   const access = accessFor(session);
   const invoices = customer.invoices.slice(-RECENT).reverse();
   const receipts = customer.receipts.slice(0, RECENT);
+  const allClaims = customer.claims ?? [];
+  const claims = allClaims.slice(0, RECENT);
+  const claimsDetail = allClaims.length > RECENT ? `${claims.length} of ${allClaims.length}` : `${allClaims.length}`;
 
   const showAll = (tab: 'invoices' | 'receipts') => {
     router.push({ pathname: '/invoices', params: { tab, customerId: customer.id } });
@@ -67,10 +92,27 @@ export function CustomerActivity({ customer }: { customer: CustomerDetail }) {
               title={receipt.voucherNo}
               detail={`${paymentModeLabel(receipt.paymentMode)} · ${friendlyDate(receipt.paymentDate)}`}
               amount={formatRupees(readMinor(receipt.totalSettled, receipt.totalSettledMinor))}
-              trailing={<SharePdf kind="receipt" id={receipt.id} label={`Share Receipt ${receipt.voucherNo}`} compact />}
+              onPress={() => router.push({ pathname: '/receipt-detail', params: { receiptId: receipt.id } })}
             />
           ))}
           {!receipts.length ? <Text style={styles.empty}>No receipts yet</Text> : null}
+        </Card>
+      ) : null}
+      {claims.length > 0 ? (
+        <Card>
+          <SectionTitle title="Warranty claims" detail={claimsDetail} />
+          {claims.map((claim) => (
+            <ExpandRow
+              key={claim.id}
+              title={claim.claimNumber}
+              detail={`${claim.productName} · ${friendlyDate(claim.claimDate)}`}
+              amount={claim.approvedAmount > 0 ? formatMajorRupees(claim.approvedAmount) : undefined}
+              badge={claim.approvedAmount > 0 ? undefined : { label: documentStatusLabel(claim.resolution), tone: 'neutral' }}
+              facts={claimFacts(claim)}
+              expanded={openClaimId === claim.id}
+              onToggle={() => setOpenClaimId((prev) => (prev === claim.id ? null : claim.id))}
+            />
+          ))}
         </Card>
       ) : null}
     </>

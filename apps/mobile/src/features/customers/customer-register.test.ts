@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { customerBalances } from '../khata/khata-balances';
 import {
-  customerDetailSchema, customerDirectorySchema, customerInput, customerKhataSchema, customerPath, nextCustomerPage,
+  customerDetailSchema, customerDirectorySchema, customerInput, customerKhataSchema,
+  customerPath, customerStatementSchema, nextCustomerPage,
 } from './customer-register';
 
 const id = '0f8fad5b-d9cb-469f-a165-70867728950e';
@@ -42,21 +43,53 @@ describe('Customer directory and Khata', () => {
     expect(customerPath('', 0, true)).toBe('/api/khata/overview?slim=1&q=&limit=30&offset=0');
   });
 
-  it('parses only fields used by Khata and detail, including Receipts and Sales Invoices', () => {
+  it('parses Khata detail including openByUnit, slices, allocations and claims', () => {
     const customer = {
-      ...party, liveKhataToken: '', totalBilled: 11, totalCollected: 31.05, claims: [],
-      invoices: [{ id, invoiceNumber: 'SI-1', invoiceDate: '2026-04-01', total: 11, balanceDue: 0 }],
-      receipts: [{ id: other, voucherNo: 'SR-2', paymentDate: '2026-04-02', paymentMode: 'cash', totalSettled: 31.05 }],
+      ...party, accountNumber: 'C-01', liveKhataToken: '', totalBilled: 11, totalCollected: 31.05,
+      openByUnit: [{ unitId: 'u1', unitName: 'Panels', remaining: 5 }],
+      invoices: [{
+        id, invoiceNumber: 'SI-1', invoiceDate: '2026-04-01', total: 11, balanceDue: 0,
+        unitSlices: [{ businessUnitId: 'u1', businessUnitName: 'Panels', original: 11, remaining: 0 }],
+      }],
+      receipts: [{
+        id: other, voucherNo: 'SR-2', paymentDate: '2026-04-02', paymentMode: 'cash',
+        allocationMode: 'pro_rata', totalSettled: 31.05,
+        allocations: [{ businessUnitName: 'Panels', allocated: 31.05 }],
+      }],
+      claims: [{
+        id: 'cl1', claimNumber: 'CLM-1', claimDate: '2026-04-03', productName: 'Panel 550W',
+        businessUnitName: 'Panels', resolution: 'invoice_credit', approvedAmount: 5, reason: 'Cracked',
+        interUnitClearings: [{ fromUnitName: 'Panels', toUnitName: 'Batteries', amount: 5 }],
+      }],
     };
     const page = customerKhataSchema.parse({ totalCustomers: 1, summary, customers: [customer] });
     const detail = customerDetailSchema.parse({ customer });
 
     expect(page.customers).toEqual([party]);
-    expect(customerBalances(page).amount).toBe('PKR 20.05');
-    expect(detail.customer.invoices[0]?.invoiceNumber).toBe('SI-1');
-    expect(detail.customer.receipts[0]?.totalSettled).toBe(31.05);
-    expect(detail.customer).not.toHaveProperty('claims');
+    expect(detail.customer.accountNumber).toBe('C-01');
+    expect(detail.customer.openByUnit).toHaveLength(1);
+    expect(detail.customer.claims?.[0]?.interUnitClearings).toHaveLength(1);
     expect(customerDetailSchema.safeParse({ customer: party }).success).toBe(false);
+  });
+
+  it('parses customer running statement with itemized lines', () => {
+    const stmt = customerStatementSchema.parse({
+      org: { currency: 'PKR' }, fromDate: '2026-12-01', toDate: '2026-12-31', detailed: true,
+      customer: { id, accountNumber: 'C-01', name: 'Ali Solar', phone: '03001234567' },
+      broughtForward: 100, totalDebit: 500, totalCredit: 200, closingBalance: 400,
+      openByUnit: [{ unitId: 'u1', unitName: 'Panels', remaining: 400 }],
+      rows: [{
+        date: '2026-12-02', docType: 'SI', details: 'Sales Invoice', voucherNo: 'SI-01',
+        debit: 500, credit: 0, balance: 600,
+        items: [{
+          kind: 'invoice', productCode: 'P-1', productName: 'Panel', qty: 2,
+          unitPrice: 250, unitPriceMinor: '25000', discountMinor: '0', taxMinor: '0', lineTotal: 500, lineTotalMinor: '50000',
+        }],
+      }],
+    });
+
+    expect(stmt.rows[0]?.items).toHaveLength(1);
+    expect(stmt.closingBalance).toBe(400);
   });
 });
 
