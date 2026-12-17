@@ -4,6 +4,7 @@ import { commissionPayouts, employees, journalEntries, salesOrders, salesTargets
 import { minorToNumber } from '@tezaccount/shared';
 import { commissionChanges, salespersonDocuments, type SellerDocument, signedTotal } from './salesperson.query.js';
 import { brandCommissionReport, commissionAttributionReport } from './product-attribution-report.js';
+import { matchesSelection } from './report-selection.js';
 import { groupRows, reportPeriod, reportTable, sumMinor } from './report-table.js';
 import type { ReportRunRequest } from './report-types.js';
 
@@ -70,7 +71,7 @@ function performance(req: ReportRunRequest, variant: string, data: SellerDocumen
 
 export async function workforceReport(tx: TezAccountTx, req: ReportRunRequest, variant: string) {
   const org = req.organizationId;
-  const staff = and(eq(employees.organizationId, org), req.salespersonId ? eq(employees.id, req.salespersonId) : undefined);
+  const staff = and(eq(employees.organizationId, org), matchesSelection(employees.id, req.salespersonId, req.salespersonIds));
   const identity = { code: employees.code, salesperson: employees.name };
 
   if (variant === 'commission_brands') {

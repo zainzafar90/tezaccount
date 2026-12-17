@@ -7,12 +7,14 @@ import { requestJson } from '../../app/http-client';
 import { queryKeys } from '../../app/query-keys';
 import { useShellSummary } from '../../app/shell-summary.queries';
 import { useActiveBranch } from '../../app/use-active-branch';
+import { parseCsvValues } from '../../app/url-list-param';
 import { useUrlParam } from '../../app/url-state';
 import { useUrlPagedList } from '../../app/use-url-paged-list';
 import { AsyncMultiSelect } from '../../components/ui/async-multi-select';
 import { Button } from '../../components/ui/button';
 import { DatePicker } from '../../components/ui/date-picker';
 import { Input } from '../../components/ui/input';
+import { MultiSelect } from '../../components/ui/multi-select';
 import { QueryErrorState } from '../../components/ui/query-error-state';
 import { useRegisterRanges } from '../../components/ui/register-ranges';
 import { Select } from '../../components/ui/select';
@@ -53,14 +55,21 @@ export function useTradeRegister(area: TradeArea) {
   const directory = hasSessionPermission(session, entity, 'view');
   const money = sales || canViewPurchaseAmounts(session);
   const resetPage = () => list.setPage(0);
+  const change = (set: (v: string) => void) => (v: string) => {
+    set(v);
+    resetPage();
+  };
   const ranges = useRegisterRanges({ amount: money, balance: money, documents: true, resetPage });
   const partyIds = directory && partyKey ? partyKey.split(',') : [];
   const parties = useMastersSearch<SearchPartyHit>(entity, '', partyIds.length > 0, 50, { ids: partyIds });
   const sortKeys = TRADE_SORTS.filter(k => money || (k !== 'total' && k !== 'remaining'));
   const sortBy = sortKeys.find(k => k === sort) ?? 'date';
   const sortDir: SortDir = dir === 'asc' ? 'asc' : 'desc';
+  const kinds = parseCsvValues(kind);
+  const statuses = parseCsvValues(status, states);
   const values = {
-    ...list.params, ...ranges.params, dateFrom: from, dateTo: to, kind, status, sortBy, sortDir,
+    ...list.params, ...ranges.params, dateFrom: from, dateTo: to,
+    kinds: kinds.join(','), statuses: statuses.join(','), sortBy, sortDir,
     partyIds: partyIds.join(','), masterFields: directory ? fieldKey : '',
   };
   const search = new URLSearchParams();
@@ -83,13 +92,6 @@ export function useTradeRegister(area: TradeArea) {
     enabled: directory, staleTime: 60_000, retry: false,
   });
 
-  function change(set: (value: string) => void) {
-    return (value: string) => {
-      set(value);
-      resetPage();
-    };
-  }
-
   function handleSort(key: string) {
     const next = nextSortState(sortBy, sortDir, key, ['date', 'total', 'remaining'].includes(key) ? 'desc' : 'asc', { sortBy: 'date', sortDir: 'desc' });
 
@@ -100,14 +102,8 @@ export function useTradeRegister(area: TradeArea) {
 
   function clear() {
     list.setSearch('');
-    setKind('');
-    setStatus('');
-    setFrom('');
-    setTo('');
-    setFieldKey('');
-    setPartyKey('');
-    setSort('date');
-    setDir('desc');
+    setKind(''); setStatus(''); setFrom(''); setTo(''); setFieldKey(''); setPartyKey('');
+    setSort('date'); setDir('desc');
     ranges.clear();
   }
 
@@ -116,24 +112,27 @@ export function useTradeRegister(area: TradeArea) {
 
     return { value, label: hit?.businessName ?? value, description: hit?.accountNumber };
   });
+  const toCsv = (set: (v: string) => void) => (next: string[]) => change(set)(next.join(','));
 
   return {
     ...list, query, summary, options, directory, entity, selected, sortKeys, sortBy, sortDir, clear, handleSort,
     extraCount: [from, to, partyKey, fieldKey, ...Object.values(ranges.params)].filter(Boolean).length,
-    fields: readFields(fieldKey), kind, status, from, to, controls: ranges.controls,
-    onFields: change(setFieldKey), onParties: change(setPartyKey), onKind: change(setKind),
-    onStatus: change(setStatus), onFrom: change(setFrom), onTo: change(setTo),
+    fields: readFields(fieldKey), kinds, statuses, from, to, controls: ranges.controls,
+    onFields: change(setFieldKey), onParties: change(setPartyKey), onKinds: toCsv(setKind),
+    onStatuses: toCsv(setStatus), onFrom: change(setFrom), onTo: change(setTo),
   };
 }
 
 export function TradeRegisterFilters({ filters }: { filters: ReturnType<typeof useTradeRegister> }) {
   const { t } = useTranslation(['nav', 'common']);
   const [expanded, setExpanded] = useState(false);
-  const { query, kind, status, directory, entity, sortDir } = filters;
+  const { query, kinds, statuses, directory, entity, sortDir } = filters;
   const data = query.data;
   const partyLabel = t(entity === 'customers' ? 'trade.anyCustomer' : 'trade.anySupplier');
   const search = t(directory ? 'trade.searchPhone' : 'trade.search');
+  const countLabel = (count: number) => t('common:choices.selectedCount', { count });
   const types = (data?.kinds ?? []).map(value => ({ value, label: t(`trade.${value}`) }));
+  const statusOptions = states.map(value => ({ value, label: t(`common:status.${value}`) }));
   const sortOptions = filters.sortKeys.map(value => ({ value, label: t(`trade.${value}`) }));
   const Direction = sortDir === 'asc' ? ArrowUp : ArrowDown;
 
@@ -145,10 +144,10 @@ export function TradeRegisterFilters({ filters }: { filters: ReturnType<typeof u
           <Input value={filters.search} aria-label={search} placeholder={search} maxLength={120}
             hasLeadingIcon onChange={event => filters.setSearch(event.target.value)} />
         </div>
-        <Select ariaLabel={t('trade.kind')} className="min-w-0" value={kind} onChange={filters.onKind}
-          options={[{ value: '', label: t('trade.allTypes') }, ...types]} />
-        <Select ariaLabel={t('trade.status')} className="min-w-0" value={status} onChange={filters.onStatus}
-          options={[{ value: '', label: t('trade.allStates') }, ...states.map(value => ({ value, label: t(`common:status.${value}`) }))]} />
+        <MultiSelect ariaLabel={t('trade.kind')} allLabel={t('trade.allTypes')} clearLabel={t('trade.allTypes')}
+          countLabel={countLabel} className="min-w-0" value={kinds} onChange={filters.onKinds} options={types} />
+        <MultiSelect ariaLabel={t('trade.status')} allLabel={t('trade.allStates')} clearLabel={t('trade.allStates')}
+          countLabel={countLabel} className="min-w-0" value={statuses} onChange={filters.onStatuses} options={statusOptions} />
         <div className="flex min-w-0 items-center gap-1 lg:hidden">
           <Select ariaLabel={t('trade.sort')} className="min-w-0 flex-1" value={filters.sortBy}
             options={sortOptions} onChange={filters.handleSort} />

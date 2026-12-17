@@ -1,6 +1,9 @@
 import { z } from '@hono/zod-openapi';
 import { isoDateSchema, TRADE_KINDS, TRADE_SORTS, validListRanges } from '@tezaccount/shared';
 
+const ALL_KINDS = [...TRADE_KINDS.sales, ...TRADE_KINDS.purchases] as const;
+const ALL_STATUSES = ['approved', 'partially_paid', 'paid', 'posted', 'voided', 'draft', 'pending_approval'] as const;
+
 const masterFields = z.string().max(5000).transform((value, ctx): unknown => {
   try {
     return JSON.parse(value);
@@ -17,12 +20,14 @@ export const tradeRegisterQuery = z.object({
   sortBy: z.enum(TRADE_SORTS).default('date'),
   sortDir: z.enum(['asc', 'desc']).default('desc'),
   q: z.string().trim().max(120).optional(),
-  kind: z.enum([...TRADE_KINDS.sales, ...TRADE_KINDS.purchases]).optional(),
+  kind: z.enum(ALL_KINDS).optional(),
+  kinds: z.string().max(120).transform(s => s.split(',').map(v => v.trim()).filter(Boolean)).pipe(z.array(z.enum(ALL_KINDS)).min(1).max(10)).optional(),
   partyIds: z.string().max(1900).transform(s => s.split(',')).pipe(z.array(z.string().uuid()).max(50)).optional(),
   masterFields: masterFields.optional(),
   dateFrom: isoDateSchema.optional(),
   dateTo: isoDateSchema.optional(),
-  status: z.enum(['approved', 'partially_paid', 'paid', 'posted', 'voided', 'draft', 'pending_approval']).optional(),
+  status: z.enum(ALL_STATUSES).optional(),
+  statuses: z.string().max(200).transform(s => s.split(',').map(v => v.trim()).filter(Boolean)).pipe(z.array(z.enum(ALL_STATUSES)).min(1).max(10)).optional(),
   docNo: z.string().trim().max(120).optional(),
   numberFrom: z.string().trim().max(80).optional(),
   numberTo: z.string().trim().max(80).optional(),

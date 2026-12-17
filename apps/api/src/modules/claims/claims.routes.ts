@@ -2,8 +2,9 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import type { TezAccountDb } from '@tezaccount/db';
 import { logWarrantyClaimSchema, settleQuarantineLotSchema, settleSupplierRmaSchema } from '@tezaccount/shared';
 import { parseListPageQuery } from '../../infra/pagination.helper.js';
+import { splitCsv } from '../../infra/query-list.helper.js';
 import { requirePermission, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
-import { listWarrantyClaims } from './claims-list.query.js';
+import { listWarrantyClaims, type ClaimStatusFilter } from './claims-list.query.js';
 import { settleQuarantineLot } from './quarantine-lot-rma.service.js';
 import { settleSupplierRma } from './supplier-rma.service.js';
 import { logWarrantyClaim } from './warranty-claim.service.js';
@@ -27,11 +28,13 @@ export function createClaimsRoutes(db: TezAccountDb) {
         offset: c.req.query('offset'),
         q: c.req.query('q'),
         customerId: c.req.query('customerId'),
+        customerIds: c.req.query('customerIds'),
         sortBy: c.req.query('sortBy'),
         sortDir: c.req.query('sortDir'),
       });
       const rawStatus = c.req.query('status') ?? 'all';
-      const status = CLAIM_STATUS_FILTERS.has(rawStatus) ? (rawStatus as 'all' | 'open' | 'settled' | 'rejected') : 'all';
+      const status = CLAIM_STATUS_FILTERS.has(rawStatus) ? (rawStatus as ClaimStatusFilter) : 'all';
+      const statuses = splitCsv(c.req.query('statuses'))?.filter((s): s is ClaimStatusFilter => CLAIM_STATUS_FILTERS.has(s));
       const claimNumber = c.req.query('claimNumber')?.trim().slice(0, 80) || undefined;
 
       return c.json(await listWarrantyClaims(db, c.get('organizationId'), {
@@ -40,7 +43,9 @@ export function createClaimsRoutes(db: TezAccountDb) {
         q: page.q,
         claimNumber,
         status,
+        statuses,
         customerId: page.customerId,
+        customerIds: page.customerIds,
         sortBy: page.sortBy,
         sortDir: page.sortDir,
       }));

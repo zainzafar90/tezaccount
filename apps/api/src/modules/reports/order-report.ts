@@ -1,6 +1,6 @@
 import { quotationOverbilling } from './quotation-overbilling.js';
 import { quotationResponse } from '../governance/document-review.js';
-import { reportProductFilterTx } from './report-selection.js';
+import { matchesPartySelection, matchesSelection, reportProductFilterTx } from './report-selection.js';
 import { groupDetailRows, groupRows, reportPeriod, reportTable, sumMinor } from './report-table.js';
 import { masterFieldFilter } from './master-field-filter.js';
 import { and, desc, eq, inArray, lte, sql } from 'drizzle-orm';
@@ -54,11 +54,11 @@ async function loadOrderLines(tx: TezAccountTx, req: ReportRunRequest, type: str
       ageDate ? and(lte(date, ageDate), inArray(header.status, [...reportFilters(req.engineId, variant).statuses])) : undefined,
       masterFieldFilter(party.customFields, req), reportPeriod(date, req), listNumberRange(number, req.numberFrom, req.numberTo),
       rejection ? inArray(header.status, [...reportFilters(req.engineId, variant).statuses]) : undefined,
-      req.status ? eq(header.status, req.status) : undefined,
-      req.status || rejection ? undefined : defaultStatus,
-      req.partyId ? eq(partyId, req.partyId) : undefined,
+      matchesSelection(header.status, req.status, req.statuses),
+      req.status || req.statuses?.length || rejection ? undefined : defaultStatus,
+      matchesPartySelection(partyId, req),
       await reportProductFilterTx(tx, req),
-      !purchasing && req.businessUnitId ? eq(sl.businessUnitId, req.businessUnitId) : undefined
+      !purchasing ? matchesSelection(sl.businessUnitId, req.businessUnitId, req.businessUnitIds) : undefined
     )).orderBy(desc(date), desc(header.createdAt), header.id, purchasing ? pl.id : sl.lineNo);
 }
 

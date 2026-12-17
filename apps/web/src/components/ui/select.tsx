@@ -146,7 +146,7 @@ export function Select({
           transition
           anchor={inline ? undefined : { to: 'bottom start', gap: 6, padding: 12 }}
           className={cn(
-            'max-h-60 origin-top overflow-y-auto rounded-lg bg-ui-bg-base p-1 shadow-elevation-flyout transition-[transform,opacity] duration-150 ease-out focus:outline-none data-closed:scale-95 data-closed:opacity-0',
+            'max-h-60 origin-top overflow-y-auto rounded-xl bg-ui-bg-base p-1 shadow-elevation-flyout ring-1 ring-black/8 transition-[transform,opacity] duration-150 ease-out focus:outline-none data-closed:scale-95 data-closed:opacity-0 dark:ring-white/10',
             inline
               ? 'absolute start-0 top-full z-30 mt-1.5 min-w-full'
               : 'z-[80] min-w-[var(--button-width)] max-w-[calc(100vw-2rem)]'
@@ -156,15 +156,15 @@ export function Select({
             <ListboxOption
               key={opt.value}
               value={opt.value}
-              className="group/opt flex cursor-pointer select-none items-center gap-2 rounded-md px-2 py-1.5 text-sm text-ui-fg-base transition-colors data-focus:bg-ui-bg-base-hover"
+              className="group/opt flex cursor-pointer select-none items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm text-ui-fg-base data-focus:bg-ui-tag-neutral-bg"
             >
-              <Check className="size-3.5 shrink-0 text-ui-fg-interactive opacity-0 group-data-selected/opt:opacity-100" />
-              <span className="min-w-0 flex-1 truncate font-medium">{opt.label}</span>
+              <span className="min-w-0 flex-1 truncate group-data-selected/opt:font-medium">{opt.label}</span>
               {opt.description && (
                 <span className="shrink-0 font-mono-num text-xs text-ui-fg-muted">
                   {opt.description}
                 </span>
               )}
+              <Check aria-hidden="true" className="ms-auto size-4 shrink-0 text-ui-fg-interactive opacity-0 group-data-selected/opt:opacity-100" />
             </ListboxOption>
           ))}
         </ListboxOptions>

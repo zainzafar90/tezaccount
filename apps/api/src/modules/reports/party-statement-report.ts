@@ -1,4 +1,4 @@
-import { matchesSelection } from './report-selection.js';
+import { matchesPartySelection } from './report-selection.js';
 import { masterFieldFilter } from './master-field-filter.js';
 import { and, eq } from 'drizzle-orm';
 import { customers, type TezAccountTx } from '@tezaccount/db';
@@ -10,6 +10,7 @@ import { partyCheques } from './party-cheques.query.js';
 import { partyActivity, statementParties } from './party-activity.query.js';
 import { groupRows, reportTable } from './report-table.js';
 import { querySalesLinesTx } from './sales-register.query.js';
+import { EMPTY_PAYMENT_FIELDS, formatSupplierPaymentReportFields, SUPPLIER_PAYMENT_COLUMNS } from './supplier-payment-statement.helper.js';
 import type { ReportExecutionResult, ReportRunRequest } from './report-types.js';
 
 const partyColumns = [{ key: 'account', label: 'Account #' }, { key: 'party', label: 'Party' }];
@@ -19,7 +20,7 @@ const balance = { key: 'balance', label: 'Balance', type: 'number' } as const;
 async function outstanding(tx: TezAccountTx, req: ReportRunRequest, digits: number) {
   const docs = await loadHistoricalOpenDocsTx(tx, req.organizationId, 'customer', req.toDate ?? todayIsoDate());
   const parties = await tx.select({ id: customers.id, party: customers.businessName, account: customers.accountNumber })
-    .from(customers).where(and(eq(customers.organizationId, req.organizationId), masterFieldFilter(customers.customFields, req), matchesSelection(customers.id, req.partyId, req.customerIds)))
+    .from(customers).where(and(eq(customers.organizationId, req.organizationId), masterFieldFilter(customers.customFields, req), matchesPartySelection(customers.id, req, req.customerIds)))
     .orderBy(customers.accountNumber);
   const ordered = docs.filter(d => !req.fromDate || d.date >= req.fromDate)
     .sort((a, b) => a.date.localeCompare(b.date) || a.number.localeCompare(b.number));
@@ -108,8 +109,9 @@ export async function partyStatementReport(tx: TezAccountTx, req: ReportRunReque
   const groups = await partyActivity(tx, req, variant);
   const detail = variant.endsWith('_detail');
   const combined = variant.startsWith('combined_');
+  const supplierStmt = variant.startsWith('supplier_');
   const summary = variant.endsWith('_activity');
-  const direction = variant.startsWith('supplier_') ? -1n : 1n;
+  const direction = supplierStmt ? -1n : 1n;
   const rows: ReportExecutionResult['rows'] = [];
   let debit = 0n;
   let credit = 0n;
@@ -140,16 +142,14 @@ export async function partyStatementReport(tx: TezAccountTx, req: ReportRunReque
     }
 
     const start = rows.length;
-    const group = (): ReportExecutionResult['rows'][number] => combined
-      ? { groupLabel: account, groupTotal: rows.length === start ? amount(total) : null } : {};
+    const group = (): ReportExecutionResult['rows'][number] => combined ? { groupLabel: account, groupTotal: rows.length === start ? amount(total) : null } : {};
     let running = opening;
 
     if (running || (!entries.length && Object.values(pending).some(Boolean))) {
       rows.push({
-        ...group(), ...combined ? { role: null } : {},
-        account, party, date: req.fromDate ?? null, brought: amount(running), balance: amount(running),
+        ...group(), ...combined ? { role: null } : {}, account, party, date: req.fromDate ?? null, brought: amount(running), balance: amount(running),
         number: null, type: null, reference: null, debit: null, credit: null,
-        ...detail ? { code: null, description: null, qty: null, amount: null } : {},
+        ...supplierStmt ? EMPTY_PAYMENT_FIELDS : {}, ...detail ? { code: null, description: null, qty: null, amount: null } : {},
       });
     }
 
@@ -159,12 +159,16 @@ export async function partyStatementReport(tx: TezAccountTx, req: ReportRunReque
       const sign = entry.docType === 'SC' || entry.docType === 'VC' ? -1n : 1n;
       const details = entry.items ?? [null];
       const role = entry.party.role === 'customer' ? 'Customer' : 'Supplier';
+      const paymentFields = supplierStmt ? formatSupplierPaymentReportFields(entry.payment, baseDigits) : undefined;
 
       details.forEach((item, i) => {
+        const payRow = i ? EMPTY_PAYMENT_FIELDS : paymentFields;
+
         rows.push({
           ...group(), ...combined ? { role } : {}, account: entry.party.account, party: entry.party.party,
           brought: null, date: entry.date, number: entry.number, type: entry.type, reference: entry.reference,
           debit: i ? null : amount(entry.debit), credit: i ? null : amount(entry.credit), balance: i ? null : amount(running),
+          ...supplierStmt ? payRow : {},
           ...detail ? {
             code: item?.code ?? null, description: item?.product ?? null,
             qty: item?.qty == null ? null : minorToNumber(item.qty * sign, 4), amount: item ? amount(item.amount * sign) : null,
@@ -190,6 +194,7 @@ export async function partyStatementReport(tx: TezAccountTx, req: ReportRunReque
     ...combined ? [{ key: 'groupLabel', label: 'Group' }, { key: 'groupTotal', label: 'Group Balance', type: 'number' as const },
       { key: 'role', label: 'Role' }] : [],
     ...partyColumns, date, { key: 'type', label: 'Type' }, { key: 'number', label: 'Voucher #' },
-    { key: 'reference', label: 'Reference' }, ...postingColumns, balance, ...detail ? itemColumns : [], ...cheques.columns,
+    { key: 'reference', label: 'Reference' }, ...postingColumns, balance,
+    ...supplierStmt ? SUPPLIER_PAYMENT_COLUMNS : [], ...detail ? itemColumns : [], ...cheques.columns,
   ], rows, totals);
 }

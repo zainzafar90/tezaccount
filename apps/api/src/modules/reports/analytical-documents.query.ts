@@ -1,4 +1,4 @@
-import { matchesSelection, reportProductFilterTx } from './report-selection.js';
+import { matchesPartySelection, matchesSelection, reportProductFilterTx } from './report-selection.js';
 import { and, eq, inArray, notInArray, sql } from 'drizzle-orm';
 import {
   customers, journalEntries as journal, products, purchaseOrderLines as pl, purchaseOrders as po,
@@ -30,7 +30,7 @@ export function documentConditions(req: ReportRunRequest, sales: boolean) {
     eq(doc.organizationId, req.organizationId), eq(doc.origin, 'transaction'),
     notInArray(doc.status, ['voided', 'draft', 'pending_approval']),
     masterFieldFilter(sales ? customers.customFields : suppliers.customFields, req),
-    req.partyId ? eq(id, req.partyId) : undefined, ids ? inArray(id, ids) : undefined,
+    matchesPartySelection(id, req, ids),
     matchesSelection(doc.docType, req.docType, req.docTypes),
     reportPeriod(sales ? salesInvoices.invoiceDate : supplierBills.billDate, req),
   );
@@ -113,8 +113,7 @@ export async function settlementPoints(tx: TezAccountTx, req: ReportRunRequest, 
   }).from(settlement).innerJoin(party, and(eq(party.id, partyId), eq(party.organizationId, req.organizationId)))
     .where(and(
       eq(settlement.organizationId, req.organizationId), eq(settlement.status, 'posted'), reportPeriod(date, req),
-      masterFieldFilter(party.customFields, req), ids ? inArray(partyId, ids) : undefined,
-      req.partyId ? eq(partyId, req.partyId) : undefined
+      masterFieldFilter(party.customFields, req), matchesPartySelection(partyId, req, ids)
     ));
 
   return rows.map(({ date, groupKey, groupLabel, ...values }) => ({ date, groupKey, groupLabel, values }));
@@ -146,7 +145,7 @@ export async function orderPoints(tx: TezAccountTx, req: ReportRunRequest, pivot
       masterFieldFilter(party.customFields, req),
       eq(header.organizationId, org), purchase ? undefined : eq(so.docType, 'SO'), reportPeriod(date, req),
       inArray(header.status, ['approved', 'partially_fulfilled', 'partially_dispatched', 'dispatched', 'partially_invoiced', 'completed', 'fulfilled']),
-      matchesSelection(partyId, req.partyId, purchase ? req.supplierIds : req.customerIds), await reportProductFilterTx(tx, req)
+      matchesPartySelection(partyId, req, purchase ? req.supplierIds : req.customerIds), await reportProductFilterTx(tx, req)
     ));
 
   return rows.map(l => {

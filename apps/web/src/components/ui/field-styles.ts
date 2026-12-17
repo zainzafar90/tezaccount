@@ -13,4 +13,4 @@ export const FLYOUT_PANEL = 'rounded-lg bg-ui-bg-base p-1 shadow-elevation-flyou
 export const FLYOUT_MOTION = 'origin-top transition-[transform,opacity] duration-150 ease-out data-closed:scale-95 data-closed:opacity-0';
 
 export const FLYOUT_OPTION =
-  'flex cursor-pointer select-none items-center gap-2 rounded-md px-2 py-1.5 text-sm text-ui-fg-base transition-colors data-focus:bg-ui-bg-base-hover data-disabled:cursor-not-allowed data-disabled:opacity-50';
+  'flex cursor-pointer select-none items-center gap-2 rounded-md px-2 py-1.5 text-sm text-ui-fg-base transition-colors data-focus:bg-ui-tag-neutral-bg data-disabled:cursor-not-allowed data-disabled:opacity-50';

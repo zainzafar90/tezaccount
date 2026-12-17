@@ -1,4 +1,4 @@
-import { matchesSelection } from './report-selection.js';
+import { matchesSelection, selectedValues } from './report-selection.js';
 import { and, asc, eq } from 'drizzle-orm';
 import type { TrialBalanceReport } from '@tezaccount/accounting-core';
 import { accounts, accountSections, type TezAccountTx } from '@tezaccount/db';
@@ -48,7 +48,8 @@ export async function runFinancialStatementsEngine(
   }
 
   if (variant === 'nominal_directory') {
-    const rows = acctRows.filter(a => (canViewBanks || !a.isBankOrCash) && (!req.status || a.status === req.status))
+    const statusFilter = selectedValues(req.status, req.statuses);
+    const rows = acctRows.filter(a => (canViewBanks || !a.isBankOrCash) && (!statusFilter || statusFilter.includes(a.status)))
       .map(a => ({ section: a.section, code: a.code, account: a.name, currency: a.currency, status: a.status }));
 
     return reportTable(req, [
@@ -61,8 +62,10 @@ export async function runFinancialStatementsEngine(
 
   if (req.basis === 'accrual') {
     trialBalance = (fromDate, toDate) => queryAccrualTrialBalanceSqlTx(tx, {
-      organizationId: req.organizationId, acctRows, fromDate, toDate, businessUnitId: req.businessUnitId,
-      branchId: req.branchId, projectId: req.projectId, excludeBankAccounts: !canViewBanks, staleMonthsOut,
+      organizationId: req.organizationId, acctRows, fromDate, toDate,
+      businessUnitId: req.businessUnitId, businessUnitIds: req.businessUnitIds,
+      branchId: req.branchId, projectId: req.projectId, projectIds: req.projectIds,
+      excludeBankAccounts: !canViewBanks, staleMonthsOut,
     });
   } else {
     trialBalance = (fromDate, toDate) => cashTrialBalance(tx, { ...req, fromDate, toDate }, acctRows, canViewBanks);

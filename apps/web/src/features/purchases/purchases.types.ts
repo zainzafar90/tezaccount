@@ -74,7 +74,12 @@ export interface SupplierPaymentDto {
   supplierId: string;
   supplierName: string;
   paymentDate: string;
+  bankName?: string;
   paymentMode?: string;
+  allocationMode?: string;
+  allocatedBills?: string[];
+  divisions?: string[];
+  allocations?: Array<{ billNumber: string; unitName: string; allocated: number }>;
   reference?: string;
   notes?: string;
   currencyCode?: string;

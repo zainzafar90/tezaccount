@@ -1,4 +1,4 @@
-import { matchesSelection } from './report-selection.js';
+import { matchesPartySelection, matchesSelection } from './report-selection.js';
 import { and, desc, eq, inArray, lte, or, sql } from 'drizzle-orm';
 import {
   accounts, bankReconciliations as rec, journalEntries as entry, journalLines as line,
@@ -22,8 +22,9 @@ async function bankLines(tx: TezAccountTx, req: ReportRunRequest, variant: strin
   const asOf = variant === 'bank_balances' || (variant === 'bank_grouped' && req.includeOpening);
   const settlement = variant === 'bank_supplier_payments' ? supplierPayments : salesReceipts;
   const party = variant === 'bank_supplier_payments' ? supplierPayments.supplierId : salesReceipts.customerId;
-  const partyEntries = req.partyId ? tx.select({ id: settlement.journalEntryId }).from(settlement)
-    .where(and(eq(settlement.organizationId, org), eq(party, req.partyId))) : undefined;
+  const partyFilter = matchesPartySelection(party, req);
+  const partyEntries = partyFilter ? tx.select({ id: settlement.journalEntryId }).from(settlement)
+    .where(and(eq(settlement.organizationId, org), partyFilter)) : undefined;
   const lines = await tx.select({
     id: line.id, entryId: entry.id, accountId: accounts.id, code: accounts.code, account: accounts.name,
     date: entry.entryDate, voucherType: entry.voucherType, number: entry.voucherNo, reversalOfEntryId: entry.reversalOfEntryId,

@@ -11,10 +11,10 @@ function makeColumns(hiddenKeys: string[] = []): PurchaseRegisterColumns {
 
   return {
     editor: <div />,
-    keys: ['voucherNo', 'supplier', 'date', 'cashAmount', 'wht', 'totalSettled'].filter((k) => !hidden.has(k)),
+    keys: ['voucherNo', 'supplier', 'date', 'paymentMode', 'bills', 'cashAmount', 'wht', 'totalSettled'].filter((k) => !hidden.has(k)),
     label: () => undefined,
     hidden: (key: string) => hidden.has(key),
-    span: 7 - hidden.size,
+    span: 9 - hidden.size,
     wrap: '',
     style: undefined,
     widths: false,
@@ -37,7 +37,14 @@ describe('PurchasePaymentsTable monetary visibility', () => {
               supplierId: 'sup-1',
               supplierName: 'Mega Supplier',
               paymentDate: '2026-12-13',
+              bankName: '1102 · Main Bank',
               paymentMode: 'bank_transfer',
+              allocatedBills: ['VI-2026-0001'],
+              divisions: ['Panels', 'Batteries'],
+              allocations: [
+                { billNumber: 'VI-2026-0001', unitName: 'Panels', allocated: 600 },
+                { billNumber: 'VI-2026-0001', unitName: 'Batteries', allocated: 400 },
+              ],
               cashAmount: 12345678901234.56,
               whtAmount: 987654321.12,
               totalSettled: 12346666555555.68,
@@ -58,6 +65,9 @@ describe('PurchasePaymentsTable monetary visibility', () => {
     expect(html).toContain('title="PKR 12,345,678,901,234.56"');
     expect(html).toContain('title="987,654,321.12"');
     expect(html).toContain('title="PKR 12,346,666,555,555.68"');
+    expect(html).toContain('1102 · Main Bank');
+    expect(html).toContain('VI-2026-0001');
+    expect(html).toContain('Panels, Batteries');
     expect(html).toContain('[overflow-wrap:anywhere]');
   });
 

@@ -54,7 +54,7 @@ async function ledgerPoints(
       bank || voucher || !canViewBanks ? eq(accounts.isBankOrCash, bank) : undefined,
       source === 'expenses' ? eq(accounts.category, 'expense') : undefined,
       profit ? inArray(accounts.category, ['income', 'expense']) : undefined,
-      project ? eq(projects.id, line.projectId) : undefined, req.projectId ? eq(line.projectId, req.projectId) : undefined
+      project ? eq(projects.id, line.projectId) : undefined, matchesSelection(line.projectId, req.projectId, req.projectIds)
     ));
 
   return rows.map(r => {

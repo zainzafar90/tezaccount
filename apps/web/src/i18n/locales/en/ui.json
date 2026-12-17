@@ -36,6 +36,11 @@
     "placeholder": "Select...",
     "clear": "Clear selection"
   },
+  "multiSelect": {
+    "selectedCount": "{{count}} selected",
+    "removeOption": "Remove {{label}}",
+    "clearSearch": "Clear search"
+  },
   "datePicker": {
     "placeholder": "Pick a date",
     "clearDate": "Clear date",

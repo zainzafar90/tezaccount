@@ -59,7 +59,7 @@ export async function runInventoryVariantTx(
   }
 
   const whRows = await tx.select().from(warehouses).where(and(
-    eq(warehouses.organizationId, req.organizationId), req.warehouseId ? eq(warehouses.id, req.warehouseId) : undefined
+    eq(warehouses.organizationId, req.organizationId), matchesSelection(warehouses.id, req.warehouseId, req.warehouseIds)
   ));
   const whById = new Map(whRows.map(w => [w.id, w]));
   const history = await inventoryValuationLayersTx(tx, req, variant, asOfDate);
@@ -127,7 +127,7 @@ export async function runInventoryVariantTx(
 
   if (variant === 'stock_by_batch') {
     const lotRows = await tx.select().from(stockLots).where(and(eq(stockLots.organizationId, req.organizationId),
-      matchesSelection(stockLots.productId, req.productId, req.productIds), req.warehouseId ? eq(stockLots.warehouseId, req.warehouseId) : undefined));
+      matchesSelection(stockLots.productId, req.productId, req.productIds), matchesSelection(stockLots.warehouseId, req.warehouseId, req.warehouseIds)));
     const lotById = new Map(lotRows.map((l) => [l.id, l]));
     const rows = outsideQuarantine.map((l) => {
       const prod = prodById.get(l.productId);

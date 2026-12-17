@@ -8,6 +8,7 @@ import { deriveProfitAndLossFromTb, queryAccrualTrialBalanceSqlTx } from '../led
 import { cashTrialBalance } from './ledger-activity.query.js';
 import { runBankReport } from './bank-report.js';
 import { runBusinessUnitSettlementReportTx } from './engines-treasury-units.helper.js';
+import { matchesSelection, selectedValues } from './report-selection.js';
 import { reportResult, reportTable } from './report-table.js';
 import type { ReportExecutionResult, ReportRunRequest } from './report-types.js';
 
@@ -30,6 +31,7 @@ export async function runTreasuryAndBudgetEngine(
   const org = req.organizationId;
   const byProject = variant === 'project_budget_comparative';
   const ids = req.budgetIds ?? (req.budgetId ? [req.budgetId] : undefined);
+  const projectFilter = selectedValues(req.projectId, req.projectIds);
   const selected = await tx.select({ budget: budgets, project: projects.name }).from(budgets)
     .leftJoin(projects, and(eq(projects.organizationId, org), eq(projects.id, budgets.projectId)))
     .where(and(
@@ -38,8 +40,8 @@ export async function runTreasuryAndBudgetEngine(
       !ids && req.fromDate ? gte(budgets.endDate, req.fromDate) : undefined,
       !ids && req.toDate ? lte(budgets.startDate, req.toDate) : undefined,
       !ids && byProject ? isNotNull(projects.id) : undefined,
-      !ids && req.projectId ? eq(projects.id, req.projectId) : undefined
-    )).orderBy(desc(budgets.startDate), asc(isNotNull(budgets.projectId)), desc(budgets.createdAt), asc(budgets.id)).limit(ids?.length ?? 1);
+      !ids ? matchesSelection(projects.id, req.projectId, req.projectIds) : undefined
+    )).orderBy(desc(budgets.startDate), asc(isNotNull(budgets.projectId)), desc(budgets.createdAt), asc(budgets.id)).limit(ids?.length ?? projectFilter?.length ?? 1);
 
   if (ids && selected.length !== ids.length) {
     throw new NotFoundError('Budget not found');
@@ -54,7 +56,7 @@ export async function runTreasuryAndBudgetEngine(
 
   const seen = new Set<string>();
   const scopes = selected.map(({ budget, project }) => {
-    if (byProject && (!project || (req.projectId && req.projectId !== budget.projectId))) {
+    if (byProject && (!project || (projectFilter && (!budget.projectId || !projectFilter.includes(budget.projectId))))) {
       throw new DomainError('Select a budget for the requested project', 400, 'BUDGET_PROJECT_MISMATCH');
     }
 

@@ -38,9 +38,9 @@ export async function ledgerActivityLines(tx: TezAccountTx, req: ReportRunReques
   const { byId, scope } = await activityAccounts(tx, req, canViewBanks, catalog);
   const match = and(
     scope,
-    req.businessUnitId ? eq(line.businessUnitId, req.businessUnitId) : undefined,
+    matchesSelection(line.businessUnitId, req.businessUnitId, req.businessUnitIds),
     req.branchId ? eq(line.branchId, req.branchId) : undefined,
-    req.projectId ? eq(line.projectId, req.projectId) : undefined,
+    matchesSelection(line.projectId, req.projectId, req.projectIds),
   );
   const activity = await tx.select({
     accountId: line.accountId,

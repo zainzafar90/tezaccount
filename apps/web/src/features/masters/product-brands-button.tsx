@@ -10,7 +10,7 @@ import { SheetDialog } from '../../components/ui/sheet-dialog';
 import { BrandAssignment } from './brand-assignment';
 import { useBrandMutation, useProductBrands, type ProductBrand } from './masters.queries';
 
-type BrandFilterProps = { filter: string; onFilter: (value: string) => void };
+type BrandFilterProps = { filter: string; selectedCount?: number; onFilter: (value: string) => void };
 
 function rateLabel(rate?: number | null) {
   return rate == null ? '' : minorToDecimalString(BigInt(rate));
@@ -120,11 +120,12 @@ function BrandDirectory({ filter, onFilter }: BrandFilterProps) {
   );
 }
 
-export function ProductBrandsButton({ filter, onFilter }: BrandFilterProps) {
+export function ProductBrandsButton({ filter, selectedCount = 0, onFilter }: BrandFilterProps) {
   const { t } = useTranslation('masters');
   const [open, setOpen] = useState(false);
   const { data } = useProductBrands(Boolean(filter));
   const name = data?.brands.find(item => item.id === filter)?.name;
+  const label = selectedCount > 1 ? t('page.brandsCount', { count: selectedCount }) : (name || t('brands.title'));
 
   function apply(value: string) {
     onFilter(value);
@@ -135,7 +136,7 @@ export function ProductBrandsButton({ filter, onFilter }: BrandFilterProps) {
     <>
       <Button size="sm" variant={filter ? 'dark' : 'outline'} onClick={() => setOpen(true)}>
         <BadgePercent className="size-4" />
-        <span className="max-w-36 truncate">{name || t('brands.title')}</span>
+        <span className="max-w-36 truncate">{label}</span>
       </Button>
       {open && (
         <SheetDialog isOpen size="lg" title={t('brands.title')} subtitle={t('brands.subtitle')} onClose={() => setOpen(false)}>

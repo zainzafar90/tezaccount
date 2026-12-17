@@ -101,7 +101,7 @@ export function OrganizationSwitcher({ orgName, subtitle, compact = false, iconO
                 type="button"
                 disabled={switchMut.isPending || org.isActive}
                 onClick={() => void handleSwitch(org.id, org.name)}
-                className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-start text-sm text-ui-fg-base data-focus:bg-ui-bg-base-hover disabled:opacity-90"
+                className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-start text-sm text-ui-fg-base data-focus:bg-ui-tag-neutral-bg disabled:opacity-90"
               >
                 <div className="min-w-0">
                   <p className="truncate font-medium">{org.name}</p>
@@ -118,7 +118,7 @@ export function OrganizationSwitcher({ orgName, subtitle, compact = false, iconO
             <button
               type="button"
               disabled={review} onClick={() => setCreateOpen(true)}
-              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-start text-sm text-ui-fg-base data-focus:bg-ui-bg-base-hover [&_svg]:text-ui-fg-subtle"
+              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-start text-sm text-ui-fg-base data-focus:bg-ui-tag-neutral-bg [&_svg]:text-ui-fg-subtle"
             >
               <Plus className="size-4" />
               <span>{t('orgs.createNew')}</span>

@@ -38,7 +38,7 @@ export async function reconstructHistoricalLayersTx(
     tx.select().from(inventoryCostLayers).where(and(
       eq(inventoryCostLayers.organizationId, orgId),
       matchesSelection(inventoryCostLayers.productId, scope.productId, scope.productIds),
-      scope.warehouseId ? eq(inventoryCostLayers.warehouseId, scope.warehouseId) : undefined
+      matchesSelection(inventoryCostLayers.warehouseId, scope.warehouseId, scope.warehouseIds)
     )),
     tx.select().from(costLayerConsumptions).where(eq(costLayerConsumptions.organizationId, orgId)),
     tx.select({

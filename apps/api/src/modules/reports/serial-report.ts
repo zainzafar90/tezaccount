@@ -36,7 +36,7 @@ async function serialSalesTx(tx: TezAccountTx, req: ReportRunRequest, asOfDate: 
       masterFieldFilter(products.customFields, req), reportPeriod(invoices.invoiceDate, req), lte(invoices.invoiceDate, asOfDate),
       req.serialNumber ? sql`lower(btrim(${lines.serialNumber})) = lower(btrim(${req.serialNumber}))` : undefined,
       await reportProductFilterTx(tx, req),
-      req.warehouseId ? eq(lines.warehouseId, req.warehouseId) : undefined
+      matchesSelection(lines.warehouseId, req.warehouseId, req.warehouseIds)
     )).orderBy(invoices.invoiceDate, invoices.invoiceNumber, lines.id);
   const rows = sales.map(row => ({ ...row, qty: Number(row.qty) }));
 
@@ -53,12 +53,12 @@ async function stockSnapshotTx(tx: TezAccountTx, req: ReportRunRequest, variant:
     tx.select({ id: products.id, sku: products.code, name: products.name }).from(products)
       .where(and(eq(products.organizationId, org), masterFieldFilter(products.customFields, req), productFilter)),
     tx.select({ id: warehouses.id, name: warehouses.name }).from(warehouses)
-      .where(and(eq(warehouses.organizationId, org), req.warehouseId ? eq(warehouses.id, req.warehouseId) : undefined)),
+      .where(and(eq(warehouses.organizationId, org), matchesSelection(warehouses.id, req.warehouseId, req.warehouseIds))),
     tx.select({ id: lots.id, serial: lots.serialNumber, lot: lots.lotCode, received: lots.receivedDate }).from(lots)
       .where(and(eq(lots.organizationId, org), isNotNull(lots.serialNumber),
         req.serialNumber ? sql`lower(btrim(${lots.serialNumber})) = lower(btrim(${req.serialNumber}))` : undefined,
         matchesSelection(lots.productId, req.productId, req.productIds),
-        req.warehouseId ? eq(lots.warehouseId, req.warehouseId) : undefined)),
+        matchesSelection(lots.warehouseId, req.warehouseId, req.warehouseIds))),
   ]);
   const byProduct = new Map(items.map(p => [p.id, p]));
   const byWarehouse = new Map(sites.map(w => [w.id, w.name]));

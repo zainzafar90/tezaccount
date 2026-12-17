@@ -15,7 +15,7 @@ export function requireEngineForRequest(req: ReportRunRequest) {
     throw new DomainError('Unknown preset for the selected report', 400, 'UNKNOWN_REPORT_PRESET');
   }
 
-  if (req.partyId && !reportFilters(req.engineId, req.presetName, req.dataset).party) {
+  if ((req.partyId || req.partyIds?.length) && !reportFilters(req.engineId, req.presetName, req.dataset).party) {
     throw new DomainError(`Report "${engine.name}" does not support a party filter`, 400, 'PARTY_FILTER_UNSUPPORTED');
   }
 

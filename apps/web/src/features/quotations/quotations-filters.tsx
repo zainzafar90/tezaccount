@@ -1,6 +1,7 @@
 import { Search, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { isoYearMonth, monthDateRange } from '../../app/format-date';
+import { parseCsvValues } from '../../app/url-list-param';
 import { useDebouncedValue } from '../../app/use-debounced-value';
 import { useUrlPagedList } from '../../app/use-url-paged-list';
 import { useUrlParam } from '../../app/url-state';
@@ -9,19 +10,18 @@ import { Button } from '../../components/ui/button';
 import { DatePicker } from '../../components/ui/date-picker';
 import { parseIsoDate } from '../../components/ui/date-picker-utils';
 import { Input } from '../../components/ui/input';
+import { MultiSelect } from '../../components/ui/multi-select';
 import { useRegisterRanges } from '../../components/ui/register-ranges';
 import type { SelectOption } from '../../components/ui/select';
 import { nextSortState, type SortDir } from '../../components/ui/sortable-header';
-import { SegmentedButtons } from '../masters/directory-filters';
 import { useMastersSearch, type SearchPartyHit } from '../masters/masters-search.api';
 
-type QuotationStatusFilter = 'all' | 'pending_approval' | 'awaiting_acceptance' | 'accepted' | 'review_rejected' | 'customer_declined' | 'in_progress' | 'invoiced' | 'ordered' | 'rejected';
+type QuotationStatusOption = 'pending_approval' | 'awaiting_acceptance' | 'accepted' | 'review_rejected' | 'customer_declined' | 'in_progress' | 'invoiced' | 'ordered' | 'rejected';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SORT_KEYS = ['date', 'number', 'reference', 'customer', 'qty', 'total', 'status'];
-const STATUSES = ['pending_approval', 'awaiting_acceptance', 'accepted', 'review_rejected', 'customer_declined', 'in_progress', 'ordered', 'invoiced', 'rejected'] as const;
-const STATUS_ORDER: readonly QuotationStatusFilter[] = [
-  'all', 'in_progress', 'pending_approval', 'awaiting_acceptance', 'accepted', 'review_rejected', 'customer_declined', 'invoiced', 'ordered', 'rejected',
+const STATUS_ORDER: readonly QuotationStatusOption[] = [
+  'in_progress', 'pending_approval', 'awaiting_acceptance', 'accepted', 'review_rejected', 'customer_declined', 'invoiced', 'ordered', 'rejected',
 ];
 
 export function useQuotationFilters() {
@@ -31,7 +31,7 @@ export function useQuotationFilters() {
   const [from, setFrom] = useUrlParam('dateFrom', '');
   const [to, setTo] = useUrlParam('dateTo', '');
   const [mobile, setMobile] = useUrlParam('mobile', '');
-  const [state, setState] = useUrlParam('status', 'all');
+  const [state, setState] = useUrlParam('status', '');
   const [sort, setSort] = useUrlParam('sortBy', 'date');
   const [direction, setDirection] = useUrlParam('sortDir', 'desc');
   const debouncedMobile = useDebouncedValue(mobile, 220);
@@ -44,13 +44,13 @@ export function useQuotationFilters() {
 
     return { value, label: hit?.businessName ?? value, description: hit?.accountNumber };
   });
-  const status = STATUSES.find(value => value === state) ?? 'all';
+  const statuses = parseCsvValues(state, STATUS_ORDER);
   const dateFrom = from.length === 10 && parseIsoDate(from) ? from : undefined;
   const dateTo = to.length === 10 && parseIsoDate(to) ? to : undefined;
   const sortBy = SORT_KEYS.includes(sort) ? sort : 'date';
   const sortDir: SortDir = direction === 'asc' ? 'asc' : 'desc';
   const hasFilters = Boolean(list.search || customers.length || dateFrom || dateTo || mobile
-    || status !== 'all' || Object.values(ranges.params).some(Boolean));
+    || statuses.length || Object.values(ranges.params).some(Boolean));
 
   function handleSort(key: string) {
     const next = nextSortState(sortBy, sortDir, key);
@@ -73,6 +73,11 @@ export function useQuotationFilters() {
     resetPage();
   }
 
+  function setStatuses(next: string[]) {
+    setState(next.join(','));
+    resetPage();
+  }
+
   function selectMonth(offset: number) {
     const range = monthDateRange(isoYearMonth(offset));
 
@@ -87,17 +92,18 @@ export function useQuotationFilters() {
     setMobile('');
     setFrom('');
     setTo('');
-    setState('all');
+    setState('');
     ranges.clear();
   }
 
   return {
     ...list, customers, selectCustomers, mobile, selectMonth, hasFilters, clear, controls: ranges.controls,
-    setMobile: change(setMobile), setFrom: change(setFrom), setTo: change(setTo), setStatus: change(setState),
+    setMobile: change(setMobile), setFrom: change(setFrom), setTo: change(setTo), statuses, setStatuses,
     sortBy, sortDir, handleSort,
     params: {
       ...list.params, ...ranges.params, q: list.params.q?.slice(0, 120),
-      customerIds, status, dateFrom, dateTo, mobile: debouncedMobile.trim().slice(0, 40) || undefined,
+      customerIds, statuses: statuses.length ? statuses : undefined, dateFrom, dateTo,
+      mobile: debouncedMobile.trim().slice(0, 40) || undefined,
       sortBy: sortBy === 'date' && sortDir === 'desc' ? undefined : sortBy, sortDir,
     } as const,
   };
@@ -106,13 +112,13 @@ export function useQuotationFilters() {
 export function QuotationsFilters({ filters }: { filters: ReturnType<typeof useQuotationFilters> }) {
   const { t } = useTranslation('sales');
   const { t: common } = useTranslation('common');
-  const labels: Record<QuotationStatusFilter, string> = {
+  const labels: Record<QuotationStatusOption, string> = {
     pending_approval: common('status.pending_approval'), awaiting_acceptance: common('status.awaiting_acceptance'),
     review_rejected: common('status.review_rejected'), customer_declined: common('status.customer_declined'), accepted: common('status.accepted'),
-    all: t('quotations.filters.all'), in_progress: t('quotations.filters.inProgress'), invoiced: t('quotations.filters.invoiced'),
+    in_progress: t('quotations.filters.inProgress'), invoiced: t('quotations.filters.invoiced'),
     ordered: t('quotations.filters.ordered'), rejected: t('quotations.filters.rejected'),
   };
-  const { dateFrom, dateTo, status } = filters.params;
+  const { dateFrom, dateTo } = filters.params;
   const mobileLabel = t('quotations.filters.mobile');
   const searchLabel = t('quotations.searchPlaceholder');
   const customerLabel = t('invoices.filters.customerPlaceholder');
@@ -154,9 +160,11 @@ export function QuotationsFilters({ filters }: { filters: ReturnType<typeof useQ
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <SegmentedButtons
-          label={common('fields.status')} value={status} onChange={filters.setStatus}
-          options={STATUS_ORDER.map(id => ({ id, label: labels[id] }))}
+        <MultiSelect
+          compact className="w-44" ariaLabel={common('fields.status')} allLabel={t('invoices.filters.anyStatus')}
+          clearLabel={t('quotations.filters.all')} countLabel={(count) => common('choices.selectedCount', { count })}
+          value={filters.statuses} onChange={filters.setStatuses}
+          options={STATUS_ORDER.map(value => ({ value, label: labels[value] }))}
         />
         <div className="flex items-center gap-1">
           <Button size="xs" variant="ghost" onClick={() => filters.selectMonth(0)}>{t('statement.thisMonth')}</Button>

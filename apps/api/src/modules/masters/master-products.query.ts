@@ -1,8 +1,9 @@
-import { and, asc, count, eq, gt, inArray, ne, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, eq, gt, inArray, ne, or, sql, type SQL } from 'drizzle-orm';
 import { categories, inventoryCostLayers, productBrands, productFamilies, products, warehouses, type TezAccountTx } from '@tezaccount/db';
 import { listAmountRange } from '../../infra/list-range.helper.js';
 import { buildAllowlistedOrder, type SortDirection } from '../../infra/list-sort.helper.js';
-import { buildSearchTextTokenSql } from '../../infra/pagination.helper.js';
+import { buildSearchTextTokenSql, type StockFilterQuery } from '../../infra/pagination.helper.js';
+import { mergeFilterValues } from '../../infra/query-list.helper.js';
 import { resolveCategorySubtreeIdsTx } from './category-tree.helper.js';
 import { serializeProduct } from './masters-serializers.helper.js';
 
@@ -10,14 +11,19 @@ export interface MastersOverviewOptions {
   limit?: number;
   offset?: number;
   q?: string;
-  stockFilter?: 'all' | 'in_stock' | 'low_stock' | 'out_of_stock' | 'oversold';
+  stockFilter?: StockFilterQuery;
+  stockFilters?: StockFilterQuery[];
   recordStatus?: 'active' | 'inactive' | 'all';
   minAmount?: string;
   maxAmount?: string;
   categoryId?: string;
+  categoryIds?: string[];
   brandId?: string;
+  brandIds?: string[];
   familyId?: string;
+  familyIds?: string[];
   businessUnitId?: string;
+  businessUnitIds?: string[];
   customerId?: string;
   supplierId?: string;
   slim?: boolean;
@@ -26,20 +32,25 @@ export interface MastersOverviewOptions {
   sortDir?: SortDirection;
 }
 
-function stockBand(quantity: SQL, filter: MastersOverviewOptions['stockFilter']) {
-  if (!filter || filter === 'all') {
+function stockBand(quantity: SQL, filters?: StockFilterQuery[]) {
+  if (!filters || filters.length === 0) {
     return undefined;
   }
 
   const threshold = sql`COALESCE(${products.lowStockThreshold}, 0)`;
-  const bands = {
+  const bands: Record<Exclude<StockFilterQuery, 'all'>, SQL> = {
     in_stock: sql`${quantity} > ${threshold}`,
     low_stock: sql`${quantity} > 0 AND ${quantity} <= ${threshold}`,
     out_of_stock: sql`${quantity} = 0`,
     oversold: sql`${quantity} < 0`,
   };
+  const clauses = filters.filter((f): f is Exclude<StockFilterQuery, 'all'> => f !== 'all').map((f) => bands[f]);
 
-  return and(eq(products.productType, 'stock'), bands[filter]);
+  if (clauses.length === 0) {
+    return undefined;
+  }
+
+  return and(eq(products.productType, 'stock'), clauses.length === 1 ? clauses[0] : or(...clauses));
 }
 
 function stockByProduct(tx: TezAccountTx, organizationId: string, ids?: string[]) {
@@ -60,19 +71,24 @@ function stockByProduct(tx: TezAccountTx, organizationId: string, ids?: string[]
 export async function listMasterProductsTx(
   tx: TezAccountTx, organizationId: string, hideCost: boolean, opts: MastersOverviewOptions
 ) {
-  const categoryIds = opts.categoryId ? await resolveCategorySubtreeIdsTx(tx, organizationId, [opts.categoryId]) : undefined;
+  const requestedCategories = mergeFilterValues(opts.categoryIds, opts.categoryId);
+  const categoryIds = requestedCategories ? await resolveCategorySubtreeIdsTx(tx, organizationId, requestedCategories) : undefined;
+  const brandIds = mergeFilterValues(opts.brandIds, opts.brandId);
+  const familyIds = mergeFilterValues(opts.familyIds, opts.familyId);
+  const businessUnitIds = mergeFilterValues(opts.businessUnitIds, opts.businessUnitId);
+  const stockFilters = mergeFilterValues(opts.stockFilters, opts.stockFilter, 'all');
   const stock = stockByProduct(tx, organizationId).as('stock');
   const quantity = sql`COALESCE(${stock.qty}, 0)`;
-  const stockFilter = stockBand(quantity, opts.stockFilter);
+  const stockFilter = stockBand(quantity, stockFilters);
   const joinStock = Boolean(stockFilter || opts.sortBy === 'stockOnHand');
   const where = and(
     eq(products.organizationId, organizationId),
     buildSearchTextTokenSql(opts.q ?? ''),
     opts.recordStatus && opts.recordStatus !== 'all' ? eq(products.status, opts.recordStatus) : undefined,
-    opts.brandId ? eq(products.brandId, opts.brandId) : undefined,
-    opts.familyId ? eq(products.familyId, opts.familyId) : undefined,
+    brandIds ? inArray(products.brandId, brandIds) : undefined,
+    familyIds ? inArray(products.familyId, familyIds) : undefined,
     categoryIds ? inArray(products.categoryId, categoryIds) : undefined,
-    opts.businessUnitId ? eq(products.defaultBusinessUnitId, opts.businessUnitId) : undefined,
+    businessUnitIds ? inArray(products.defaultBusinessUnitId, businessUnitIds) : undefined,
     listAmountRange(products.salePriceMinor, opts.minAmount, opts.maxAmount),
     stockFilter
   );

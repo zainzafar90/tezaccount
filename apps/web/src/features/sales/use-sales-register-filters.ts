@@ -1,4 +1,5 @@
 import { PAYMENT_MODES } from '@tezaccount/shared';
+import { parseCsvValues } from '../../app/url-list-param';
 import { useUrlPagedList } from '../../app/use-url-paged-list';
 import { useUrlParam } from '../../app/url-state';
 import { parseIsoDate } from '../../components/ui/date-picker-utils';
@@ -32,9 +33,9 @@ export function useSalesRegisterFilters(kind: Register) {
   const [from, setFrom] = useUrlParam('dateFrom', '');
   const [to, setTo] = useUrlParam('dateTo', '');
   const [type, setType] = useUrlParam('docType', 'all');
-  const [status, setStatus] = useUrlParam('statusFilter', 'all');
-  const [state, setState] = useUrlParam('documentStatus', 'all');
-  const [mode, setMode] = useUrlParam('paymentMode', 'all');
+  const [status, setStatus] = useUrlParam('statusFilter', '');
+  const [state, setState] = useUrlParam('documentStatus', '');
+  const [mode, setMode] = useUrlParam('paymentMode', '');
   const [bankId, setBankId] = useUrlParam('bankAccountId', '');
   const [sort, setSort] = useUrlParam('sortBy', 'date');
   const [dir, setDir] = useUrlParam('sortDir', 'desc');
@@ -51,15 +52,24 @@ export function useSalesRegisterFilters(kind: Register) {
   const dateTo = to.length === 10 && parseIsoDate(to) ? to : undefined;
   const doc = kind === 'returns' ? 'SC' : type;
   const docType = invoices && (doc === 'SI' || doc === 'SC') ? doc : undefined;
-  const statusFilter = (invoices && status === 'paid') || (kind === 'invoices' && status === 'open') ? status : undefined;
-  const documentStatus = !statusFilter && STATES[kind].includes(state) ? state : undefined;
-  const paymentMode = receipts ? PAYMENT_MODES.find(value => value === mode) : undefined;
-  const bankAccountId = receipts && UUID.test(bankId) ? bankId : undefined;
+  let allowedGrouped: string[] = [];
+
+  if (kind === 'invoices') {
+    allowedGrouped = ['open', 'paid'];
+  } else if (kind === 'returns') {
+    allowedGrouped = ['paid'];
+  }
+
+  const statusFilters = parseCsvValues(status, allowedGrouped);
+  const documentStatuses = parseCsvValues(state, STATES[kind]);
+  const selectedStatuses = [...statusFilters, ...documentStatuses];
+  const paymentModes = receipts ? parseCsvValues(mode, PAYMENT_MODES) : [];
+  const bankAccountIds = receipts ? parseCsvValues(bankId).filter(id => UUID.test(id)).slice(0, 50) : [];
   const sortKeys = SORT_KEYS[kind === 'returns' ? 'invoices' : kind];
   const sortBy = sortKeys.includes(sort) ? sort : 'date';
   const sortDir: SortDir = dir === 'asc' ? 'asc' : 'desc';
-  const hasFilters = Boolean(list.search || customerIds.length || dateFrom || dateTo || paymentMode || bankAccountId
-    || (kind === 'invoices' && docType) || statusFilter || documentStatus || Object.values(ranges.params).some(Boolean)
+  const hasFilters = Boolean(list.search || customerIds.length || dateFrom || dateTo || paymentModes.length || bankAccountIds.length
+    || (kind === 'invoices' && docType) || selectedStatuses.length || Object.values(ranges.params).some(Boolean)
     || sortBy !== 'date' || sortDir !== 'desc');
 
   function handleSort(key: string) {
@@ -83,11 +93,22 @@ export function useSalesRegisterFilters(kind: Register) {
     resetPage();
   }
 
-  function onStatusChange(value: string) {
-    const grouped = value === 'open' || value === 'paid';
+  function onStatusesChange(values: string[]) {
+    const grouped = values.filter((v) => allowedGrouped.includes(v));
+    const concrete = values.filter((v) => STATES[kind].includes(v));
 
-    setStatus(grouped ? value : 'all');
-    setState(grouped ? 'all' : value);
+    setStatus(grouped.join(','));
+    setState(concrete.join(','));
+    resetPage();
+  }
+
+  function setModes(values: string[]) {
+    setMode(values.join(','));
+    resetPage();
+  }
+
+  function setBanks(values: string[]) {
+    setBankId(values.slice(0, 50).join(','));
     resetPage();
   }
 
@@ -97,21 +118,25 @@ export function useSalesRegisterFilters(kind: Register) {
     setFrom('');
     setTo('');
     setType('all');
-    onStatusChange('all');
-    setMode('all');
-    setBankId('');
+    onStatusesChange([]);
+    setModes([]);
+    setBanks([]);
     setSort('date');
     setDir('desc');
     ranges.clear();
   }
 
   return {
-    ...list, kind, sortBy, sortDir, handleSort, customers, onCustomersChange, onStatusChange,
-    hasFilters, clear, controls: ranges.controls, setType: change(setType), setMode: change(setMode),
-    setBank: change(setBankId), setFrom: change(setFrom), setTo: change(setTo),
+    ...list, kind, sortBy, sortDir, handleSort, customers, onCustomersChange, selectedStatuses, onStatusesChange,
+    paymentModes, setModes, bankAccountIds, setBanks,
+    hasFilters, clear, controls: ranges.controls, setType: change(setType), setFrom: change(setFrom), setTo: change(setTo),
     params: {
-      ...list.params, ...ranges.params, q: list.params.q?.slice(0, 120), dateFrom, dateTo, customerIds,
-      docType, statusFilter, documentStatus, paymentMode, bankAccountId, sortBy, sortDir,
+      ...list.params, ...ranges.params, q: list.params.q?.slice(0, 120), dateFrom, dateTo, customerIds, docType,
+      statusFilters: statusFilters.length ? statusFilters : undefined,
+      documentStatuses: documentStatuses.length ? documentStatuses : undefined,
+      paymentModes: paymentModes.length ? paymentModes : undefined,
+      bankAccountIds: bankAccountIds.length ? bankAccountIds : undefined,
+      sortBy, sortDir,
     } as const,
   };
 }

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { Plus } from 'lucide-react';
 import type { SmartModulesDto } from '../features/settings/smart-settings.api';
 import { useSessionQuery } from '../features/auth/auth.queries';
@@ -19,12 +19,16 @@ export function QuickCreateMenu({ isOpen, modules, onToggle, onClose, onNavigate
   const { t } = useTranslation('nav');
   const { data: session } = useSessionQuery();
   const wrapRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const columns = getQuickCreateColumns(modules, session);
 
   useEffect(() => {
     if (!isOpen) {
       return;
     }
+
+    menuRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus();
 
     function handleClick(e: MouseEvent) {
       if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
@@ -35,6 +39,7 @@ export function QuickCreateMenu({ isOpen, modules, onToggle, onClose, onNavigate
     function handleKey(e: KeyboardEvent) {
       if (e.key === 'Escape') {
         onClose();
+        triggerRef.current?.focus();
       }
     }
 
@@ -47,6 +52,32 @@ export function QuickCreateMenu({ isOpen, modules, onToggle, onClose, onNavigate
     };
   }, [isOpen, onClose]);
 
+  function handleMenuKeyDown(e: ReactKeyboardEvent<HTMLDivElement>) {
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) {
+      return;
+    }
+
+    const items = Array.from(menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? []);
+
+    if (items.length === 0) {
+      return;
+    }
+
+    e.preventDefault();
+    const current = items.indexOf(document.activeElement as HTMLButtonElement);
+    let next = 0;
+
+    if (e.key === 'ArrowDown') {
+      next = current < 0 ? 0 : (current + 1) % items.length;
+    } else if (e.key === 'ArrowUp') {
+      next = current <= 0 ? items.length - 1 : current - 1;
+    } else if (e.key === 'End') {
+      next = items.length - 1;
+    }
+
+    items[next]?.focus();
+  }
+
   if (columns.length === 0) {
     return null;
   }
@@ -54,9 +85,17 @@ export function QuickCreateMenu({ isOpen, modules, onToggle, onClose, onNavigate
   return (
     <div ref={wrapRef} className="relative">
       <button
+        ref={triggerRef}
         type="button"
         onClick={onToggle}
+        onKeyDown={(e) => {
+          if (!isOpen && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+            e.preventDefault();
+            onToggle();
+          }
+        }}
         aria-expanded={isOpen}
+        aria-haspopup="menu"
         aria-label={t('quickCreate.ariaLabel')}
         className={buttonClasses('primary', 'sm')}
       >
@@ -66,7 +105,9 @@ export function QuickCreateMenu({ isOpen, modules, onToggle, onClose, onNavigate
 
       {isOpen && (
         <div
+          ref={menuRef}
           role="menu"
+          onKeyDown={handleMenuKeyDown}
           className="absolute end-0 top-10 z-40 w-[min(92vw,38rem)] rounded-lg bg-ui-bg-base p-3 shadow-elevation-flyout"
         >
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -86,7 +127,7 @@ export function QuickCreateMenu({ isOpen, modules, onToggle, onClose, onNavigate
                       onNavigate(item.section, item.params);
                       onClose();
                     }}
-                    className="block w-full cursor-pointer rounded-md px-2 py-1.5 text-start text-sm text-ui-fg-base outline-none hover:bg-ui-bg-base-hover focus-visible:bg-ui-bg-base-hover"
+                    className="block w-full cursor-pointer rounded-md px-2 py-1.5 text-start text-sm text-ui-fg-base outline-none hover:bg-ui-tag-neutral-bg focus-visible:bg-ui-tag-neutral-bg"
                   >
                     {t(item.labelKey)}
                   </button>

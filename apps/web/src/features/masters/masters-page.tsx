@@ -41,7 +41,7 @@ export function MastersPage({ lockedTab, initialStockFilter, initialAction, acti
   const filters = useDirectoryFilters(isProducts ? 'products' : 'masters');
   const { list, status: statusFilter, sort } = filters;
   const product = useMasterProductFilters(filters.resetPage, initialStockFilter);
-  const { stockFilter, brandId, familyId, categoryId, businessUnitId } = product;
+  const { stockFilter, brandIds, brandId, familyId, categoryIds, businessUnitIds } = product;
   const [showCategories, setShowCategories] = useState(false);
   const [transferProductId, setTransferProductId] = useState<string | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
@@ -55,10 +55,10 @@ export function MastersPage({ lockedTab, initialStockFilter, initialAction, acti
   const mastersQuery = useMastersOverview({
     ...filters.params,
     stockFilter: isProducts ? stockFilter : undefined,
-    brandId: isProducts && brandId ? brandId : undefined,
+    brandIds: isProducts && brandIds.length > 0 ? brandIds : undefined,
     familyId: isProducts && familyId ? familyId : undefined,
-    categoryId: isProducts && categoryId ? categoryId : undefined,
-    businessUnitId: isProducts && businessUnitId && showDivisions ? businessUnitId : undefined,
+    categoryIds: isProducts && categoryIds.length > 0 ? categoryIds : undefined,
+    businessUnitIds: isProducts && businessUnitIds.length > 0 && showDivisions ? businessUnitIds : undefined,
     entity: activeTab !== 'units' ? activeTab : undefined,
   });
   const toggleStatus = useToggleMasterStatusMutation();
@@ -125,7 +125,7 @@ export function MastersPage({ lockedTab, initialStockFilter, initialAction, acti
           subtitle={t('masters:page.recordCount', { count: tabTotal })}
           actions={(
             <>
-              {isProducts && <ProductBrandsButton filter={brandId} onFilter={product.setBrandId} />}
+              {isProducts && <ProductBrandsButton filter={brandId} selectedCount={brandIds.length} onFilter={product.setBrandId} />}
               {isProducts && <ProductFamiliesButton data={data} filter={familyId} onFilter={product.setFamilyId} />}
               {isProducts && onBarcodeLabels && (
                 <Button size="sm" variant="outline" onClick={onBarcodeLabels}>
@@ -170,8 +170,8 @@ export function MastersPage({ lockedTab, initialStockFilter, initialAction, acti
             setShowCategories(false);
           }}
           onCategoryArchived={(id) => {
-            if (categoryId === id) {
-              product.setCategoryId('');
+            if (categoryIds.includes(id)) {
+              product.setCategoryIds(categoryIds.filter((c) => c !== id));
             }
           }}
         />

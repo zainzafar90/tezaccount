@@ -1,3 +1,4 @@
+import { PAYMENT_MODES } from '@tezaccount/shared';
 import type { ReactNode } from 'react';
 import { Ban, FileText } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -65,7 +66,7 @@ interface PurchasePaymentsTableProps {
 export function PurchasePaymentsTable({
   payments, columns, supById, currencyPrefix, today, hideCost = false, canVoid = true, onOpenPdf, onOpenVoid,
 }: PurchasePaymentsTableProps) {
-  const { t } = useTranslation(['purchases', 'common']);
+  const { t } = useTranslation(['purchases', 'sales', 'common']);
 
   return (
     <PurchaseRegisterTable columns={columns} empty={payments.length === 0 && t('payments.empty')}>
@@ -81,6 +82,15 @@ export function PurchasePaymentsTable({
         const settledText = formatDisplayCurrency(pay.totalSettled, currencyPrefix);
         const fxText = fxGl !== 0 ? `FX ${fxGl > 0 ? '+' : ''}${formatDisplayCurrency(fxGl, currencyPrefix)}` : '';
         const sub = pay.notes || pay.reference;
+        const knownMode = PAYMENT_MODES.find((m) => m === pay.paymentMode);
+        const modeText = knownMode ? t(`sales:paymentModes.${knownMode}`) : (pay.paymentMode ?? '').replace(/_/g, ' ');
+        const bills = pay.allocatedBills ?? [];
+        const visibleBills = bills.slice(0, 3);
+        const extraBillCount = Math.max(0, bills.length - 3);
+        const divisions = pay.divisions ?? [];
+        const allocTitle = !hideCost && pay.allocations?.length
+          ? pay.allocations.map((a) => `${a.billNumber} (${a.unitName}: ${formatCurrency(a.allocated, '')})`).join(', ')
+          : bills.join(', ');
 
         return (
           <TableRow key={pay.id} data-voided={isVoided ? 'true' : undefined} className={isVoided ? 'opacity-65 [&_td:not(:last-child)]:line-through' : undefined}>
@@ -92,10 +102,30 @@ export function PurchasePaymentsTable({
               </div>
               {sub && <p className="max-w-56 truncate text-xs text-ui-fg-muted" title={sub}>{sub}</p>}
             </TableCell>
-            <TableCell hidden={columns.hidden('supplier')} className="min-w-48">
-              <span className="block max-w-60 truncate text-ui-fg-base" title={pay.supplierName}>{pay.supplierName}</span>
+            <TableCell hidden={columns.hidden('supplier')} className="min-w-44">
+              <span className="block max-w-56 truncate font-medium text-ui-fg-base" title={pay.supplierName}>{pay.supplierName}</span>
+              {divisions.length > 0 && (
+                <p className="max-w-56 truncate text-xs text-ui-fg-muted" title={divisions.join(', ')}>{divisions.join(', ')}</p>
+              )}
             </TableCell>
             <TableCell hidden={columns.hidden('date')} className="w-28 font-mono-num whitespace-nowrap"><DateText value={pay.paymentDate} /></TableCell>
+            <TableCell hidden={columns.hidden('paymentMode')} className="w-44">
+              <p className="max-w-40 truncate text-ui-fg-base" title={pay.bankName ?? '—'}>{pay.bankName ?? '—'}</p>
+              {modeText && <p className="text-xs text-ui-fg-muted">{modeText}</p>}
+            </TableCell>
+            <TableCell hidden={columns.hidden('bills')} className="w-44 whitespace-normal" title={allocTitle}>
+              <span className="flex flex-wrap items-center gap-1.5 font-mono-num">
+                {visibleBills.length > 0
+                  ? visibleBills.map((num) => <span key={num} className="whitespace-nowrap">{num}</span>)
+                  : t('payments.advanceCredit')}
+                {extraBillCount > 0 && <Badge color="zinc">+{extraBillCount}</Badge>}
+                {!hideCost && pay.unallocated > 0 && !isVoided && (
+                  <Badge color="amber">
+                    {t('payments.advance')} <span dir="ltr">{formatDisplayCurrency(pay.unallocated, currencyPrefix)}</span>
+                  </Badge>
+                )}
+              </span>
+            </TableCell>
             {!hideCost && (
               <>
                 <TableCell hidden={columns.hidden('cashAmount')} isNumeric title={cashBaseText ? `${cashPrimaryText} (${cashBaseText})` : cashPrimaryText} className="w-36 whitespace-normal text-ui-fg-base [overflow-wrap:anywhere]">

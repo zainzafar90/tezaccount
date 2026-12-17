@@ -1,4 +1,7 @@
-import { formatDisplayDate, formatStatementLine, type StatementLineItemDto } from '@tezaccount/shared';
+import {
+  formatAllocationModeLabel, formatDisplayDate, formatPaymentModeLabel, formatStatementLine,
+  type StatementLineItemDto, type SupplierPaymentStatementDetailDto,
+} from '@tezaccount/shared';
 import { todayIsoDate } from '../../infra/tenant-defaults.helper.js';
 import { getOrRenderScopedPdf } from './pdf-cache.helper.js';
 import { A4_CONTENT_W, A4_MARGIN, formatMoney, renderPdfBuffer, type OrgLetterhead } from './pdf-core.helper.js';
@@ -30,7 +33,37 @@ export interface PartyStatementPdfInput {
     credit: number;
     balance: number;
     items?: StatementLineItemDto[];
+    paymentDetail?: SupplierPaymentStatementDetailDto;
   }>;
+}
+
+function buildPaymentSubLines(detail: SupplierPaymentStatementDetailDto, currency: string): string[] {
+  const bankLabel = [detail.bankCode, detail.bankName].filter(Boolean).join(' · ');
+  const parts = [formatPaymentModeLabel(detail.paymentMode), bankLabel].filter(Boolean);
+
+  if (detail.whtAmount > 0) {
+    parts.push(`Cash ${formatMoney(detail.cashAmount, '')} + WHT ${formatMoney(detail.whtAmount, '')}`);
+  }
+
+  if (detail.currencyCode && detail.currencyCode !== currency) {
+    parts.push(`${formatMoney(detail.cashAmountTxn, detail.currencyCode)} @ ${detail.exchangeRate}`);
+  }
+
+  if (detail.unallocated > 0) {
+    parts.push(`Advance ${formatMoney(detail.unallocated, '')}`);
+  }
+
+  const lines = [`  - ${parts.join(' · ')}`];
+
+  if (detail.allocations.length > 0) {
+    const splitLabel = formatAllocationModeLabel(detail.allocationMode);
+
+    for (const alloc of detail.allocations) {
+      lines.push(`  - ${alloc.billNumber} · ${alloc.unitName} (${splitLabel}): ${formatMoney(alloc.allocated, '')}`);
+    }
+  }
+
+  return lines;
 }
 
 export async function renderPartyStatementPdf(
@@ -78,6 +111,12 @@ export async function renderPartyStatementPdf(
         r.credit > 0 ? formatMoney(r.credit, '') : '-',
         formatMoney(r.balance, ''),
       ]);
+
+      if (r.paymentDetail) {
+        for (const line of buildPaymentSubLines(r.paymentDetail, stmt.org.currency)) {
+          tableRows.push(['', '', line, '', '', '']);
+        }
+      }
 
       if (stmt.detailed && r.items && r.items.length > 0) {
         for (const it of r.items) {

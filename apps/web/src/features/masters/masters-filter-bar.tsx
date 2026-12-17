@@ -1,12 +1,14 @@
 import { Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { StockFilterValue } from '../../app/nav-items';
+import { useUrlListParam } from '../../app/url-list-param';
 import { useUrlParam } from '../../app/url-state';
 import { DirectoryStatus, SegmentedButtons, type useDirectoryFilters } from './directory-filters';
 import { Input } from '../../components/ui/input';
-import { Select } from '../../components/ui/select';
+import { MultiSelect } from '../../components/ui/multi-select';
 import { categoryOptionLabel, orderedCategoriesOf } from './category-options';
 import { MASTER_TABS, STOCK_FILTER_OPTIONS } from './masters-directory-rows';
+import { useProductBrands } from './masters.queries';
 import type { BusinessUnitMasterDto, CategoryMasterDto, MasterEntityTab } from './masters.types';
 
 type ProductFilters = ReturnType<typeof useMasterProductFilters>;
@@ -24,37 +26,50 @@ export interface MastersFilterBarProps {
 
 export function useMasterProductFilters(resetPage: () => void, initialStockFilter?: StockFilterValue) {
   const [rawStock, setStock] = useUrlParam('stockFilter', 'all');
-  const [brandId, setBrand] = useUrlParam('brandId', '');
+  const [brandIds, setBrandIds] = useUrlListParam('brandIds', 'brandId', { onReset: resetPage });
   const [familyId, setFamily] = useUrlParam('familyId', '');
-  const [categoryId, setCategory] = useUrlParam('categoryId', '');
-  const [businessUnitId, setUnit] = useUrlParam('businessUnitId', '');
+  const [categoryIds, setCategoryIds] = useUrlListParam('categoryIds', 'categoryId', { onReset: resetPage });
+  const [businessUnitIds, setBusinessUnitIds] = useUrlListParam('businessUnitIds', 'businessUnitId', { onReset: resetPage });
   const stockFilter = STOCK_FILTER_OPTIONS.find((opt) => opt.id === rawStock)?.id ?? initialStockFilter ?? 'all';
 
-  function paged(set: (value: string) => void) {
-    return (value: string) => {
-      set(value);
-      resetPage();
-    };
+  function setStockFilter(value: string) {
+    setStock(value);
+    resetPage();
+  }
+
+  function setBrandId(value: string) {
+    setBrandIds(value ? [value] : []);
+  }
+
+  function setCategoryId(value: string) {
+    setCategoryIds(value ? [value] : []);
+  }
+
+  function setFamilyId(value: string) {
+    setFamily(value);
+    resetPage();
   }
 
   function clear() {
-    setUnit('');
-    setBrand('');
+    setBusinessUnitIds([]);
+    setBrandIds([]);
     setFamily('');
-    setCategory('');
+    setCategoryIds([]);
     setStock('all');
   }
 
   return {
-    stockFilter, brandId, familyId, categoryId, businessUnitId, clear,
-    setStockFilter: paged(setStock), setBrandId: paged(setBrand), setFamilyId: paged(setFamily), setCategoryId: paged(setCategory), setBusinessUnitId: paged(setUnit),
+    stockFilter, brandIds, brandId: brandIds[0] ?? '', familyId, categoryIds, businessUnitIds, clear,
+    setStockFilter, setBrandIds, setBrandId, setFamilyId, setCategoryIds, setCategoryId, setBusinessUnitIds,
   };
 }
 
 export function MastersFilterBar({ showTabs, visibleTabs, activeTab, filters, product, categories, businessUnits, onTabChange }: MastersFilterBarProps) {
   const { t } = useTranslation('masters');
   const isProducts = activeTab === 'products';
+  const brandsQuery = useProductBrands(isProducts);
   const activeCategories = orderedCategoriesOf(categories).filter((c) => c.status === 'active');
+  const activeBrands = (brandsQuery.data?.brands ?? []).filter((b) => b.status === 'active');
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -77,23 +92,29 @@ export function MastersFilterBar({ showTabs, visibleTabs, activeTab, filters, pr
           />
         )}
         {isProducts && businessUnits.length > 0 && (
-          <Select
-            compact searchable ariaLabel={t('page.unitFilterAria')} placeholder={t('page.allUnits')}
-            value={product.businessUnitId} className="w-full sm:w-48" onChange={product.setBusinessUnitId}
-            options={[
-              { value: '', label: t('page.allUnits') },
-              ...businessUnits.map((unit) => ({ value: unit.id, label: unit.code + ' · ' + unit.name })),
-            ]}
+          <MultiSelect
+            compact searchable ariaLabel={t('page.unitFilterAria')} allLabel={t('page.allUnits')}
+            clearLabel={t('page.allUnits')} countLabel={(count) => t('page.unitsCount', { count })}
+            value={product.businessUnitIds} className="w-full sm:w-48" onChange={product.setBusinessUnitIds}
+            options={businessUnits.map((unit) => ({ value: unit.id, label: unit.code + ' · ' + unit.name }))}
           />
         )}
         {isProducts && activeCategories.length > 0 && (
-          <Select
-            compact searchable ariaLabel={t('page.categoryFilterAria')} placeholder={t('page.allCategories')}
-            value={product.categoryId} className="w-full sm:w-48" onChange={product.setCategoryId}
-            options={[
-              { value: '', label: t('page.allCategories') },
-              ...activeCategories.map((c) => ({ value: c.id, label: categoryOptionLabel(c) })),
-            ]}
+          <MultiSelect
+            compact searchable ariaLabel={t('page.categoryFilterAria')} allLabel={t('page.allCategories')}
+            clearLabel={t('page.allCategories')} searchPlaceholder={t('categories.searchPlaceholder')}
+            countLabel={(count) => t('page.categoriesCount', { count })}
+            value={product.categoryIds} className="w-full sm:w-48" onChange={product.setCategoryIds}
+            options={activeCategories.map((c) => ({ value: c.id, label: categoryOptionLabel(c) }))}
+          />
+        )}
+        {isProducts && activeBrands.length > 0 && (
+          <MultiSelect
+            compact searchable ariaLabel={t('page.brandFilterAria')} allLabel={t('page.allBrands')}
+            clearLabel={t('page.allBrands')} searchPlaceholder={t('brands.search')}
+            countLabel={(count) => t('page.brandsCount', { count })}
+            value={product.brandIds} className="w-full sm:w-44" onChange={product.setBrandIds}
+            options={activeBrands.map((b) => ({ value: b.id, label: b.name }))}
           />
         )}
         {filters.ranges.controls}

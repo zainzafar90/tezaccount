@@ -18,7 +18,7 @@ const projectColumns = [{ key: 'code', label: 'Code' }, { key: 'project', label:
 async function runProjectReport(tx: TezAccountTx, req: ReportRunRequest, variant: string, canViewBanks: boolean) {
   const org = req.organizationId;
   const { baseDigits } = await resolveOrgBaseCurrencyTx(tx, org);
-  const scope = and(eq(projects.organizationId, org), req.projectId ? eq(projects.id, req.projectId) : undefined);
+  const scope = and(eq(projects.organizationId, org), matchesSelection(projects.id, req.projectId, req.projectIds));
 
   if (variant === 'project_listing') {
     const list = await tx.select().from(projects).where(scope).orderBy(projects.code);
@@ -134,7 +134,7 @@ export async function runErpAndAnalyticsEngine(
     const org = req.organizationId;
     const { baseDigits } = await resolveOrgBaseCurrencyTx(tx, org);
     const [projRows, acctRows, entryRows, lineRows] = await Promise.all([
-      tx.select().from(projects).where(and(eq(projects.organizationId, org), req.projectId ? eq(projects.id, req.projectId) : undefined)),
+      tx.select().from(projects).where(and(eq(projects.organizationId, org), matchesSelection(projects.id, req.projectId, req.projectIds))),
       tx.select().from(accounts).where(eq(accounts.organizationId, org)),
       tx.select().from(entry).where(eq(entry.organizationId, org)),
       tx.select().from(line).where(and(eq(line.organizationId, org), req.branchId ? eq(line.branchId, req.branchId) : undefined)),
@@ -160,7 +160,7 @@ export async function runErpAndAnalyticsEngine(
         netProfit: minorToNumber(pnl.netProfitMinor, baseDigits),
       };
     });
-    const setup = !rows.length && !req.projectId;
+    const setup = !rows.length && !req.projectId && !req.projectIds?.length;
 
     return reportResult(req, {
       title: 'Project Accounting & Profitability', presetName: req.presetName ?? 'Project Profit & Loss Account',

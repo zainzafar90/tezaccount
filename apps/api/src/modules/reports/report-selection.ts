@@ -4,11 +4,27 @@ import { resolveCategorySubtreeIdsTx } from '../masters/category-tree.helper.js'
 import type { ReportRunRequest } from './report-types.js';
 
 export function selectedValues<T extends string>(single?: T, multiple?: T[]) {
-  return multiple ?? (single ? [single] : undefined);
+  if (multiple && multiple.length > 0) {
+    return multiple;
+  }
+
+  return single ? [single] : undefined;
+}
+
+export function selectedPartyIds(req: Pick<ReportRunRequest, 'partyId' | 'partyIds'>, roleIds?: string[]) {
+  const combined = [...(roleIds ?? []), ...(req.partyIds ?? []), ...(req.partyId ? [req.partyId] : [])];
+
+  return combined.length > 0 ? [...new Set(combined)] : undefined;
 }
 
 export function matchesSelection(column: SQLWrapper, single?: string, multiple?: string[]) {
   const selected = selectedValues(single, multiple);
+
+  return selected ? inArray(column, selected) : undefined;
+}
+
+export function matchesPartySelection(column: SQLWrapper, req: Pick<ReportRunRequest, 'partyId' | 'partyIds'>, roleIds?: string[]) {
+  const selected = selectedPartyIds(req, roleIds);
 
   return selected ? inArray(column, selected) : undefined;
 }

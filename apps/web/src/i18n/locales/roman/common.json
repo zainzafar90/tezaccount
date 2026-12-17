@@ -85,7 +85,8 @@
   },
   "choices": {
     "all": "Sab",
-    "none": "Koi nahi"
+    "none": "Koi nahi",
+    "selectedCount": "{{count}} muntakhib"
   },
   "status": {
     "active": "Active",

@@ -122,7 +122,9 @@ test.describe('Warranty Claims, Quarantine Stock & Supplier RMA', () => {
     await expect(claimRow).toContainText(customerName);
     await expect(claimRow).toContainText(/CLM-/);
     await expect(claimRow).toContainText('Open');
-    await page.getByRole('tab', { name: /^Open/ }).click();
+    await page.getByRole('button', { name: 'Claim status', exact: true }).click();
+    await page.getByRole('option', { name: /^Open/ }).click();
+    await page.keyboard.press('Escape');
     await expect(page).toHaveURL(/cstatus=open/);
     await expect(claimRow).toBeVisible();
     await claimRow.getByRole('button', { name: 'Actions' }).click();
@@ -145,7 +147,10 @@ test.describe('Warranty Claims, Quarantine Stock & Supplier RMA', () => {
 
     await page.goto('/sales/returns?view=claims&cstatus=open');
     await expect(claimRow).toHaveCount(0);
-    await page.getByRole('tab', { name: /^Settled/ }).click();
+    await page.getByRole('button', { name: 'Claim status', exact: true }).click();
+    await page.getByRole('option', { name: /^Open/ }).click();
+    await page.getByRole('option', { name: /^Settled/ }).click();
+    await page.keyboard.press('Escape');
     await expect(claimRow).toContainText('Settled');
 
     guard.assertClean();

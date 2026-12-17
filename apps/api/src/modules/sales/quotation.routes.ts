@@ -3,6 +3,7 @@ import { invoiceActor } from './invoice-guard.helper.js';
 import { OpenAPIHono, z } from '@hono/zod-openapi';
 import type { TezAccountDb } from '@tezaccount/db';
 import { approveQuotationSchema, isoDateSchema, updateQuotationSchema, validListRanges } from '@tezaccount/shared';
+import { enumListSchema, splitCsv, uuidListSchema } from '../../infra/query-list.helper.js';
 import { assertActorPermission, assertPermissionOrRole, requirePermission, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { getOrRenderCachedPdf, hashPdfCacheKey } from '../pdf/pdf-cache.helper.js';
 import { buildPdfHeaders } from '../pdf/pdf-core.helper.js';
@@ -13,17 +14,16 @@ import { transitionSalesQuotationStatus, updateSalesQuotation } from './quotatio
 import { listSalesQuotations } from './quotation-list.query.js';
 import { apiRoute, idParamSchema } from '../../infra/route-helpers.js';
 
+const QUOTE_STATUSES = ['all', 'pending_approval', 'awaiting_acceptance', 'accepted', 'review_rejected', 'customer_declined', 'in_progress', 'ordered', 'invoiced', 'rejected'] as const;
+
 const listQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(500).optional(),
   offset: z.coerce.number().int().min(0).max(1_000_000).optional(),
   q: z.string().max(120).optional(),
   customerId: z.string().uuid().optional(),
-  customerIds: z
-    .string()
-    .max(1900)
-    .refine((val) => val.split(',').every((s) => z.string().uuid().safeParse(s.trim()).success))
-    .optional(),
-  status: z.enum(['all', 'pending_approval', 'awaiting_acceptance', 'accepted', 'review_rejected', 'customer_declined', 'in_progress', 'ordered', 'invoiced', 'rejected']).optional(),
+  customerIds: uuidListSchema(50),
+  status: z.enum(QUOTE_STATUSES).optional(),
+  statuses: enumListSchema(QUOTE_STATUSES),
   dateFrom: isoDateSchema.optional(),
   dateTo: isoDateSchema.optional(),
   mobile: z.string().trim().max(40).optional(),
@@ -60,9 +60,10 @@ export function createQuotationRoutes(db: TezAccountDb) {
     async (c) => {
       assertActorPermission(c.get('permissions'), c.get('isOrgAdmin'), 'sales_quotations', 'view');
       const query = c.req.valid('query');
-      const customerIds = query.customerIds?.split(',').map((s) => s.trim());
+      const customerIds = splitCsv(query.customerIds);
+      const statuses = splitCsv<(typeof QUOTE_STATUSES)[number]>(query.statuses);
 
-      return c.json(await listSalesQuotations(db, c.get('organizationId'), { ...query, customerIds }));
+      return c.json(await listSalesQuotations(db, c.get('organizationId'), { ...query, customerIds, statuses }));
     }
   );
 

@@ -47,7 +47,14 @@ test('Sales Orders keep scoped filters across reload, quotations and dispatch', 
   const dispatch = { click: () => clickRowAction(page, 'Dispatch') };
   const pick = async (label: string, option: string) => {
     await page.getByLabel(label, { exact: true }).click();
+    const clear = page.getByRole('button', { name: 'Any Status', exact: true });
+
+    if (await clear.isVisible()) {
+      await clear.click();
+    }
+
     await page.getByRole('option', { name: option, exact: true }).click();
+    await page.keyboard.press('Escape');
   };
 
   await page.goto('/sales/orders?dateFrom=' + date + '&dateTo=' + date + '&q=' + mobile + '&page=10');
@@ -55,7 +62,7 @@ test('Sales Orders keep scoped filters across reload, quotations and dispatch', 
   await expect(page).not.toHaveURL(/page=10/);
   await customers.click();
   await page.getByLabel('Search customer...').fill(suffix);
-  await page.getByRole('checkbox', { name: new RegExp(suffix) }).click();
+  await page.getByRole('option', { name: new RegExp(suffix) }).click();
   await page.keyboard.press('Escape');
   await pick('Status', 'Open');
   await page.getByRole('button', { name: 'Total', exact: true }).click();

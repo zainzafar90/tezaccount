@@ -3,9 +3,12 @@ import {
   accounts, customers, journalEntries as j, journalLines as l, salesInvoices, supplierBills, suppliers, type TezAccountTx,
 } from '@tezaccount/db';
 import { controlCodesFor, queryPartyBalancesAsOfTx } from '../ledger/party-balances.query.js';
+import { loadSupplierStatementPaymentsTx } from '../purchases/supplier-statement-payments.helper.js';
 import { masterFieldFilter } from './master-field-filter.js';
+import { matchesPartySelection, matchesSelection } from './report-selection.js';
 import { reportItemsTx } from './report-items.query.js';
 import { groupRows, reportPeriod } from './report-table.js';
+import { supplierPaymentDetailItems } from './supplier-payment-statement.helper.js';
 import type { ReportRunRequest } from './report-types.js';
 
 type Side = 'customer' | 'supplier';
@@ -20,9 +23,8 @@ export function statementParties(tx: TezAccountTx, req: ReportRunRequest, role: 
     currency: p.currencyCode, days: p.termDays, status: p.status,
     linked: customer ? customers.linkedSupplierId : suppliers.linkedCustomerId,
   }).from(p).where(and(
-    eq(p.organizationId, req.organizationId), req.partyId ? eq(p.id, req.partyId) : undefined,
-    selected ? inArray(p.id, selected) : undefined, masterFieldFilter(p.customFields, req),
-    req.status ? eq(p.status, req.status) : undefined
+    eq(p.organizationId, req.organizationId), matchesPartySelection(p.id, req, selected),
+    masterFieldFilter(p.customFields, req), matchesSelection(p.status, req.status, req.statuses)
   )).orderBy(p.accountNumber);
 }
 
@@ -33,7 +35,10 @@ function linkedGroups(parties: Party[], req: ReportRunRequest) {
     ...(req.customerIds ?? []).map(id => 'customer' + id.toLowerCase()),
     ...(req.supplierIds ?? []).map(id => 'supplier' + id.toLowerCase()),
   ]);
-  const selected = req.partyId?.toLowerCase();
+  const selectedIds = new Set([
+    ...(req.partyIds ?? []).map(id => id.toLowerCase()),
+    ...(req.partyId ? [req.partyId.toLowerCase()] : []),
+  ]);
   const keys = new Map(parties.map(p => [p.role + p.id, p]));
   const edges = new Map(parties.map(p => [p, new Set<Party>()]));
 
@@ -66,7 +71,7 @@ function linkedGroups(parties: Party[], req: ReportRunRequest) {
 
     const group = [...members];
 
-    if ((!selected && !ids.size) || group.some(m => m.id === selected || ids.has(m.role + m.id))) {
+    if ((!selectedIds.size && !ids.size) || group.some(m => selectedIds.has(m.id.toLowerCase()) || ids.has(m.role + m.id))) {
       groups.push(group);
     }
   }
@@ -99,7 +104,13 @@ async function postings(tx: TezAccountTx, req: ReportRunRequest, role: Side, par
       ids ? inArray(l.partyId, ids) : undefined, inArray(j.status, ['posted', 'reversed']), reportPeriod(j.entryDate, req)
     )).groupBy(l.partyId, j.id, doc.id);
   const documents = detail ? records.flatMap(r => r.docId && r.partyId && included.has(r.partyId) ? [r.docId] : []) : [];
-  const items = await reportItemsTx(tx, org, customer, documents);
+  const paymentJournalIds = !customer
+    ? records.filter(r => r.type === 'VP' || r.type === 'VPW').map(r => r.id)
+    : [];
+  const [items, payments] = await Promise.all([
+    reportItemsTx(tx, org, customer, documents),
+    loadSupplierStatementPaymentsTx(tx, org, paymentJournalIds),
+  ]);
   const grouped = groupRows(records, r => r.partyId ?? '');
   const byParty = new Map(grouped.map(g => [g[0].partyId, g]));
 
@@ -107,8 +118,10 @@ async function postings(tx: TezAccountTx, req: ReportRunRequest, role: Side, par
     party: p, brought: opening.get(p.id) ?? 0n,
     entries: (byParty.get(p.id) ?? []).map(e => {
       const refund = e.source === 'sales_credit_refund';
+      const payment = payments.get(e.id);
+      const entryItems = items.get(e.docId ?? '') ?? (detail && payment ? supplierPaymentDetailItems(payment) : undefined);
 
-      return { ...e, party: p, items: items.get(e.docId ?? ''), refund, orderNumber: refund && e.reference ? e.reference : e.number };
+      return { ...e, party: p, payment, items: entryItems, refund, orderNumber: refund && e.reference ? e.reference : e.number };
     }),
   }));
 }
@@ -116,8 +129,8 @@ async function postings(tx: TezAccountTx, req: ReportRunRequest, role: Side, par
 export async function statementGroups(tx: TezAccountTx, req: ReportRunRequest, variant: string, hideCost = false) {
   const combined = variant.startsWith('combined_');
   const parties: Party[] = [];
-  const expand = combined && (variant !== 'combined_summary' || req.partyId || req.customerIds || req.supplierIds);
-  const filters = expand ? { ...req, partyId: undefined, customerIds: undefined, supplierIds: undefined } : req;
+  const expand = combined && (variant !== 'combined_summary' || req.partyId || req.partyIds?.length || req.customerIds || req.supplierIds);
+  const filters = expand ? { ...req, partyId: undefined, partyIds: undefined, customerIds: undefined, supplierIds: undefined } : req;
 
   for (const role of ['customer', 'supplier'] as const) {
     if ((role === 'supplier' && hideCost) || (req.accountRole && role !== req.accountRole)) {

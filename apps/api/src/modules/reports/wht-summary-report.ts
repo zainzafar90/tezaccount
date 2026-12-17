@@ -34,7 +34,7 @@ async function remittances(tx: TezAccountTx, req: ReportRunRequest) {
 async function withholdingEvidence(tx: TezAccountTx, req: ReportRunRequest, customer: boolean) {
   const { baseDigits } = await resolveOrgBaseCurrencyTx(tx, req.organizationId);
   const items = await queryWithholdingTx(tx, customer ? 'customer' : 'supplier', req);
-  const showRemittances = !customer && !req.partyId && !req.supplierIds;
+  const showRemittances = !customer && !req.partyId && !req.partyIds?.length && !req.supplierIds;
   const payments = showRemittances ? await remittances(tx, req) : [];
   const rows = [
     ...items.map(row => ({

@@ -23,6 +23,7 @@ export async function stockMovementsTx(tx: TezAccountTx, req: ReportRunRequest, 
   const org = req.organizationId;
   const categories = await reportCategoryIdsTx(tx, req);
   const productIds = selectedValues(req.productId, req.productIds);
+  const warehouseIds = selectedValues(req.warehouseId, req.warehouseIds);
   const fields = masterFieldFilter(sql`p.custom_fields`, req);
   const cutoff = await stockHistoryCutoffTx(tx, org);
   const filter = sql`
@@ -33,7 +34,7 @@ export async function stockMovementsTx(tx: TezAccountTx, req: ReportRunRequest, 
         ${fields ? sql`AND ${fields}` : sql.empty()}
         ${categories ? sql`AND p.category_id IN ${categories}` : sql.empty()}
         ${productIds ? sql`AND p.id IN ${productIds}` : sql.empty()}
-        ${req.warehouseId ? sql`AND w.id = ${req.warehouseId}` : sql.empty()}
+        ${warehouseIds ? sql`AND w.id IN ${warehouseIds}` : sql.empty()}
   `;
   const through = cutoff && cutoff < asOfDate ? cutoff : asOfDate;
   const prior = cutoff && !req.serialNumber ? sql`

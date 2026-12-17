@@ -50,6 +50,8 @@
   },
   "page": {
     "billType": "Bill ki qism",
+    "allSuppliers": "Tamam suppliers",
+    "suppliersCount": "{{count}} suppliers",
     "invoiceType": "Supplier Bill (VI)",
     "creditType": "Supplier Credit (VC)",
     "loading": "Purchases load ho rahi hain...",
@@ -102,10 +104,14 @@
     "filterAccount": "Cash ya bank account se filter karein",
     "columns": {
       "voucher": "Voucher #",
+      "accountMethod": "Account / Tareeqa",
+      "billsSettled": "Ada Shuda Bills",
       "cashBank": "Cash / Bank",
       "wht": "WHT",
       "totalSettled": "Kul Adaigi"
     },
+    "advanceCredit": "Advance credit",
+    "advance": "Advance",
     "empty": "Abhi tak koi supplier adaigi darj nahi hui.",
     "pdfTitle": "Supplier Adaigi PDF — {{number}}",
     "summary": "Supplier Adaigi {{number}} · {{supplier}} · Adaigi: {{settled}}",
@@ -249,6 +255,9 @@
   },
   "statement": {
     "currentOpenByCurrency": "Currency ke mutabiq mojooda baqaya",
+    "cashPaid": "Cash",
+    "whtDeducted": "WHT",
+    "unallocatedAdvance": "Advance",
     "title": "Supplier Statement",
     "titleNamed": "Supplier Statement — {{name}}",
     "subtitle": "A/C {{account}} · Akhri Payable: {{amount}}",

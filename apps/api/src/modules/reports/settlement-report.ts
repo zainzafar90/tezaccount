@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, sql } from 'drizzle-orm';
 import {
   customers, receiptUnitAllocations as a, salesInvoices, salesReceipts, supplierBills, supplierPayments, suppliers, type TezAccountTx,
 } from '@tezaccount/db';
@@ -8,6 +8,7 @@ import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
 import { comparativePeriods, comparisonColumns, comparisonDates } from './finance-profit.js';
 import { masterFieldFilter } from './master-field-filter.js';
 import { invoiceRecoveryReport } from './product-attribution-report.js';
+import { matchesPartySelection } from './report-selection.js';
 import { groupDetailRows, groupRows, reportPeriod, reportTable, sumMinor } from './report-table.js';
 import type { ReportRunRequest } from './report-types.js';
 import { salesWhere } from './sales-register.query.js';
@@ -15,7 +16,7 @@ import { salesWhere } from './sales-register.query.js';
 const customerFields = { id: customers.id, account: customers.accountNumber, party: customers.businessName };
 
 async function periodActivity(tx: TezAccountTx, req: ReportRunRequest) {
-  const { organizationId, customerIds, partyId } = req;
+  const { organizationId, customerIds } = req;
   const tenant = eq(customers.organizationId, organizationId);
   const sales = await tx.select({
     ...customerFields,
@@ -28,8 +29,7 @@ async function periodActivity(tx: TezAccountTx, req: ReportRunRequest) {
   }).from(salesReceipts).innerJoin(customers, and(tenant, eq(customers.id, salesReceipts.customerId)))
     .where(and(
       eq(salesReceipts.organizationId, organizationId), eq(salesReceipts.status, 'posted'), reportPeriod(salesReceipts.receiptDate, req),
-      masterFieldFilter(customers.customFields, req), partyId ? eq(salesReceipts.customerId, partyId) : undefined,
-      customerIds ? inArray(salesReceipts.customerId, customerIds) : undefined
+      masterFieldFilter(customers.customFields, req), matchesPartySelection(salesReceipts.customerId, req, customerIds)
     )).groupBy(customers.id);
   const activity = new Map(sales.map(row => [row.id, { ...row, cash: 0n, wht: 0n, settled: 0n }]));
 
@@ -104,8 +104,8 @@ export async function runSettlementReport(tx: TezAccountTx, req: ReportRunReques
   const partyJoin = and(eq(party.id, partyId), eq(party.organizationId, req.organizationId));
   const where = and(
     eq(settlement.organizationId, req.organizationId), eq(settlement.status, 'posted'),
-    masterFieldFilter(party.customFields, req), req.partyId ? eq(partyId, req.partyId) : undefined, period,
-    req.customerIds ? inArray(partyId, req.customerIds) : undefined,
+    masterFieldFilter(party.customFields, req),
+    matchesPartySelection(partyId, req, customer ? req.customerIds : req.supplierIds), period,
     listNumberRange(settlement.voucherNo, req.numberFrom, req.numberTo),
     variant.endsWith('_unallocated') ? gt(settlement.unallocatedMinor, 0n) : undefined
   );

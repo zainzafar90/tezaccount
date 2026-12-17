@@ -7,6 +7,7 @@ import { TRADE_KINDS, type TradeArea, type TradeKind, type TradeRegister, type T
 import { DomainError, ForbiddenError } from '../../infra/errors.js';
 import { listAmountRange, listDocumentReference, listNumberRange } from '../../infra/list-range.helper.js';
 import { escapeLikeToken } from '../../infra/pagination.helper.js';
+import { mergeFilterValues } from '../../infra/query-list.helper.js';
 import { currentRequestBranchId } from '../../infra/request-branch.js';
 import { hasActorPermission, type AuthenticatedContext } from '../../infra/tenant-context.js';
 import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
@@ -63,9 +64,10 @@ function sourceRows(kind: TradeKind, org: string, currency: string, hideCost: bo
     ilike(party.businessName, match),
     showDirectory ? or(ilike(party.mobile, match), ilike(party.phone, match)) : undefined
   ) : undefined;
+  const activeStatuses = mergeFilterValues(filters.statuses, filters.status);
   const where = and(
     eq(table.organizationId, org), eq(table.docType, kind), branchFilter(table, org), search,
-    filters.status && eq(table.status, filters.status),
+    activeStatuses && inArray(table.status, activeStatuses),
     filters.partyIds && inArray(partyId, filters.partyIds),
     masterFieldFilter(party.customFields, filters),
     filters.dateFrom ? gte(date, filters.dateFrom) : undefined,
@@ -107,7 +109,9 @@ export async function readTradeRegister(
     throw new ForbiddenError('Register access denied');
   }
 
-  if (filters.kind && !kinds.includes(filters.kind)) {
+  const requestedKinds = mergeFilterValues(filters.kinds, filters.kind);
+
+  if (requestedKinds && requestedKinds.some((k) => !kinds.includes(k))) {
     throw new DomainError('Unavailable document type');
   }
 
@@ -128,7 +132,7 @@ export async function readTradeRegister(
     }
 
     const currency = organization.currency;
-    const selected = filters.kind ? [filters.kind] : kinds;
+    const selected = requestedKinds ?? kinds;
     const rows = sql.join(selected.map(kind => sourceRows(kind, org, currency, hideCost, showDirectory, filters)), sql` union all `);
     const counts = await tx.execute<{ count: number }>(sql`select count(*)::int as count from (${rows}) documents`);
     const page = await tx.execute<TradeRow & Record<string, unknown>>(pageQuery(rows, filters));

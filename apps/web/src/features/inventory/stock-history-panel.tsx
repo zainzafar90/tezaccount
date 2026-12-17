@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { requestJson } from '../../app/http-client';
 import { queryKeys } from '../../app/query-keys';
+import { useUrlListParam } from '../../app/url-list-param';
 import { useUrlPagedList } from '../../app/use-url-paged-list';
 import { useUrlParam } from '../../app/url-state';
 import { Button } from '../../components/ui/button';
@@ -9,6 +10,7 @@ import { Container, ContainerHeader, ContainerSection } from '../../components/u
 import { DatePicker } from '../../components/ui/date-picker';
 import { DateText } from '../../components/ui/date-text';
 import { ListSearchInput } from '../../components/ui/list-search-input';
+import { MultiSelect } from '../../components/ui/multi-select';
 import { PaginationBar } from '../../components/ui/pagination-bar';
 import { QueryErrorState } from '../../components/ui/query-error-state';
 import { Select } from '../../components/ui/select';
@@ -34,10 +36,11 @@ interface StockHistory {
 }
 
 export function StockHistoryPanel({ warehouses }: Pick<WarehousesOverviewDto, 'warehouses'>) {
-  const { t } = useTranslation('inventory');
+  const { t } = useTranslation(['inventory', 'common']);
   const list = useUrlPagedList('lot', 25);
-  const [warehouse, setWarehouse] = useUrlParam('lotWarehouse', '');
-  const [state, setState] = useUrlParam('lotState', 'all');
+  const resetPage = () => list.setPage(0);
+  const [warehouseIds, setWarehouseIds] = useUrlListParam('lotWarehouse', undefined, { onReset: resetPage });
+  const [states, setStates] = useUrlListParam('lotState', undefined, { allowed: ['available', 'quarantine', 'depleted'], onReset: resetPage });
   const [serialized, setSerialized] = useUrlParam('serials', 'false');
   const [from, setFrom] = useUrlParam('lotFrom', '');
   const [to, setTo] = useUrlParam('lotTo', '');
@@ -45,10 +48,15 @@ export function StockHistoryPanel({ warehouses }: Pick<WarehousesOverviewDto, 'w
   const [direction, setDirection] = useUrlParam('lotDir', 'desc');
   const params = new URLSearchParams({
     limit: String(list.pageSize), offset: String(list.params.offset),
-    q: list.params.q ?? '', balance: state, sortBy: sort, sortDir: direction, serialized,
+    q: list.params.q ?? '', sortBy: sort, sortDir: direction, serialized,
   });
 
-  for (const [key, value] of [['warehouseId', warehouse], ['dateFrom', from], ['dateTo', to]] as const) {
+  for (const [key, value] of [
+    ['warehouseIds', warehouseIds.join(',')],
+    ['balances', states.join(',')],
+    ['dateFrom', from],
+    ['dateTo', to],
+  ] as const) {
     if (value) {
       params.set(key, value);
     }
@@ -64,9 +72,11 @@ export function StockHistoryPanel({ warehouses }: Pick<WarehousesOverviewDto, 'w
     list.setPage(0);
   };
   const balanceOptions = [
-    { value: 'all', label: t('history.all') }, { value: 'available', label: t('history.available') },
-    { value: 'quarantine', label: t('history.quarantine') }, { value: 'depleted', label: t('history.depleted') },
+    { value: 'available', label: t('history.available') },
+    { value: 'quarantine', label: t('history.quarantine') },
+    { value: 'depleted', label: t('history.depleted') },
   ];
+  const countLabel = (count: number) => t('common:choices.selectedCount', { count });
 
   return (
     <Container>
@@ -83,9 +93,15 @@ export function StockHistoryPanel({ warehouses }: Pick<WarehousesOverviewDto, 'w
           </label>
         </div>
         <div className="grid grid-cols-2 items-end gap-2 lg:grid-cols-5">
-          <Select label={t('history.location')} value={warehouse} onChange={filter(setWarehouse)}
-            options={[{ value: '', label: t('history.all') }, ...warehouses.map(w => ({ value: w.id, label: w.name }))]} />
-          <Select label={t('history.stock')} value={state} onChange={filter(setState)} options={balanceOptions} />
+          <MultiSelect
+            label={t('history.location')} allLabel={t('history.all')} clearLabel={t('history.all')}
+            countLabel={countLabel} value={warehouseIds} onChange={setWarehouseIds}
+            options={warehouses.map(w => ({ value: w.id, label: w.name }))}
+          />
+          <MultiSelect
+            label={t('history.stock')} allLabel={t('history.all')} clearLabel={t('history.all')}
+            countLabel={countLabel} value={states} onChange={setStates} options={balanceOptions}
+          />
           <DatePicker ariaLabel={t('history.from')} placeholder={t('history.from')} value={from} onChange={filter(setFrom)} />
           <DatePicker ariaLabel={t('history.to')} placeholder={t('history.to')} value={to} onChange={filter(setTo)} />
           <div className="flex items-end gap-2">

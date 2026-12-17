@@ -97,7 +97,7 @@ test('Supplier Payments and combined registers retain independent layouts and de
   await save.click();
   await expect(header('Vendor')).toBeVisible();
   await expect(header('WHT')).toHaveCount(0);
-  await expect(page.getByRole('cell', { name: 'No supplier payments recorded yet.' })).toHaveAttribute('colspan', '6');
+  await expect(page.getByRole('cell', { name: 'No supplier payments recorded yet.' })).toHaveAttribute('colspan', '8');
   await open.click();
   const other = await context.newPage();
   const otherGuard = attachBrowserErrorGuards(other);
@@ -151,7 +151,7 @@ test('restricted Settings lists permitted registers and omits cost fields', asyn
   await expect(open).toHaveCount(2);
   await expect(page.getByRole('region', { name: 'Receipts' })).toHaveCount(0);
   await page.getByRole('region', { name: 'Supplier Payments' }).getByRole('button').click();
-  await expect(dialog.getByRole('switch')).toHaveCount(3);
+  await expect(dialog.getByRole('switch')).toHaveCount(5);
   await expect(dialog.getByRole('switch', { name: 'Show Total Settled' })).toHaveCount(0);
   await page.keyboard.press('Escape');
   await page.getByRole('region', { name: 'All Purchases' }).getByRole('button').click();
@@ -175,7 +175,7 @@ test('hidden purchase amounts cannot be revealed through columns, sort or PDF sh
     } });
   });
 
-  for (const [path, count] of [['bills', 4], ['payments', 3]] as const) {
+  for (const [path, count] of [['bills', 4], ['payments', 5]] as const) {
     await page.goto('/purchases/' + path);
     const row = page.getByRole('row').filter({ hasText: supplier.supplierName });
 

@@ -12,6 +12,7 @@ export interface SalesListParams extends ListRanges {
   dateFrom?: string;
   dateTo?: string;
   documentStatus?: string;
+  documentStatuses?: string[];
   sortBy?: string;
   sortDir?: 'asc' | 'desc';
 }
@@ -21,6 +22,16 @@ export function salesListQuery(params?: SalesListParams) {
 
   for (const [key, value] of Object.entries(params ?? {})) {
     if (value === undefined || value === false || (key === 'offset' && !value)) {
+      continue;
+    }
+
+    if (Array.isArray(value)) {
+      const joined = value.filter(Boolean).join(',');
+
+      if (joined) {
+        query.set(key, joined);
+      }
+
       continue;
     }
 
@@ -46,7 +57,9 @@ export function salesListQuery(params?: SalesListParams) {
 
 export interface SalesReceiptsQueryParams extends SalesListParams {
   paymentMode?: string;
+  paymentModes?: string[];
   bankAccountId?: string;
+  bankAccountIds?: string[];
 }
 
 export interface SalesReceiptsRegisterResponse {

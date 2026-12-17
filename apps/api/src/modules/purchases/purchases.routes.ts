@@ -10,6 +10,7 @@ import {
 } from '@tezaccount/shared';
 import { DomainError, ForbiddenError } from '../../infra/errors.js';
 import { parseListPageQuery } from '../../infra/pagination.helper.js';
+import { splitCsv } from '../../infra/query-list.helper.js';
 import { assertActorPermission, assertPermissionOrRole, requireAnyPermission, requirePermission, requireRoles, type ApiEnv } from '../../infra/tenant-context.js';
 import { listPurchaseSuppliers } from '../masters/party-directory.query.js';
 import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
@@ -57,13 +58,16 @@ export function createPurchasesRoutes(db: TezAccountDb) {
     apiRoute({ method: 'get', path: '/api/purchases/overview', tag: 'Purchases & Payables', summary: 'Suppliers, POs, Supplier Bills, and Supplier Payments' }),
     async (c) => {
       const page = parseListPageQuery(c.req.query());
-      const filter = c.req.query(page.tab === 'bills' ? 'billType' : 'purchaseStatus');
+      const rawFilter = c.req.query(page.tab === 'bills' ? 'billType' : 'purchaseStatus')
+        ?? c.req.query(page.tab === 'bills' ? 'billTypes' : 'purchaseStatuses');
+      const filters = splitCsv(rawFilter);
 
-      if (filter && (!page.tab || !PURCHASE_REGISTER_OPTIONS[page.tab].some(option => option === filter))) {
+      if (filters && (!page.tab || filters.some((f) => !PURCHASE_REGISTER_OPTIONS[page.tab as keyof typeof PURCHASE_REGISTER_OPTIONS].some(option => option === f)))) {
         throw new DomainError('Invalid purchase register filter', 400, 'INVALID_PURCHASE_FILTER');
       }
 
-      const data = await getPurchasesOverview(db, c.get('organizationId'), actorOf(c), page.isActive ? { ...page, filter, registerOnly: c.req.query('registerOnly') === '1' } : undefined);
+      const active = page.isActive || Boolean(filters);
+      const data = await getPurchasesOverview(db, c.get('organizationId'), actorOf(c), active ? { ...page, filters, filter: filters?.[0], registerOnly: c.req.query('registerOnly') === '1' } : undefined);
 
       return c.json(data);
     }

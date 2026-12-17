@@ -7,15 +7,16 @@ import { DomainError } from '../../infra/errors.js';
 import { listAmountRange, listDocumentReference, listNumberRange } from '../../infra/list-range.helper.js';
 import { buildAllowlistedOrder } from '../../infra/list-sort.helper.js';
 import { escapeLikeToken, parseListPageQuery } from '../../infra/pagination.helper.js';
+import { mergeFilterValues, splitCsv } from '../../infra/query-list.helper.js';
 import { hasActorPermission, type AuthenticatedContext } from '../../infra/tenant-context.js';
 
 const ORDER_STATUSES = [...salesOrderMachine.states, 'in_progress', 'cancelled'];
 
-function orderFilters(organizationId: string, { documentStatus, ...query }: Record<string, string | undefined>) {
+function orderFilters(organizationId: string, { documentStatus, documentStatuses, ...query }: Record<string, string | undefined>) {
   const page = parseListPageQuery(query);
-  const status = documentStatus && documentStatus !== 'all' ? documentStatus : undefined;
+  const statuses = mergeFilterValues(splitCsv(documentStatuses), documentStatus, 'all');
 
-  if ((status && !ORDER_STATUSES.includes(status)) || (page.dateFrom && page.dateTo && page.dateFrom > page.dateTo)) {
+  if ((statuses && statuses.some((s) => !ORDER_STATUSES.includes(s))) || (page.dateFrom && page.dateTo && page.dateFrom > page.dateTo)) {
     throw new DomainError('Invalid Sales Order filters', 400, 'INVALID_PAGINATION');
   }
 
@@ -31,7 +32,7 @@ function orderFilters(organizationId: string, { documentStatus, ...query }: Reco
     eq(salesOrders.organizationId, organizationId),
     eq(salesOrders.docType, 'SO'),
     ...tokens,
-    status ? eq(salesOrders.status, status) : undefined,
+    statuses ? inArray(salesOrders.status, statuses) : undefined,
     page.customerId ? eq(salesOrders.customerId, page.customerId) : undefined,
     page.customerIds?.length ? inArray(salesOrders.customerId, page.customerIds) : undefined,
     page.dateFrom ? gte(salesOrders.docDate, page.dateFrom) : undefined,

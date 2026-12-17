@@ -1,4 +1,4 @@
-import { matchesSelection, reportProductFilterTx } from './report-selection.js';
+import { matchesPartySelection, matchesSelection, reportProductFilterTx, selectedValues } from './report-selection.js';
 import { masterFieldFilter } from './master-field-filter.js';
 import { and, desc, eq, gte, inArray, lte, notInArray, sql, type SQL } from 'drizzle-orm';
 import { categories, productFamilies, products, customers, invoiceUnitSlices, salesInvoiceLines, salesInvoices, type TezAccountTx } from '@tezaccount/db';
@@ -6,14 +6,13 @@ import { listNumberRange } from '../../infra/list-range.helper.js';
 import type { ReportRunRequest } from './report-types.js';
 
 export function salesWhere(req: ReportRunRequest, origin = 'transaction', fields: typeof customers.customFields | typeof products.customFields = customers.customFields) {
-  const { organizationId, fromDate, toDate, partyId, customerIds, docType, docTypes } = req;
+  const { organizationId, fromDate, toDate, customerIds, docType, docTypes } = req;
 
   return and(
     eq(salesInvoices.organizationId, organizationId),
     masterFieldFilter(fields, req), eq(salesInvoices.origin, origin),
     notInArray(salesInvoices.status, ['voided', 'draft', 'pending_approval']),
-    partyId ? eq(salesInvoices.customerId, partyId) : undefined,
-    customerIds ? inArray(salesInvoices.customerId, customerIds) : undefined,
+    matchesPartySelection(salesInvoices.customerId, req, customerIds),
     matchesSelection(salesInvoices.docType, docType, docTypes),
     listNumberRange(salesInvoices.invoiceNumber, req.numberFrom, req.numberTo),
     fromDate ? gte(salesInvoices.invoiceDate, fromDate) : undefined,
@@ -22,7 +21,8 @@ export function salesWhere(req: ReportRunRequest, origin = 'transaction', fields
 }
 
 export async function querySalesRegisterTx(tx: TezAccountTx, req: ReportRunRequest, origin = 'transaction') {
-  const { organizationId, businessUnitId } = req;
+  const { organizationId } = req;
+  const unitIds = selectedValues(req.businessUnitId, req.businessUnitIds);
   const where = salesWhere(req, origin);
   const customerJoin = and(eq(customers.organizationId, organizationId), eq(customers.id, salesInvoices.customerId));
   const order = [desc(salesInvoices.invoiceDate), desc(salesInvoices.createdAt), desc(salesInvoices.id)];
@@ -37,7 +37,7 @@ export async function querySalesRegisterTx(tx: TezAccountTx, req: ReportRunReque
     status: salesInvoices.status,
   };
 
-  if (!businessUnitId) {
+  if (!unitIds) {
     return tx.select({
       ...document,
       subtotalMinor: salesInvoices.subtotalMinor,
@@ -48,30 +48,24 @@ export async function querySalesRegisterTx(tx: TezAccountTx, req: ReportRunReque
   }
 
   const lines = salesInvoiceLines;
-  const slices = invoiceUnitSlices;
+  const unitList = sql.join(unitIds.map((id) => sql`${id}::uuid`), sql`, `);
 
   return tx.select({
     ...document,
     subtotalMinor: sql`SUM(${lines.lineTotalMinor} - ${lines.taxMinor} + ${lines.discountMinor})`.mapWith(BigInt),
     taxMinor: sql`SUM(${lines.taxMinor})`.mapWith(BigInt),
     totalMinor: sql`SUM(${lines.lineTotalMinor})`.mapWith(BigInt),
-    balanceDueMinor: sql`COALESCE(${slices.remainingAmountMinor}, 0)`.mapWith(BigInt),
+    balanceDueMinor: sql`(SELECT COALESCE(SUM(s.remaining_amount_minor), 0) FROM ${invoiceUnitSlices} s WHERE s.organization_id = ${organizationId} AND s.document_id = ${salesInvoices.id} AND s.document_type = ${salesInvoices.docType} AND s.business_unit_id IN (${unitList}))`.mapWith(BigInt),
   })
     .from(salesInvoices)
     .innerJoin(customers, customerJoin)
     .innerJoin(lines, and(
       eq(lines.organizationId, organizationId),
       eq(lines.invoiceId, salesInvoices.id),
-      eq(lines.businessUnitId, businessUnitId)
-    ))
-    .leftJoin(slices, and(
-      eq(slices.organizationId, organizationId),
-      eq(slices.documentId, salesInvoices.id),
-      eq(slices.documentType, salesInvoices.docType),
-      eq(slices.businessUnitId, businessUnitId)
+      inArray(lines.businessUnitId, unitIds)
     ))
     .where(where)
-    .groupBy(salesInvoices.id, customers.id, slices.id)
+    .groupBy(salesInvoices.id, customers.id)
     .orderBy(...order);
 }
 
@@ -95,6 +89,6 @@ export async function querySalesLinesTx(tx: TezAccountTx, req: ReportRunRequest,
     .leftJoin(categories, and(eq(categories.id, products.categoryId), eq(categories.organizationId, req.organizationId)))
     .leftJoin(productFamilies, and(eq(productFamilies.id, products.familyId), eq(productFamilies.organizationId, req.organizationId)))
     .where(and(salesWhere(req), extra, await reportProductFilterTx(tx, req),
-      req.businessUnitId ? eq(l.businessUnitId, req.businessUnitId) : undefined))
+      matchesSelection(l.businessUnitId, req.businessUnitId, req.businessUnitIds)))
     .orderBy(desc(i.invoiceDate), desc(i.createdAt), i.id, l.lineNo);
 }
