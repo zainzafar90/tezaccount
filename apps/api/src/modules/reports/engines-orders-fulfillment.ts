@@ -2,6 +2,7 @@ import { resolveReportVariant, toMinor } from '@tezaccount/shared';
 import type { TezAccountTx } from '@tezaccount/db';
 import { loadNoteLines } from './fulfillment-lines.query.js';
 import { runOrderReport } from './order-report.js';
+import { selectedValues } from './report-selection.js';
 import { groupDetailRows, groupRows, reportTable, sumMinor } from './report-table.js';
 import type { ReportExecutionResult, ReportRunRequest } from './report-types.js';
 
@@ -25,6 +26,7 @@ export async function runOrdersAndFulfillmentEngine(
   const pending = variant.includes('_pending');
   const includeSource = pending || detail || variant === 'grn_by_date';
   const source = await loadNoteLines(tx, req, receipt);
+  const noteStatuses = selectedValues(req.status, req.statuses);
   const lines = source.map(l => {
     const active = !['cancelled', 'voided'].includes(l.status);
     const qty = l.qty && /^\d+(\.\d+)?$/.test(l.qty) ? toMinor(l.qty, 4) : 0n;
@@ -33,7 +35,7 @@ export async function runOrdersAndFulfillmentEngine(
     const billed = receipt ? receivedBill : dispatchedBill;
 
     return { ...l, active, qty, billed, open: active && qty > billed ? qty - billed : 0n };
-  }).filter(l => (req.status ? l.status === req.status : l.active)
+  }).filter(l => (noteStatuses ? noteStatuses.includes(l.status) : l.active)
     && (!pending || l.open > 0n) && (!grouped || l.active) && (!(detail || grouped) || l.productId));
   const totals = { notes: new Set(lines.map(l => l.id)).size };
   const quantities = [

@@ -36,6 +36,11 @@
     "placeholder": "Muntakhib karein...",
     "clear": "Intikhab hatayein"
   },
+  "multiSelect": {
+    "selectedCount": "{{count}} muntakhib",
+    "removeOption": "{{label}} hatayein",
+    "clearSearch": "Talash saaf karein"
+  },
   "datePicker": {
     "placeholder": "Tareekh chunein",
     "clearDate": "Tareekh hatayein",

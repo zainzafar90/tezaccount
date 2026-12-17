@@ -20,10 +20,10 @@ export function ProjectFilter({ values, onChange }: Props) {
   const { data } = useProjectsBudgetsOverview();
 
   return (
-    <Select
-      label={t('runner.project')} searchable value={values.projectId ?? ''} onChange={projectId => onChange({ projectId })}
-      options={[{ value: '', label: t('sales:invoices.filters.all') },
-        ...(data?.projects ?? []).map(p => ({ value: p.id, label: p.code + ' · ' + p.name }))]}
+    <ReportMultiSelect
+      label={t('runner.project')} value={values.projectIds} allLabel={t('sales:invoices.filters.all')}
+      onChange={projectIds => onChange({ projectIds, projectId: undefined })}
+      options={(data?.projects ?? []).map(p => ({ value: p.id, label: p.code + ' · ' + p.name }))}
     />
   );
 }
@@ -123,13 +123,14 @@ export function ReportBudgetFilter({ variant, values, onChange }: Pick<Props, 'v
   const { data } = useProjectsBudgetsOverview();
   const byProject = variant === 'project_budget_comparative';
   const plannedOnly = variant === 'budget_variance' || variant === 'budget_profit_detail';
-  const multiple = byProject && !values.projectId;
+  const projectFilter = values.projectIds ?? (values.projectId ? [values.projectId] : []);
+  const multiple = byProject && projectFilter.length === 0;
   const budgets = data?.budgets ?? [];
   const selected = new Set(values.budgetIds);
   const chosen = new Set(budgets.filter(b => selected.has(b.id)).map(b => b.projectId));
   const projects = new Map(data?.projects.map(p => [p.id, p.code + ' · ' + p.name]));
   const options = budgets
-    .filter(b => !byProject || (b.projectId && (!values.projectId || b.projectId === values.projectId)))
+    .filter(b => !byProject || (b.projectId && (projectFilter.length === 0 || projectFilter.includes(b.projectId))))
     .filter(b => !multiple || selected.has(b.id) || (selected.size < MAX_PROJECT_BUDGETS && !chosen.has(b.projectId)))
     .map(b => {
       const name = multiple && b.projectId ? projects.get(b.projectId) : undefined;

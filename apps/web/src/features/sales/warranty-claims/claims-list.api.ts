@@ -32,7 +32,9 @@ export interface ClaimListResponse {
 }
 
 export interface ClaimListParams {
-  status: ClaimListFilter;
+  status?: ClaimListFilter;
+  statuses?: ClaimListFilter[];
+  customerIds?: string[];
   q?: string;
   limit: number;
   offset: number;
@@ -88,7 +90,17 @@ function claimBucket(status: ClaimStatus): 'open' | 'settled' | 'rejected' {
 }
 
 export async function fetchClaimList(params: ClaimListParams, signal?: AbortSignal): Promise<ClaimListResponse> {
-  const qs = new URLSearchParams({ status: params.status, limit: String(params.limit), offset: String(params.offset) });
+  const qs = new URLSearchParams({ limit: String(params.limit), offset: String(params.offset) });
+
+  if (params.statuses && params.statuses.length > 0) {
+    qs.set('statuses', params.statuses.join(','));
+  } else if (params.status && params.status !== 'all') {
+    qs.set('status', params.status);
+  }
+
+  if (params.customerIds && params.customerIds.length > 0) {
+    qs.set('customerIds', params.customerIds.join(','));
+  }
 
   if (params.q) {
     qs.set('q', params.q.slice(0, 120));

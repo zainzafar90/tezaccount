@@ -15,6 +15,7 @@ export interface StockScope {
   productId?: string;
   productIds?: string[];
   warehouseId?: string;
+  warehouseIds?: string[];
   serialNumber?: string;
 }
 
@@ -86,6 +87,7 @@ export async function tryFastCurrentStockLayersTx(
   }
 
   const productIds = selectedValues(scope.productId, scope.productIds);
+  const warehouseIds = selectedValues(scope.warehouseId, scope.warehouseIds);
   const res = await tx.execute(sql`
     SELECT l.id, l.product_id, l.warehouse_id, l.lot_id, l.source_type, l.layer_date,
            l.qty_remaining_base::text AS qty_rem,
@@ -97,7 +99,7 @@ export async function tryFastCurrentStockLayersTx(
     WHERE l.organization_id = ${orgId}
       AND l.qty_remaining_base > 0
       ${productIds ? sql`AND l.product_id IN ${productIds}` : sql.empty()}
-      ${scope.warehouseId ? sql`AND l.warehouse_id = ${scope.warehouseId}` : sql.empty()}
+      ${warehouseIds ? sql`AND l.warehouse_id IN ${warehouseIds}` : sql.empty()}
       ${scope.serialNumber ? sql`AND l.lot_id IN (
         SELECT id FROM stock_lots WHERE organization_id = ${orgId} AND lower(btrim(serial_number)) = lower(btrim(${scope.serialNumber}))
       )` : sql.empty()}

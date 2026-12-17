@@ -1,4 +1,4 @@
-import { reportProductFilterTx } from './report-selection.js';
+import { matchesPartySelection, matchesSelection, reportProductFilterTx } from './report-selection.js';
 import { masterFieldFilter } from './master-field-filter.js';
 import { and, desc, eq, gt, inArray, isNotNull, lte, ne, notInArray, or, sql } from 'drizzle-orm';
 import {
@@ -76,8 +76,8 @@ export async function loadNoteLines(tx: TezAccountTx, req: ReportRunRequest, rec
     eq(note.organizationId, org), eq(note.docType, receipt ? 'GRN' : 'GDN'),
     eq(note.partyType, receipt ? 'supplier' : 'customer'), reportPeriod(note.docDate, req),
     masterFieldFilter(party.customFields, req), listNumberRange(note.docNumber, req.numberFrom, req.numberTo),
-    req.partyId ? eq(note.partyId, req.partyId) : undefined,
-    req.warehouseId ? eq(note.warehouseId, req.warehouseId) : undefined,
+    matchesPartySelection(note.partyId, req),
+    matchesSelection(note.warehouseId, req.warehouseId, req.warehouseIds),
     await reportProductFilterTx(tx, req)
   );
   const order = [desc(note.docDate), desc(note.createdAt), note.id];

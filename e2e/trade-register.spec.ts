@@ -93,6 +93,7 @@ for (const phone of [false, true]) {
       await expect(rows.first()).toContainText(invoice.invoiceNumber);
       await page.getByLabel('Type', { exact: true }).click();
       await page.getByRole('option', { name: 'Sales Credit' }).click();
+      await page.keyboard.press('Escape');
       await expect(rows).toHaveCount(1);
       await page.reload();
       await expect(rows).toContainText('Sales Credit');

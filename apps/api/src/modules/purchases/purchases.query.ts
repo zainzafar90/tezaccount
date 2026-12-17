@@ -9,6 +9,7 @@ import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
 import { groupBy } from '../tranches/tranche-plan.js';
 import { queryPartyBalancesAsOfTx } from '../ledger/party-ledger.query.js';
+import { loadPurchasePaymentsMetaTx, mapPurchasePaymentRow } from './purchase-payment-meta.helper.js';
 import { printableBillReceiptIdsTx } from './supplier-bill-receipt.query.js';
 import {
   buildPurchaseBillsWhere, buildPurchaseOrdersWhere, buildPurchasePaymentsWhere, buildPurchasesOrders, PURCHASE_SUMMARY, type PurchasesFilterOpts,
@@ -77,12 +78,15 @@ export async function getPurchasesOverview(
           canPay ? tx.select(PURCHASE_SUMMARY.payments).from(supplierPayments).where(payWhere) : Promise.resolve([{ totalPaid: '0', totalPayments: 0 }]),
         ]);
 
-      const supplierIds = register ? [...new Set([...poRows, ...billRows, ...payRows].map(row => row.supplierId).concat(opts?.supplierId ?? []))] : undefined;
-      const [{ supRows, payableBySup }, receiptIds, poLineRows, sliceRows] = await Promise.all([
+      const supplierIds = register
+        ? [...new Set([...poRows, ...billRows, ...payRows].map(row => row.supplierId).concat(opts?.supplierId ?? [], opts?.supplierIds ?? []))]
+        : undefined;
+      const [{ supRows, payableBySup }, receiptIds, poLineRows, sliceRows, payMeta] = await Promise.all([
         purchaseSuppliersTx(tx, organizationId, !hideCost && canSup && (canVi || canVc || canPay), supplierIds),
         canVi && hasActorPermission(actor, 'grn', 'view') && hasActorPermission(actor, 'grn', 'print') ? printableBillReceiptIdsTx(tx, billRows) : new Set<string>(),
         poRows.length > 0 ? tx.select().from(purchaseOrderLines).where(and(eq(purchaseOrderLines.organizationId, organizationId), limit !== undefined ? inArray(purchaseOrderLines.purchaseOrderId, poRows.map((p) => p.id)) : sql`true`)) : Promise.resolve([]),
         billRows.length > 0 ? tx.select().from(invoiceUnitSlices).where(and(eq(invoiceUnitSlices.organizationId, organizationId), eq(invoiceUnitSlices.documentType, 'VI'), limit !== undefined ? inArray(invoiceUnitSlices.documentId, billRows.map((b) => b.id)) : sql`true`)) : Promise.resolve([]),
+        loadPurchasePaymentsMetaTx(tx, organizationId, payRows, hideCost),
       ]);
 
       const poProdIds = slim || !canProd ? [...new Set(poLineRows.map((l) => l.productId))] : [];
@@ -92,7 +96,7 @@ export async function getPurchasesOverview(
       const unitMap = new Map(unitRows.map((u) => [u.id, u]));
       const linesByPo = groupBy(poLineRows, (line) => line.purchaseOrderId);
       const slicesByBill = groupBy(sliceRows, (slice) => slice.documentId);
-      const filteredBills = filters?.q || filters?.supplierId || filters?.dateFrom || filters?.dateTo || (filters?.statusFilter && filters.statusFilter !== 'all')
+      const filteredBills = filters?.q || filters?.supplierId || filters?.supplierIds?.length || filters?.dateFrom || filters?.dateTo || (filters?.statusFilter && filters.statusFilter !== 'all')
         || filters?.docNo || filters?.numberFrom || filters?.numberTo || filters?.minAmount || filters?.maxAmount || filters?.minBalance || filters?.maxBalance;
       const totalPayablesMinor = register || tab === 'bills' || (!tab && filteredBills)
         ? BigInt(billSummary?.payable ?? '0')
@@ -151,19 +155,7 @@ export async function getPurchasesOverview(
             }),
           };
         }),
-        payments: payRows.map((p) => {
-          const ccyDigits = digits(p.currencyCode);
-
-          return {
-            id: p.id, docType: p.docType, status: p.status, voucherNo: p.voucherNo, supplierId: p.supplierId,
-            supplierName: supNameById.get(p.supplierId) ?? 'Supplier', paymentDate: p.paymentDate,
-            paymentMode: p.paymentMode, reference: p.reference ?? '', notes: p.notes ?? '',
-            currencyCode: p.currencyCode, exchangeRate: Number(p.exchangeRate),
-            cashAmountTxn: m(p.cashAmountTxnMinor || p.cashAmountMinor, ccyDigits),
-            realizedFxGainLoss: m(p.realizedFxGainLossMinor), cashAmount: m(p.cashAmountMinor),
-            whtAmount: m(p.whtAmountMinor), totalSettled: m(p.totalSettledMinor), unallocated: m(p.unallocatedMinor),
-          };
-        }),
+        payments: payRows.map((p) => mapPurchasePaymentRow(p, { supNameById, payMeta, digits, money: m })),
         products: canProd ? prodRows.map((p) => ({
           id: p.id, code: p.code, name: p.name, defaultBusinessUnitId: p.defaultBusinessUnitId,
           purchaseCost: m(p.purchaseCostMinor), purchaseCostMinor: ms(p.purchaseCostMinor),

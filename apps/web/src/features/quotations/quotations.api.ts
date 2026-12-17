@@ -84,6 +84,7 @@ export interface QuotationsFilterParams extends ListRanges {
   customerId?: string;
   customerIds?: string[];
   status?: 'all' | 'pending_approval' | 'awaiting_acceptance' | 'accepted' | 'review_rejected' | 'customer_declined' | 'in_progress' | 'ordered' | 'invoiced' | 'rejected';
+  statuses?: string[];
   dateFrom?: string;
   dateTo?: string;
   mobile?: string;
@@ -94,22 +95,14 @@ export interface QuotationsFilterParams extends ListRanges {
 export function fetchQuotations(params?: QuotationsFilterParams, signal?: AbortSignal): Promise<QuotationsListResponse> {
   const qs = new URLSearchParams();
   const entries: Array<[string, string | undefined]> = [
-    ['limit', params?.limit !== undefined ? String(params.limit) : undefined],
-    ['offset', params?.offset ? String(params.offset) : undefined],
-    ['q', params?.q?.trim() || undefined],
-    ['customerId', params?.customerId || undefined],
-    ['customerIds', params?.customerIds && params.customerIds.length > 0 ? params.customerIds.join(',') : undefined],
+    ['limit', params?.limit !== undefined ? String(params.limit) : undefined], ['offset', params?.offset ? String(params.offset) : undefined],
+    ['q', params?.q?.trim() || undefined], ['customerId', params?.customerId || undefined],
+    ['customerIds', params?.customerIds?.length ? params.customerIds.join(',') : undefined],
     ['status', params?.status && params.status !== 'all' ? params.status : undefined],
-    ['dateFrom', params?.dateFrom || undefined],
-    ['dateTo', params?.dateTo || undefined],
-    ['mobile', params?.mobile],
-    ['docNo', params?.docNo],
-    ['numberFrom', params?.numberFrom],
-    ['numberTo', params?.numberTo],
-    ['minAmount', params?.minAmount],
-    ['maxAmount', params?.maxAmount],
-    ['sortBy', params?.sortBy],
-    ['sortDir', params?.sortDir],
+    ['statuses', params?.statuses?.length ? params.statuses.join(',') : undefined],
+    ['dateFrom', params?.dateFrom || undefined], ['dateTo', params?.dateTo || undefined], ['mobile', params?.mobile],
+    ['docNo', params?.docNo], ['numberFrom', params?.numberFrom], ['numberTo', params?.numberTo],
+    ['minAmount', params?.minAmount], ['maxAmount', params?.maxAmount], ['sortBy', params?.sortBy], ['sortDir', params?.sortDir],
   ];
 
   for (const [key, val] of entries) {

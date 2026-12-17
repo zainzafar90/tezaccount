@@ -8,7 +8,7 @@ import {
 import { minorToNumber, toMinor } from '@tezaccount/shared';
 import { listNumberRange } from '../../infra/list-range.helper.js';
 import { masterFieldFilter } from './master-field-filter.js';
-import { matchesSelection, reportProductFilterTx } from './report-selection.js';
+import { matchesPartySelection, matchesSelection, reportProductFilterTx } from './report-selection.js';
 import { groupRows, reportPeriod, reportTable } from './report-table.js';
 import type { ReportRunRequest } from './report-types.js';
 
@@ -40,10 +40,10 @@ export async function quotationOverbilling(tx: TezAccountTx, req: ReportRunReque
     .where(and(
       eq(links.organizationId, org), inArray(invoices.status, postedSaleStatuses),
       reportPeriod(quotes.docDate, req), listNumberRange(quotes.docNumber, req.numberFrom, req.numberTo),
-      req.status ? eq(quotes.status, req.status) : undefined,
-      matchesSelection(quotes.customerId, req.partyId, req.customerIds),
+      matchesSelection(quotes.status, req.status, req.statuses),
+      matchesPartySelection(quotes.customerId, req, req.customerIds),
       masterFieldFilter(customers.customFields, req), await reportProductFilterTx(tx, req),
-      req.businessUnitId ? eq(lines.businessUnitId, req.businessUnitId) : undefined
+      matchesSelection(lines.businessUnitId, req.businessUnitId, req.businessUnitIds)
     )).orderBy(desc(quotes.docDate), quotes.id, salesOrderLines.lineNo, asc(invoices.invoiceDate), invoices.createdAt, invoices.id);
   const output = groupRows(rows, row => row.quoteLineId).flatMap(group => {
     const quoted = toMinor(group[0].quoted, 4);

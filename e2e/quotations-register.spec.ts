@@ -48,14 +48,16 @@ test('Quotations combines Customer, mobile, month, status and exact ranges, rest
   await page.goto('/sales/quotations?page=1');
   await selection.click();
   await page.getByPlaceholder('Search customer...').fill(suffix);
-  await page.getByRole('checkbox', { name: new RegExp(name) }).click();
+  await page.getByRole('option', { name: new RegExp(name) }).click();
   await page.keyboard.press('Escape');
   await expect(selection).toContainText(name);
   await expect(rows).toHaveCount(2);
   await expect(page).not.toHaveURL(/page=/);
   await search.fill(suffix);
   await page.getByRole('button', { name: 'This Month' }).click();
-  await page.getByRole('button', { name: 'In Progress', exact: true }).first().click();
+  await page.getByLabel('Status', { exact: true }).click();
+  await page.getByRole('option', { name: 'In Progress', exact: true }).click();
+  await page.keyboard.press('Escape');
   await mobile.fill('99999');
   await expect(table).toContainText('No quotations yet.');
   await mobile.fill('03005129476');

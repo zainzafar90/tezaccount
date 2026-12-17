@@ -3,15 +3,25 @@ import { z } from '@hono/zod-openapi';
 import { isoDateSchema, validListRanges, type ListRanges } from '@tezaccount/shared';
 import { DomainError } from './errors.js';
 import type { SortDirection } from './list-sort.helper.js';
+import { enumListSchema, splitCsv, uuidListSchema } from './query-list.helper.js';
 
 export type SearchTextColumn = 'search_text' | 'c.search_text' | 's.search_text' | 'p.search_text';
 
 const SEARCH_COLUMN_MAP: Record<SearchTextColumn, SQL> = {
-  search_text: sql`search_text`,
-  'c.search_text': sql`c.search_text`,
-  's.search_text': sql`s.search_text`,
-  'p.search_text': sql`p.search_text`,
+  search_text: sql`search_text`, 'c.search_text': sql`c.search_text`,
+  's.search_text': sql`s.search_text`, 'p.search_text': sql`p.search_text`,
 };
+const PAYMENT_MODE_VALUES = ['all', 'cash', 'bank_transfer', 'cheque', 'wallet', 'online_wallet', 'card', 'pdc', 'contra'] as const;
+const DOC_STATUS_VALUES = ['all', 'posted', 'voided', 'approved', 'partially_paid', 'paid', 'overdue', 'unallocated'] as const;
+const STATUS_FILTER_VALUES = ['all', 'open', 'paid'] as const;
+const STOCK_FILTER_VALUES = ['all', 'in_stock', 'low_stock', 'out_of_stock', 'oversold'] as const;
+
+export type PaymentModeQuery = (typeof PAYMENT_MODE_VALUES)[number];
+export type DocumentStatusQuery = (typeof DOC_STATUS_VALUES)[number];
+export type StatusFilterQuery = (typeof STATUS_FILTER_VALUES)[number];
+export type StockFilterQuery = (typeof STOCK_FILTER_VALUES)[number];
+
+const uuidList = uuidListSchema(50);
 
 const pageQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(500).optional(),
@@ -19,18 +29,26 @@ const pageQuerySchema = z.object({
   q: z.string().max(120).optional(),
   slim: z.enum(['0', '1', 'true', 'false']).optional(),
   docType: z.enum(['SI', 'SC']).optional(),
-  statusFilter: z.enum(['all', 'open', 'paid']).optional(),
+  statusFilter: z.enum(STATUS_FILTER_VALUES).optional(),
+  statusFilters: enumListSchema(STATUS_FILTER_VALUES),
   status: z.enum(['active', 'inactive', 'archived', 'all']).optional(),
-  stockFilter: z.enum(['all', 'in_stock', 'low_stock', 'out_of_stock', 'oversold']).optional(),
+  stockFilter: z.enum(STOCK_FILTER_VALUES).optional(),
+  stockFilters: enumListSchema(STOCK_FILTER_VALUES),
   categoryId: z.string().uuid().optional(),
+  categoryIds: uuidList,
   brandId: z.string().uuid().optional(),
+  brandIds: uuidList,
   familyId: z.string().uuid().optional(),
+  familyIds: uuidList,
   businessUnitId: z.string().uuid().optional(),
+  businessUnitIds: uuidList,
   entity: z.enum(['customers', 'suppliers', 'products']).optional(),
   customerId: z.string().uuid().optional(),
-  customerIds: z.string().max(1900).refine((val) => val.split(',').every((s) => z.string().uuid().safeParse(s.trim()).success)).optional(),
+  customerIds: uuidList,
   supplierId: z.string().uuid().optional(),
-  paymentMode: z.enum(['all', 'cash', 'bank_transfer', 'cheque', 'wallet', 'online_wallet', 'card', 'pdc', 'contra']).optional(),
+  supplierIds: uuidList,
+  paymentMode: z.enum(PAYMENT_MODE_VALUES).optional(),
+  paymentModes: enumListSchema(PAYMENT_MODE_VALUES),
   tab: z.enum(['bills', 'orders', 'payments']).optional(),
   sortBy: z.string().regex(/^[a-zA-Z0-9_]{1,40}$/).optional(),
   sortDir: z.enum(['asc', 'desc']).optional(),
@@ -39,8 +57,10 @@ const pageQuerySchema = z.object({
   docNo: z.string().trim().max(120).optional(),
   numberFrom: z.string().trim().max(80).optional(),
   numberTo: z.string().trim().max(80).optional(),
-  documentStatus: z.enum(['all', 'posted', 'voided', 'approved', 'partially_paid', 'paid', 'overdue', 'unallocated']).optional(),
+  documentStatus: z.enum(DOC_STATUS_VALUES).optional(),
+  documentStatuses: enumListSchema(DOC_STATUS_VALUES),
   bankAccountId: z.string().uuid().optional(),
+  bankAccountIds: uuidList,
   minAmount: z.string().optional(),
   maxAmount: z.string().optional(),
   minBalance: z.string().optional(),
@@ -53,20 +73,30 @@ export interface ParsedPageQuery extends ListRanges {
   q?: string;
   slim: boolean;
   docType?: 'SI' | 'SC';
-  statusFilter?: 'all' | 'open' | 'paid';
+  statusFilter?: StatusFilterQuery;
+  statusFilters?: StatusFilterQuery[];
   recordStatus?: 'active' | 'inactive' | 'all';
-  stockFilter?: 'all' | 'in_stock' | 'low_stock' | 'out_of_stock' | 'oversold';
+  stockFilter?: StockFilterQuery;
+  stockFilters?: StockFilterQuery[];
   categoryId?: string;
+  categoryIds?: string[];
   brandId?: string;
+  brandIds?: string[];
   familyId?: string;
+  familyIds?: string[];
   businessUnitId?: string;
+  businessUnitIds?: string[];
   entity?: 'customers' | 'suppliers' | 'products';
   customerId?: string;
   customerIds?: string[];
   supplierId?: string;
-  documentStatus?: 'all' | 'posted' | 'voided' | 'approved' | 'partially_paid' | 'paid' | 'overdue' | 'unallocated';
+  supplierIds?: string[];
+  documentStatus?: DocumentStatusQuery;
+  documentStatuses?: DocumentStatusQuery[];
   bankAccountId?: string;
-  paymentMode?: 'all' | 'cash' | 'bank_transfer' | 'cheque' | 'wallet' | 'online_wallet' | 'card' | 'pdc' | 'contra';
+  bankAccountIds?: string[];
+  paymentMode?: PaymentModeQuery;
+  paymentModes?: PaymentModeQuery[];
   tab?: 'bills' | 'orders' | 'payments';
   sortBy?: string;
   sortDir?: SortDirection;
@@ -80,11 +110,7 @@ export function escapeLikeToken(token: string): string {
 }
 
 export function buildSearchTextTokenSql(rawQuery: string, columnKey: SearchTextColumn = 'search_text'): SQL | undefined {
-  const tokens = rawQuery
-    .trim()
-    .toLowerCase()
-    .split(/\s+/)
-    .filter(Boolean);
+  const tokens = rawQuery.trim().toLowerCase().split(/\s+/).filter(Boolean);
 
   if (tokens.length === 0) {
     return undefined;
@@ -97,97 +123,59 @@ export function buildSearchTextTokenSql(rawQuery: string, columnKey: SearchTextC
 }
 
 export function parseListPageQuery(raw: Record<string, string | undefined>): ParsedPageQuery {
-  const opt = (v: string | undefined) => (v !== undefined && v !== '' ? v : undefined);
-  const parsed = pageQuerySchema.safeParse({
-    limit: opt(raw.limit),
-    offset: opt(raw.offset),
-    q: raw.q,
-    slim: opt(raw.slim),
-    docType: opt(raw.docType),
-    statusFilter: opt(raw.statusFilter),
-    status: opt(raw.status),
-    stockFilter: opt(raw.stockFilter),
-    categoryId: opt(raw.categoryId),
-    brandId: opt(raw.brandId),
-    familyId: opt(raw.familyId),
-    businessUnitId: opt(raw.businessUnitId),
-    entity: opt(raw.entity),
-    customerId: opt(raw.customerId),
-    customerIds: opt(raw.customerIds),
-    supplierId: opt(raw.supplierId),
-    paymentMode: opt(raw.paymentMode),
-    tab: opt(raw.tab),
-    sortBy: opt(raw.sortBy),
-    sortDir: opt(raw.sortDir),
-    dateFrom: opt(raw.dateFrom),
-    dateTo: opt(raw.dateTo),
-    docNo: opt(raw.docNo),
-    numberFrom: opt(raw.numberFrom),
-    numberTo: opt(raw.numberTo),
-    documentStatus: opt(raw.documentStatus),
-    bankAccountId: opt(raw.bankAccountId),
-    minAmount: opt(raw.minAmount),
-    maxAmount: opt(raw.maxAmount),
-    minBalance: opt(raw.minBalance),
-    maxBalance: opt(raw.maxBalance),
-  });
+  const cleaned: Record<string, string | undefined> = {};
+
+  for (const [k, v] of Object.entries(raw)) {
+    if (k === 'q') {
+      cleaned[k] = v;
+    } else if (v !== undefined && v !== '') {
+      cleaned[k] = v;
+    } else {
+      cleaned[k] = undefined;
+    }
+  }
+
+  const parsed = pageQuerySchema.safeParse(cleaned);
 
   if (!parsed.success) {
     throw new DomainError('Invalid pagination or filter query parameters', 400, 'INVALID_PAGINATION');
   }
 
-  const slim = parsed.data.slim === '1' || parsed.data.slim === 'true';
-  const q = parsed.data.q?.trim() || undefined;
-  const {
-    docType, statusFilter, status: rawStatus, stockFilter, categoryId, brandId, familyId, businessUnitId,
-    entity, customerId, supplierId, paymentMode, tab, sortBy, sortDir, dateFrom, dateTo,
-  } = parsed.data;
-  const recordStatus: 'active' | 'inactive' | 'all' | undefined =
-    rawStatus === 'archived' ? 'inactive' : rawStatus;
-  const customerIds = parsed.data.customerIds?.split(',').map((s) => s.trim());
-  const { docNo, numberFrom, numberTo, documentStatus, bankAccountId, minAmount, maxAmount, minBalance, maxBalance } = parsed.data;
+  const d = parsed.data;
+  const slim = d.slim === '1' || d.slim === 'true';
+  const q = d.q?.trim() || undefined;
+  const recordStatus: 'active' | 'inactive' | 'all' | undefined = d.status === 'archived' ? 'inactive' : d.status;
+  const lists = {
+    statusFilters: splitCsv<StatusFilterQuery>(d.statusFilters),
+    stockFilters: splitCsv<StockFilterQuery>(d.stockFilters),
+    categoryIds: splitCsv(d.categoryIds),
+    brandIds: splitCsv(d.brandIds),
+    familyIds: splitCsv(d.familyIds),
+    businessUnitIds: splitCsv(d.businessUnitIds),
+    customerIds: splitCsv(d.customerIds),
+    supplierIds: splitCsv(d.supplierIds),
+    documentStatuses: splitCsv<DocumentStatusQuery>(d.documentStatuses),
+    bankAccountIds: splitCsv(d.bankAccountIds),
+    paymentModes: splitCsv<PaymentModeQuery>(d.paymentModes),
+  };
   const hasFilter =
-    Boolean(docNo || numberFrom || numberTo || documentStatus || bankAccountId) ||
-    Boolean(minAmount || maxAmount || minBalance || maxBalance) ||
-    Boolean(docType) ||
-    Boolean(statusFilter && statusFilter !== 'all') ||
-    Boolean(recordStatus) ||
-    Boolean(stockFilter && stockFilter !== 'all') ||
-    Boolean(categoryId || brandId || familyId || businessUnitId) ||
-    Boolean(entity) ||
-    Boolean(customerId) ||
-    Boolean(customerIds) ||
-    Boolean(supplierId) ||
-    Boolean(paymentMode && paymentMode !== 'all') ||
-    Boolean(tab) ||
-    Boolean(sortBy) ||
-    Boolean(dateFrom) ||
-    Boolean(dateTo);
-  const isActive = parsed.data.limit !== undefined || slim || Boolean(q) || hasFilter;
+    Boolean(d.docNo || d.numberFrom || d.numberTo || d.documentStatus || d.bankAccountId) ||
+    Boolean(d.minAmount || d.maxAmount || d.minBalance || d.maxBalance) ||
+    Boolean(d.docType || recordStatus || d.entity || d.tab || d.sortBy || d.dateFrom || d.dateTo) ||
+    Boolean((d.statusFilter && d.statusFilter !== 'all') || (d.stockFilter && d.stockFilter !== 'all')) ||
+    Boolean(d.categoryId || d.brandId || d.familyId || d.businessUnitId || d.customerId || d.supplierId) ||
+    Boolean(d.paymentMode && d.paymentMode !== 'all') ||
+    Object.values(lists).some(Boolean);
+  const isActive = d.limit !== undefined || slim || Boolean(q) || hasFilter;
 
   return {
-    limit: parsed.data.limit,
-    offset: parsed.data.offset ?? 0,
-    q,
-    slim,
-    docType,
-    statusFilter,
-    recordStatus,
-    stockFilter,
-    categoryId, brandId, familyId, businessUnitId,
-    entity,
-    customerId,
-    customerIds,
-    supplierId,
-    paymentMode,
-    tab,
-    sortBy,
-    sortDir,
-    dateFrom,
-    dateTo,
-    docNo, numberFrom, numberTo, documentStatus, bankAccountId,
-    minAmount, maxAmount, minBalance, maxBalance,
-    isActive,
+    limit: d.limit, offset: d.offset ?? 0, q, slim, docType: d.docType, statusFilter: d.statusFilter,
+    recordStatus, stockFilter: d.stockFilter, categoryId: d.categoryId, brandId: d.brandId, familyId: d.familyId,
+    businessUnitId: d.businessUnitId, entity: d.entity, customerId: d.customerId, supplierId: d.supplierId,
+    paymentMode: d.paymentMode, tab: d.tab, sortBy: d.sortBy, sortDir: d.sortDir, dateFrom: d.dateFrom, dateTo: d.dateTo,
+    docNo: d.docNo, numberFrom: d.numberFrom, numberTo: d.numberTo, documentStatus: d.documentStatus,
+    bankAccountId: d.bankAccountId, minAmount: d.minAmount, maxAmount: d.maxAmount,
+    minBalance: d.minBalance, maxBalance: d.maxBalance, ...lists, isActive,
   };
 }
 

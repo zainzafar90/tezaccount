@@ -50,6 +50,8 @@
   },
   "page": {
     "billType": "Bill type",
+    "allSuppliers": "All suppliers",
+    "suppliersCount": "{{count}} suppliers",
     "invoiceType": "Supplier Bill (VI)",
     "creditType": "Supplier Credit (VC)",
     "loading": "Loading purchases...",
@@ -102,10 +104,14 @@
     "filterAccount": "Filter by cash or bank account",
     "columns": {
       "voucher": "Voucher #",
+      "accountMethod": "Account / Method",
+      "billsSettled": "Bills Settled",
       "cashBank": "Cash / Bank",
       "wht": "WHT",
       "totalSettled": "Total Settled"
     },
+    "advanceCredit": "Advance credit",
+    "advance": "Advance",
     "empty": "No supplier payments recorded yet.",
     "pdfTitle": "Supplier Payment PDF — {{number}}",
     "summary": "Supplier Payment {{number}} · {{supplier}} · Settled: {{settled}}",
@@ -249,6 +255,9 @@
   },
   "statement": {
     "currentOpenByCurrency": "Current open by currency",
+    "cashPaid": "Cash",
+    "whtDeducted": "WHT",
+    "unallocatedAdvance": "Advance",
     "title": "Supplier Statement",
     "titleNamed": "Supplier Statement — {{name}}",
     "subtitle": "A/C {{account}} · Closing Payable: {{amount}}",

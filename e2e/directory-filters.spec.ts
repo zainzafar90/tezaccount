@@ -103,10 +103,14 @@ test('Products combine Business Unit, category subtree, stock and price with a s
 
   await page.goto('/inventory/products');
   await page.getByPlaceholder(/Filter by name or code/).fill(code);
-  await page.getByLabel('Filter by business unit').fill(code);
+  await page.getByRole('button', { name: 'Filter by business unit' }).click();
+  await page.getByRole('combobox').fill(code);
   await page.getByRole('option', { name: new RegExp('Division ' + code) }).click();
-  await page.getByLabel('Filter by product category').fill(code);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Filter by product category' }).click();
+  await page.getByRole('combobox').fill(code);
   await page.getByRole('option', { name: 'Root ' + code, exact: true }).click();
+  await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Out of Stock', exact: true }).click();
   await page.getByRole('button', { name: /Amount filters/ }).click();
   await page.getByLabel('Minimum amount').fill('998.75');
@@ -118,8 +122,8 @@ test('Products combine Business Unit, category subtree, stock and price with a s
   const params = new URL(page.url()).searchParams;
   const row = page.getByRole('row').filter({ hasText: 'Panel ' + code });
 
-  expect(params.get('businessUnitId')).toBe(businessUnitId);
-  expect(params.get('categoryId')).toBe(categoryId);
+  expect(params.get('businessUnitIds')).toBe(businessUnitId);
+  expect(params.get('categoryIds')).toBe(categoryId);
   expect(params.get('sortBy')).toBe('stockOnHand');
   expect(params.get('stockFilter')).toBe('out_of_stock');
   expect(params.get('minAmount')).toBe('998.75');

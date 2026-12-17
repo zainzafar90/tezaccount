@@ -7,6 +7,7 @@ import { listNumberRange } from '../../infra/list-range.helper.js';
 import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
 import { postedSaleStatuses } from '../workforce/sales-credit-attribution.js';
 import { masterFieldFilter } from './master-field-filter.js';
+import { matchesPartySelection, matchesSelection } from './report-selection.js';
 import { groupRows, reportPeriod, reportTable, sumMinor } from './report-table.js';
 import type { ReportRunRequest } from './report-types.js';
 
@@ -23,8 +24,7 @@ function withoutProductLink(amount: number) {
 function customerScope(req: ReportRunRequest) {
   return and(
     eq(customers.organizationId, req.organizationId),
-    req.partyId ? eq(customers.id, req.partyId) : undefined,
-    req.customerIds ? inArray(customers.id, req.customerIds) : undefined,
+    matchesPartySelection(customers.id, req, req.customerIds),
     masterFieldFilter(customers.customFields, req)
   );
 }
@@ -101,7 +101,7 @@ export async function brandCommissionReport(tx: TezAccountTx, req: ReportRunRequ
     .innerJoin(l, and(eq(l.invoiceId, i.id), eq(l.organizationId, org)))
     .where(and(
       activeInvoice(org), eq(i.origin, 'transaction'), reportPeriod(i.invoiceDate, req), isNotNull(l.commissionSource),
-      req.salespersonId ? eq(employees.id, req.salespersonId) : undefined,
+      matchesSelection(employees.id, req.salespersonId, req.salespersonIds),
       req.branchId ? eq(i.branchId, req.branchId) : undefined
     )).orderBy(l.soldBrandName, employees.code, i.invoiceDate, i.invoiceNumber, i.id, l.lineNo);
   const rows = lines.map(({ rate, basis, commission, ...item }) => ({
@@ -133,7 +133,7 @@ export async function commissionAttributionReport(tx: TezAccountTx, req: ReportR
     .leftJoin(employees, and(eq(employees.id, i.salespersonId), eq(employees.organizationId, org)))
     .where(and(
       activeInvoice(org), eq(i.origin, 'transaction'), gt(i.commissionMinor, 0n), reportPeriod(i.invoiceDate, req),
-      req.salespersonId ? eq(employees.id, req.salespersonId) : undefined,
+      matchesSelection(employees.id, req.salespersonId, req.salespersonIds),
       req.branchId ? eq(i.branchId, req.branchId) : undefined
     )).groupBy(employees.id).orderBy(employees.code, employees.id);
   const groups = groupRows(data, row => bySeller ? row.employeeId ?? '' : '');

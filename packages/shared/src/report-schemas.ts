@@ -53,6 +53,7 @@ export const runReportSchema = z.object({
   budgetIds: z.array(z.string().uuid().toLowerCase()).min(1).max(MAX_PROJECT_BUDGETS)
     .refine(ids => new Set(ids).size === ids.length).optional(),
   salespersonId: z.string().uuid().optional(),
+  salespersonIds: reportIds,
   groupField: z.number().int().min(1).max(4).optional(),
   groupBy: z.enum(['party', 'product']).optional(),
   masterFields: z.array(z.array(z.string().trim().min(1).max(80)).max(500)).length(4).optional(),
@@ -63,9 +64,12 @@ export const runReportSchema = z.object({
   toDate: isoDateSchema.optional(),
   basis: z.enum(['accrual', 'cash']).default('accrual'),
   businessUnitId: z.string().uuid().optional(),
+  businessUnitIds: reportIds,
   branchId: z.string().uuid().optional(),
   projectId: z.string().uuid().optional(),
+  projectIds: reportIds,
   partyId: z.string().uuid().optional(),
+  partyIds: reportIds,
   customerIds: reportIds,
   docType: reportDocType.optional(),
   docTypes: z.array(reportDocType).min(1).max(2).optional(),
@@ -78,6 +82,7 @@ export const runReportSchema = z.object({
   bankDisplay: z.enum(['code', 'name', 'both']).optional(),
   includePending: z.boolean().optional(),
   warehouseId: z.string().uuid().optional(),
+  warehouseIds: reportIds,
   serialNumber: z.string().trim().min(1).max(120).optional(),
   categoryId: z.string().uuid().optional(),
   categoryIds: reportIds,
@@ -86,6 +91,7 @@ export const runReportSchema = z.object({
   rateCode: z.string().trim().min(1).max(32).optional(),
   regionCode: z.string().trim().min(1).max(16).optional(),
   status: z.string().min(1).max(32).optional(),
+  statuses: z.array(z.string().min(1).max(32)).min(1).max(50).optional(),
   sort: z.object({ key: z.string().min(1).max(64), direction: z.enum(['asc', 'desc']) }).optional(),
   numberFrom: reportNumber.optional(),
   numberTo: reportNumber.optional(),
@@ -118,9 +124,13 @@ export const runReportSchema = z.object({
   const allowed = f.bills ? ['VI', 'VC'] : ['SI', 'SC'];
   const nominal = f.nominal || pivot?.group === 'nominal' || pivot?.group === 'partyNominal';
 
+  const hasProject = Boolean(value.projectId || value.projectIds);
+  const hasParty = Boolean(value.partyId || value.partyIds);
+  const statuses = value.statuses ?? (value.status ? [value.status] : []);
+
   if (value.engineId === 'analytical_crosstab' && (!pivot || value.basis !== 'accrual' || value.branchId
     || (pivot.paired && value.measureOne && value.measureOne !== pivot.measures[0])
-    || (value.projectId && pivot.source !== 'projectProfit')
+    || (hasProject && pivot.source !== 'projectProfit')
     || (value.year && [value.fromDate, value.toDate].some(d => d && !d.startsWith(value.year + '-'))))) {
     return false;
   }
@@ -136,17 +146,17 @@ export const runReportSchema = z.object({
     && (f.variant !== 'organization_users' || !(value.fromDate || value.toDate || value.branchId))
     && (f.variant !== 'nominal_directory' || !(value.fromDate || value.toDate || value.branchId))
     && (f.variant !== 'periodic_balance_sheet' || !value.branchId)
-    && (!value.budgetIds || (value.engineId === 'budget_variance' && f.variant === 'project_budget_comparative' && !value.projectId && !value.budgetId))
+    && (!value.budgetIds || (value.engineId === 'budget_variance' && f.variant === 'project_budget_comparative' && !hasProject && !value.budgetId))
     && (!value.budgetId || value.engineId === 'budget_variance')
-    && (value.engineId !== 'budget_variance' || (!value.branchId && (!value.projectId || f.variant === 'project_budget_comparative')))
-    && (!value.salespersonId || f.workforce)
+    && (value.engineId !== 'budget_variance' || (!value.branchId && (!hasProject || f.variant === 'project_budget_comparative')))
+    && !(value.salespersonId && value.salespersonIds) && (!(value.salespersonId || value.salespersonIds) || f.workforce)
     && (!value.groupField || f.fieldSummary)
     && (!value.groupBy || (value.groupBy === 'party' ? f.detailGroup : f.productGroup))
     && (!value.masterFields || !!f.fieldSource)
     && (f.variant !== 'project_listing' || !(value.branchId || value.fromDate || value.toDate))
     && (!value.includeOpening || (f.includeOpening && value.fromDate))
     && (value.includePdc === undefined || f.includePdc)
-    && (!value.accountRole || (f.combined && !value.partyId))
+    && (!value.accountRole || (f.combined && !hasParty))
     && (!value.activityRows || f.partyActivity)
     && (!f.variance || value.basis === 'accrual')
     && (value.laterPayments === undefined || f.variant === 'customers_variance_recovery')
@@ -159,7 +169,7 @@ export const runReportSchema = z.object({
     && (!value.measureTwo || (pivot?.measures.includes(value.measureTwo) && value.measureTwo !== (value.measureOne ?? pivot.measures[0])))
     && (!(value.sectionId || value.nominalId || value.sectionIds || value.nominalIds) || nominal)
     && !(value.nominalId && value.nominalIds) && !(value.sectionId && value.sectionIds)
-    && (!value.partyId || (!value.customerIds && !value.supplierIds))
+    && !(value.partyId && value.partyIds) && (!hasParty || (!value.customerIds && !value.supplierIds))
     && (!value.customerIds || f.sales || trade || (f.combined && value.accountRole !== 'supplier'))
     && (!value.supplierIds || f.bills || trade || (f.combined && value.accountRole !== 'customer'))
     && (!value.docType || f.docType || f.saleType)
@@ -167,11 +177,13 @@ export const runReportSchema = z.object({
     && new Set(types).size === types.length && types.every(type => allowed.includes(type))
     && (!(value.numberFrom || value.numberTo) || f.numbers)
     && (!value.rateCode || f.rateCode) && (!value.regionCode || f.regionCode)
-    && (!value.businessUnitId || f.businessUnit)
+    && !(value.businessUnitId && value.businessUnitIds) && (!(value.businessUnitId || value.businessUnitIds) || f.businessUnit)
+    && !(value.projectId && value.projectIds)
     && !(value.productId && value.productIds) && !(value.categoryId && value.categoryIds) && !(value.familyId && value.familyIds)
     && (!(value.productId || value.productIds) || f.product) && (!(value.bankAccountId || value.bankAccountIds) || f.bank)
-    && (!(value.categoryId || value.categoryIds || value.familyId || value.familyIds) || f.inventory) && (!value.warehouseId || f.warehouse) && (!value.serialNumber || f.serial)
-    && (!value.status || f.statuses.includes(value.status));
+    && (!(value.categoryId || value.categoryIds || value.familyId || value.familyIds) || f.inventory)
+    && !(value.warehouseId && value.warehouseIds) && (!(value.warehouseId || value.warehouseIds) || f.warehouse) && (!value.serialNumber || f.serial)
+    && !(value.status && value.statuses) && new Set(statuses).size === statuses.length && statuses.every(s => f.statuses.includes(s));
 }, {
   path: ['engineId'], message: 'Invalid filters for selected report',
 }).refine(validListRanges, {

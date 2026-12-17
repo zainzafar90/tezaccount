@@ -1,6 +1,6 @@
-import { matchesSelection, reportProductFilterTx } from './report-selection.js';
+import { matchesPartySelection, matchesSelection, reportProductFilterTx } from './report-selection.js';
 import { masterFieldFilter } from './master-field-filter.js';
-import { and, desc, eq, inArray, ne, notInArray } from 'drizzle-orm';
+import { and, desc, eq, ne, notInArray } from 'drizzle-orm';
 import { supplierBills as b, suppliers, type TezAccountTx } from '@tezaccount/db';
 import { CURRENCY_BY_CODE, minorToNumber } from '@tezaccount/shared';
 import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
@@ -85,7 +85,7 @@ export async function runPurchaseReport(tx: TezAccountTx, req: ReportRunRequest,
   }).from(b).innerJoin(suppliers, and(eq(suppliers.organizationId, req.organizationId), eq(suppliers.id, b.supplierId)))
     .where(and(
       eq(b.organizationId, req.organizationId), eq(b.origin, variant === 'bills_opening' ? 'opening_balance' : 'transaction'), notInArray(b.status, ['voided', 'draft', 'pending_approval']),
-      req.partyId ? eq(b.supplierId, req.partyId) : undefined, req.supplierIds ? inArray(b.supplierId, req.supplierIds) : undefined,
+      matchesPartySelection(b.supplierId, req, req.supplierIds),
       masterFieldFilter(suppliers.customFields, req), matchesSelection(b.docType, req.docType, req.docTypes),
       fxOnly ? ne(b.currencyCode, baseCurrency) : undefined,
       reportPeriod(b.billDate, req), listNumberRange(b.billNumber, req.numberFrom, req.numberTo)

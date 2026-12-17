@@ -75,8 +75,10 @@ export async function queryAccrualTrialBalanceSqlTx(
     fromDate?: string;
     toDate?: string;
     businessUnitId?: string;
+    businessUnitIds?: string[];
     branchId?: string;
     projectId?: string;
+    projectIds?: string[];
     excludeBankAccounts?: boolean;
     staleMonthsOut?: Set<string>;
   }
@@ -86,8 +88,10 @@ export async function queryAccrualTrialBalanceSqlTx(
     fromDate: params.fromDate,
     toDate: params.toDate,
     businessUnitId: params.businessUnitId,
+    businessUnitIds: params.businessUnitIds,
     branchId: params.branchId,
     projectId: params.projectId,
+    projectIds: params.projectIds,
   });
 
   if (params.staleMonthsOut) {

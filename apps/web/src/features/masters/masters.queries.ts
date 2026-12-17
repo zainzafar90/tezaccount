@@ -11,23 +11,13 @@ import { refreshMastersSync } from './masters-sync-store';
 import type { CustomerMasterDto, MastersOverviewDto, ProductMasterDto, SupplierMasterDto } from './masters.types';
 
 export interface MastersOverviewParams {
-  limit?: number;
-  offset?: number;
-  q?: string;
-  stockFilter?: string;
-  status?: 'active' | 'inactive' | 'all';
-  categoryId?: string;
-  brandId?: string;
-  familyId?: string;
-  businessUnitId?: string;
-  minAmount?: string;
-  maxAmount?: string;
-  customerId?: string;
-  supplierId?: string;
-  slim?: boolean;
-  entity?: 'customers' | 'suppliers' | 'products';
-  sortBy?: string;
-  sortDir?: 'asc' | 'desc';
+  limit?: number; offset?: number; q?: string;
+  stockFilter?: string; stockFilters?: string[]; status?: 'active' | 'inactive' | 'all';
+  categoryId?: string; categoryIds?: string[]; brandId?: string; brandIds?: string[];
+  familyId?: string; familyIds?: string[]; businessUnitId?: string; businessUnitIds?: string[];
+  minAmount?: string; maxAmount?: string; customerId?: string; supplierId?: string;
+  slim?: boolean; entity?: 'customers' | 'suppliers' | 'products';
+  sortBy?: string; sortDir?: 'asc' | 'desc';
 }
 
 export interface ProductBrand {
@@ -43,10 +33,14 @@ type StatusEntity = 'customers' | 'suppliers' | 'products' | 'business-units';
 
 function overviewQueryString(p: MastersOverviewParams = {}) {
   const qs = new URLSearchParams();
+  const csv = (v?: string[]) => (v?.length ? v.join(',') : undefined);
   const pairs: Array<[string, string | number | undefined]> = [
     ['limit', p.limit], ['offset', p.offset || undefined], ['q', p.q?.trim() || undefined],
-    ['stockFilter', p.stockFilter !== 'all' ? p.stockFilter || undefined : undefined], ['status', p.status || undefined],
-    ['brandId', p.brandId || undefined], ['familyId', p.familyId || undefined], ['categoryId', p.categoryId || undefined], ['businessUnitId', p.businessUnitId || undefined],
+    ['stockFilter', p.stockFilter !== 'all' ? p.stockFilter || undefined : undefined], ['stockFilters', csv(p.stockFilters)],
+    ['status', p.status || undefined], ['brandId', p.brandId || undefined], ['brandIds', csv(p.brandIds)],
+    ['familyId', p.familyId || undefined], ['familyIds', csv(p.familyIds)],
+    ['categoryId', p.categoryId || undefined], ['categoryIds', csv(p.categoryIds)],
+    ['businessUnitId', p.businessUnitId || undefined], ['businessUnitIds', csv(p.businessUnitIds)],
     ['minAmount', p.minAmount], ['maxAmount', p.maxAmount], ['entity', p.entity || undefined],
     ['customerId', p.customerId || undefined], ['supplierId', p.supplierId || undefined], ['slim', p.slim ? '1' : undefined],
     ['sortBy', p.sortBy || undefined], ['sortDir', p.sortBy ? p.sortDir ?? 'asc' : undefined],

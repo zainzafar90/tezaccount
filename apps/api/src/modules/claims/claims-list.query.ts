@@ -12,16 +12,21 @@ import {
 import { minorToDecimalString } from '@tezaccount/shared';
 import { buildAllowlistedOrder, type SortDirection } from '../../infra/list-sort.helper.js';
 import { escapeLikeToken } from '../../infra/pagination.helper.js';
+import { mergeFilterValues } from '../../infra/query-list.helper.js';
 import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
 import { resolveSupplierRmaStatus } from './supplier-rma-status.js';
+
+export type ClaimStatusFilter = 'all' | 'open' | 'settled' | 'rejected';
 
 export interface ListClaimsQuery {
   limit?: number;
   offset?: number;
   q?: string;
   claimNumber?: string;
-  status?: 'all' | 'open' | 'settled' | 'rejected';
+  status?: ClaimStatusFilter;
+  statuses?: ClaimStatusFilter[];
   customerId?: string;
+  customerIds?: string[];
   sortBy?: string;
   sortDir?: SortDirection;
 }
@@ -66,15 +71,19 @@ export async function listWarrantyClaims(
   const offset = Math.max(query.offset ?? 0, 0);
   const needle = query.q?.trim().toLowerCase();
   const esc = needle ? `%${escapeLikeToken(needle)}%` : null;
-  let statusClause;
+  const activeBuckets = mergeFilterValues(query.statuses, query.status, 'all');
+  const expandedStatuses: Array<'logged' | 'inspected' | 'approved' | 'settled' | 'rejected'> = [];
 
-  if (query.status === 'open') {
-    statusClause = inArray(claims.claimStatus, [...OPEN_CLAIM_STATUSES]);
-  } else if (query.status === 'settled') {
-    statusClause = eq(claims.claimStatus, 'settled');
-  } else if (query.status === 'rejected') {
-    statusClause = eq(claims.claimStatus, 'rejected');
+  for (const bucket of activeBuckets ?? []) {
+    if (bucket === 'open') {
+      expandedStatuses.push(...OPEN_CLAIM_STATUSES);
+    } else if (bucket === 'settled' || bucket === 'rejected') {
+      expandedStatuses.push(bucket);
+    }
   }
+
+  const statusClause = expandedStatuses.length > 0 ? inArray(claims.claimStatus, [...new Set(expandedStatuses)]) : undefined;
+  const filterCustomerIds = mergeFilterValues(query.customerIds, query.customerId);
 
   const searchClause = esc
     ? sql`(
@@ -92,7 +101,7 @@ export async function listWarrantyClaims(
   const where = and(
     eq(claims.organizationId, organizationId),
     eq(claims.direction, 'customer_claim'),
-    query.customerId ? eq(claims.customerId, query.customerId) : undefined,
+    filterCustomerIds ? inArray(claims.customerId, filterCustomerIds) : undefined,
     exactClaim ? eq(claims.claimNumber, exactClaim) : undefined,
     statusClause,
     searchClause

@@ -15,6 +15,7 @@ test('Purchases restores matched totals, filters and active register across relo
   await search.fill(query);
   await status.click();
   await page.getByRole('option', { name: 'Open / Unpaid' }).click();
+  await page.keyboard.press('Escape');
   await expect(page).toHaveURL(/statusFilter=open/);
   await expect(page).not.toHaveURL(/page=/);
   await expect(page.getByRole('button', { name: 'Bills (0)', exact: true })).toBeVisible();
@@ -32,6 +33,7 @@ test('Purchases restores matched totals, filters and active register across relo
   await expect(search).toHaveValue(query);
   await mode.click();
   await page.getByRole('option', { name: 'Cash', exact: true }).click();
+  await page.keyboard.press('Escape');
   await expect(page).toHaveURL(/paymentMode=cash/);
   await page.getByRole('button', { name: 'Clear date' }).first().click();
   await expect(page).not.toHaveURL(/fromDate/);
@@ -55,7 +57,7 @@ test('Purchases restores matched totals, filters and active register across relo
 test('Purchases keeps Supplier, exact ranges and bank filters visible through reloads', async ({ page, request }) => {
   const guard = attachBrowserErrorGuards(page);
   const name = 'Filter Supply ' + crypto.randomUUID().slice(0, 8);
-  const supplier = page.getByRole('combobox', { name: 'Supplier', exact: true });
+  const supplier = page.getByRole('button', { name: 'All suppliers', exact: true });
   const ranges = page.getByRole('button', { name: /^More filters/ });
   const apply = page.getByRole('button', { name: 'Apply filters' });
 
@@ -67,6 +69,7 @@ test('Purchases keeps Supplier, exact ranges and bank filters visible through re
   await page.goto('/purchases/bills?page=2');
   await page.getByRole('button', { name: 'Bill type' }).click();
   await page.getByRole('option', { name: 'Supplier Credit (VC)' }).click();
+  await page.keyboard.press('Escape');
   await expect(page).toHaveURL(/billType=VC/);
   await ranges.click();
   await page.getByLabel('Minimum amount').fill('100.01');
@@ -83,23 +86,30 @@ test('Purchases keeps Supplier, exact ranges and bank filters visible through re
   expect((await response).url()).toContain('registerOnly=1');
   await expect(page).not.toHaveURL(/page=/);
   await expect(page).toHaveURL(/docNo=REF-1234/);
-  await supplier.fill(name);
-  await page.getByRole('option', { name: new RegExp(name) }).click();
-  await expect(page).toHaveURL(/supplierId=/);
+  await supplier.focus();
+  await supplier.press('ArrowDown');
+  const supplierSearch = page.getByRole('combobox', { name: 'Search supplier...' });
+
+  await supplierSearch.fill(name);
+  await expect(page.getByRole('option', { name: new RegExp(name) })).toBeVisible();
+  await supplierSearch.press('Enter');
+  await supplierSearch.press('Escape');
+  await expect(page).toHaveURL(/supplierIds=/);
   await page.reload();
-  await expect(supplier).toHaveValue(name);
+  await expect(supplier).toContainText(name);
   await expect(page.getByRole('button', { name: 'Bill type' })).toHaveText(/Supplier Credit/);
   await ranges.click();
   await expect(page.getByLabel('Minimum amount')).toHaveValue('100.01');
   await page.getByRole('button', { name: 'Clear', exact: true }).click();
   await expect(page).not.toHaveURL(/minAmount|numberFrom|docNo/);
-  await expect(supplier).toHaveValue(name);
+  await expect(supplier).toContainText(name);
 
   await page.getByRole('button', { name: /^Payments \(/ }).click();
   const bank = page.getByRole('button', { name: 'Filter by cash or bank account', exact: true });
 
   await bank.click();
-  await page.getByRole('option').nth(1).click();
+  await page.getByRole('option').first().click();
+  await page.keyboard.press('Escape');
   await expect(page).toHaveURL(/bankAccountId=/);
   const selected = await bank.innerText();
 
@@ -111,6 +121,7 @@ test('Purchases keeps Supplier, exact ranges and bank filters visible through re
   await page.getByRole('button', { name: /^Purchase Orders \(/ }).click();
   await page.getByLabel('Status', { exact: true }).click();
   await page.getByRole('option', { name: 'Partly fulfilled' }).click();
+  await page.keyboard.press('Escape');
   await expect(page).toHaveURL(/purchaseStatus=partially_fulfilled/);
   await page.reload();
   await expect(page.getByLabel('Status', { exact: true })).toHaveText('Partly fulfilled');

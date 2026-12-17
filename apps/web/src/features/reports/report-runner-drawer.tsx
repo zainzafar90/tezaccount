@@ -69,7 +69,7 @@ export function ReportRunnerDrawer({ engine, initialPreset }: ReportRunnerDrawer
       setSort(undefined);
     }
 
-    if ('projectId' in patch && patch.projectId !== values.projectId && engine.id === 'budget_variance') {
+    if ((('projectId' in patch && patch.projectId !== values.projectId) || ('projectIds' in patch)) && engine.id === 'budget_variance') {
       patch = { ...patch, budgetId: undefined, budgetIds: undefined };
     }
 
@@ -90,27 +90,27 @@ export function ReportRunnerDrawer({ engine, initialPreset }: ReportRunnerDrawer
     setPresetName(next);
     update({
       memberName: undefined, salePriceMode: undefined, zeroOutstanding: undefined, laterPayments: undefined, varianceDetail: undefined,
-      status: undefined, auditType: undefined, auditEntityType: undefined, auditUserId: undefined,
+      status: undefined, statuses: undefined, auditType: undefined, auditEntityType: undefined, auditUserId: undefined,
       budgetId: target.project === fields.project ? values.budgetId : undefined, budgetIds: undefined,
       rateCode: target.rateCode ? values.rateCode : undefined, regionCode: target.regionCode ? values.regionCode : undefined,
-      salespersonId: target.workforce ? values.salespersonId : undefined, groupField: undefined,
-      groupBy: undefined, compareFromDate: undefined, compareToDate: undefined,
+      salespersonId: target.workforce ? values.salespersonId : undefined, salespersonIds: target.workforce ? values.salespersonIds : undefined,
+      groupField: undefined, groupBy: undefined, compareFromDate: undefined, compareToDate: undefined,
       masterFields: target.fieldSource === fields.fieldSource ? values.masterFields : undefined,
       partyId: target.party === fields.party && !target.bills && !target.sales ? values.partyId : undefined,
+      partyIds: target.party === fields.party && !target.bills && !target.sales ? values.partyIds : undefined,
       accountRole: target.combined ? values.accountRole : undefined, activityRows: target.partyActivity ? values.activityRows : undefined,
       includePdc: target.includePdc && fields.party === target.party ? values.includePdc : undefined,
-      customerIds: target.sales || target.combined ? values.customerIds : undefined,
-      supplierIds: target.bills || target.combined ? values.supplierIds : undefined,
+      customerIds: target.sales || target.combined ? values.customerIds : undefined, supplierIds: target.bills || target.combined ? values.supplierIds : undefined,
       measureOne: undefined, measureTwo: undefined, sectionIds: undefined, nominalIds: undefined,
-      projectId: target.project ? values.projectId : undefined, movementType: target.assemblyMovement ? values.movementType : undefined,
-      includeOpening: target.includeOpening ? values.includeOpening : undefined,
+      projectId: target.project ? values.projectId : undefined, projectIds: target.project ? values.projectIds : undefined,
+      movementType: target.assemblyMovement ? values.movementType : undefined, includeOpening: target.includeOpening ? values.includeOpening : undefined,
       excludeZero: target.excludeZero && fields.variance === target.variance ? values.excludeZero : undefined,
       bankAccountIds: target.bank ? values.bankAccountIds : undefined, bankGroup: undefined, bankDisplay: undefined, includePending: undefined,
-      docType: target.saleType ? values.docType : undefined,
-      docTypes: target.docType && target.bills === fields.bills ? values.docTypes : undefined,
+      docType: target.saleType ? values.docType : undefined, docTypes: target.docType && target.bills === fields.bills ? values.docTypes : undefined,
       productIds: target.product ? values.productIds : undefined, categoryIds: target.inventory ? values.categoryIds : undefined, familyIds: target.inventory ? values.familyIds : undefined,
-      warehouseId: target.warehouse ? values.warehouseId : undefined, serialNumber: target.serial ? values.serialNumber : undefined,
-      toDate: target.dates ? values.toDate : undefined, businessUnitId: target.businessUnit ? values.businessUnitId : undefined,
+      warehouseId: target.warehouse ? values.warehouseId : undefined, warehouseIds: target.warehouse ? values.warehouseIds : undefined,
+      serialNumber: target.serial ? values.serialNumber : undefined, toDate: target.dates ? values.toDate : undefined,
+      businessUnitId: target.businessUnit ? values.businessUnitId : undefined, businessUnitIds: target.businessUnit ? values.businessUnitIds : undefined,
       fromDate: (target.asOf && !target.datedBalance) || !target.dates ? undefined : values.fromDate,
       numberFrom: keepNumbers ? values.numberFrom : undefined, numberTo: keepNumbers ? values.numberTo : undefined,
     });

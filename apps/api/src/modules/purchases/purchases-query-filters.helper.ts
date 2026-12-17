@@ -1,22 +1,28 @@
-import { and, desc, eq, gte, lte, or, sql, type AnyColumn, type SQL } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, lte, or, sql, type AnyColumn, type SQL } from 'drizzle-orm';
 import { purchaseOrders, supplierBills, supplierPayments, suppliers } from '@tezaccount/db';
 import type { ListRanges } from '@tezaccount/shared';
 import { listAmountRange, listDocumentReference, listNumberRange } from '../../infra/list-range.helper.js';
 import { buildAllowlistedOrder, type SortDirection } from '../../infra/list-sort.helper.js';
 import { buildSearchTextTokenSql, escapeLikeToken } from '../../infra/pagination.helper.js';
+import { mergeFilterValues } from '../../infra/query-list.helper.js';
 
 export interface PurchasesFilterOpts extends ListRanges {
   registerOnly?: boolean;
   filter?: string;
+  filters?: string[];
   bankAccountId?: string;
+  bankAccountIds?: string[];
   limit?: number;
   offset?: number;
   slim?: boolean;
   q?: string;
   tab?: 'bills' | 'orders' | 'payments';
   supplierId?: string;
+  supplierIds?: string[];
   statusFilter?: 'all' | 'open' | 'paid';
+  statusFilters?: Array<'all' | 'open' | 'paid'>;
   paymentMode?: string;
+  paymentModes?: string[];
   dateFrom?: string;
   dateTo?: string;
   sortBy?: string;
@@ -47,6 +53,7 @@ function commonClauses(
   return [
     searchClause(organizationId, opts?.q, table.supplierId, table.search),
     opts?.supplierId ? eq(table.supplierId, opts.supplierId) : undefined,
+    opts?.supplierIds?.length ? inArray(table.supplierId, opts.supplierIds) : undefined,
     opts?.dateFrom ? gte(table.date, opts.dateFrom) : undefined,
     opts?.dateTo ? lte(table.date, opts.dateTo) : undefined,
   ];
@@ -66,9 +73,15 @@ export function buildPurchaseBillsWhere(
     return base;
   }
 
-  const status = opts?.statusFilter === 'open' || opts?.statusFilter === 'paid'
-    ? sql`${supplierBills.balanceDueMinor} ${opts.statusFilter === 'open' ? sql`>` : sql`<=`} 0 AND ${supplierBills.status} <> 'voided'`
-    : undefined;
+  const statusValues = mergeFilterValues(opts?.statusFilters, opts?.statusFilter, 'all') ?? [];
+  const billFilterValues = mergeFilterValues(opts?.filters, opts?.filter);
+  let status: SQL | undefined;
+
+  if (statusValues.length === 1) {
+    status = sql`${supplierBills.balanceDueMinor} ${statusValues[0] === 'open' ? sql`>` : sql`<=`} 0 AND ${supplierBills.status} <> 'voided'`;
+  } else if (statusValues.length > 1) {
+    status = sql`${supplierBills.status} <> 'voided'`;
+  }
 
   return and(base,
     ...commonClauses(organizationId, opts, {
@@ -76,7 +89,7 @@ export function buildPurchaseBillsWhere(
       search: [supplierBills.billNumber, supplierBills.reference, supplierBills.notes, supplierBills.shipmentRef],
     }),
     status,
-    opts?.filter ? eq(supplierBills.docType, opts.filter) : undefined,
+    billFilterValues ? inArray(supplierBills.docType, billFilterValues) : undefined,
     listDocumentReference(supplierBills.reference, opts?.docNo),
     listNumberRange(supplierBills.billNumber, opts?.numberFrom, opts?.numberTo),
     listAmountRange(supplierBills.totalMinor, opts?.minAmount, opts?.maxAmount),
@@ -91,14 +104,18 @@ export function buildPurchasePaymentsWhere(organizationId: string, opts?: Purcha
     return and(base);
   }
 
+  const modes = mergeFilterValues(opts?.paymentModes, opts?.paymentMode, 'all');
+  const banks = mergeFilterValues(opts?.bankAccountIds, opts?.bankAccountId);
+  const statuses = mergeFilterValues(opts?.filters, opts?.filter);
+
   return and(base,
     ...commonClauses(organizationId, opts, {
       supplierId: supplierPayments.supplierId, date: supplierPayments.paymentDate,
       search: [supplierPayments.voucherNo, supplierPayments.reference, supplierPayments.notes],
     }),
-    opts?.paymentMode && opts.paymentMode !== 'all' ? eq(supplierPayments.paymentMode, opts.paymentMode) : undefined,
-    opts?.bankAccountId ? eq(supplierPayments.bankAccountId, opts.bankAccountId) : undefined,
-    opts?.filter ? eq(supplierPayments.status, opts.filter) : undefined,
+    modes ? inArray(supplierPayments.paymentMode, modes) : undefined,
+    banks ? inArray(supplierPayments.bankAccountId, banks) : undefined,
+    statuses ? inArray(supplierPayments.status, statuses) : undefined,
     listDocumentReference(supplierPayments.reference, opts?.docNo),
     listNumberRange(supplierPayments.voucherNo, opts?.numberFrom, opts?.numberTo),
     listAmountRange(supplierPayments.totalSettledMinor, opts?.minAmount, opts?.maxAmount),
@@ -113,12 +130,14 @@ export function buildPurchaseOrdersWhere(organizationId: string, opts?: Purchase
     return and(base);
   }
 
+  const statuses = mergeFilterValues(opts?.filters, opts?.filter);
+
   return and(base,
     ...commonClauses(organizationId, opts, {
       supplierId: purchaseOrders.supplierId, date: purchaseOrders.orderDate,
       search: [purchaseOrders.poNumber, purchaseOrders.notes, purchaseOrders.shipmentRef],
     }),
-    opts?.filter ? eq(purchaseOrders.status, opts.filter) : undefined,
+    statuses ? inArray(purchaseOrders.status, statuses) : undefined,
     listNumberRange(purchaseOrders.poNumber, opts?.numberFrom, opts?.numberTo),
     listAmountRange(purchaseOrders.totalMinor, opts?.minAmount, opts?.maxAmount)
   );
@@ -139,6 +158,7 @@ export function buildPurchasesOrders(hideCost: boolean, opts?: PurchasesFilterOp
   const payOrder = buildAllowlistedOrder({
     map: {
       voucherNo: supplierPayments.voucherNo, date: supplierPayments.paymentDate, supplier: suppliers.businessName,
+      paymentMode: supplierPayments.paymentMode,
       ...(hideCost ? {} : { cashAmount: supplierPayments.cashAmountMinor, wht: supplierPayments.whtAmountMinor, totalSettled: supplierPayments.totalSettledMinor }),
     },
     sortBy: opts?.tab === 'payments' ? opts?.sortBy : undefined, sortDir: opts?.sortDir,

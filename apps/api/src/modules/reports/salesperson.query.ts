@@ -7,11 +7,12 @@ import {
 import { todayIsoDate } from '../../infra/tenant-context.js';
 import { netCommissionSales, periodCommission } from '../workforce/commission-basis.query.js';
 import { masterFieldFilter } from './master-field-filter.js';
+import { matchesPartySelection, matchesSelection, selectedValues } from './report-selection.js';
 import { groupRows, reportPeriod, reportTable } from './report-table.js';
 import type { ReportRunRequest } from './report-types.js';
 
 export async function salespersonDocuments(tx: TezAccountTx, req: Pick<ReportRunRequest,
-  'organizationId' | 'salespersonId' | 'partyId' | 'docType' | 'masterFields' | 'fromDate' | 'toDate'>) {
+  'organizationId' | 'salespersonId' | 'salespersonIds' | 'partyId' | 'partyIds' | 'docType' | 'masterFields' | 'fromDate' | 'toDate'>) {
   const org = req.organizationId;
 
   const sales = await tx.select({
@@ -25,8 +26,8 @@ export async function salespersonDocuments(tx: TezAccountTx, req: Pick<ReportRun
     .where(and(
       eq(invoice.organizationId, org), eq(invoice.origin, 'transaction'),
       inArray(invoice.status, postedSaleStatuses),
-      req.salespersonId ? eq(employees.id, req.salespersonId) : undefined,
-      req.partyId ? eq(invoice.customerId, req.partyId) : undefined, masterFieldFilter(customers.customFields, req),
+      matchesSelection(employees.id, req.salespersonId, req.salespersonIds),
+      matchesPartySelection(invoice.customerId, req), masterFieldFilter(customers.customFields, req),
       req.docType ? eq(invoice.docType, req.docType) : undefined, reportPeriod(invoice.invoiceDate, req)
     )).orderBy(employees.code, asc(invoice.invoiceDate), invoice.invoiceNumber, invoice.id);
 
@@ -46,8 +47,8 @@ export async function salespersonDocuments(tx: TezAccountTx, req: Pick<ReportRun
     .where(and(
       eq(claims.organizationId, org), ne(claims.claimStatus, 'rejected'), ne(claims.resolution, 'direct_swap'),
       gt(claims.approvedAmountMinor, 0n), isNotNull(claims.journalEntryId), reportPeriod(claims.claimDate, req),
-      req.salespersonId ? eq(employees.id, req.salespersonId) : undefined,
-      req.partyId ? eq(invoice.customerId, req.partyId) : undefined, masterFieldFilter(customers.customFields, req)
+      matchesSelection(employees.id, req.salespersonId, req.salespersonIds),
+      matchesPartySelection(invoice.customerId, req), masterFieldFilter(customers.customFields, req)
     ));
 
   return [...sales, ...allowances].sort((a, b) => a.code.localeCompare(b.code) || a.date.localeCompare(b.date)
@@ -70,10 +71,11 @@ export async function commissionChanges(tx: TezAccountTx, req: ReportRunRequest)
     .innerJoin(employees, and(eq(employees.organizationId, org), eq(employees.id, p.employeeId)))
     .innerJoin(j, and(eq(j.organizationId, org), eq(j.id, p.accrualJournalEntryId)))
     .where(and(eq(p.organizationId, org), lte(j.entryDate, asOf),
-      req.salespersonId ? eq(p.employeeId, req.salespersonId) : undefined))
+      matchesSelection(p.employeeId, req.salespersonId, req.salespersonIds)))
     .orderBy(employees.code, p.periodStart, p.id);
+  const sellerIds = selectedValues(req.salespersonId, req.salespersonIds);
   const sales = posted.length ? await netCommissionSales(tx, org, {
-    employeeId: req.salespersonId, accrualDate: asOf,
+    employeeId: sellerIds?.length === 1 ? sellerIds[0] : undefined, accrualDate: asOf,
     periodStart: posted.reduce((start, row) => row.start < start ? row.start : start, asOf),
   }) : [];
   const byEmployee = new Map(groupRows(sales, row => row.employee ?? '').map(group => [group[0].employee, group]));

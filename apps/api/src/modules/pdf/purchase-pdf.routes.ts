@@ -63,15 +63,15 @@ export function createPurchasePdfRoutes(db: TezAccountDb) {
 
   router.openapi(apiRoute({ method: 'get', path: '/api/purchases/suppliers/{id}/statement', tag: PURCHASES, summary: 'Running-balance supplier statement', params: idParamSchema, query: statementPdfQuery }), async (c) => {
     await assertPurchaseAccess(db, c, 'suppliers');
-    const { fromDate, toDate } = c.req.valid('query');
+    const { fromDate, toDate, detailed } = c.req.valid('query');
 
-    return c.json(await getSupplierStatement(db, c.get('organizationId'), c.req.valid('param').id, { fromDate, toDate }));
+    return c.json(await getSupplierStatement(db, c.get('organizationId'), c.req.valid('param').id, { fromDate, toDate, detailed: isTruthyFlag(detailed) }));
   });
 
   router.openapi(apiRoute({ method: 'get', path: '/api/purchases/suppliers/{id}/statement/pdf', tag: DOCS, summary: 'Backend vector PDF for Supplier Statement', params: idParamSchema, query: statementPdfQuery }), async (c) => {
     await assertPurchaseAccess(db, c, 'suppliers');
-    const { fromDate, toDate, download } = c.req.valid('query');
-    const stmt = await getSupplierStatement(db, c.get('organizationId'), c.req.valid('param').id, { fromDate, toDate });
+    const { fromDate, toDate, detailed, download } = c.req.valid('query');
+    const stmt = await getSupplierStatement(db, c.get('organizationId'), c.req.valid('param').id, { fromDate, toDate, detailed: isTruthyFlag(detailed) });
     const bytes = await renderCachedStatementPdf('stmt-s', c.get('organizationId'), 'supplier', { ...stmt, party: stmt.supplier }, toDate);
 
     return sendPdf(bytes, `${stmt.supplier.accountNumber}-statement`, isTruthyFlag(download));

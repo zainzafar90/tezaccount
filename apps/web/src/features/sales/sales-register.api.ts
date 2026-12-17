@@ -146,6 +146,7 @@ export interface SalesRegisterParams extends SalesListParams {
   slim?: boolean;
   docType?: 'SI' | 'SC';
   statusFilter?: 'all' | 'open' | 'paid';
+  statusFilters?: string[];
 }
 
 export function fetchSalesRegister(params?: SalesRegisterParams, signal?: AbortSignal): Promise<SalesRegisterResponse> {

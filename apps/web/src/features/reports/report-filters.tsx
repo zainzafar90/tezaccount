@@ -25,28 +25,26 @@ interface FilterProps {
   onChange: (patch: Values) => void;
 }
 
-function SellerFilter({ value, onChange }: { value?: string; onChange: (value: string) => void }) {
+function SellerFilter({ value, onChange }: { value?: string[]; onChange: (value: string[]) => void }) {
   const { t } = useTranslation(['reports', 'sales']);
   const query = useWorkforceOverview();
 
   return (
-    <Select
-      label={t('columns.salesperson')} value={value ?? ''} onChange={onChange} searchable
-      options={[{ value: '', label: t('sales:invoices.filters.all') },
-        ...(query.data?.employees ?? []).map(e => ({ value: e.id, label: e.code + ' · ' + e.name }))]}
+    <ReportMultiSelect
+      label={t('columns.salesperson')} value={value} allLabel={t('sales:invoices.filters.all')} onChange={onChange}
+      options={(query.data?.employees ?? []).map(e => ({ value: e.id, label: e.code + ' · ' + e.name }))}
     />
   );
 }
 
-function WarehouseFilter({ value, onChange }: { value?: string; onChange: (value: string) => void }) {
+function WarehouseFilter({ value, onChange }: { value?: string[]; onChange: (value: string[]) => void }) {
   const { t } = useTranslation('reports');
   const query = useWarehousesOverview();
 
   return (
-    <Select
-      label={t('columns.warehouse')} value={value ?? ''} onChange={onChange} searchable
-      options={[{ value: '', label: t('runner.allWarehouses') },
-        ...(query.data?.warehouses ?? []).map(w => ({ value: w.id, label: w.code + ' · ' + w.name }))]}
+    <ReportMultiSelect
+      label={t('columns.warehouse')} value={value} allLabel={t('runner.allWarehouses')} onChange={onChange}
+      options={(query.data?.warehouses ?? []).map(w => ({ value: w.id, label: w.code + ' · ' + w.name }))}
     />
   );
 }
@@ -99,12 +97,15 @@ export function ReportFilters({ fields, values, invalidRange, onChange }: Filter
         />
       )}
       {fields.businessUnit && (
-        <Select
-          label={t('runner.businessDivision')} value={values.businessUnitId ?? ''} onChange={businessUnitId => onChange({ businessUnitId })}
-          options={[{ value: '', label: t('runner.allDivisions') }, ...(data?.businessUnits ?? []).map(u => ({ value: u.id, label: u.name }))]}
+        <ReportMultiSelect
+          label={t('runner.businessDivision')} value={values.businessUnitIds} allLabel={t('runner.allDivisions')}
+          onChange={businessUnitIds => onChange({ businessUnitIds, businessUnitId: undefined })}
+          options={(data?.businessUnits ?? []).map(u => ({ value: u.id, label: u.name }))}
         />
       )}
-      {fields.workforce && <SellerFilter value={values.salespersonId} onChange={salespersonId => onChange({ salespersonId })} />}
+      {fields.workforce && (
+        <SellerFilter value={values.salespersonIds} onChange={salespersonIds => onChange({ salespersonIds, salespersonId: undefined })} />
+      )}
       {multiScopes.map((enabled, i) => {
         const customer = i === 0;
         const multiLabel = customer ? t('sales:customers.title') : t('runner.suppliers');
@@ -128,11 +129,10 @@ export function ReportFilters({ fields, values, invalidRange, onChange }: Filter
         <ReportDocumentTypeFilter bills={bills} multiple={fields.docType} values={values} onChange={onChange} />
       )}
       {party && !fields.combined && !sales && !bills && (
-        <Select
-          searchable label={t('runner.party')} placeholder={t('runner.searchParty')}
-          value={values.partyId ?? ''} onChange={partyId => onChange({ partyId })}
+        <ReportMultiSelect
+          label={t('runner.party')} allLabel={t('runner.allParties')} searchPlaceholder={t('runner.searchParty')}
+          value={values.partyIds} onChange={partyIds => onChange({ partyIds, partyId: undefined })}
           options={[
-            { value: '', label: t('runner.allParties') },
             ...party === 'supplier' ? [] : customers.map(c => ({ value: c.id, label: t('runner.partyCustomer', { name: c.businessName }) })),
             ...party === 'customer' ? [] : suppliers.map(s => ({ value: s.id, label: t('runner.partySupplier', { name: s.businessName }) })),
           ]}
@@ -162,7 +162,9 @@ export function ReportFilters({ fields, values, invalidRange, onChange }: Filter
           options={(data?.products ?? []).map(p => ({ value: p.id, label: p.code + ' · ' + p.name }))}
         />
       )}
-      {fields.warehouse && <WarehouseFilter value={values.warehouseId} onChange={warehouseId => onChange({ warehouseId })} />}
+      {fields.warehouse && (
+        <WarehouseFilter value={values.warehouseIds} onChange={warehouseIds => onChange({ warehouseIds, warehouseId: undefined })} />
+      )}
       {fields.serial && (
         <Input label={t('runner.serialNumber')} maxLength={120} value={values.serialNumber ?? ''} onChange={e => onChange({ serialNumber: e.target.value })} />
       )}
@@ -185,9 +187,10 @@ export function ReportFilters({ fields, values, invalidRange, onChange }: Filter
         />
       )}
       {fields.statuses.length > 0 && (
-        <Select
-          label={t('columns.status')} value={values.status ?? ''} onChange={status => onChange({ status })}
-          options={[{ value: '', label: all }, ...fields.statuses.map(s => ({ value: s, label: lookup('values.status.' + s, s) }))]}
+        <ReportMultiSelect
+          label={t('columns.status')} value={values.statuses} allLabel={all}
+          onChange={statuses => onChange({ statuses, status: undefined })}
+          options={fields.statuses.map(s => ({ value: s, label: lookup('values.status.' + s, s) }))}
         />
       )}
     </>

@@ -21,7 +21,7 @@ export function ComboboxMenu({ options, totalMatches, query, loading, createLabe
     <ComboboxOptions
       modal={false}
       anchor={{ to: 'bottom start', gap: 6, padding: 12 }}
-      className="z-[80] max-h-64 min-w-[var(--input-width)] max-w-[calc(100vw-2rem)] origin-top overflow-y-auto rounded-lg bg-ui-bg-base p-1 shadow-elevation-flyout empty:invisible focus:outline-none"
+      className="z-[80] max-h-64 min-w-[var(--input-width)] max-w-[calc(100vw-2rem)] origin-top overflow-y-auto rounded-xl bg-ui-bg-base p-1 shadow-elevation-flyout ring-1 ring-black/8 empty:invisible focus:outline-none dark:ring-white/10"
     >
       {loading && <div className="px-3 py-2 text-xs text-ui-fg-muted">{t('common:states.searching')}</div>}
       {!loading && options.length === 0 && (
@@ -31,11 +31,11 @@ export function ComboboxMenu({ options, totalMatches, query, loading, createLabe
         <HeadlessComboboxOption
           key={opt.value}
           value={opt.value}
-          className="group/opt flex cursor-pointer select-none items-center gap-2 rounded-md px-2 py-1.5 text-sm text-ui-fg-base transition-colors data-focus:bg-ui-bg-base-hover"
+          className="group/opt flex cursor-pointer select-none items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm text-ui-fg-base data-focus:bg-ui-tag-neutral-bg"
         >
-          <Check className="size-3.5 shrink-0 text-ui-fg-interactive opacity-0 group-data-selected/opt:opacity-100" />
-          <span className="min-w-0 flex-1 truncate font-medium">{opt.label}</span>
+          <span className="min-w-0 flex-1 truncate group-data-selected/opt:font-medium">{opt.label}</span>
           {opt.description && <span className="shrink-0 font-mono-num text-[11px] text-ui-fg-muted">{opt.description}</span>}
+          <Check aria-hidden="true" className="ms-auto size-4 shrink-0 text-ui-fg-interactive opacity-0 group-data-selected/opt:opacity-100" />
         </HeadlessComboboxOption>
       ))}
       {onCreate && (

@@ -1,13 +1,14 @@
 import { useCanDeliver } from '../../app/review-mode';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { FileText, MessageCircle, Table2 } from 'lucide-react';
+import { FileText, ListTree, MessageCircle, Table2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatCurrency, formatDisplayCurrency, isolateLtr } from '../../app/format-currency';
 import { currentMonthPeriod, isoYearMonth, monthDateRange } from '../../app/format-date';
 import { requestJson } from '../../app/http-client';
 import { useLocale } from '../../app/locale-context';
 import { buildWhatsAppShareUrl } from '../../app/whatsapp-share';
+import { Badge } from '../../components/ui/badge';
 import { Button, buttonClasses } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { PdfDocumentViewer } from '../../components/ui/pdf-document-viewer';
@@ -21,6 +22,7 @@ interface SupplierStatementDto {
   totalDebit: number;
   totalCredit: number;
   closingBalance: number;
+  openByUnit?: Array<{ unitId: string; unitName: string; remaining: number }>;
   openByCurrency?: Array<{ currencyCode: string; remainingTxn: number; remainingBase: number }>;
   rows: SupplierStatementRowDto[];
 }
@@ -35,6 +37,7 @@ function SupplierStatementContent({ supplierId, onClose }: { supplierId: string;
   const canDeliver = useCanDeliver();
   const { t } = useTranslation(['purchases', 'sales', 'common']);
   const [viewMode, setViewMode] = useState<'table' | 'pdf'>('table');
+  const [detailed, setDetailed] = useState(true);
   const [initialPeriod] = useState(currentMonthPeriod);
   const [monthValue, setMonthValue] = useState(initialPeriod.month);
   const [fromDate, setFromDate] = useState(initialPeriod.from);
@@ -63,10 +66,12 @@ function SupplierStatementContent({ supplierId, onClose }: { supplierId: string;
     setter(val);
   }
 
-  const qs = new URLSearchParams(Object.entries({ fromDate, toDate }).filter(([, value]) => value));
+  const qs = new URLSearchParams(
+    Object.entries({ fromDate, toDate, detailed: detailed ? '1' : '' }).filter(([, value]) => value)
+  );
   const querySuffix = qs.toString() ? `?${qs.toString()}` : '';
   const stmtQuery = useQuery({
-    queryKey: ['supplier-statement', supplierId, fromDate, toDate],
+    queryKey: ['supplier-statement', supplierId, fromDate, toDate, detailed],
     queryFn: () => requestJson<SupplierStatementDto>(`/api/purchases/suppliers/${encodeURIComponent(supplierId)}/statement${querySuffix}`),
   });
 
@@ -77,6 +82,8 @@ function SupplierStatementContent({ supplierId, onClose }: { supplierId: string;
         name: data.supplier.name, account: data.supplier.accountNumber, amount: formatCurrency(data.closingBalance, currencyPrefix),
       }))
     : null;
+  const showOpenByUnit = !toDate && Boolean(data?.openByUnit && data.openByUnit.length > 0);
+  const showOpenByCurrency = !toDate && Boolean(data?.openByCurrency && data.openByCurrency.some((b) => b.currencyCode !== 'PKR'));
 
   return (
     <SheetDialog
@@ -102,7 +109,10 @@ function SupplierStatementContent({ supplierId, onClose }: { supplierId: string;
               <Button size="xs" variant={!fromDate && !toDate ? 'dark' : 'outline'} onClick={() => applyMonth('')}>{t('sales:statement.allTime')}</Button>
             </div>
           </div>
-          <div className="flex items-center gap-1.5 pb-0.5">
+          <div className="flex flex-wrap items-center gap-1.5 pb-0.5">
+            <Button size="xs" variant={detailed ? 'primary' : 'outline'} onClick={() => setDetailed((v) => !v)}>
+              <ListTree className="size-3.5" /> {t('sales:statement.detailedItems')}
+            </Button>
             <Button size="xs" variant={viewMode === 'table' ? 'dark' : 'outline'} onClick={() => setViewMode('table')}>
               <Table2 className="size-3.5" /> {t('actions.table')}
             </Button>
@@ -121,15 +131,29 @@ function SupplierStatementContent({ supplierId, onClose }: { supplierId: string;
           <QueryErrorState title={t('statement.loadFailed')} error={stmtQuery.error} onRetry={() => void stmtQuery.refetch()} />
         )}
 
-        {!toDate && data?.openByCurrency && data.openByCurrency.some((b) => b.currencyCode !== 'PKR') && (
-          <div className="flex flex-wrap items-center gap-2 rounded-lg bg-ui-bg-subtle px-3.5 py-2 text-sm shadow-borders-base">
-            <span className="font-medium text-ui-fg-subtle">{t('statement.currentOpenByCurrency')}</span>
-            {data.openByCurrency.map((b) => (
-              <span key={b.currencyCode} className="inline-flex items-center gap-1 rounded-md bg-ui-bg-base px-2 py-0.5 font-mono-num text-xs font-medium text-ui-fg-base shadow-borders-base">
-                <span>{formatDisplayCurrency(b.remainingTxn, b.currencyCode)}</span>
-                {b.currencyCode !== 'PKR' && <span className="font-normal text-ui-fg-muted">({formatDisplayCurrency(b.remainingBase, currencyPrefix)})</span>}
-              </span>
-            ))}
+        {(showOpenByUnit || showOpenByCurrency) && (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-ui-bg-subtle px-3.5 py-2 text-sm shadow-borders-base">
+            {showOpenByUnit && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="font-medium text-ui-fg-subtle">{t('sales:statement.currentOpenByUnit')}</span>
+                {(data?.openByUnit ?? []).map((u) => (
+                  <Badge key={u.unitId} color="zinc" className="font-mono-num">
+                    {u.unitName}: {formatDisplayCurrency(u.remaining, currencyPrefix)}
+                  </Badge>
+                ))}
+              </div>
+            )}
+            {showOpenByCurrency && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="font-medium text-ui-fg-subtle">{t('statement.currentOpenByCurrency')}</span>
+                {(data?.openByCurrency ?? []).map((b) => (
+                  <span key={b.currencyCode} className="inline-flex items-center gap-1 rounded-md bg-ui-bg-base px-2 py-0.5 font-mono-num text-xs font-medium text-ui-fg-base shadow-borders-base">
+                    <span>{formatDisplayCurrency(b.remainingTxn, b.currencyCode)}</span>
+                    {b.currencyCode !== 'PKR' && <span className="font-normal text-ui-fg-muted">({formatDisplayCurrency(b.remainingBase, currencyPrefix)})</span>}
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
         )}
 
@@ -139,8 +163,15 @@ function SupplierStatementContent({ supplierId, onClose }: { supplierId: string;
           </div>
         ) : (
           <SupplierStatementTable
-            fromDate={fromDate} broughtForward={data?.broughtForward ?? 0} rows={data?.rows ?? []}
-            hasData={Boolean(data)} isPending={stmtQuery.isPending} currencyPrefix={currencyPrefix}
+            fromDate={fromDate}
+            broughtForward={data?.broughtForward ?? 0}
+            totalDebit={data?.totalDebit ?? 0}
+            totalCredit={data?.totalCredit ?? 0}
+            closingBalance={data?.closingBalance ?? 0}
+            rows={data?.rows ?? []}
+            hasData={Boolean(data)}
+            isPending={stmtQuery.isPending}
+            currencyPrefix={currencyPrefix}
           />
         )}
       </div>

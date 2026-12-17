@@ -85,7 +85,7 @@ export async function inventoryValuationLayersTx(tx: TezAccountTx, req: ReportRu
   }).from(layers).where(and(
     eq(layers.organizationId, req.organizationId), carryingAmountAt(asOfDate),
     matchesSelection(layers.productId, req.productId, req.productIds),
-    req.warehouseId ? eq(layers.warehouseId, req.warehouseId) : undefined
+    matchesSelection(layers.warehouseId, req.warehouseId, req.warehouseIds)
   ));
 
   for (const amount of amounts) {

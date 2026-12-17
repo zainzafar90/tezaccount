@@ -1,4 +1,5 @@
 import { groupDetailRows, groupRows, reportResult, reportTable, sumMinor } from './report-table.js';
+import { matchesPartySelection } from './report-selection.js';
 import { masterFieldFilter } from './master-field-filter.js';
 import { and, eq } from 'drizzle-orm';
 import { computeAgingBuckets } from '@tezaccount/accounting-core';
@@ -65,7 +66,7 @@ export async function runSalesAndPurchasesEngine(
     const isAr = req.engineId === 'receivables_aging';
     const p = isAr ? customers : suppliers;
     const parties = !isAr && hideCost ? [] : await tx.select({ id: p.id, accountNumber: p.accountNumber, businessName: p.businessName }).from(p)
-      .where(and(eq(p.organizationId, req.organizationId), masterFieldFilter(p.customFields, req), req.partyId ? eq(p.id, req.partyId) : undefined))
+      .where(and(eq(p.organizationId, req.organizationId), masterFieldFilter(p.customFields, req), matchesPartySelection(p.id, req)))
       .orderBy(p.accountNumber);
     const histDocs = await loadHistoricalOpenDocsTx(tx, req.organizationId, isAr ? 'customer' : 'supplier', asOfDate);
     const included = new Set(parties.map(p => p.id));

@@ -3,7 +3,7 @@ import { accounts, landedCosts as cost, lettersOfCredit as lc, products, supplie
 import { CURRENCY_BY_CODE, minorStringToBigInt, minorToNumber } from '@tezaccount/shared';
 import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
 import { masterFieldFilter } from './master-field-filter.js';
-import { matchesSelection } from './report-selection.js';
+import { matchesPartySelection, matchesSelection } from './report-selection.js';
 import { reportPeriod, reportTable, sumMinor } from './report-table.js';
 import type { ReportRunRequest } from './report-types.js';
 
@@ -27,7 +27,7 @@ export async function importReport(tx: TezAccountTx, req: ReportRunRequest, vari
       currency: lc.currencyCode, foreign: lc.amountMinor, base: lc.baseAmountMinor, status: lc.status,
     }).from(lc).innerJoin(suppliers, and(eq(suppliers.organizationId, org), eq(suppliers.id, lc.supplierId)))
       .where(and(eq(lc.organizationId, org), reportPeriod(lc.openDate, req), fields,
-        matchesSelection(lc.supplierId, req.partyId, req.supplierIds)))
+        matchesPartySelection(lc.supplierId, req, req.supplierIds)))
       .orderBy(desc(lc.openDate), lc.lcNumber, lc.id);
 
     return reportTable(req, [...voucher, ...amounts], entries.map(({ foreign, base, ...row }) => ({
@@ -43,7 +43,7 @@ export async function importReport(tx: TezAccountTx, req: ReportRunRequest, vari
     .leftJoin(accounts, and(eq(accounts.organizationId, org), eq(accounts.id, cost.creditAccountId)))
     .where(and(
       eq(cost.organizationId, org), reportPeriod(cost.date, req), fields,
-      matchesSelection(cost.supplierId, req.partyId, req.supplierIds),
+      matchesPartySelection(cost.supplierId, req, req.supplierIds),
       matchesSelection(accounts.sectionId, req.sectionId, req.sectionIds), matchesSelection(accounts.id, req.nominalId, req.nominalIds)
     )).orderBy(desc(cost.date), cost.voucherNo, cost.id);
   const ids = [...new Set(entries.flatMap(e => e.allocations.map(a => a.productId)))];

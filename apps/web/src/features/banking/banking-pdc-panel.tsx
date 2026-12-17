@@ -10,8 +10,8 @@ import { ChequeFormatDialog } from './cheques/cheque-format-dialog';
 import { Button } from '../../components/ui/button';
 import { ContainerSection } from '../../components/ui/container';
 import { Input } from '../../components/ui/input';
+import { MultiSelect } from '../../components/ui/multi-select';
 import { PaginationBar } from '../../components/ui/pagination-bar';
-import { Select } from '../../components/ui/select';
 import { BankingPillTabs } from './banking-page-header';
 import { useBankingMutations } from './banking.queries';
 import type { PdcDto } from './banking.types';
@@ -49,8 +49,8 @@ export function BankingPdcPanel({ pdcs, today, currencyPrefix }: BankingPdcPanel
   const [clearing, setClearing] = useState<PdcDto>();
   const [search, setSearch] = useUrlParam('chequeSearch', '');
   const term = search.trim().toLowerCase();
-  const [bank, setBank] = useState('');
-  const [status, setStatus] = useState('');
+  const [bankCodes, setBankCodes] = useState<string[]>([]);
+  const [statuses, setStatuses] = useState<string[]>([]);
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [page, setPage] = useState(0);
@@ -59,9 +59,10 @@ export function BankingPdcPanel({ pdcs, today, currencyPrefix }: BankingPdcPanel
     && session.canViewCost !== false && hasSessionPermission(session, 'bank_accounts', 'view')
     && hasSessionPermission(session, 'pdc_payable', 'print') && hasSessionPermission(session, 'pdc_payable', 'view'));
   const banks = new Map(pdcs.map(p => [p.bankAccountCode, p.bankAccountName]));
-  const filtered = pdcs.filter(p => (filter === 'all' || p.direction === filter) && (!bank || bank === p.bankAccountCode)
+  const filtered = pdcs.filter(p => (filter === 'all' || p.direction === filter)
+    && (bankCodes.length === 0 || bankCodes.includes(p.bankAccountCode))
     && (!term || [p.chequeNumber, p.issuingBankName, p.partyName].some(value => value.toLowerCase().includes(term)))
-    && (!status || status === p.status) && (!from || from <= p.chequeDate) && (!to || to >= p.chequeDate));
+    && (statuses.length === 0 || statuses.includes(p.status)) && (!from || from <= p.chequeDate) && (!to || to >= p.chequeDate));
   const pageCount = Math.max(1, Math.ceil(filtered.length / PDC_PAGE_SIZE));
   const safePage = Math.min(page, pageCount - 1);
   const pageRows = filtered.slice(safePage * PDC_PAGE_SIZE, (safePage + 1) * PDC_PAGE_SIZE);
@@ -108,12 +109,18 @@ export function BankingPdcPanel({ pdcs, today, currencyPrefix }: BankingPdcPanel
           <div className="col-span-2 lg:col-span-1">
             <Input label={t('banking:printing.search')} value={search} maxLength={120} onChange={e => resetsPage(setSearch)(e.target.value)} />
           </div>
-          <Select label={t('banking:books.bank')} value={bank} onChange={resetsPage(setBank)} options={[
-            { value: '', label: t('banking:printing.all') }, ...Array.from(banks, ([value, label]) => ({ value, label })),
-          ]} />
-          <Select label={t('common:fields.status')} value={status} onChange={resetsPage(setStatus)} options={[
-            { value: '', label: t('banking:printing.all') }, ...Object.keys(PDC_STATUS_KEYS).map(value => ({ value, label: statusLabel(value) })),
-          ]} />
+          <MultiSelect
+            label={t('banking:books.bank')} allLabel={t('banking:printing.all')} clearLabel={t('banking:printing.all')}
+            countLabel={(count) => t('common:choices.selectedCount', { count })}
+            value={bankCodes} onChange={resetsPage(setBankCodes)}
+            options={Array.from(banks, ([value, label]) => ({ value, label }))}
+          />
+          <MultiSelect
+            label={t('common:fields.status')} allLabel={t('banking:printing.all')} clearLabel={t('banking:printing.all')}
+            countLabel={(count) => t('common:choices.selectedCount', { count })}
+            value={statuses} onChange={resetsPage(setStatuses)}
+            options={Object.keys(PDC_STATUS_KEYS).map(value => ({ value, label: statusLabel(value) }))}
+          />
           <Input type="date" label={t('banking:printing.from')} value={from} max={to} onChange={e => resetsPage(setFrom)(e.target.value)} />
           <Input type="date" label={t('banking:printing.to')} value={to} min={from} onChange={e => resetsPage(setTo)(e.target.value)} />
         </div>

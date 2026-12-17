@@ -31,7 +31,7 @@ interface ItemLookupEvent extends ActivationEvent {
 }
 
 const ITEM_CLASSES =
-  'flex w-full cursor-pointer items-center gap-x-2 whitespace-nowrap rounded-md px-2 py-1.5 text-start text-sm text-ui-fg-base outline-none transition-colors data-focus:bg-ui-bg-base-hover data-disabled:cursor-not-allowed data-disabled:text-ui-fg-disabled [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-ui-fg-subtle';
+  'flex w-full cursor-pointer items-center gap-x-2 whitespace-nowrap rounded-md px-2 py-1.5 text-start text-sm text-ui-fg-base outline-none transition-colors data-focus:bg-ui-tag-neutral-bg data-disabled:cursor-not-allowed data-disabled:text-ui-fg-disabled [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-ui-fg-subtle';
 
 const DANGER_CLASSES = 'text-ui-fg-error [&_svg]:text-ui-fg-error';
 

@@ -8,15 +8,20 @@ import type { PurchasesOverviewDto, SupplierBillDetailDto } from './purchases.ty
 export interface PurchasesOverviewParams extends ListRanges {
   registerOnly?: boolean;
   filter?: string;
+  filters?: string[];
   bankAccountId?: string;
+  bankAccountIds?: string[];
   limit?: number;
   offset?: number;
   slim?: boolean;
   tab?: 'bills' | 'orders' | 'payments';
   q?: string;
   supplierId?: string;
+  supplierIds?: string[];
   statusFilter?: 'all' | 'open' | 'paid';
+  statusFilters?: string[];
   paymentMode?: string;
+  paymentModes?: string[];
   dateFrom?: string;
   dateTo?: string;
   sortBy?: string;
@@ -33,12 +38,16 @@ export function fetchPurchasesOverview(params: PurchasesOverviewParams = {}, sig
     ['slim', params.slim && '1'],
     ['registerOnly', params.registerOnly && '1'],
     ...RANGE_KEYS.map((key) => [key, params[key]] as const),
-    [tab === 'bills' ? 'billType' : 'purchaseStatus', params.filter],
+    ['bankAccountIds', params.bankAccountIds?.length ? params.bankAccountIds.join(',') : undefined],
+    [tab === 'bills' ? 'billType' : 'purchaseStatus', params.filters?.length ? params.filters.join(',') : params.filter],
     ['tab', tab],
     ['q', params.q?.trim()],
     ['supplierId', params.supplierId],
+    ['supplierIds', params.supplierIds?.length ? params.supplierIds.join(',') : undefined],
     ['statusFilter', statusFilter !== 'all' && statusFilter],
+    ['statusFilters', params.statusFilters?.length ? params.statusFilters.join(',') : undefined],
     ['paymentMode', paymentMode !== 'all' && paymentMode],
+    ['paymentModes', params.paymentModes?.length ? params.paymentModes.join(',') : undefined],
     ['dateFrom', params.dateFrom],
     ['dateTo', params.dateTo],
     ['sortBy', sortBy],

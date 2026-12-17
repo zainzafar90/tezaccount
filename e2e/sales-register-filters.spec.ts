@@ -43,6 +43,7 @@ test('Sales Invoices, Returns and Customer Receipts retain their own filters and
   const select = async (label: string, option: string) => {
     await page.getByLabel(label, { exact: true }).click();
     await page.getByRole('option', { name: option, exact: true }).click();
+    await page.keyboard.press('Escape');
   };
 
   await page.goto('/sales/invoices?dateFrom=' + today + '&dateTo=' + today + '&page=1');
@@ -50,7 +51,7 @@ test('Sales Invoices, Returns and Customer Receipts retain their own filters and
   await expect(page).toHaveURL(/page=1/);
   await customers.click();
   await page.getByLabel('Search customer...').fill(suffix);
-  await page.getByRole('checkbox', { name: new RegExp(suffix) }).click();
+  await page.getByRole('option', { name: new RegExp(suffix) }).click();
   await page.keyboard.press('Escape');
   await expect(page).not.toHaveURL(/page=1/);
   await select('Status', 'Partial');
@@ -98,6 +99,7 @@ test('Sales Invoices, Returns and Customer Receipts retain their own filters and
   await select('Status', 'Posted');
   await page.getByLabel('Account', { exact: true }).click();
   await page.getByRole('option', { name: /Cash/i }).first().click();
+  await page.keyboard.press('Escape');
   await more.click();
   await page.getByLabel('Maximum unallocated').fill('0');
   await page.getByLabel('Minimum amount').fill('1.25');

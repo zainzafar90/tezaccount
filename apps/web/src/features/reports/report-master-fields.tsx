@@ -56,7 +56,7 @@ export function ReportMasterFields({ records = [], choicesByField, value, onChan
   );
 }
 
-type Props = Pick<MultiSelectProps, 'options' | 'allLabel' | 'onChange'> & { label: string; value?: string[] };
+type Props = Pick<MultiSelectProps, 'options' | 'allLabel' | 'searchPlaceholder' | 'onChange'> & { label: string; value?: string[] };
 
 export function ReportMultiSelect({ label, value, ...props }: Props) {
   const { t } = useTranslation(['reports', 'common']);

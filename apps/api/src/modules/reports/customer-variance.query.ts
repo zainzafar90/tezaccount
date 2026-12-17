@@ -8,14 +8,15 @@ import { controlCodesFor } from '../ledger/party-balances.query.js';
 import { todayIsoDate } from '../../infra/tenant-context.js';
 import { loadHistoricalOpenDocsTx } from './historical-aging.helper.js';
 import { masterFieldFilter } from './master-field-filter.js';
+import { matchesPartySelection, matchesSelection } from './report-selection.js';
 import type { ReportRunRequest } from './report-types.js';
 
 export async function varianceParties(tx: TezAccountTx, req: ReportRunRequest) {
   return tx.select({ id: c.id, account: c.accountNumber, party: c.businessName })
     .from(c).where(and(
       eq(c.organizationId, req.organizationId), masterFieldFilter(c.customFields, req),
-      req.customerIds ? inArray(c.id, req.customerIds) : undefined, req.partyId ? eq(c.id, req.partyId) : undefined,
-      req.salespersonId ? eq(c.salespersonId, req.salespersonId) : undefined
+      matchesPartySelection(c.id, req, req.customerIds),
+      matchesSelection(c.salespersonId, req.salespersonId, req.salespersonIds)
     )).orderBy(c.accountNumber);
 }
 

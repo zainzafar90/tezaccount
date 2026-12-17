@@ -5,7 +5,7 @@ import { customers, journalEntries, salesReceipts, supplierPayments, suppliers, 
 
 export async function queryWithholdingTx(
   tx: TezAccountTx, side: 'supplier' | 'customer',
-  period: Pick<RunReportInput, 'fromDate' | 'toDate' | 'partyId' | 'rateCode' | 'customerIds' | 'supplierIds' | 'branchId'>
+  period: Pick<RunReportInput, 'fromDate' | 'toDate' | 'partyId' | 'partyIds' | 'rateCode' | 'customerIds' | 'supplierIds' | 'branchId'>
     & { organizationId: string }
 ) {
   const { organizationId, fromDate, toDate } = period;
@@ -29,6 +29,7 @@ export async function queryWithholdingTx(
         eq(posting.id, doc.journalEntryId), eq(posting.organizationId, organizationId), eq(posting.branchId, period.branchId)
       ))) : undefined,
       ids ? inArray(partyId, ids) : undefined,
+      period.partyIds?.length ? inArray(partyId, period.partyIds) : undefined,
       period.partyId ? eq(partyId, period.partyId) : undefined,
       side === 'supplier' && period.rateCode ? sql`upper(${supplierPayments.whtRateCode}) = ${period.rateCode.toUpperCase()}` : undefined,
       toDate ? lte(date, toDate) : undefined,

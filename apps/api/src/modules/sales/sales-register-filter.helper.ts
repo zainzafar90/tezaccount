@@ -4,13 +4,14 @@ import { type ListRanges } from '@tezaccount/shared';
 import { listAmountRange, listDocumentReference, listNumberRange } from '../../infra/list-range.helper.js';
 import { buildAllowlistedOrder, type SortDirection } from '../../infra/list-sort.helper.js';
 import { buildSearchTextTokenSql, escapeLikeToken, type ParsedPageQuery } from '../../infra/pagination.helper.js';
+import { mergeFilterValues } from '../../infra/query-list.helper.js';
 
 type SalesDocumentFilters = ListRanges & Pick<ParsedPageQuery,
-  'q' | 'customerId' | 'customerIds' | 'dateFrom' | 'dateTo' | 'sortBy' | 'sortDir' | 'documentStatus'
+  'q' | 'customerId' | 'customerIds' | 'dateFrom' | 'dateTo' | 'sortBy' | 'sortDir' | 'documentStatus' | 'documentStatuses'
 >;
 
-export type SalesInvoiceFilterOpts = SalesDocumentFilters & Pick<ParsedPageQuery, 'docType' | 'statusFilter'>;
-export type SalesReceiptFilterOpts = SalesDocumentFilters & { paymentMode?: string; bankAccountId?: string };
+export type SalesInvoiceFilterOpts = SalesDocumentFilters & Pick<ParsedPageQuery, 'docType' | 'statusFilter' | 'statusFilters'>;
+export type SalesReceiptFilterOpts = SalesDocumentFilters & Pick<ParsedPageQuery, 'paymentMode' | 'paymentModes' | 'bankAccountId' | 'bankAccountIds'>;
 
 /* Trailing slash means exact customer name */
 export function exactCustomerName(q?: string): string | undefined {
@@ -84,32 +85,77 @@ export function buildSalesInvoicesWhere(
   today: string,
   opts: SalesInvoiceFilterOpts = {}
 ) {
-  const state = opts.documentStatus;
-  const status = state === 'overdue'
-    ? and(openInvoice, lt(salesInvoices.dueDate, today))
-    : undefined;
+  const grouped = mergeFilterValues(opts.statusFilters, opts.statusFilter, 'all') ?? [];
+  const states = mergeFilterValues(opts.documentStatuses, opts.documentStatus, 'all') ?? [];
+  const statusClauses: SQL[] = [];
+
+  for (const g of grouped) {
+    if (g === 'open' && openInvoice) {
+      statusClauses.push(openInvoice);
+    } else if (g === 'paid') {
+      statusClauses.push(sql`${salesInvoices.balanceDueMinor} <= 0 AND ${salesInvoices.status} <> 'voided'`);
+    }
+  }
+
+  for (const s of states) {
+    if (s === 'overdue') {
+      const overdue = and(openInvoice, lt(salesInvoices.dueDate, today));
+
+      if (overdue) {
+        statusClauses.push(overdue);
+      }
+    } else {
+      statusClauses.push(eq(salesInvoices.status, s));
+    }
+  }
+
+  let statusWhere: SQL | undefined;
+
+  if (statusClauses.length === 1) {
+    statusWhere = statusClauses[0];
+  } else if (statusClauses.length > 1) {
+    statusWhere = or(...statusClauses);
+  }
 
   return and(
     salesDocumentWhere(organizationId, 'invoices', opts),
     allowedDocTypes.length < 2 ? inArray(salesInvoices.docType, allowedDocTypes) : undefined,
     opts.docType ? eq(salesInvoices.docType, opts.docType) : undefined,
-    opts.statusFilter === 'open' ? openInvoice : undefined,
-    opts.statusFilter === 'paid' ? sql`${salesInvoices.balanceDueMinor} <= 0 AND ${salesInvoices.status} <> 'voided'` : undefined,
-    state && state !== 'all' ? status ?? eq(salesInvoices.status, state) : undefined
+    statusWhere
   );
 }
 
 export function buildSalesReceiptsWhere(organizationId: string, opts: SalesReceiptFilterOpts = {}) {
-  const state = opts.documentStatus;
-  const status = state === 'unallocated'
-    ? and(eq(salesReceipts.status, 'posted'), gt(salesReceipts.unallocatedMinor, 0n))
-    : undefined;
+  const modes = mergeFilterValues(opts.paymentModes, opts.paymentMode, 'all');
+  const banks = mergeFilterValues(opts.bankAccountIds, opts.bankAccountId);
+  const states = mergeFilterValues(opts.documentStatuses, opts.documentStatus, 'all') ?? [];
+  const stateClauses: SQL[] = [];
+
+  for (const s of states) {
+    if (s === 'unallocated') {
+      const unalloc = and(eq(salesReceipts.status, 'posted'), gt(salesReceipts.unallocatedMinor, 0n));
+
+      if (unalloc) {
+        stateClauses.push(unalloc);
+      }
+    } else {
+      stateClauses.push(eq(salesReceipts.status, s));
+    }
+  }
+
+  let statusWhere: SQL | undefined;
+
+  if (stateClauses.length === 1) {
+    statusWhere = stateClauses[0];
+  } else if (stateClauses.length > 1) {
+    statusWhere = or(...stateClauses);
+  }
 
   return and(
     salesDocumentWhere(organizationId, 'receipts', opts),
-    opts.paymentMode && opts.paymentMode !== 'all' ? eq(salesReceipts.paymentMode, opts.paymentMode) : undefined,
-    opts.bankAccountId ? eq(salesReceipts.bankAccountId, opts.bankAccountId) : undefined,
-    state && state !== 'all' ? status ?? eq(salesReceipts.status, state) : undefined
+    modes ? inArray(salesReceipts.paymentMode, modes) : undefined,
+    banks ? inArray(salesReceipts.bankAccountId, banks) : undefined,
+    statusWhere
   );
 }
 

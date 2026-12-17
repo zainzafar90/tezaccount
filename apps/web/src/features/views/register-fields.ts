@@ -49,6 +49,8 @@ export function useRegisterFields() {
       case 'purchase-payments':
         return [
           { key: 'voucherNo', label: t('purchases:payments.columns.voucher') }, supplier, date,
+          { key: 'paymentMode', label: t('purchases:payments.columns.accountMethod') },
+          { key: 'bills', label: t('purchases:payments.columns.billsSettled'), sortable: false },
           ...hideCost ? [] : [
             { key: 'cashAmount', label: t('purchases:payments.columns.cashBank'), align: 'end' as const },
             { key: 'wht', label: t('purchases:payments.columns.wht'), align: 'end' as const },

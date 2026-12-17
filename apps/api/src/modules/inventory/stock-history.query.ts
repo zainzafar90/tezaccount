@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, gt, inArray, isNotNull, lte, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, gt, inArray, isNotNull, lte, or, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import {
   costLayerConsumptions as usage, fulfillmentNotes, inventoryCostLayers as layers, journalEntries,
@@ -6,18 +6,25 @@ import {
 } from '@tezaccount/db';
 import { isoDateSchema } from '@tezaccount/shared';
 import { escapeLikeToken } from '../../infra/pagination.helper.js';
+import { enumListSchema, mergeFilterValues, splitCsv, uuidListSchema } from '../../infra/query-list.helper.js';
 import { DomainError } from '../../infra/errors.js';
+
+const BALANCE_VALUES = ['all', 'available', 'depleted', 'quarantine'] as const;
+
+type BalanceFilter = (typeof BALANCE_VALUES)[number];
 
 const historyQuery = z.object({
   q: z.string().trim().max(120).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(25),
   offset: z.coerce.number().int().min(0).max(1_000_000).default(0),
   warehouseId: z.string().uuid().optional(),
+  warehouseIds: uuidListSchema(50),
   productId: z.string().uuid().optional(),
   dateFrom: isoDateSchema.optional(),
   dateTo: isoDateSchema.optional(),
   serialized: z.enum(['true', 'false']).optional(),
-  balance: z.enum(['all', 'available', 'depleted', 'quarantine']).default('all'),
+  balance: z.enum(BALANCE_VALUES).default('all'),
+  balances: enumListSchema(BALANCE_VALUES),
   sortBy: z.enum(['received', 'product', 'serial', 'remaining']).default('received'),
   sortDir: z.enum(['asc', 'desc']).default('desc'),
 }).refine(q => !q.dateFrom || !q.dateTo || q.dateFrom <= q.dateTo);
@@ -32,18 +39,31 @@ export function getStockHistory(db: TezAccountDb, organizationId: string, query:
   const opts = parsed.data;
   const search = opts.q ? '%' + escapeLikeToken(opts.q.toLowerCase()) + '%' : null;
   const available = gt(lots.qtyRemainingBase, '0');
-  const states = {
-    all: undefined,
+  const states: Record<Exclude<BalanceFilter, 'all'>, SQL | undefined> = {
     available: and(available, sql`${warehouses.warehouseType} <> 'quarantine_claim'`),
     depleted: eq(lots.qtyRemainingBase, '0'),
     quarantine: and(available, eq(warehouses.warehouseType, 'quarantine_claim')),
   };
+  const balanceValues = mergeFilterValues(splitCsv<BalanceFilter>(opts.balances), opts.balance, 'all') ?? [];
+  const balanceClauses = balanceValues
+    .filter((b): b is Exclude<BalanceFilter, 'all'> => b !== 'all')
+    .map((b) => states[b])
+    .filter((c): c is SQL => Boolean(c));
+  let balanceWhere: SQL | undefined;
+
+  if (balanceClauses.length === 1) {
+    balanceWhere = balanceClauses[0];
+  } else if (balanceClauses.length > 1) {
+    balanceWhere = or(...balanceClauses);
+  }
+
+  const warehouseIds = mergeFilterValues(splitCsv(opts.warehouseIds), opts.warehouseId);
   const order = opts.sortDir === 'desc' ? desc : asc;
   const columns = { received: lots.receivedDate, product: products.name, serial: lots.serialNumber, remaining: lots.qtyRemainingBase };
   const filter = and(
-    eq(lots.organizationId, organizationId), states[opts.balance],
+    eq(lots.organizationId, organizationId), balanceWhere,
     opts.serialized === 'true' ? isNotNull(lots.serialNumber) : undefined,
-    opts.warehouseId ? eq(lots.warehouseId, opts.warehouseId) : undefined,
+    warehouseIds ? inArray(lots.warehouseId, warehouseIds) : undefined,
     opts.productId ? eq(lots.productId, opts.productId) : undefined,
     opts.dateFrom ? gte(lots.receivedDate, opts.dateFrom) : undefined,
     opts.dateTo ? lte(lots.receivedDate, opts.dateTo) : undefined,

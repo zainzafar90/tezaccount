@@ -6,6 +6,7 @@ import { AsyncMultiSelect } from '../../components/ui/async-multi-select';
 import { Button } from '../../components/ui/button';
 import { DatePicker } from '../../components/ui/date-picker';
 import { Input } from '../../components/ui/input';
+import { MultiSelect } from '../../components/ui/multi-select';
 import { Select } from '../../components/ui/select';
 import type { SalesReceiptsRegisterResponse } from './sales-activity.api';
 import { paymentModeKey } from './sales-activity.api';
@@ -27,9 +28,7 @@ export function SalesRegisterFilters({ filters, bankAccounts = [], trailing }: S
     { value: 'SI', label: t('invoices.filters.invoices') },
     { value: 'SC', label: t('invoices.filters.creditNotes') },
   ];
-  const allStatuses = { value: 'all', label: t('invoices.filters.anyStatus') };
   const statuses = orders ? [
-    allStatuses,
     { value: 'pending_approval', label: t('common:status.pending_approval') },
     { value: 'rejected', label: t('common:status.rejected') },
     { value: 'approved', label: t('common:status.approved') },
@@ -41,7 +40,6 @@ export function SalesRegisterFilters({ filters, bankAccounts = [], trailing }: S
     { value: 'partially_invoiced', label: t('pipeline.partiallyInvoiced') },
     { value: 'cancelled', label: t('common:status.cancelled') },
   ] : [
-    allStatuses,
     ...(kind === 'invoices' ? [
       { value: 'open', label: t('invoices.filters.unpaid') },
       { value: 'approved', label: t('common:status.approved') },
@@ -122,29 +120,28 @@ export function SalesRegisterFilters({ filters, bankAccounts = [], trailing }: S
         ))}
         {receipts && (
           <>
-            <Select
-              compact className="w-40" ariaLabel={t('register.mode')} value={params.paymentMode ?? 'all'} onChange={filters.setMode}
-              options={[
-                { value: 'all', label: t('register.anyMode') },
-                ...PAYMENT_MODES.map(value => {
-                  const key = paymentModeKey(value);
+            <MultiSelect
+              compact className="w-44" ariaLabel={t('register.mode')} allLabel={t('register.anyMode')}
+              clearLabel={t('register.anyMode')} countLabel={(count) => t('common:choices.selectedCount', { count })}
+              value={filters.paymentModes} onChange={filters.setModes}
+              options={PAYMENT_MODES.map(value => {
+                const key = paymentModeKey(value);
 
-                  return { value, label: key ? t(key) : value };
-                }),
-              ]}
+                return { value, label: key ? t(key) : value };
+              })}
             />
-            <Select
-              compact className="w-52" ariaLabel={t('common:fields.account')} value={params.bankAccountId ?? ''} onChange={filters.setBank}
-              options={[
-                { value: '', label: t('register.anyAccount') },
-                ...bankAccounts.map(a => ({ value: a.id, label: a.code + ' · ' + a.name })),
-              ]}
+            <MultiSelect
+              compact className="w-52" ariaLabel={t('common:fields.account')} allLabel={t('register.anyAccount')}
+              clearLabel={t('register.anyAccount')} countLabel={(count) => t('common:choices.selectedCount', { count })}
+              value={filters.bankAccountIds} onChange={filters.setBanks}
+              options={bankAccounts.map(a => ({ value: a.id, label: a.code + ' · ' + a.name }))}
             />
           </>
         )}
-        <Select
-          compact className="w-36" ariaLabel={t('common:fields.status')} options={statuses}
-          value={params.statusFilter ?? params.documentStatus ?? 'all'} onChange={filters.onStatusChange}
+        <MultiSelect
+          compact className="w-40" ariaLabel={t('common:fields.status')} allLabel={t('invoices.filters.anyStatus')}
+          clearLabel={t('invoices.filters.anyStatus')} countLabel={(count) => t('common:choices.selectedCount', { count })}
+          options={statuses} value={filters.selectedStatuses} onChange={filters.onStatusesChange}
         />
         {filters.hasFilters && (
           <Button type="button" size="xs" variant="ghost" onClick={filters.clear}>

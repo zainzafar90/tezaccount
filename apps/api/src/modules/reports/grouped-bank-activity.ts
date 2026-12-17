@@ -1,7 +1,7 @@
 import { and, eq, inArray, lte, sql } from 'drizzle-orm';
 import { accounts, accountSections, customers, postDatedCheques as pdc, suppliers, type TezAccountTx } from '@tezaccount/db';
 import { minorToNumber } from '@tezaccount/shared';
-import { matchesSelection } from './report-selection.js';
+import { matchesPartySelection, matchesSelection } from './report-selection.js';
 import { reportPeriod, reportTable, sumMinor } from './report-table.js';
 import type { ReportExecutionResult, ReportRunRequest } from './report-types.js';
 
@@ -117,7 +117,7 @@ export async function runPdcReport(tx: TezAccountTx, req: ReportRunRequest, vari
     .leftJoin(suppliers, and(eq(suppliers.organizationId, org), eq(suppliers.id, pdc.partyId), eq(pdc.direction, 'PDCP')))
     .where(and(
       eq(pdc.organizationId, org), reportPeriod(pdc.chequeDate, req),
-      req.partyId ? eq(pdc.partyId, req.partyId) : undefined, req.status ? eq(pdc.status, req.status) : undefined,
+      matchesPartySelection(pdc.partyId, req), matchesSelection(pdc.status, req.status, req.statuses),
       matchesSelection(pdc.bankAccountId, req.bankAccountId, req.bankAccountIds),
       hideCost || variant === 'pdc_customer' ? eq(pdc.direction, 'PDCR') : undefined,
       variant === 'pdc_supplier' ? eq(pdc.direction, 'PDCP') : undefined

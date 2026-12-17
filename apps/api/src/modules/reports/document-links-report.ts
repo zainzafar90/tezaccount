@@ -2,6 +2,7 @@ import { and, eq, inArray, sql } from 'drizzle-orm';
 import { receiptUnitAllocations as a, salesReceipts, supplierPayments, type TezAccountTx } from '@tezaccount/db';
 import { minorToNumber } from '@tezaccount/shared';
 import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
+import { matchesSelection } from './report-selection.js';
 import { groupDetailRows, groupRows, reportTable, sumMinor } from './report-table.js';
 import type { ReportRunRequest } from './report-types.js';
 
@@ -36,7 +37,7 @@ async function allocations(tx: TezAccountTx, req: ReportRunRequest, docs: Linked
     }).from(a).innerJoin(payment, and(eq(payment.id, a.settlementId), eq(payment.organizationId, req.organizationId)))
       .where(and(
         eq(a.organizationId, req.organizationId), inArray(a.documentId, chunk), eq(a.settlementType, customer ? 'SR' : 'VP'),
-        eq(payment.status, 'posted'), req.businessUnitId ? eq(a.businessUnitId, req.businessUnitId) : undefined
+        eq(payment.status, 'posted'), matchesSelection(a.businessUnitId, req.businessUnitId, req.businessUnitIds)
       )).groupBy(a.documentId, payment.id).orderBy(date, payment.voucherNo, payment.id);
 
     for (const item of data) {

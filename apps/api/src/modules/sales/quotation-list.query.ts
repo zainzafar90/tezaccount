@@ -7,7 +7,10 @@ import { minorToNumber, type ListRanges } from '@tezaccount/shared';
 import { listAmountRange, listDocumentReference, listNumberRange } from '../../infra/list-range.helper.js';
 import { buildAllowlistedOrder, type SortDirection } from '../../infra/list-sort.helper.js';
 import { escapeLikeToken } from '../../infra/pagination.helper.js';
+import { mergeFilterValues } from '../../infra/query-list.helper.js';
 import { partySearchSql } from '../masters/party-search.helper.js';
+
+export type QuotationStatusOption = 'all' | 'pending_approval' | 'awaiting_acceptance' | 'accepted' | 'review_rejected' | 'customer_declined' | 'in_progress' | 'ordered' | 'invoiced' | 'rejected';
 
 export interface QuotationListOptions extends ListRanges {
   limit?: number;
@@ -15,7 +18,8 @@ export interface QuotationListOptions extends ListRanges {
   q?: string;
   customerId?: string;
   customerIds?: string[];
-  status?: 'all' | 'pending_approval' | 'awaiting_acceptance' | 'accepted' | 'review_rejected' | 'customer_declined' | 'in_progress' | 'ordered' | 'invoiced' | 'rejected';
+  status?: QuotationStatusOption;
+  statuses?: QuotationStatusOption[];
   dateFrom?: string;
   dateTo?: string;
   mobile?: string;
@@ -82,8 +86,10 @@ export async function listSalesQuotations(db: TezAccountDb, organizationId: stri
         clauses.push(inArray(salesOrders.customerId, opts.customerIds));
       }
 
-      if (opts?.status && opts.status !== 'all') {
-        clauses.push(eq(salesOrders.status, opts.status));
+      const activeStatuses = mergeFilterValues(opts?.statuses, opts?.status, 'all');
+
+      if (activeStatuses) {
+        clauses.push(inArray(salesOrders.status, activeStatuses));
       }
 
       if (opts?.dateFrom) {

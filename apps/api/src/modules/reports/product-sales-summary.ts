@@ -4,7 +4,7 @@ import { minorToNumber, toMinor } from '@tezaccount/shared';
 import { todayIsoDate } from '../../infra/tenant-context.js';
 import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
 import { invoiceSellerId } from '../workforce/sales-credit-attribution.js';
-import { reportProductFilterTx } from './report-selection.js';
+import { matchesSelection, reportProductFilterTx } from './report-selection.js';
 import { groupRows, reportTable, sumMinor } from './report-table.js';
 import type { ReportExecutionResult, ReportRunRequest } from './report-types.js';
 import { salesByBatchTx, type SignedSale } from './sales-batches.query.js';
@@ -135,8 +135,8 @@ export async function salesPerformance(tx: TezAccountTx, req: ReportRunRequest, 
     .where(and(
       salesWhere(period, 'transaction', master.customFields),
       await reportProductFilterTx(tx, req),
-      req.businessUnitId ? eq(invoiceLine.businessUnitId, req.businessUnitId) : undefined,
-      req.salespersonId ? eq(invoiceSellerId, req.salespersonId) : undefined
+      matchesSelection(invoiceLine.businessUnitId, req.businessUnitId, req.businessUnitIds),
+      matchesSelection(invoiceSellerId, req.salespersonId, req.salespersonIds)
     )).groupBy(sql`1`);
   const columns: ReportExecutionResult['columns'] = byField ? [{ key: 'field', label: 'Field Value' }] : [
     { key: 'code', label: product ? 'Code' : 'Account #' }, { key: 'name', label: product ? 'Product' : 'Customer' },
