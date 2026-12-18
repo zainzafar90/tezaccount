@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import type { NavActionValue, NavigateFn } from '../../app/nav-items';
+import { useHoverIntent } from '../../app/use-hover-intent';
 import { Button } from '../../components/ui/button';
 import { Container, ContainerHeader, ContainerSection } from '../../components/ui/container';
 import { Money } from '../../components/ui/money';
@@ -61,7 +62,7 @@ export function PurchaseSuppliersPage({
   const [paySupplierId, setPaySupplierId] = useState<string | null>(null);
   const [editor, setEditor] = useState<PartyEditorTarget | null>(null);
   const directory = useSupplierDirectory(filters.params);
-  const prefetchStatement = usePrefetchSupplierStatement();
+  const prefetchHover = useHoverIntent(usePrefetchSupplierStatement());
   const purchQuery = usePurchasesOverview({ limit: 200, slim: true, supplierId: paySupplierId ?? undefined }, Boolean(paySupplierId));
   const pending = useDirectoryPagePending(list, directory.data?.totalSuppliers, directory.isPlaceholderData);
   const eligible = isDirectoryLocalSearchEligible({ ...filters.params, sortBy: sort.activeSortBy, page: list.page, status: filters.status });
@@ -142,8 +143,7 @@ export function PurchaseSuppliersPage({
                   <TableCell>
                     <button
                       type="button"
-                      onMouseEnter={() => prefetchStatement(s.id)}
-                      onFocus={() => prefetchStatement(s.id)}
+                      {...prefetchHover(s.id)}
                       onClick={() => setStatementId(s.id)}
                       className="max-w-64 cursor-pointer truncate font-medium text-ui-fg-base hover:text-ui-fg-interactive hover:underline"
                       title={s.businessName}

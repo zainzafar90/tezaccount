@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Search, Settings } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { fetchDashboardOverview } from '../features/dashboard/dashboard.api';
@@ -11,6 +11,7 @@ import { DesktopSidebarFooter } from './desktop-sidebar-footer';
 import { ERP_NAV_MENUS, findMenuKeyForSection, resolveNavHighlightSection, type AppSection, type NavKey } from './nav-items';
 import { queryKeys } from './query-keys';
 import { prefetchSection } from './section-loaders';
+import { useHoverIntent } from './use-hover-intent';
 import { useTenantPrefetch } from './use-tenant-query';
 
 export type { AppSection } from './nav-items';
@@ -59,22 +60,44 @@ export function DesktopSidebar({
   const prefetch = useTenantPrefetch();
   const [openMenu, setOpenMenu] = useState<string | null>(() => findMenuKeyForSection(activeSection));
 
-  function warmSection(section: AppSection) {
-    prefetchSection(section);
+  const warmSectionData = useCallback(
+    (section: AppSection) => {
+      if (section === 'dashboard') {
+        prefetch({
+          queryKey: queryKeys.dashboard('executive', 'fy', 6, ''),
+          queryFn: ({ signal }) => fetchDashboardOverview('executive', 'fy', 6, '', signal),
+        });
+      } else if (section === 'khata') {
+        prefetch({
+          queryKey: [...queryKeys.khata, 50, 0, '', 1, '', 0],
+          branchScoped: false,
+          queryFn: ({ signal }) => fetchKhataOverview({ limit: 50, offset: 0, q: '', slim: true, showZero: false }, signal),
+        });
+      }
+    },
+    [prefetch]
+  );
+  const warmDataHover = useHoverIntent(warmSectionData);
 
-    if (section === 'dashboard') {
-      prefetch({
-        queryKey: queryKeys.dashboard('executive', 'fy', 6, ''),
-        queryFn: ({ signal }) => fetchDashboardOverview('executive', 'fy', 6, '', signal),
-      });
-    } else if (section === 'khata') {
-      prefetch({
-        queryKey: [...queryKeys.khata, 50, 0, '', 1, '', 0],
-        branchScoped: false,
-        queryFn: ({ signal }) => fetchKhataOverview({ limit: 50, offset: 0, q: '', slim: true, showZero: false }, signal),
-      });
-    }
-  }
+  const warmSectionHandlers = useCallback(
+    (section: AppSection) => {
+      const intent = warmDataHover(section);
+
+      return {
+        onMouseEnter: () => {
+          prefetchSection(section);
+          intent.onMouseEnter();
+        },
+        onMouseLeave: intent.onMouseLeave,
+        onFocus: () => {
+          prefetchSection(section);
+          intent.onFocus();
+        },
+        onBlur: intent.onBlur,
+      };
+    },
+    [warmDataHover]
+  );
 
   useEffect(() => {
     const owner = findMenuKeyForSection(activeSection);
@@ -125,7 +148,7 @@ export function DesktopSidebar({
               const target = menu.directSection;
 
               return (
-                <div key={menu.key} onMouseEnter={() => warmSection(target)} onFocus={() => warmSection(target)}>
+                <div key={menu.key} {...warmSectionHandlers(target)}>
                   <SidebarItem
                     isCurrent={highlightSection === target}
                     title={isRail ? t(menu.labelKey) : undefined}
@@ -151,7 +174,7 @@ export function DesktopSidebar({
                 atRiskLots={atRiskLots}
                 onToggle={() => toggleGroup(menu.key)}
                 onSelectSection={onSelectSection}
-                onWarmSection={warmSection}
+                warmSectionHandlers={warmSectionHandlers}
               />
             );
           })}

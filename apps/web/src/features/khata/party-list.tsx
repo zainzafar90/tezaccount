@@ -2,6 +2,7 @@ import { ChevronRight, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
+import { useHoverIntent } from '../../app/use-hover-intent';
 import { cn } from '../../components/ui/cn';
 import { Container, ContainerSection } from '../../components/ui/container';
 import { Input } from '../../components/ui/input';
@@ -51,7 +52,7 @@ export interface PartyListProps {
 
 function PartyRow({ customer, isSelected, onSelect }: { customer: PartyListCustomer; isSelected: boolean; onSelect: () => void }) {
   const { currencyPrefix } = useLocale();
-  const prefetchCustomer = usePrefetchKhataCustomer();
+  const prefetchHover = useHoverIntent(usePrefetchKhataCustomer());
   const unitSummary = customer.openByUnit.map((u) => `${u.unitName} ${u.remaining.toLocaleString()}`).join(' · ');
   const meta = unitSummary || `${customer.accountNumber} · ${customer.phone}`;
 
@@ -60,8 +61,7 @@ function PartyRow({ customer, isSelected, onSelect }: { customer: PartyListCusto
       <button
         type="button"
         aria-current={isSelected || undefined}
-        onMouseEnter={() => prefetchCustomer(customer.id)}
-        onFocus={() => prefetchCustomer(customer.id)}
+        {...prefetchHover(customer.id)}
         onClick={onSelect}
         className={cn(
           'flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-start outline-none transition-colors focus-visible:bg-ui-bg-base-hover sm:px-6',

@@ -5,6 +5,7 @@ import { formatDisplayCurrency, isolateLtr } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
 import type { NavActionValue, NavigateFn } from '../../app/nav-items';
 import { useReviewMode } from '../../app/review-mode';
+import { useHoverIntent } from '../../app/use-hover-intent';
 import { Button } from '../../components/ui/button';
 import { Container, ContainerHeader, ContainerSection } from '../../components/ui/container';
 import { Money } from '../../components/ui/money';
@@ -56,7 +57,7 @@ function SalesCustomersTable({
 }: SalesCustomersTableProps) {
   const { t } = useTranslation(['sales', 'common']);
   const { currencyPrefix } = useLocale();
-  const prefetchStatement = usePrefetchCustomerStatement();
+  const prefetchHover = useHoverIntent(usePrefetchCustomerStatement());
 
   return (
     <TableContainer flush>
@@ -80,8 +81,7 @@ function SalesCustomersTable({
               <TableCell className="font-mono-num text-ui-fg-muted">{c.accountNumber}</TableCell>
               <TableCell>
                 <button
-                  type="button" onClick={() => onStatement(c.id)} title={c.name}
-                  onMouseEnter={() => prefetchStatement(c.id)} onFocus={() => prefetchStatement(c.id)}
+                  type="button" onClick={() => onStatement(c.id)} title={c.name} {...prefetchHover(c.id)}
                   className="max-w-64 cursor-pointer truncate font-medium text-ui-fg-base hover:text-ui-fg-interactive hover:underline"
                 >
                   {c.name}

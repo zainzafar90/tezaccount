@@ -6,6 +6,7 @@ import { cn } from '../components/ui/cn';
 import { SIDEBAR_ITEM_BASE, SIDEBAR_ITEM_CURRENT, SIDEBAR_ITEM_IDLE } from '../components/ui/sidebar';
 import type { AppSection, ErpSubItem, NavKey } from './nav-items';
 import { prefetchSection } from './section-loaders';
+import type { HoverIntentHandlers } from './use-hover-intent';
 
 export function railFade(isRail: boolean): string {
   return cn('truncate transition-opacity duration-150 motion-reduce:transition-none', isRail && 'opacity-0');
@@ -22,14 +23,13 @@ export interface DesktopSidebarGroupProps {
   atRiskLots: number;
   onToggle: () => void;
   onSelectSection: (section: AppSection) => void;
-  onWarmSection?: (section: AppSection) => void;
+  warmSectionHandlers?: (section: AppSection) => HoverIntentHandlers;
 }
 
 const MOTION = 'duration-200 ease-[var(--ease-out-ui)] motion-reduce:transition-none';
 
 export function DesktopSidebarGroup(props: DesktopSidebarGroupProps) {
-  const { groupKey, icon: Icon, labelKey, items, isExpanded, isRail, highlightSection, atRiskLots, onToggle, onSelectSection, onWarmSection } = props;
-  const warm = onWarmSection ?? prefetchSection;
+  const { groupKey, icon: Icon, labelKey, items, isExpanded, isRail, highlightSection, atRiskLots, onToggle, onSelectSection, warmSectionHandlers } = props;
   const { t } = useTranslation('nav');
   const hasActiveChild = items.some((c) => c.id === highlightSection);
   const showGroupBadge = !isExpanded && items.some((c) => c.showRiskBadge) && atRiskLots > 0;
@@ -77,12 +77,15 @@ export function DesktopSidebarGroup(props: DesktopSidebarGroupProps) {
             {items.map((child) => {
               const isCurrent = highlightSection === child.id;
 
+              const warmProps = warmSectionHandlers
+                ? warmSectionHandlers(child.id)
+                : { onMouseEnter: () => prefetchSection(child.id), onFocus: () => prefetchSection(child.id) };
+
               return (
                 <button
                   key={child.id}
                   type="button"
-                  onMouseEnter={() => warm(child.id)}
-                  onFocus={() => warm(child.id)}
+                  {...warmProps}
                   onClick={() => onSelectSection(child.id)}
                   aria-current={isCurrent ? 'page' : undefined}
                   className={cn(
