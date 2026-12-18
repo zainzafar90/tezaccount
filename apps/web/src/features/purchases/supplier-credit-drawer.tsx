@@ -12,6 +12,7 @@ import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
 import { usePostingForm } from '../../components/ui/use-posting-form';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
+import { usePurchasesOverview } from './purchases.api';
 import type { PurchasesOverviewDto } from './purchases.types';
 import { apiErrorMessage } from '../../app/api-error-message';
 
@@ -35,7 +36,12 @@ export function SupplierCreditDrawer({ isOpen, data, onClose }: SupplierCreditDr
   const [submitting, setSubmitting] = useState(false);
   const idemKeyRef = useRef(crypto.randomUUID());
 
-  const supplierBills = data.bills.filter((b) => b.supplierId === supplierId && b.docType === 'VI' && b.status !== 'voided');
+  const supplierBillsQuery = usePurchasesOverview(
+    { tab: 'bills', supplierId, limit: 500, slim: true },
+    isOpen && Boolean(supplierId)
+  );
+  const billSource = supplierBillsQuery.data?.bills ?? data.bills;
+  const supplierBills = billSource.filter((b) => b.supplierId === supplierId && b.docType === 'VI' && b.status !== 'voided');
 
   async function handlePost() {
     if (submitting) {

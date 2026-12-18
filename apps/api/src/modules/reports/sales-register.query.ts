@@ -1,6 +1,6 @@
 import { matchesPartySelection, matchesSelection, reportProductFilterTx, selectedValues } from './report-selection.js';
 import { masterFieldFilter } from './master-field-filter.js';
-import { and, desc, eq, gte, inArray, lte, notInArray, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, lte, notInArray, sql, type SQL } from 'drizzle-orm';
 import { categories, productFamilies, products, customers, invoiceUnitSlices, salesInvoiceLines, salesInvoices, type TezAccountTx } from '@tezaccount/db';
 import { listNumberRange } from '../../infra/list-range.helper.js';
 import type { ReportRunRequest } from './report-types.js';
@@ -91,4 +91,24 @@ export async function querySalesLinesTx(tx: TezAccountTx, req: ReportRunRequest,
     .where(and(salesWhere(req), extra, await reportProductFilterTx(tx, req),
       matchesSelection(l.businessUnitId, req.businessUnitId, req.businessUnitIds)))
     .orderBy(desc(i.invoiceDate), desc(i.createdAt), i.id, l.lineNo);
+}
+
+export async function querySalesByCustomerSqlTx(tx: TezAccountTx, req: ReportRunRequest, origin = 'transaction') {
+  const i = salesInvoices;
+
+  return tx
+    .select({
+      customerId: i.customerId,
+      customer: customers.businessName,
+      invoiceCount: sql<number>`COUNT(*) FILTER (WHERE ${i.docType} = 'SI')::int`,
+      subtotal: sql<string>`COALESCE(SUM(CASE WHEN ${i.docType} = 'SC' THEN -${i.subtotalMinor} ELSE ${i.subtotalMinor} END), 0)::text`,
+      tax: sql<string>`COALESCE(SUM(CASE WHEN ${i.docType} = 'SC' THEN -${i.taxMinor} ELSE ${i.taxMinor} END), 0)::text`,
+      total: sql<string>`COALESCE(SUM(CASE WHEN ${i.docType} = 'SC' THEN -${i.totalMinor} ELSE ${i.totalMinor} END), 0)::text`,
+      balance: sql<string>`COALESCE(SUM(CASE WHEN ${i.docType} = 'SC' THEN -${i.balanceDueMinor} ELSE ${i.balanceDueMinor} END), 0)::text`,
+    })
+    .from(i)
+    .innerJoin(customers, and(eq(customers.organizationId, req.organizationId), eq(customers.id, i.customerId)))
+    .where(salesWhere(req, origin))
+    .groupBy(i.customerId, customers.businessName)
+    .orderBy(desc(sql`MAX(${i.invoiceDate})`), desc(sql`MAX(${i.createdAt})`), asc(customers.businessName));
 }

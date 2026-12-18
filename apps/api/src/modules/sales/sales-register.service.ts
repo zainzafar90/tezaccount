@@ -11,10 +11,13 @@ import { getCustomerPriceListMapTx, listActivePriceListsSummaryTx } from '../inv
 import { queryPartyBalancesAsOfTx } from '../ledger/party-ledger.query.js';
 import { loadSalesCreditSummariesTx } from './sales-register-credit-summary.helper.js';
 import {
-  openInvoice, salesDocumentOrder,
+  openInvoice, resolveSearchCustomerIdsTx, salesDocumentOrder,
   buildSalesInvoicesWhere,
   type SalesInvoiceFilterOpts,
 } from './sales-register-filter.helper.js';
+
+const MAX_UNPAGINATED_REGISTER_LIMIT = 500;
+const MAX_SINGLE_CUSTOMER_OPEN_LIMIT = 2000;
 
 const registerInvoice = {
   id: salesInvoices.id, docType: salesInvoices.docType, origin: salesInvoices.origin, invoiceNumber: salesInvoices.invoiceNumber,
@@ -54,8 +57,10 @@ export async function listSalesInvoicesRegister(
   const canSi = hasActorPermission(actor, 'sales_invoices', 'view');
   const canSc = hasActorPermission(actor, 'sales_credits', 'view');
   const allowedDocTypes: Array<'SI' | 'SC'> = [...(canSi ? ['SI' as const] : []), ...(canSc ? ['SC' as const] : [])];
-  const isPaginated = Boolean(opts);
-  const limit = opts?.limit !== undefined ? Math.min(Math.max(opts.limit, 1), 500) : undefined;
+  const defaultLimit = Boolean(opts?.customerId) && opts?.statusFilter === 'open'
+    ? MAX_SINGLE_CUSTOMER_OPEN_LIMIT
+    : MAX_UNPAGINATED_REGISTER_LIMIT;
+  const limit = opts?.limit !== undefined ? Math.min(Math.max(opts.limit, 1), 500) : defaultLimit;
   const offset = Math.max(opts?.offset ?? 0, 0);
   const slim = !canSi || Boolean(opts?.slim);
   const todayIso = todayIsoDate();
@@ -64,8 +69,11 @@ export async function listSalesInvoicesRegister(
     db,
     organizationId,
     async (tx) => {
-      const defaults = slim ? undefined : await resolveTenantDefaultsTx(tx, organizationId);
-      const invWhere = buildSalesInvoicesWhere(organizationId, allowedDocTypes, todayIso, opts);
+      const [defaults, matchedCustomerIds] = await Promise.all([
+        slim ? Promise.resolve(undefined) : resolveTenantDefaultsTx(tx, organizationId),
+        resolveSearchCustomerIdsTx(tx, organizationId, opts?.q),
+      ]);
+      const invWhere = buildSalesInvoicesWhere(organizationId, allowedDocTypes, todayIso, { ...opts, matchedCustomerIds });
       const invOrder = salesDocumentOrder('invoices', opts?.sortBy, opts?.sortDir);
       const selection = tx.select(registerInvoice).from(salesInvoices);
       const ordered = opts?.sortBy === 'customer' || opts?.sortBy === 'accountNumber'
@@ -78,7 +86,7 @@ export async function listSalesInvoicesRegister(
           cnt: sql<number>`COUNT(*)::int`,
           open: sql<string>`COALESCE(SUM(${salesInvoices.balanceDueMinor}) FILTER (WHERE ${openInvoice}), 0)::text`,
         }).from(salesInvoices).where(invWhere),
-        limit !== undefined ? baseInvQ.limit(limit).offset(offset) : baseInvQ,
+        baseInvQ.limit(limit).offset(offset),
         tx.select({ id: businessUnits.id, code: businessUnits.code, name: businessUnits.name, status: businessUnits.status }).from(businessUnits).where(eq(businessUnits.organizationId, organizationId)).orderBy(asc(businessUnits.priorityRank)),
         !canSi ? Promise.resolve([]) : tx.select({ id: employees.id, name: employees.name, commissionRateBps: employees.commissionRateBps }).from(employees)
           .where(and(eq(employees.organizationId, organizationId), eq(employees.commissionEligible, true), eq(employees.status, 'active')))
@@ -98,8 +106,8 @@ export async function listSalesInvoicesRegister(
         : Promise.resolve([]);
 
       const [lineCountRows, sliceRows, custRows, prodRows, lotRows, balByCust, scSummaryById, priceLists] = await Promise.all([
-        invIds.length > 0 ? tx.select({ invoiceId: salesInvoiceLines.invoiceId, cnt: sql<number>`COUNT(*)::int` }).from(salesInvoiceLines).where(and(eq(salesInvoiceLines.organizationId, organizationId), isPaginated ? inArray(salesInvoiceLines.invoiceId, invIds) : sql`true`)).groupBy(salesInvoiceLines.invoiceId) : Promise.resolve([]),
-        invIds.length > 0 ? tx.select({ documentId: invoiceUnitSlices.documentId, businessUnitId: invoiceUnitSlices.businessUnitId }).from(invoiceUnitSlices).where(and(eq(invoiceUnitSlices.organizationId, organizationId), eq(invoiceUnitSlices.documentType, 'SI'), isPaginated ? inArray(invoiceUnitSlices.documentId, invIds) : sql`true`)) : Promise.resolve([]),
+        invIds.length > 0 ? tx.select({ invoiceId: salesInvoiceLines.invoiceId, cnt: sql<number>`COUNT(*)::int` }).from(salesInvoiceLines).where(and(eq(salesInvoiceLines.organizationId, organizationId), inArray(salesInvoiceLines.invoiceId, invIds))).groupBy(salesInvoiceLines.invoiceId) : Promise.resolve([]),
+        invIds.length > 0 ? tx.select({ documentId: invoiceUnitSlices.documentId, businessUnitId: invoiceUnitSlices.businessUnitId }).from(invoiceUnitSlices).where(and(eq(invoiceUnitSlices.organizationId, organizationId), eq(invoiceUnitSlices.documentType, 'SI'), inArray(invoiceUnitSlices.documentId, invIds))) : Promise.resolve([]),
         slim ? pageCustQuery() : allCustQuery(),
         slim ? Promise.resolve([]) : tx.select({
           id: products.id, code: products.code, name: products.name, salePriceMinor: products.salePriceMinor, defaultBusinessUnitId: products.defaultBusinessUnitId,

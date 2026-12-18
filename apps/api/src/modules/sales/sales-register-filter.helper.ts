@@ -1,14 +1,16 @@
 import { and, desc, eq, gt, gte, inArray, lt, lte, or, sql, type SQL } from 'drizzle-orm';
-import { customers, salesInvoices, salesReceipts } from '@tezaccount/db';
+import { customers, salesInvoices, salesReceipts, type TezAccountTx } from '@tezaccount/db';
 import { type ListRanges } from '@tezaccount/shared';
 import { listAmountRange, listDocumentReference, listNumberRange } from '../../infra/list-range.helper.js';
 import { buildAllowlistedOrder, type SortDirection } from '../../infra/list-sort.helper.js';
 import { buildSearchTextTokenSql, escapeLikeToken, type ParsedPageQuery } from '../../infra/pagination.helper.js';
 import { mergeFilterValues } from '../../infra/query-list.helper.js';
 
+const MAX_INLINED_CUSTOMER_SEARCH_IDS = 500;
+
 type SalesDocumentFilters = ListRanges & Pick<ParsedPageQuery,
   'q' | 'customerId' | 'customerIds' | 'dateFrom' | 'dateTo' | 'sortBy' | 'sortDir' | 'documentStatus' | 'documentStatuses'
->;
+> & { matchedCustomerIds?: string[] };
 
 export type SalesInvoiceFilterOpts = SalesDocumentFilters & Pick<ParsedPageQuery, 'docType' | 'statusFilter' | 'statusFilters'>;
 export type SalesReceiptFilterOpts = SalesDocumentFilters & Pick<ParsedPageQuery, 'paymentMode' | 'paymentModes' | 'bankAccountId' | 'bankAccountIds'>;
@@ -24,7 +26,31 @@ export function exactCustomerName(q?: string): string | undefined {
   return trimmed.replace(/\/+$/, '').trim().toLowerCase() || undefined;
 }
 
-function documentSearch(organizationId: string, kind: 'invoices' | 'receipts', q: string): SQL | undefined {
+export async function resolveSearchCustomerIdsTx(tx: TezAccountTx, organizationId: string, q?: string): Promise<string[] | undefined> {
+  const trimmed = q?.trim();
+
+  if (!trimmed || exactCustomerName(trimmed)) {
+    return undefined;
+  }
+
+  const esc = '%' + escapeLikeToken(trimmed.toLowerCase()) + '%';
+  const customerTokens = buildSearchTextTokenSql(trimmed);
+  const rows = await tx.select({ id: customers.id }).from(customers)
+    .where(and(eq(customers.organizationId, organizationId), or(customerTokens, sql`LOWER(${customers.mobile}) LIKE ${esc}`)))
+    .limit(MAX_INLINED_CUSTOMER_SEARCH_IDS + 1);
+
+  return rows.length > MAX_INLINED_CUSTOMER_SEARCH_IDS ? undefined : rows.map((r) => r.id);
+}
+
+function combineOr(clauses: SQL[]): SQL | undefined {
+  if (clauses.length === 0) {
+    return undefined;
+  }
+
+  return clauses.length === 1 ? clauses[0] : or(...clauses);
+}
+
+function documentSearch(organizationId: string, kind: 'invoices' | 'receipts', q: string, matchedCustomerIds?: string[]): SQL | undefined {
   const invoice = kind === 'invoices';
   const table = invoice ? salesInvoices : salesReceipts;
   const number = invoice ? salesInvoices.invoiceNumber : salesReceipts.voucherNo;
@@ -37,12 +63,24 @@ function documentSearch(organizationId: string, kind: 'invoices' | 'receipts', q
   }
 
   const esc = '%' + escapeLikeToken(q.toLowerCase()) + '%';
-  const customerTokens = buildSearchTextTokenSql(q, 'c.search_text');
-
-  return or(
+  const docClauses: SQL[] = [
     sql`LOWER(${number}) LIKE ${esc}`,
     sql`LOWER(${table.reference}) LIKE ${esc}`,
     sql`LOWER(${table.notes}) LIKE ${esc}`,
+  ];
+
+  if (matchedCustomerIds !== undefined) {
+    if (matchedCustomerIds.length > 0) {
+      docClauses.push(inArray(table.customerId, matchedCustomerIds));
+    }
+
+    return or(...docClauses);
+  }
+
+  const customerTokens = buildSearchTextTokenSql(q, 'c.search_text');
+
+  return or(
+    ...docClauses,
     sql`${table.customerId} IN (
       SELECT c.id FROM customers c WHERE c.organization_id = ${organizationId}
       AND (${customerTokens} OR LOWER(c.mobile) LIKE ${esc})
@@ -60,31 +98,20 @@ function salesDocumentWhere(organizationId: string, kind: 'invoices' | 'receipts
   const q = opts.q?.trim();
 
   return and(
-    eq(table.organizationId, organizationId),
-    q ? documentSearch(organizationId, kind, q) : undefined,
-    listDocumentReference(table.reference, opts.docNo),
-    opts.customerId ? eq(table.customerId, opts.customerId) : undefined,
+    eq(table.organizationId, organizationId), q ? documentSearch(organizationId, kind, q, opts.matchedCustomerIds) : undefined,
+    listDocumentReference(table.reference, opts.docNo), opts.customerId ? eq(table.customerId, opts.customerId) : undefined,
     opts.customerIds?.length ? inArray(table.customerId, opts.customerIds) : undefined,
-    opts.dateFrom ? gte(date, opts.dateFrom) : undefined,
-    opts.dateTo ? lte(date, opts.dateTo) : undefined,
-    listNumberRange(number, opts.numberFrom, opts.numberTo),
-    listAmountRange(amount, opts.minAmount, opts.maxAmount),
+    opts.dateFrom ? gte(date, opts.dateFrom) : undefined, opts.dateTo ? lte(date, opts.dateTo) : undefined,
+    listNumberRange(number, opts.numberFrom, opts.numberTo), listAmountRange(amount, opts.minAmount, opts.maxAmount),
     listAmountRange(balance, opts.minBalance, opts.maxBalance)
   );
 }
 
 export const openInvoice = and(
-  eq(salesInvoices.docType, 'SI'),
-  inArray(salesInvoices.status, ['approved', 'partially_paid']),
-  gt(salesInvoices.balanceDueMinor, 0n)
+  eq(salesInvoices.docType, 'SI'), inArray(salesInvoices.status, ['approved', 'partially_paid']), gt(salesInvoices.balanceDueMinor, 0n)
 );
 
-export function buildSalesInvoicesWhere(
-  organizationId: string,
-  allowedDocTypes: Array<'SI' | 'SC'>,
-  today: string,
-  opts: SalesInvoiceFilterOpts = {}
-) {
+export function buildSalesInvoicesWhere(organizationId: string, allowedDocTypes: Array<'SI' | 'SC'>, today: string, opts: SalesInvoiceFilterOpts = {}) {
   const grouped = mergeFilterValues(opts.statusFilters, opts.statusFilter, 'all') ?? [];
   const states = mergeFilterValues(opts.documentStatuses, opts.documentStatus, 'all') ?? [];
   const statusClauses: SQL[] = [];
@@ -109,19 +136,11 @@ export function buildSalesInvoicesWhere(
     }
   }
 
-  let statusWhere: SQL | undefined;
-
-  if (statusClauses.length === 1) {
-    statusWhere = statusClauses[0];
-  } else if (statusClauses.length > 1) {
-    statusWhere = or(...statusClauses);
-  }
-
   return and(
     salesDocumentWhere(organizationId, 'invoices', opts),
     allowedDocTypes.length < 2 ? inArray(salesInvoices.docType, allowedDocTypes) : undefined,
     opts.docType ? eq(salesInvoices.docType, opts.docType) : undefined,
-    statusWhere
+    combineOr(statusClauses)
   );
 }
 
@@ -143,19 +162,11 @@ export function buildSalesReceiptsWhere(organizationId: string, opts: SalesRecei
     }
   }
 
-  let statusWhere: SQL | undefined;
-
-  if (stateClauses.length === 1) {
-    statusWhere = stateClauses[0];
-  } else if (stateClauses.length > 1) {
-    statusWhere = or(...stateClauses);
-  }
-
   return and(
     salesDocumentWhere(organizationId, 'receipts', opts),
     modes ? inArray(salesReceipts.paymentMode, modes) : undefined,
     banks ? inArray(salesReceipts.bankAccountId, banks) : undefined,
-    statusWhere
+    combineOr(stateClauses)
   );
 }
 
@@ -173,13 +184,7 @@ export function salesDocumentOrder(kind: 'invoices' | 'receipts', sortBy?: strin
   };
 
   return buildAllowlistedOrder({
-    map: {
-      ...fields, date, reference: table.reference, status: table.status, createdAt: table.createdAt,
-      customer: customers.businessName, accountNumber: customers.accountNumber,
-    },
-    sortBy, sortDir,
-    fallback: [desc(date), desc(table.createdAt), desc(table.id)],
-    tieBreaker: table.id,
-    dateTieBreaker: table.createdAt,
+    map: { ...fields, date, reference: table.reference, status: table.status, createdAt: table.createdAt, customer: customers.businessName, accountNumber: customers.accountNumber },
+    sortBy, sortDir, fallback: [desc(date), desc(table.createdAt), desc(table.id)], tieBreaker: table.id, dateTieBreaker: table.createdAt,
   });
 }

@@ -5,10 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/index.ts",
-    "build": "tsc --noEmit",
+    "build": "tsc --noEmit && node bundle.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "start": "tsx src/index.ts"
+    "start": "node --enable-source-maps dist/index.mjs"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",

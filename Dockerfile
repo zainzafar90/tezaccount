@@ -35,7 +35,6 @@ COPY apps/api/package.json ./apps/api/
 RUN pnpm install --frozen-lockfile --prod --filter @tezaccount/api...
 
 COPY packages ./packages
-COPY apps/api ./apps/api
 
 FROM node:22-alpine AS runner
 RUN apk add --no-cache postgresql18-client
@@ -44,7 +43,10 @@ WORKDIR /app
 COPY --from=api-deps --chown=node:node /app/package.json /app/pnpm-workspace.yaml /app/pnpm-lock.yaml /app/tsconfig.base.json ./
 COPY --from=api-deps --chown=node:node /app/node_modules ./node_modules
 COPY --from=api-deps --chown=node:node /app/packages ./packages
-COPY --from=api-deps --chown=node:node /app/apps/api ./apps/api
+COPY --from=api-deps --chown=node:node /app/apps/api/package.json ./apps/api/package.json
+COPY --from=api-deps --chown=node:node /app/apps/api/node_modules ./apps/api/node_modules
+COPY --from=builder --chown=node:node /app/apps/api/assets ./apps/api/assets
+COPY --from=builder --chown=node:node /app/apps/api/dist ./apps/api/dist
 COPY --from=builder --chown=node:node /app/apps/web/dist ./apps/web/dist
 COPY --from=builder --chown=node:node /app/ops/railway-start.sh ./ops/railway-start.sh
 COPY --from=builder --chown=node:node /app/ops/review-database-urls.mjs ./ops/review-database-urls.mjs

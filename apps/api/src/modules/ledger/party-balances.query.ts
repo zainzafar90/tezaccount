@@ -1,4 +1,4 @@
-import { and, eq, inArray, lte, sql, type SQLWrapper } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, lte, sql, type SQLWrapper } from 'drizzle-orm';
 import { accounts, journalEntries, journalLines, type TezAccountTx } from '@tezaccount/db';
 import { NOMINAL_CODES } from './nominal-codes.js';
 
@@ -28,7 +28,10 @@ export function partyBalancesQuery(
     .innerJoin(accounts, eq(journalLines.accountId, accounts.id))
     .where(and(
       eq(journalLines.organizationId, organizationId),
+      eq(journalEntries.organizationId, organizationId),
+      eq(accounts.organizationId, organizationId),
       eq(journalLines.partyType, partyType),
+      isNotNull(journalLines.partyId),
       inArray(accounts.code, controlCodesFor(partyType)),
       inArray(journalEntries.status, ['posted', 'reversed']),
       partyIds ? inArray(journalLines.partyId, partyIds) : undefined,

@@ -36,7 +36,7 @@ export async function getKhataOverviewSlim(
 
       const [
         [org], unitRows, pageCustomerRows, rawClearingRows, plByUnit,
-        unitBilledOpen, cashByUnit, ledgerBalanceByPartyId, [rcpSum], [claimCnt], atRiskRes,
+        unitBilledOpen, cashByUnit, [rcpSum], [claimCnt], atRiskRes,
       ] = await Promise.all([
         tx.select().from(organizations).where(eq(organizations.id, organizationId)).limit(1),
         tx.select().from(businessUnits).where(eq(businessUnits.organizationId, organizationId)).orderBy(asc(businessUnits.priorityRank)),
@@ -56,7 +56,6 @@ export async function getKhataOverviewSlim(
           .where(and(eq(invoiceUnitSlices.organizationId, organizationId), eq(invoiceUnitSlices.documentType, 'SI'), eq(salesInvoices.organizationId, organizationId), eq(salesInvoices.docType, 'SI'), inArray(salesInvoices.status, ['approved', 'partially_paid', 'paid'])))
           .groupBy(invoiceUnitSlices.businessUnitId),
         queryDashboardDivisionCashSqlTx(tx, organizationId),
-        queryPartyBalancesAsOfTx(tx, organizationId, 'customer'),
         tx.select({ total: sql<string>`COALESCE(SUM(${salesReceipts.cashAmountMinor}), 0)::text` }).from(salesReceipts).where(and(eq(salesReceipts.organizationId, organizationId), sql`${salesReceipts.status} <> 'voided'`)),
         tx.select({ cnt: sql<number>`COUNT(*)::int` }).from(claims).where(and(eq(claims.organizationId, organizationId), sql`${claims.claimStatus} <> 'settled'`)),
         tx.execute(sql`
@@ -73,17 +72,22 @@ export async function getKhataOverviewSlim(
 
       const pageOrder = new Map(partyPage.ids.map((id, i) => [id, i]));
       const customerRows = [...pageCustomerRows].sort((a, b) => (pageOrder.get(a.id) ?? 0) - (pageOrder.get(b.id) ?? 0));
+      const ledgerBalanceByPartyId = new Map(partyPage.balancesByPartyId);
       let effectiveCustomers = customerRows;
 
       if (opts.customerId && !customerRows.some((c) => c.id === opts.customerId)) {
-        const [extra] = await tx
-          .select()
-          .from(customers)
-          .where(and(eq(customers.organizationId, organizationId), eq(customers.id, opts.customerId)))
-          .limit(1);
+        const [[extra], extraBalances] = await Promise.all([
+          tx
+            .select()
+            .from(customers)
+            .where(and(eq(customers.organizationId, organizationId), eq(customers.id, opts.customerId)))
+            .limit(1),
+          queryPartyBalancesAsOfTx(tx, organizationId, 'customer', undefined, [opts.customerId]),
+        ]);
 
         if (extra) {
           effectiveCustomers = [extra, ...customerRows];
+          ledgerBalanceByPartyId.set(extra.id, extraBalances.get(extra.id) ?? 0n);
         }
       }
 

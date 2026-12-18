@@ -52,6 +52,16 @@ export function buildAsyncOptions<T extends { id: string }>(
   return selected ? [selected, ...opts] : opts;
 }
 
+export function buildAsyncItemMap<T extends { id: string }>(items: T[], selectedItem: T | null): Map<string, T> {
+  const byId = new Map<string, T>(items.map((it) => [it.id, it]));
+
+  if (selectedItem && !byId.has(selectedItem.id)) {
+    byId.set(selectedItem.id, selectedItem);
+  }
+
+  return byId;
+}
+
 function filterSyncedItems<T extends SearchProductHit | SearchPartyHit>(
   entityType: 'products' | 'customers' | 'suppliers',
   items: readonly T[],
@@ -103,11 +113,12 @@ export function AsyncEntityCombobox<T extends SearchProductHit | SearchPartyHit>
   const { options, itemById, totalCount } = useMemo(() => {
     const localResult = useLocal ? filterSyncedItems(entityType, synced.items, searchText, inStock) : null;
     const items = localResult ? localResult.items : (query.data?.items ?? []);
-    const byId = new Map<string, T>(items.map((it) => [it.id, it]));
     const localSelected = useLocal && pinValue ? synced.items.find((it) => it.id === pinValue) ?? null : null;
+    const selectedItem = pinned ?? localSelected;
+    const byId = buildAsyncItemMap(items, selectedItem);
 
     return {
-      options: buildAsyncOptions(items, pinValue, pinned ?? localSelected, fallbackOption, mapOption),
+      options: buildAsyncOptions(items, pinValue, selectedItem, fallbackOption, mapOption),
       itemById: byId,
       totalCount: localResult ? localResult.total : query.data?.total,
     };

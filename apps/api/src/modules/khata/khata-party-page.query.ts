@@ -1,5 +1,5 @@
-import { and, eq, gt, inArray, sql } from 'drizzle-orm';
-import { invoiceUnitSlices, salesInvoices, type TezAccountTx } from '@tezaccount/db';
+import { and, eq, gt, inArray, ne, notInArray, sql } from 'drizzle-orm';
+import { invoiceUnitSlices, salesInvoices, salesReceipts, type TezAccountTx } from '@tezaccount/db';
 import { buildSearchTextTokenSql } from '../../infra/pagination.helper.js';
 import { NOMINAL_CODES } from '../ledger/nominal-codes.js';
 
@@ -13,12 +13,16 @@ export interface KhataPartyPageOpts {
 
 export interface KhataPartyPage {
   ids: string[];
+  balancesByPartyId: Map<string, bigint>;
   total: number;
   balanceMinor: bigint;
 }
 
 interface PageRow extends Record<string, unknown> {
   id: string;
+  bal_text: string;
+  total: string;
+  balance_total: string;
 }
 
 interface TotalsRow extends Record<string, unknown> {
@@ -38,7 +42,10 @@ export async function queryKhataPartyPageTx(tx: TezAccountTx, opts: KhataPartyPa
       INNER JOIN journal_entries je ON je.id = jl.journal_entry_id
       INNER JOIN accounts a ON a.id = jl.account_id
       WHERE jl.organization_id = ${opts.organizationId}
+        AND je.organization_id = ${opts.organizationId}
+        AND a.organization_id = ${opts.organizationId}
         AND jl.party_type = 'customer'
+        AND jl.party_id IS NOT NULL
         AND a.code IN (${NOMINAL_CODES.DEBTORS}, ${NOMINAL_CODES.CUSTOMER_ADVANCE})
         AND je.status IN ('posted', 'reversed')
       GROUP BY jl.party_id
@@ -51,10 +58,36 @@ export async function queryKhataPartyPageTx(tx: TezAccountTx, opts: KhataPartyPa
     )`;
   const pageRes = await tx.execute<PageRow>(sql`
       ${filteredSql}
-      SELECT id FROM filtered
-      ORDER BY bal DESC, account_number ASC, id ASC
+      SELECT
+        filtered.id,
+        filtered.bal::text AS bal_text,
+        COUNT(*) OVER()::text AS total,
+        COALESCE(SUM(filtered.bal) OVER(), 0)::text AS balance_total
+      FROM filtered
+      ORDER BY filtered.bal DESC, filtered.account_number ASC, filtered.id ASC
       LIMIT ${opts.limit} OFFSET ${opts.offset}
   `);
+  const balancesByPartyId = new Map<string, bigint>();
+
+  for (const row of pageRes.rows) {
+    balancesByPartyId.set(row.id, BigInt(row.bal_text));
+  }
+
+  const firstRow = pageRes.rows[0];
+
+  if (firstRow) {
+    return {
+      ids: pageRes.rows.map((r) => r.id),
+      balancesByPartyId,
+      total: Number(firstRow.total),
+      balanceMinor: BigInt(firstRow.balance_total),
+    };
+  }
+
+  if (opts.offset === 0) {
+    return { ids: [], balancesByPartyId, total: 0, balanceMinor: 0n };
+  }
+
   const totalsRes = await tx.execute<TotalsRow>(sql`
       ${filteredSql}
       SELECT COUNT(*)::text AS total, COALESCE(SUM(bal), 0)::text AS balance_total FROM filtered
@@ -62,7 +95,8 @@ export async function queryKhataPartyPageTx(tx: TezAccountTx, opts: KhataPartyPa
   const totals = totalsRes.rows[0];
 
   return {
-    ids: pageRes.rows.map((r) => r.id),
+    ids: [],
+    balancesByPartyId,
     total: Number(totals?.total ?? 0),
     balanceMinor: BigInt(totals?.balance_total ?? '0'),
   };
@@ -71,11 +105,11 @@ export async function queryKhataPartyPageTx(tx: TezAccountTx, opts: KhataPartyPa
 export async function queryOpenUnitsByCustomerTx(
   tx: TezAccountTx,
   organizationId: string,
-  customerIds: string[]
+  customerIds?: string[]
 ): Promise<Map<string, Map<string, bigint>>> {
   const byCustomer = new Map<string, Map<string, bigint>>();
 
-  if (customerIds.length === 0) {
+  if (customerIds && customerIds.length === 0) {
     return byCustomer;
   }
 
@@ -95,7 +129,7 @@ export async function queryOpenUnitsByCustomerTx(
         eq(salesInvoices.organizationId, organizationId),
         eq(salesInvoices.docType, 'SI'),
         inArray(salesInvoices.status, ['approved', 'partially_paid']),
-        inArray(salesInvoices.customerId, customerIds)
+        customerIds ? inArray(salesInvoices.customerId, customerIds) : undefined
       )
     )
     .groupBy(salesInvoices.customerId, invoiceUnitSlices.businessUnitId);
@@ -108,4 +142,34 @@ export async function queryOpenUnitsByCustomerTx(
   }
 
   return byCustomer;
+}
+
+export async function queryCustomerLifetimeTotalsTx(tx: TezAccountTx, organizationId: string) {
+  const [billedRows, collectedRows] = await Promise.all([
+    tx
+      .select({
+        customerId: salesInvoices.customerId,
+        total: sql<string>`COALESCE(SUM(${salesInvoices.totalMinor}), 0)::text`,
+      })
+      .from(salesInvoices)
+      .where(and(
+        eq(salesInvoices.organizationId, organizationId),
+        eq(salesInvoices.docType, 'SI'),
+        notInArray(salesInvoices.status, ['draft', 'voided'])
+      ))
+      .groupBy(salesInvoices.customerId),
+    tx
+      .select({
+        customerId: salesReceipts.customerId,
+        total: sql<string>`COALESCE(SUM(${salesReceipts.totalSettledMinor}), 0)::text`,
+      })
+      .from(salesReceipts)
+      .where(and(eq(salesReceipts.organizationId, organizationId), ne(salesReceipts.status, 'voided')))
+      .groupBy(salesReceipts.customerId),
+  ]);
+
+  return {
+    billedByCust: new Map(billedRows.map((r) => [r.customerId, BigInt(r.total)])),
+    collectedByCust: new Map(collectedRows.map((r) => [r.customerId, BigInt(r.total)])),
+  };
 }

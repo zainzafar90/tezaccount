@@ -161,10 +161,7 @@ export const journalLines = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
-    index('idx_jl_org_account').on(t.organizationId, t.accountId),
     index('idx_jl_entry').on(t.journalEntryId),
     index('idx_jl_org_unit').on(t.organizationId, t.businessUnitId),
-    index('idx_jl_org_party').on(t.organizationId, t.partyType, t.partyId),
-    index('idx_jl_org_project').on(t.organizationId, t.projectId),
   ]
 );

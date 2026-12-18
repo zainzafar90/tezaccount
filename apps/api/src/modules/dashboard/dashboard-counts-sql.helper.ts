@@ -1,4 +1,4 @@
-import { and, eq, inArray, ne, notInArray, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, ne, notInArray, sql } from 'drizzle-orm';
 import {
   claims, invoiceUnitSlices, receiptUnitAllocations, salesInvoices, salesOrders, salesReceipts, type TezAccountTx,
 } from '@tezaccount/db';
@@ -38,7 +38,14 @@ export async function queryDashboardUnitReceivablesSqlTx(tx: TezAccountTx, organ
     .select({ businessUnitId: invoiceUnitSlices.businessUnitId, remaining: sql<string>`COALESCE(SUM(${invoiceUnitSlices.remainingAmountMinor}), 0)::text` })
     .from(invoiceUnitSlices)
     .innerJoin(salesInvoices, eq(invoiceUnitSlices.documentId, salesInvoices.id))
-    .where(and(eq(invoiceUnitSlices.organizationId, organizationId), eq(invoiceUnitSlices.documentType, 'SI'), eq(salesInvoices.organizationId, organizationId), eq(salesInvoices.docType, 'SI'), inArray(salesInvoices.status, ['approved', 'partially_paid', 'paid'])))
+    .where(and(
+      eq(invoiceUnitSlices.organizationId, organizationId),
+      eq(invoiceUnitSlices.documentType, 'SI'),
+      gt(invoiceUnitSlices.remainingAmountMinor, 0n),
+      eq(salesInvoices.organizationId, organizationId),
+      eq(salesInvoices.docType, 'SI'),
+      inArray(salesInvoices.status, ['approved', 'partially_paid', 'paid'])
+    ))
     .groupBy(invoiceUnitSlices.businessUnitId);
 
   return new Map(rows.map((r) => [r.businessUnitId, BigInt(r.remaining)]));

@@ -1975,8 +1975,10 @@ CREATE INDEX IF NOT EXISTS idx_customers_live_khata_token
 CREATE INDEX IF NOT EXISTS idx_je_org_status_date
   ON journal_entries (organization_id, status, entry_date);
 
-CREATE INDEX IF NOT EXISTS idx_jl_org_entry
-  ON journal_lines (organization_id, journal_entry_id);
+DROP INDEX IF EXISTS idx_jl_org_entry;
+DROP INDEX IF EXISTS idx_jl_org_account;
+DROP INDEX IF EXISTS idx_jl_org_party;
+DROP INDEX IF EXISTS idx_jl_org_project;
 
 CREATE INDEX IF NOT EXISTS idx_jl_org_entry_cov
   ON journal_lines (organization_id, journal_entry_id)
@@ -2010,8 +2012,25 @@ CREATE INDEX IF NOT EXISTS idx_si_org_doc_status
 CREATE INDEX IF NOT EXISTS idx_vi_org_doc_status
   ON supplier_bills (organization_id, doc_type, status);
 
-CREATE INDEX IF NOT EXISTS idx_sil_org_invoice
-  ON sales_invoice_lines (organization_id, invoice_id);
+CREATE INDEX IF NOT EXISTS idx_si_org_open_ar
+  ON sales_invoices (organization_id, balance_due_minor DESC, due_date, customer_id)
+  INCLUDE (invoice_number)
+  WHERE doc_type = 'SI' AND status IN ('approved', 'partially_paid') AND balance_due_minor > 0;
+
+CREATE INDEX IF NOT EXISTS idx_vi_org_open_ap
+  ON supplier_bills (organization_id, balance_due_minor DESC, due_date, supplier_id)
+  INCLUDE (bill_number)
+  WHERE doc_type = 'VI' AND status IN ('approved', 'partially_paid') AND balance_due_minor > 0;
+
+DROP INDEX IF EXISTS idx_sil_org_invoice;
+CREATE INDEX IF NOT EXISTS idx_sil_org_invoice_cov
+  ON sales_invoice_lines (organization_id, invoice_id)
+  INCLUDE (product_id, business_unit_id, qty_base, discount_minor, tax_minor, line_total_minor);
+
+CREATE INDEX IF NOT EXISTS idx_sr_org_active_cash
+  ON sales_receipts (organization_id)
+  INCLUDE (cash_amount_minor)
+  WHERE status <> 'voided';
 
 CREATE INDEX IF NOT EXISTS idx_sr_org_cust_date
   ON sales_receipts (organization_id, customer_id, receipt_date);
@@ -2057,9 +2076,14 @@ CREATE INDEX IF NOT EXISTS idx_cost_layers_org_active
   ON inventory_cost_layers (organization_id, warehouse_id, product_id)
   WHERE qty_remaining_base > 0;
 
-CREATE INDEX IF NOT EXISTS idx_jl_org_party
+CREATE INDEX IF NOT EXISTS idx_jl_org_party_cov
   ON journal_lines (organization_id, party_type, party_id)
+  INCLUDE (account_id, journal_entry_id, debit_base_minor, credit_base_minor)
   WHERE party_id IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_jl_org_project_active
+  ON journal_lines (organization_id, project_id)
+  WHERE project_id IS NOT NULL;
 
 CREATE INDEX IF NOT EXISTS idx_jl_org_account_cov
   ON journal_lines (organization_id, account_id)
@@ -2067,6 +2091,11 @@ CREATE INDEX IF NOT EXISTS idx_jl_org_account_cov
 
 CREATE INDEX IF NOT EXISTS idx_inv_slices_org_doc
   ON invoice_unit_slices (organization_id, document_type, document_id);
+
+CREATE INDEX IF NOT EXISTS idx_inv_slices_org_open
+  ON invoice_unit_slices (organization_id, document_type, document_id)
+  INCLUDE (business_unit_id, remaining_amount_minor)
+  WHERE remaining_amount_minor > 0;
 
 CREATE INDEX IF NOT EXISTS idx_rcp_alloc_org_type
   ON receipt_unit_allocations (organization_id, settlement_type, settlement_id);

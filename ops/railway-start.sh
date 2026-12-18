@@ -38,4 +38,6 @@ for REVIEW_URL in ${REVIEW_URLS}; do
   migrate_database "${REVIEW_URL}"
 done
 
-exec ./apps/api/node_modules/.bin/tsx apps/api/src/index.ts
+MAX_OLD_SPACE_MB="${NODE_MAX_OLD_SPACE_MB:-384}"
+
+exec node --enable-source-maps --max-old-space-size="${MAX_OLD_SPACE_MB}" apps/api/dist/index.mjs

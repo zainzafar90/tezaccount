@@ -1,11 +1,11 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { dirname, extname, join, resolve, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { extname, join, resolve, sep } from 'node:path';
 import { brotliCompressSync, constants as zlibConstants, gzipSync } from 'node:zlib';
 import type { OpenAPIHono } from '@hono/zod-openapi';
+import { resolveApiPackageDir } from './api-package-dir.js';
 import type { ApiEnv } from './tenant-context.js';
 
-const DEFAULT_WEB_DIST_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '../../../web/dist');
+const DEFAULT_WEB_DIST_DIR = resolve(resolveApiPackageDir(import.meta.url), '../web/dist');
 const MAX_CACHED_ASSETS = 256;
 const MIN_COMPRESS_BYTES = 1024;
 

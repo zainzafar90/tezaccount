@@ -1,13 +1,17 @@
 import { tabularColumns, tabularPageSize } from './tabular-page-size.js';
 import type { ReportPaper } from '@tezaccount/shared';
 import { existsSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import type { SheetColumn } from '../reports/ooxml-xlsx.js';
+import { resolveApiPackageDir } from '../../infra/api-package-dir.js';
 import { cleanPdfUnicodeText, hasArabicScript, toVisualPieces } from './pdf-bidi-text.helper.js';
 import { renderPdfBuffer, type PdfDoc } from './pdf-core.helper.js';
 
-const FONT_DIR = fileURLToPath(new URL('../../../assets/fonts/', import.meta.url));
-const ARABIC_FONTS = { regular: `${FONT_DIR}NotoNaskhArabic-Regular.ttf`, bold: `${FONT_DIR}NotoNaskhArabic-Bold.ttf` };
+const FONT_DIR = join(resolveApiPackageDir(import.meta.url), 'assets', 'fonts');
+const ARABIC_FONTS = {
+  regular: join(FONT_DIR, 'NotoNaskhArabic-Regular.ttf'),
+  bold: join(FONT_DIR, 'NotoNaskhArabic-Bold.ttf'),
+};
 const MARGIN = 32;
 const FONT_SIZE = 7.5;
 const ROW_H = 16;

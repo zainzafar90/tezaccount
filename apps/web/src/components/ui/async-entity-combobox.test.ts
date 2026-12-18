@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildAsyncOptions } from './async-entity-combobox';
+import { buildAsyncItemMap, buildAsyncOptions } from './async-entity-combobox';
 
 describe('buildAsyncOptions', () => {
   const item = { id: 'p1', name: 'Pump' };
@@ -17,5 +17,12 @@ describe('buildAsyncOptions', () => {
 
     expect(buildAsyncOptions([item], 'p1', item, undefined, map)).toHaveLength(1);
     expect(buildAsyncOptions([], 'x', null, { value: 'x', label: 'X' }, map)[0]?.value).toBe('x');
+  });
+
+  it('retains a pinned item in itemById when absent from current results', () => {
+    const map = buildAsyncItemMap([{ id: 'p2', name: 'Motor' }], item);
+
+    expect(map.get('p1')).toBe(item);
+    expect(map.get('p2')?.name).toBe('Motor');
   });
 });

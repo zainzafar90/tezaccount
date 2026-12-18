@@ -1,11 +1,24 @@
 import { resolveOrgBaseCurrencyTx } from '../fx/fx-context.helper.js';
-import { productSalesSummary, salesPerformance } from './product-sales-summary.js';
+import { salesBatchSummary, salesPerformance } from './product-sales-summary.js';
+import { productSalesSummarySqlTx, type SqlProductSummaryVariant } from './product-sales-summary.query.js';
+import { selectedValues } from './report-selection.js';
 import { groupDetailRows, groupRows, reportResult, reportTable, sumMinor } from './report-table.js';
 import { type TezAccountTx } from '@tezaccount/db';
 import { minorToNumber, toMinor } from '@tezaccount/shared';
 import type { ReportExecutionResult, ReportRunRequest } from './report-types.js';
-import { querySalesRegisterTx, querySalesLinesTx } from './sales-register.query.js';
+import { querySalesByCustomerSqlTx, querySalesLinesTx, querySalesRegisterTx } from './sales-register.query.js';
 import { documentSummary, outstandingDocuments } from './document-links-report.js';
+
+const SQL_PRODUCT_SUMMARY_VARIANTS = new Set<SqlProductSummaryVariant>([
+  'sales_products',
+  'sales_categories',
+  'sales_families',
+  'sales_customer_history',
+]);
+
+function isSqlProductSummaryVariant(variant: string): variant is SqlProductSummaryVariant {
+  return SQL_PRODUCT_SUMMARY_VARIANTS.has(variant as SqlProductSummaryVariant);
+}
 
 function direction(doc: { docType: string }) {
   return doc.docType === 'SC' ? -1n : 1n;
@@ -27,6 +40,35 @@ export async function runSalesReport(tx: TezAccountTx, req: ReportRunRequest, va
     return variant === 'sales_daily'
       ? documentSummary(req, docs, false, baseDigits)
       : outstandingDocuments(req, docs, variant === 'sales_partial', baseDigits);
+  }
+
+  if (variant === 'sales_by_customer' && !selectedValues(req.businessUnitId, req.businessUnitIds)) {
+    const grouped = await querySalesByCustomerSqlTx(tx, req);
+    let totalMinor = 0n;
+    const rows = grouped.map((row) => {
+      const rowTotal = BigInt(row.total);
+
+      totalMinor += rowTotal;
+
+      return {
+        customer: row.customer,
+        invoiceCount: row.invoiceCount,
+        subtotal: money(BigInt(row.subtotal)),
+        tax: money(BigInt(row.tax)),
+        total: money(rowTotal),
+        balance: money(BigInt(row.balance)),
+      };
+    });
+
+    return reportTable(req, [
+      { key: 'customer', label: 'Customer' }, { key: 'invoiceCount', label: 'Invoices', type: 'number' },
+      { key: 'subtotal', label: 'Subtotal', type: 'number' }, { key: 'tax', label: 'Tax', type: 'number' },
+      { key: 'total', label: 'Net Sales', type: 'number' }, { key: 'balance', label: 'Open Balance', type: 'number' },
+    ], rows, { customers: rows.length, total: money(totalMinor) });
+  }
+
+  if (isSqlProductSummaryVariant(variant)) {
+    return productSalesSummarySqlTx(tx, req, variant, baseDigits);
   }
 
   if (variant === 'sales_by_date' || variant === 'sales_by_customer') {
@@ -68,8 +110,8 @@ export async function runSalesReport(tx: TezAccountTx, req: ReportRunRequest, va
     ...l, qty: toMinor(l.qty, 4) * direction(l), tax: l.tax * direction(l), discount: l.discount * direction(l), total: l.total * direction(l),
   }));
 
-  if (['sales_products', 'sales_categories', 'sales_families', 'sales_batches', 'sales_customer_history'].includes(variant)) {
-    return productSalesSummary(tx, req, variant, lines, baseDigits);
+  if (variant === 'sales_batches') {
+    return salesBatchSummary(tx, req, lines, baseDigits);
   }
 
   const totals = { count: lines.length, total: sumMinor(lines, l => l.total, baseDigits) };

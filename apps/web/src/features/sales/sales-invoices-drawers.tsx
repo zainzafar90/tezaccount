@@ -57,7 +57,6 @@ export interface SalesInvoicesDrawersProps {
 export function SalesInvoicesDrawers({ drawers, defaultTpl, currencyPrefix, onDuplicate, onPostedClaim, onViewClaim }: SalesInvoicesDrawersProps) {
   const { viewInvoiceId, print, quickReturn, offset, receipt, batchOpen, voidTarget, creditInvoiceId } = drawers;
   const offsetQuery = useSalesRegister({ customerId: offset?.customerId, docType: 'SI', statusFilter: 'open', slim: true }, Boolean(offset));
-  const batchQuery = useSalesRegister(undefined, batchOpen);
   const openForOffset = offset && !offsetQuery.isPending
     ? (offsetQuery.data?.invoices ?? []).filter((row) => row.customerId === offset.customerId)
     : [];
@@ -89,7 +88,7 @@ export function SalesInvoicesDrawers({ drawers, defaultTpl, currencyPrefix, onDu
         onViewClaim={onViewClaim}
       />
       <SalesCreditDrawer key={creditInvoiceId ?? 'sc-drawer'} invoiceId={creditInvoiceId} onClose={() => drawers.setCreditInvoiceId(null)} onPosted={printCredit} />
-      {batchOpen && batchQuery.data && <BatchInvoiceDrawer isOpen data={batchQuery.data} onClose={() => drawers.setBatchOpen(false)} />}
+      {batchOpen && <BatchInvoiceDrawer isOpen onClose={() => drawers.setBatchOpen(false)} />}
       <ReceivePaymentDrawer
         key={`${receipt?.customerId ?? ''}-${receipt?.invoiceId ?? ''}`}
         partyId={receipt?.customerId}

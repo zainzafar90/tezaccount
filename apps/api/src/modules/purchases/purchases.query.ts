@@ -1,4 +1,4 @@
-import { and, asc, eq, getTableColumns, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, getTableColumns, inArray } from 'drizzle-orm';
 import {
   accounts, businessUnits, invoiceUnitSlices, products, purchaseOrderLines,
   purchaseOrders, supplierBills, supplierPayments, suppliers, withTenantTx, type TezAccountDb, type TezAccountTx,
@@ -10,10 +10,13 @@ import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
 import { groupBy } from '../tranches/tranche-plan.js';
 import { queryPartyBalancesAsOfTx } from '../ledger/party-ledger.query.js';
 import { loadPurchasePaymentsMetaTx, mapPurchasePaymentRow } from './purchase-payment-meta.helper.js';
+import { loadUnpaginatedBillRowsTx, loadUnpaginatedPoRowsTx } from './purchases-rows.helper.js';
 import { printableBillReceiptIdsTx } from './supplier-bill-receipt.query.js';
 import {
   buildPurchaseBillsWhere, buildPurchaseOrdersWhere, buildPurchasePaymentsWhere, buildPurchasesOrders, PURCHASE_SUMMARY, type PurchasesFilterOpts,
 } from './purchases-query-filters.helper.js';
+
+const MAX_UNPAGINATED_PURCHASES_LIMIT = 500;
 
 export async function getPurchasesOverview(
   db: TezAccountDb, organizationId: string,
@@ -21,6 +24,7 @@ export async function getPurchasesOverview(
   opts?: PurchasesFilterOpts
 ) {
   const limit = opts?.limit !== undefined ? Math.min(Math.max(opts.limit, 1), 500) : undefined;
+  const effectiveLimit = limit ?? MAX_UNPAGINATED_PURCHASES_LIMIT;
   const offset = Math.max(opts?.offset ?? 0, 0);
   const slim = Boolean(opts?.slim);
   const tab = opts?.tab;
@@ -59,9 +63,13 @@ export async function getPurchasesOverview(
       const poBase = tx.select(getTableColumns(purchaseOrders)).from(purchaseOrders).leftJoin(suppliers, joinSupplier(purchaseOrders)).where(poWhere).orderBy(...poOrder);
       const billBase = tx.select(getTableColumns(supplierBills)).from(supplierBills).leftJoin(suppliers, joinSupplier(supplierBills)).where(billWhere).orderBy(...billOrder);
       const payBase = tx.select(getTableColumns(supplierPayments)).from(supplierPayments).leftJoin(suppliers, joinSupplier(supplierPayments)).where(payWhere).orderBy(...payOrder);
-      const poQ = limit !== undefined && (!tab || tab === 'orders') ? poBase.limit(limit).offset(offset) : poBase;
-      const billQ = limit !== undefined && (!tab || tab === 'bills') ? billBase.limit(limit).offset(offset) : billBase;
-      const payQ = limit !== undefined && (!tab || tab === 'payments') ? payBase.limit(limit).offset(offset) : payBase;
+      const poQ = limit !== undefined
+        ? poBase.limit(limit).offset(!tab || tab === 'orders' ? offset : 0)
+        : loadUnpaginatedPoRowsTx(tx, organizationId, poWhere, poOrder);
+      const billQ = limit !== undefined
+        ? billBase.limit(limit).offset(!tab || tab === 'bills' ? offset : 0)
+        : loadUnpaginatedBillRowsTx(tx, organizationId, billWhere, billOrder);
+      const payQ = payBase.limit(effectiveLimit).offset(!tab || tab === 'payments' ? offset : 0);
 
       const [poRows, billRows, payRows, prodRows, unitRows, acctRows, [billSummary], [poSummary], [paySummary]] =
         await Promise.all([
@@ -84,8 +92,8 @@ export async function getPurchasesOverview(
       const [{ supRows, payableBySup }, receiptIds, poLineRows, sliceRows, payMeta] = await Promise.all([
         purchaseSuppliersTx(tx, organizationId, !hideCost && canSup && (canVi || canVc || canPay), supplierIds),
         canVi && hasActorPermission(actor, 'grn', 'view') && hasActorPermission(actor, 'grn', 'print') ? printableBillReceiptIdsTx(tx, billRows) : new Set<string>(),
-        poRows.length > 0 ? tx.select().from(purchaseOrderLines).where(and(eq(purchaseOrderLines.organizationId, organizationId), limit !== undefined ? inArray(purchaseOrderLines.purchaseOrderId, poRows.map((p) => p.id)) : sql`true`)) : Promise.resolve([]),
-        billRows.length > 0 ? tx.select().from(invoiceUnitSlices).where(and(eq(invoiceUnitSlices.organizationId, organizationId), eq(invoiceUnitSlices.documentType, 'VI'), limit !== undefined ? inArray(invoiceUnitSlices.documentId, billRows.map((b) => b.id)) : sql`true`)) : Promise.resolve([]),
+        poRows.length > 0 ? tx.select().from(purchaseOrderLines).where(and(eq(purchaseOrderLines.organizationId, organizationId), inArray(purchaseOrderLines.purchaseOrderId, poRows.map((p) => p.id)))) : Promise.resolve([]),
+        billRows.length > 0 ? tx.select().from(invoiceUnitSlices).where(and(eq(invoiceUnitSlices.organizationId, organizationId), eq(invoiceUnitSlices.documentType, 'VI'), inArray(invoiceUnitSlices.documentId, billRows.map((b) => b.id)))) : Promise.resolve([]),
         loadPurchasePaymentsMetaTx(tx, organizationId, payRows, hideCost),
       ]);
 

@@ -1,4 +1,4 @@
-import { and, asc, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import { evaluateLotDualClockRisk } from '@tezaccount/accounting-core';
 import {
   businessUnits, claims, customers, interUnitClearingEntries, invoiceUnitSlices, organizations, products,
@@ -7,13 +7,16 @@ import {
 } from '@tezaccount/db';
 import { minorToNumber } from '@tezaccount/shared';
 import { NotFoundError } from '../../infra/errors.js';
+import { queryDashboardDivisionCashSqlTx } from '../dashboard/dashboard-counts-sql.helper.js';
 import { queryPartyBalancesAsOfTx } from '../ledger/party-ledger.query.js';
-import { computeDivisionCashCollectedMap } from '../tranches/division-cash.helper.js';
-import { mapCustomersForKhata } from './khata-customer-mapper.js';
+import { mapCustomersForKhata, mapOpenByUnit } from './khata-customer-mapper.js';
+import { queryCustomerLifetimeTotalsTx, queryOpenUnitsByCustomerTx } from './khata-party-page.query.js';
 import {
   buildKhataUnitSummaries, mapKhataOrg, queryKhataUnitPlByUnitTx, resolveKhataVisibilityTx, visibleClearings,
   type KhataActor,
 } from './khata-unit-summary.js';
+
+const MAX_LEGACY_OVERVIEW_ROWS = 500;
 
 export async function getKhataOverview(
   db: TezAccountDb,
@@ -27,29 +30,47 @@ export async function getKhataOverview(
     async (tx) => {
       const { hideCost, hideTokens } = await resolveKhataVisibilityTx(tx, organizationId, actor);
       const [
-        orgRows, unitRows, customerRows, invoiceRows, invoiceLineRows, sliceRows,
-        receiptRows, allocRows, claimRows, rawClearingRows, productRows, lotRows,
-        whRows, plByUnit, ledgerBalanceByPartyId,
+        orgRows, unitRows, customerRows, invoiceRows, receiptRows, recentClaimRows,
+        rawClearingRows, productRows, lotRows, whRows, plByUnit, ledgerBalanceByPartyId,
+        unitBilledOpen, cashByUnit, [rcpSum], [claimCnt], openByUnitByCust, lifetimeTotals,
       ] = await Promise.all([
         tx.select().from(organizations).where(eq(organizations.id, organizationId)).limit(1),
         tx.select().from(businessUnits).where(eq(businessUnits.organizationId, organizationId)).orderBy(asc(businessUnits.priorityRank)),
         tx.select().from(customers).where(eq(customers.organizationId, organizationId)).orderBy(asc(customers.accountNumber)),
-        tx.select().from(salesInvoices).where(eq(salesInvoices.organizationId, organizationId)).orderBy(desc(salesInvoices.createdAt)),
-        tx.select().from(salesInvoiceLines).where(eq(salesInvoiceLines.organizationId, organizationId)),
-        tx.select().from(invoiceUnitSlices).where(and(eq(invoiceUnitSlices.organizationId, organizationId), eq(invoiceUnitSlices.documentType, 'SI'))),
-        tx.select().from(salesReceipts).where(eq(salesReceipts.organizationId, organizationId)).orderBy(desc(salesReceipts.createdAt)),
-        tx.select().from(receiptUnitAllocations).where(and(eq(receiptUnitAllocations.organizationId, organizationId), eq(receiptUnitAllocations.settlementType, 'SR'))),
-        tx.select().from(claims).where(eq(claims.organizationId, organizationId)).orderBy(desc(claims.createdAt)),
+        tx.select().from(salesInvoices).where(eq(salesInvoices.organizationId, organizationId)).orderBy(desc(salesInvoices.createdAt)).limit(MAX_LEGACY_OVERVIEW_ROWS),
+        tx.select().from(salesReceipts).where(eq(salesReceipts.organizationId, organizationId)).orderBy(desc(salesReceipts.createdAt)).limit(MAX_LEGACY_OVERVIEW_ROWS),
+        tx.select().from(claims).where(eq(claims.organizationId, organizationId)).orderBy(desc(claims.createdAt)).limit(MAX_LEGACY_OVERVIEW_ROWS),
         tx.select().from(interUnitClearingEntries).where(eq(interUnitClearingEntries.organizationId, organizationId)),
         tx.select().from(products).where(eq(products.organizationId, organizationId)).orderBy(asc(products.code)),
         tx.select({
           id: stockLots.id, productId: stockLots.productId, warehouseId: stockLots.warehouseId,
           lotCode: stockLots.lotCode, serialNumber: stockLots.serialNumber, qtyRemainingBase: stockLots.qtyRemainingBase,
           supplierWarrantyUntil: stockLots.supplierWarrantyUntil, shelfExpiryDate: stockLots.shelfExpiryDate,
-        }).from(stockLots).where(eq(stockLots.organizationId, organizationId)),
+        }).from(stockLots).where(and(eq(stockLots.organizationId, organizationId), sql`${stockLots.qtyRemainingBase} > 0`)),
         tx.select({ id: warehouses.id, warehouseType: warehouses.warehouseType }).from(warehouses).where(eq(warehouses.organizationId, organizationId)),
         queryKhataUnitPlByUnitTx(tx, organizationId),
         queryPartyBalancesAsOfTx(tx, organizationId, 'customer'),
+        tx
+          .select({
+            businessUnitId: invoiceUnitSlices.businessUnitId,
+            billed: sql<string>`COALESCE(SUM(${invoiceUnitSlices.originalAmountMinor}), 0)::text`,
+            open: sql<string>`COALESCE(SUM(${invoiceUnitSlices.remainingAmountMinor}), 0)::text`,
+          })
+          .from(invoiceUnitSlices)
+          .innerJoin(salesInvoices, eq(invoiceUnitSlices.documentId, salesInvoices.id))
+          .where(and(
+            eq(invoiceUnitSlices.organizationId, organizationId),
+            eq(invoiceUnitSlices.documentType, 'SI'),
+            eq(salesInvoices.organizationId, organizationId),
+            eq(salesInvoices.docType, 'SI'),
+            inArray(salesInvoices.status, ['approved', 'partially_paid', 'paid'])
+          ))
+          .groupBy(invoiceUnitSlices.businessUnitId),
+        queryDashboardDivisionCashSqlTx(tx, organizationId),
+        tx.select({ total: sql<string>`COALESCE(SUM(${salesReceipts.cashAmountMinor}), 0)::text` }).from(salesReceipts).where(and(eq(salesReceipts.organizationId, organizationId), sql`${salesReceipts.status} <> 'voided'`)),
+        tx.select({ cnt: sql<number>`COUNT(*)::int` }).from(claims).where(and(eq(claims.organizationId, organizationId), sql`${claims.claimStatus} <> 'settled'`)),
+        queryOpenUnitsByCustomerTx(tx, organizationId),
+        queryCustomerLifetimeTotalsTx(tx, organizationId),
       ]);
 
       const org = orgRows[0];
@@ -58,30 +79,46 @@ export async function getKhataOverview(
         throw new NotFoundError(`Organization not found: ${organizationId}`);
       }
 
-      const clearingRows = visibleClearings(rawClearingRows, hideCost);
-      const activeInvIds = new Set(invoiceRows.filter((i) => i.docType === 'SI' && i.status !== 'voided' && i.status !== 'draft').map((i) => i.id));
-      const cashByUnit = computeDivisionCashCollectedMap(receiptRows, allocRows);
-      const billedByUnit = new Map<string, bigint>();
-      const openByUnit = new Map<string, bigint>();
+      const invIds = invoiceRows.map((i) => i.id);
+      const rcpIds = receiptRows.map((r) => r.id);
+      const [invoiceLineRows, sliceRows, allocRows] = await Promise.all([
+        invIds.length > 0 ? tx.select().from(salesInvoiceLines).where(and(eq(salesInvoiceLines.organizationId, organizationId), inArray(salesInvoiceLines.invoiceId, invIds))) : Promise.resolve([]),
+        invIds.length > 0 ? tx.select().from(invoiceUnitSlices).where(and(eq(invoiceUnitSlices.organizationId, organizationId), eq(invoiceUnitSlices.documentType, 'SI'), inArray(invoiceUnitSlices.documentId, invIds))) : Promise.resolve([]),
+        rcpIds.length > 0 ? tx.select().from(receiptUnitAllocations).where(and(eq(receiptUnitAllocations.organizationId, organizationId), eq(receiptUnitAllocations.settlementType, 'SR'), inArray(receiptUnitAllocations.settlementId, rcpIds))) : Promise.resolve([]),
+      ]);
+      const invLineIds = invoiceLineRows.map((l) => l.id);
+      const activeLotIds = new Set(lotRows.map((l) => l.id));
+      const missingLotIds = [...new Set(invoiceLineRows.map((l) => l.lotId).filter((id): id is string => id !== null && !activeLotIds.has(id)))];
+      const [lineClaimRows, depletedLotRows] = await Promise.all([
+        invLineIds.length > 0 ? tx.select().from(claims).where(and(eq(claims.organizationId, organizationId), inArray(claims.sourceInvoiceLineId, invLineIds))) : Promise.resolve([]),
+        missingLotIds.length > 0 ? tx.select({ id: stockLots.id, lotCode: stockLots.lotCode }).from(stockLots).where(and(eq(stockLots.organizationId, organizationId), inArray(stockLots.id, missingLotIds))) : Promise.resolve([]),
+      ]);
+      const claimById = new Map(recentClaimRows.map((c) => [c.id, c]));
 
-      for (const s of sliceRows) {
-        if (!activeInvIds.has(s.documentId)) {
-          continue;
-        }
-
-        billedByUnit.set(s.businessUnitId, (billedByUnit.get(s.businessUnitId) ?? 0n) + s.originalAmountMinor);
-        openByUnit.set(s.businessUnitId, (openByUnit.get(s.businessUnitId) ?? 0n) + s.remainingAmountMinor);
+      for (const claim of lineClaimRows) {
+        claimById.set(claim.id, claim);
       }
 
+      const claimRows = [...claimById.values()];
+      const mapperLots = [...lotRows, ...depletedLotRows];
+
+      const clearingRows = visibleClearings(rawClearingRows, hideCost);
       const unitSummaries = buildKhataUnitSummaries({
-        units: unitRows, clearings: clearingRows, plByUnit, billedByUnit, openByUnit, cashByUnit, hideCost,
+        units: unitRows, clearings: clearingRows, plByUnit, cashByUnit, hideCost,
+        billedByUnit: new Map(unitBilledOpen.map((r) => [r.businessUnitId, BigInt(r.billed)])),
+        openByUnit: new Map(unitBilledOpen.map((r) => [r.businessUnitId, BigInt(r.open)])),
       });
 
       const mappedCustomers = mapCustomersForKhata({
         customers: customerRows, units: unitRows, invoices: invoiceRows, invoiceLines: invoiceLineRows,
         slices: sliceRows, receipts: receiptRows, allocations: allocRows, claims: claimRows,
-        clearings: clearingRows, products: productRows, lots: lotRows, ledgerBalanceByPartyId,
-      });
+        clearings: clearingRows, products: productRows, lots: mapperLots, ledgerBalanceByPartyId,
+      }).map((cust) => ({
+        ...cust,
+        totalBilled: minorToNumber(lifetimeTotals.billedByCust.get(cust.id) ?? 0n),
+        totalCollected: minorToNumber(lifetimeTotals.collectedByCust.get(cust.id) ?? 0n),
+        openByUnit: mapOpenByUnit(unitRows, openByUnitByCust.get(cust.id) ?? new Map<string, bigint>()),
+      }));
 
       const whTypeById = new Map(whRows.map((w) => [w.id, w.warehouseType]));
       const activeLotsByProd = new Map<string, typeof lotRows>();
@@ -135,8 +172,8 @@ export async function getKhataOverview(
       });
 
       const youWillGet = mappedCustomers.reduce((sum, cust) => sum + cust.openReceivable, 0);
-      const cashCollected = receiptRows.filter((rec) => rec.status !== 'voided').reduce((sum, rec) => sum + minorToNumber(rec.cashAmountMinor), 0);
-      const activeClaims = claimRows.filter((c) => c.claimStatus !== 'settled').length;
+      const cashCollected = minorToNumber(BigInt(rcpSum?.total ?? '0'));
+      const activeClaims = claimCnt?.cnt ?? 0;
 
       return {
         org: mapKhataOrg(org),

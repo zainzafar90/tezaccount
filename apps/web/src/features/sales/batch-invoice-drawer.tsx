@@ -2,39 +2,51 @@ import { useRef, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
+import { apiErrorMessage } from '../../app/api-error-message';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { todayPktIsoDate } from '../../app/format-date';
 import { useLocale } from '../../app/locale-context';
+import { AsyncEntityCombobox } from '../../components/ui/async-entity-combobox';
 import { Button } from '../../components/ui/button';
+import type { ComboboxOption } from '../../components/ui/combobox';
 import { Input } from '../../components/ui/input';
-import { Select } from '../../components/ui/select';
-import { usePostingForm } from '../../components/ui/use-posting-form';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
-import type { SalesRegisterResponse } from './sales-register.api';
+import { usePostingForm } from '../../components/ui/use-posting-form';
+import type { SearchPartyHit, SearchProductHit } from '../masters/masters-search.api';
 import { useBatchInvoicesMutation } from './sales-register.queries';
-import { apiErrorMessage } from '../../app/api-error-message';
 
 interface BatchRow {
   key: string;
   customerId: string;
   productId: string;
+  defaultPrice: number | null;
   qty: string;
   unitPrice: string;
 }
 
 export interface BatchInvoiceDrawerProps {
   isOpen: boolean;
-  data: SalesRegisterResponse;
   onClose: () => void;
 }
 
-export function BatchInvoiceDrawer({ isOpen, data, onClose }: BatchInvoiceDrawerProps) {
+const mapCustomerOption = (c: SearchPartyHit): ComboboxOption => ({
+  value: c.id,
+  label: c.businessName,
+  description: c.accountNumber,
+});
+
+const mapProductOption = (p: SearchProductHit): ComboboxOption => ({
+  value: p.id,
+  label: `${p.code} · ${p.name}`,
+  description: p.sku ?? undefined,
+});
+
+export function BatchInvoiceDrawer({ isOpen, onClose }: BatchInvoiceDrawerProps) {
   const { t } = useTranslation(['sales', 'common']);
   const { currencyPrefix } = useLocale();
-  const prodById = new Map(data.products.map((p) => [p.id, p]));
   const [invoiceDate, setInvoiceDate] = useState(() => todayPktIsoDate());
   const [rows, setRows] = useState<BatchRow[]>([
-    { key: 'b-1', customerId: '', productId: '', qty: '1', unitPrice: '' },
+    { key: 'b-1', customerId: '', productId: '', defaultPrice: null, qty: '1', unitPrice: '' },
   ]);
   const batchMut = useBatchInvoicesMutation();
   const idemKeyRef = useRef(crypto.randomUUID());
@@ -42,7 +54,7 @@ export function BatchInvoiceDrawer({ isOpen, data, onClose }: BatchInvoiceDrawer
   function addRow() {
     setRows((prev) => [
       ...prev,
-      { key: `b-${Date.now()}-${prev.length}`, customerId: '', productId: '', qty: '1', unitPrice: '' },
+      { key: `b-${Date.now()}-${prev.length}`, customerId: '', productId: '', defaultPrice: null, qty: '1', unitPrice: '' },
     ]);
   }
 
@@ -107,39 +119,38 @@ export function BatchInvoiceDrawer({ isOpen, data, onClose }: BatchInvoiceDrawer
 
         <div className="space-y-2.5">
           {rows.map((row, idx) => {
-            const matchedProd = prodById.get(row.productId);
-            const effRate = row.unitPrice.trim() ? Number(row.unitPrice) : (matchedProd?.salePrice ?? 0);
+            const effRate = row.unitPrice.trim() ? Number(row.unitPrice) : (row.defaultPrice ?? 0);
             const rowTotal = (Number(row.qty) || 0) * (Number.isFinite(effRate) ? effRate : 0);
 
             return (
               <div key={row.key} className="grid grid-cols-1 items-end gap-2.5 rounded-lg border border-ui-border-base bg-ui-bg-subtle p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)_4.75rem_6.5rem_2.25rem]">
                 <div>
-                  <Select
-                    searchable
+                  <AsyncEntityCombobox<SearchPartyHit>
+                    entityType="customers"
                     clearable
                     label={idx === 0 ? t('common:fields.customer') : undefined}
                     placeholder={t('header.customerPlaceholder')}
                     value={row.customerId}
-                    onChange={(val) => updateRow(idx, { customerId: val })}
-                    options={data.customers.map((c) => ({ value: c.id, label: c.name }))}
+                    mapOption={mapCustomerOption}
+                    onSelect={(val) => updateRow(idx, { customerId: val })}
                   />
                 </div>
                 <div>
-                  <Select
-                    searchable
+                  <AsyncEntityCombobox<SearchProductHit>
+                    entityType="products"
                     clearable
                     label={idx === 0 ? t('common:fields.product') : undefined}
                     placeholder={t('lines.productPlaceholder')}
                     value={row.productId}
-                    onChange={(val) => updateRow(idx, { productId: val })}
-                    options={data.products.map((p) => ({ value: p.id, label: `${p.code} · ${p.name}` }))}
+                    mapOption={mapProductOption}
+                    onSelect={(val, item) => updateRow(idx, { productId: val, defaultPrice: item ? item.salePrice : null })}
                   />
                 </div>
                 <div>
                   <Input label={idx === 0 ? t('lines.columns.qty') : undefined} type="number" min="1" step="1" inputMode="numeric" value={row.qty} onChange={(e) => updateRow(idx, { qty: e.target.value })} isMono required />
                 </div>
                 <div>
-                  <Input label={idx === 0 ? t('common:fields.rate') : undefined} value={row.unitPrice} onChange={(e) => updateRow(idx, { unitPrice: e.target.value })} placeholder={matchedProd ? String(matchedProd.salePrice) : t('lines.auto')} isMono />
+                  <Input label={idx === 0 ? t('common:fields.rate') : undefined} value={row.unitPrice} onChange={(e) => updateRow(idx, { unitPrice: e.target.value })} placeholder={row.defaultPrice !== null ? String(row.defaultPrice) : t('lines.auto')} isMono />
                 </div>
                 <div className="flex h-10 items-center justify-between gap-2 sm:h-8 sm:justify-end">
                   <span className="font-mono-num text-xs font-semibold text-ui-fg-subtle sm:hidden">{formatDisplayCurrency(rowTotal, currencyPrefix)}</span>
