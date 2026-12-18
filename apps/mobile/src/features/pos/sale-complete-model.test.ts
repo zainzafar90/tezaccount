@@ -90,13 +90,18 @@ describe('buildSaleCompleteModel', () => {
     });
   });
 
-  it('surfaces rejected background cash sales clearly in danger tone', () => {
-    const rejected: QueuedSale = { ...baseSale, status: 'rejected', reason: 'Insufficient stock for Panel 585W', rejectedAt: 2000 };
+  it('surfaces rejected background cash sales clearly in plain shop English', () => {
+    const rejected: QueuedSale = {
+      ...baseSale,
+      status: 'rejected',
+      reason: 'Insufficient stock in cost layers: requested 2, available 1',
+      rejectedAt: 2000,
+    };
 
     expect(buildSaleCompleteModel(rejected, true)).toMatchObject({
       tone: 'danger',
       heading: 'Sale was not posted',
-      subtitle: 'Insufficient stock for Panel 585W',
+      subtitle: 'Not enough stock (need 2, 1 available)',
       callout: null,
       invoiceId: null,
     });

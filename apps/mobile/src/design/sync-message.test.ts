@@ -14,10 +14,10 @@ describe('sync message', () => {
     });
   });
 
-  it('distinguishes retry, running, failed and up to date states', () => {
-    expect(syncMessage({ ...ready, waiting: 2 }).title).toBe('2 sales waiting to sync');
-    expect(syncMessage({ ...ready, waiting: 2, running: true }).title).toBe('Syncing sales…');
-    expect(syncMessage({ ...ready, needsAttention: true }).title).toBe('Check sales below');
-    expect(syncMessage(ready).title).toBe('All sales synced');
+  it('distinguishes retry, running, failed and up to date states with compact corner labels', () => {
+    expect(syncMessage({ ...ready, waiting: 2 })).toMatchObject({ title: '2 sales waiting to sync', compact: '2 pending', tone: 'wait' });
+    expect(syncMessage({ ...ready, waiting: 2, running: true })).toMatchObject({ title: 'Syncing sales…', compact: 'Syncing', tone: 'wait' });
+    expect(syncMessage({ ...ready, needsAttention: true })).toMatchObject({ title: 'Check sales below', compact: 'Review', tone: 'warn' });
+    expect(syncMessage(ready)).toMatchObject({ title: 'All sales synced', compact: 'All synced', tone: 'ok' });
   });
 });

@@ -1,5 +1,6 @@
 import { minorStringToBigInt } from '@tezaccount/shared';
 import { formatRupees } from '../../design/money';
+import { friendlySaleError } from '../home/home-data';
 import type { QueuedSale } from './pos-queue';
 
 export interface SaleCompleteRow {
@@ -50,7 +51,7 @@ export function buildSaleCompleteModel(sale: QueuedSale, online: boolean): SaleC
       tone: 'danger',
       heading: 'Sale was not posted',
       total,
-      subtitle: sale.reason,
+      subtitle: friendlySaleError(sale.reason),
       callout: null,
       rows: sale.customerName ? [{ label: 'Customer', value: sale.customerName }] : [],
       invoiceId: null,

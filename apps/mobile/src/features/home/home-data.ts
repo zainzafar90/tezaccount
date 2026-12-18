@@ -61,3 +61,16 @@ export function mergePosSales(
 
   return [...local, ...invoices];
 }
+
+const COST_LAYER_STOCK_RE = /^Insufficient stock in cost layers:\s*requested\s+([^,]+),\s*available\s+(.+)$/i;
+
+export function friendlySaleError(reason: string): string {
+  const trimmed = reason.trim();
+  const match = COST_LAYER_STOCK_RE.exec(trimmed);
+
+  if (match) {
+    return `Not enough stock (need ${match[1]}, ${match[2]} available)`;
+  }
+
+  return trimmed;
+}

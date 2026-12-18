@@ -5,17 +5,19 @@ import { savedData } from '../../core/saved-data';
 import { requestJson } from '../../core/http-client';
 import { queryKeys } from '../../core/query-keys';
 import { BrandMark } from '../../design/brand';
-import { Button, IconButton } from '../../design/button';
+import { Button } from '../../design/button';
 import { CardBottom, CardCell, CardTop } from '../../design/card-list';
 import { QueryState, SectionTitle } from '../../design/register';
 import { Screen } from '../../design/screen';
 import { ScreenState } from '../../design/screen-state';
 import { Segments } from '../../design/segments';
-import { SyncPill } from '../../design/sync-status';
+import { SyncPill as PosSyncPill } from '../../design/sync-pill';
+import { SyncPill as StatusSyncPill } from '../../design/sync-status';
 import { colors, font, space } from '../../design/tokens';
 import { accessFor } from '../auth/permissions';
 import { useWorkspace } from '../auth/workspace-context';
 import { usePos } from '../pos/pos-provider';
+import { summarizeToday } from '../pos/pos-sales-summary';
 import { SalesDocumentRow } from '../sales/sales-row';
 import { useSalesRegister } from '../sales/sales.api';
 import { dashboardSchema, mergePosSales, posWindow } from './home-data';
@@ -60,6 +62,7 @@ function HomeContent({ pos }: { pos?: ReturnType<typeof usePos> }) {
   const remote = canView && (online || Boolean(server));
   const summary = savedData(dashboard.data, dashboard.error);
   const rows = mergePosSales(pos?.sales ?? [], server, range);
+  const posSummary = pos ? summarizeToday(pos.sales, Date.now()) : null;
   const refreshing = dashboard.isRefetching || history.isRefetching;
   const showHistory = Boolean(pos || remote);
 
@@ -68,6 +71,10 @@ function HomeContent({ pos }: { pos?: ReturnType<typeof usePos> }) {
 
     if (remote) {
       void history.refetch();
+    }
+
+    if (pos) {
+      void pos.syncNow();
     }
   };
   const loadMore = () => void history.fetchNextPage();
@@ -87,8 +94,17 @@ function HomeContent({ pos }: { pos?: ReturnType<typeof usePos> }) {
                 <Text accessibilityRole="header" numberOfLines={1} style={font.heading}>{organization.name}</Text>
                 <Text numberOfLines={1} style={styles.role}>{session.user.name} · {session.actorRole}</Text>
               </View>
-              <SyncPill />
-              {online ? <IconButton icon="refresh" label="Refresh Dashboard" onPress={refresh} disabled={refreshing} /> : null}
+              {pos && posSummary ? (
+                <PosSyncPill
+                  online={pos.sync.online}
+                  running={pos.sync.running || refreshing}
+                  waiting={posSummary.waiting}
+                  needsAttention={Boolean(posSummary.rejected || pos.storageWarning || pos.sync.lastError)}
+                  onPress={refresh}
+                />
+              ) : (
+                <StatusSyncPill />
+              )}
             </View>
             <HomeSummary data={summary} pos={pos} />
             {online || !pos ? (

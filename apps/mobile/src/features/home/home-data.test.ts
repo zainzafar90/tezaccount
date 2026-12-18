@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { queueReducer, type NewSale } from '../pos/pos-queue';
 import type { InvoiceRow } from '../sales/sales-register';
-import { dashboardSchema, mergePosSales, posWindow } from './home-data';
+import { dashboardSchema, friendlySaleError, mergePosSales, posWindow } from './home-data';
 
 const day = { dateFrom: '2026-12-15', dateTo: '2026-12-15' };
 const invoice: InvoiceRow = {
@@ -73,5 +73,11 @@ describe('POS history', () => {
     expect(mergePosSales(rejected, [], day)).toEqual(rejected);
     expect(mergePosSales(queue, undefined, day)).toEqual(queue);
     expect(mergePosSales(synced, undefined, day)).toEqual([]);
+  });
+
+  it('turns internal cost-layer stock rejections into plain shop English', () => {
+    expect(friendlySaleError('Insufficient stock in cost layers: requested 1, available 0'))
+      .toBe('Not enough stock (need 1, 0 available)');
+    expect(friendlySaleError('Credit limit exceeded')).toBe('Credit limit exceeded');
   });
 });
