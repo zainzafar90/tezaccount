@@ -22,12 +22,14 @@ export interface DesktopSidebarGroupProps {
   atRiskLots: number;
   onToggle: () => void;
   onSelectSection: (section: AppSection) => void;
+  onWarmSection?: (section: AppSection) => void;
 }
 
 const MOTION = 'duration-200 ease-[var(--ease-out-ui)] motion-reduce:transition-none';
 
 export function DesktopSidebarGroup(props: DesktopSidebarGroupProps) {
-  const { groupKey, icon: Icon, labelKey, items, isExpanded, isRail, highlightSection, atRiskLots, onToggle, onSelectSection } = props;
+  const { groupKey, icon: Icon, labelKey, items, isExpanded, isRail, highlightSection, atRiskLots, onToggle, onSelectSection, onWarmSection } = props;
+  const warm = onWarmSection ?? prefetchSection;
   const { t } = useTranslation('nav');
   const hasActiveChild = items.some((c) => c.id === highlightSection);
   const showGroupBadge = !isExpanded && items.some((c) => c.showRiskBadge) && atRiskLots > 0;
@@ -79,8 +81,8 @@ export function DesktopSidebarGroup(props: DesktopSidebarGroupProps) {
                 <button
                   key={child.id}
                   type="button"
-                  onMouseEnter={() => prefetchSection(child.id)}
-                  onFocus={() => prefetchSection(child.id)}
+                  onMouseEnter={() => warm(child.id)}
+                  onFocus={() => warm(child.id)}
                   onClick={() => onSelectSection(child.id)}
                   aria-current={isCurrent ? 'page' : undefined}
                   className={cn(

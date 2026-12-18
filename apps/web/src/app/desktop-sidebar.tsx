@@ -1,13 +1,17 @@
 import { useEffect, useState } from 'react';
 import { Search, Settings } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { fetchDashboardOverview } from '../features/dashboard/dashboard.api';
+import { fetchKhataOverview } from '../features/khata/khata.api';
 import { OrganizationSwitcher } from '../features/organizations/organization-switcher';
 import { Sidebar, SidebarBody, SidebarHeader, SidebarItem, SidebarSection } from '../components/ui/sidebar';
 import type { SmartModulesDto } from '../features/settings/smart-settings.api';
 import { DesktopSidebarGroup, railFade } from './desktop-sidebar-group';
 import { DesktopSidebarFooter } from './desktop-sidebar-footer';
 import { ERP_NAV_MENUS, findMenuKeyForSection, resolveNavHighlightSection, type AppSection, type NavKey } from './nav-items';
+import { queryKeys } from './query-keys';
 import { prefetchSection } from './section-loaders';
+import { useTenantPrefetch } from './use-tenant-query';
 
 export type { AppSection } from './nav-items';
 
@@ -52,7 +56,25 @@ export function DesktopSidebar({
   onToggleRail,
 }: DesktopSidebarProps) {
   const { t } = useTranslation('nav');
+  const prefetch = useTenantPrefetch();
   const [openMenu, setOpenMenu] = useState<string | null>(() => findMenuKeyForSection(activeSection));
+
+  function warmSection(section: AppSection) {
+    prefetchSection(section);
+
+    if (section === 'dashboard') {
+      prefetch({
+        queryKey: queryKeys.dashboard('executive', 'fy', 6, ''),
+        queryFn: ({ signal }) => fetchDashboardOverview('executive', 'fy', 6, '', signal),
+      });
+    } else if (section === 'khata') {
+      prefetch({
+        queryKey: [...queryKeys.khata, 50, 0, '', 1, '', 0],
+        branchScoped: false,
+        queryFn: ({ signal }) => fetchKhataOverview({ limit: 50, offset: 0, q: '', slim: true, showZero: false }, signal),
+      });
+    }
+  }
 
   useEffect(() => {
     const owner = findMenuKeyForSection(activeSection);
@@ -103,7 +125,7 @@ export function DesktopSidebar({
               const target = menu.directSection;
 
               return (
-                <div key={menu.key} onMouseEnter={() => prefetchSection(target)} onFocus={() => prefetchSection(target)}>
+                <div key={menu.key} onMouseEnter={() => warmSection(target)} onFocus={() => warmSection(target)}>
                   <SidebarItem
                     isCurrent={highlightSection === target}
                     title={isRail ? t(menu.labelKey) : undefined}
@@ -129,6 +151,7 @@ export function DesktopSidebar({
                 atRiskLots={atRiskLots}
                 onToggle={() => toggleGroup(menu.key)}
                 onSelectSection={onSelectSection}
+                onWarmSection={warmSection}
               />
             );
           })}

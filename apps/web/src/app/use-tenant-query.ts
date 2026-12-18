@@ -1,14 +1,17 @@
 import {
+  QueryClientContext,
   useQuery,
   useQueryClient,
   type DefaultError,
+  type QueryFunction,
   type QueryKey,
   type UseQueryOptions,
   type UseQueryResult,
 } from '@tanstack/react-query';
-import { useCallback, useSyncExternalStore } from 'react';
+import { useCallback, useContext, useSyncExternalStore } from 'react';
 import { workspaceScope, type SessionResponse } from '../features/auth/auth.api';
 import { getActiveBranchId, subscribeActiveBranch } from './active-branch';
+import { isSlowOrMeteredConnection } from './network-hint';
 import { useWorkspaceScope } from './review-mode';
 import {
   SESSION_QUERY_KEY,
@@ -49,6 +52,42 @@ export function useTenantWorkspaceKey(branchScoped = true): string {
 
 export function useScopedQueryKey<T extends QueryKey>(queryKey: T, branchScoped = true) {
   return scopedQueryKey(queryKey, useTenantWorkspaceKey(branchScoped));
+}
+
+export interface TenantPrefetchOptions<TData = unknown> {
+  queryKey: QueryKey;
+  queryFn: QueryFunction<TData>;
+  branchScoped?: boolean;
+  staleTime?: number;
+}
+
+export function useTenantPrefetch() {
+  const qc = useContext(QueryClientContext);
+  const contextScope = useWorkspaceScope();
+
+  return useCallback(
+    <TData,>(options: TenantPrefetchOptions<TData>) => {
+      if (!qc || isSlowOrMeteredConnection()) {
+        return;
+      }
+
+      const orgScope = contextScope || workspaceScope(qc.getQueryData<SessionResponse | null>(SESSION_QUERY_KEY));
+
+      if (!orgScope) {
+        return;
+      }
+
+      const workspaceKey = buildWorkspaceKey(orgScope, getActiveBranchId(), options.branchScoped ?? true);
+      const fullKey = scopedQueryKey(options.queryKey, workspaceKey);
+
+      void qc.prefetchQuery({
+        queryKey: fullKey,
+        queryFn: options.queryFn,
+        staleTime: options.staleTime ?? 30_000,
+      });
+    },
+    [qc, contextScope]
+  );
 }
 
 export function useTenantQuery<

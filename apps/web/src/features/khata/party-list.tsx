@@ -7,6 +7,7 @@ import { Container, ContainerSection } from '../../components/ui/container';
 import { Input } from '../../components/ui/input';
 import { PaginationBar } from '../../components/ui/pagination-bar';
 import { Switch } from '../../components/ui/switch';
+import { usePrefetchKhataCustomer } from './khata.queries';
 import type { CustomerKhataView, KhataOverviewResponse } from './khata.types';
 
 export function KhataSummaryStrip({ summary, pending = false }: { summary: KhataOverviewResponse['summary']; pending?: boolean }) {
@@ -50,6 +51,7 @@ export interface PartyListProps {
 
 function PartyRow({ customer, isSelected, onSelect }: { customer: PartyListCustomer; isSelected: boolean; onSelect: () => void }) {
   const { currencyPrefix } = useLocale();
+  const prefetchCustomer = usePrefetchKhataCustomer();
   const unitSummary = customer.openByUnit.map((u) => `${u.unitName} ${u.remaining.toLocaleString()}`).join(' · ');
   const meta = unitSummary || `${customer.accountNumber} · ${customer.phone}`;
 
@@ -58,6 +60,8 @@ function PartyRow({ customer, isSelected, onSelect }: { customer: PartyListCusto
       <button
         type="button"
         aria-current={isSelected || undefined}
+        onMouseEnter={() => prefetchCustomer(customer.id)}
+        onFocus={() => prefetchCustomer(customer.id)}
         onClick={onSelect}
         className={cn(
           'flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-start outline-none transition-colors focus-visible:bg-ui-bg-base-hover sm:px-6',

@@ -24,7 +24,7 @@ import type { SearchPartyHit } from '../masters/masters-search.api';
 import { isDirectoryLocalSearchEligible, mergeLocalPartyRows, useLocalPartySearch } from '../masters/use-local-party-search';
 import { useMasterCardPrint } from '../masters/use-master-card-print';
 import { useSupplierDirectory, type SupplierDirectory } from '../masters/party-directory.api';
-import { usePurchasesOverview } from './purchases.api';
+import { usePrefetchSupplierStatement, usePurchasesOverview } from './purchases.api';
 import { SupplierPaymentDrawer } from './supplier-payment-drawer';
 import { SupplierStatementModal } from './supplier-statement-modal';
 
@@ -61,6 +61,7 @@ export function PurchaseSuppliersPage({
   const [paySupplierId, setPaySupplierId] = useState<string | null>(null);
   const [editor, setEditor] = useState<PartyEditorTarget | null>(null);
   const directory = useSupplierDirectory(filters.params);
+  const prefetchStatement = usePrefetchSupplierStatement();
   const purchQuery = usePurchasesOverview({ limit: 200, slim: true, supplierId: paySupplierId ?? undefined }, Boolean(paySupplierId));
   const pending = useDirectoryPagePending(list, directory.data?.totalSuppliers, directory.isPlaceholderData);
   const eligible = isDirectoryLocalSearchEligible({ ...filters.params, sortBy: sort.activeSortBy, page: list.page, status: filters.status });
@@ -141,6 +142,8 @@ export function PurchaseSuppliersPage({
                   <TableCell>
                     <button
                       type="button"
+                      onMouseEnter={() => prefetchStatement(s.id)}
+                      onFocus={() => prefetchStatement(s.id)}
                       onClick={() => setStatementId(s.id)}
                       className="max-w-64 cursor-pointer truncate font-medium text-ui-fg-base hover:text-ui-fg-interactive hover:underline"
                       title={s.businessName}

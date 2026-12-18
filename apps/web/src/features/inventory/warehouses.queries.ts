@@ -61,6 +61,7 @@ export function useWarehouseMutations() {
   const invalidate = () => {
     void qc.invalidateQueries({ queryKey: queryKeys.warehousesOverview });
     void qc.invalidateQueries({ queryKey: queryKeys.shelfWarranty });
+    void qc.invalidateQueries({ queryKey: queryKeys.shellSummary });
     void qc.invalidateQueries({ queryKey: queryKeys.masters });
     void qc.invalidateQueries({ queryKey: queryKeys.mastersSearchRoot });
     void qc.invalidateQueries({ queryKey: queryKeys.khata });

@@ -10,7 +10,7 @@ export interface ShellSummary {
 
 export function useShellSummary(enabled: boolean) {
   return useTenantQuery({
-    queryKey: [...queryKeys.khata, 'shell-summary'],
+    queryKey: queryKeys.shellSummary,
     queryFn: () => requestJson<ShellSummary>('/api/shell/summary', { branchId: null }),
     branchScoped: false,
     enabled,

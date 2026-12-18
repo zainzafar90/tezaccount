@@ -1,5 +1,7 @@
 import { keepPreviousData, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { useTenantQuery } from '../../app/use-tenant-query';
+import { useCallback } from 'react';
+import { currentMonthPeriod } from '../../app/format-date';
+import { useTenantPrefetch, useTenantQuery } from '../../app/use-tenant-query';
 import type { DirectoryParams } from '../masters/party-directory.api';
 import { invalidateLedgerQueries, queryKeys } from '../../app/query-keys';
 import { refreshInvoicePreviewOnConflict } from './sales-preview.api';
@@ -22,13 +24,8 @@ import {
   type SalesRegisterParams,
 } from './sales-register.api';
 
-function refreshSalesLedger(qc: QueryClient, receipts = true) {
-  if (receipts) {
-    void qc.invalidateQueries({ queryKey: ['sales-receipts'] });
-  }
-
-  void qc.invalidateQueries({ queryKey: ['customer-statement'] });
-  invalidateLedgerQueries(qc);
+function refreshSalesLedger(qc: QueryClient) {
+  void invalidateLedgerQueries(qc);
 }
 
 export function useSalesReceipts(params?: SalesReceiptsQueryParams) {
@@ -73,6 +70,36 @@ export function useSalesInvoiceDetail(invoiceId: string | null) {
   });
 }
 
+export function usePrefetchCustomerStatement() {
+  const prefetch = useTenantPrefetch();
+
+  return useCallback(
+    (customerId: string) => {
+      const { from, to } = currentMonthPeriod();
+
+      prefetch({
+        queryKey: ['customer-statement', customerId, from, to, 1] as const,
+        queryFn: ({ signal }) => fetchCustomerStatement(customerId, from, to, true, signal),
+      });
+    },
+    [prefetch]
+  );
+}
+
+export function usePrefetchInvoiceDetail() {
+  const prefetch = useTenantPrefetch();
+
+  return useCallback(
+    (invoiceId: string) => {
+      prefetch({
+        queryKey: queryKeys.salesInvoiceDetail(invoiceId),
+        queryFn: ({ signal }) => fetchSalesInvoiceDetail(invoiceId, signal),
+      });
+    },
+    [prefetch]
+  );
+}
+
 export function useCreateFullInvoiceMutation() {
   const qc = useQueryClient();
 
@@ -108,6 +135,6 @@ export function useOffsetSalesCreditMutation() {
   return useMutation({
     mutationFn: (vars: { creditId: string; payload: Parameters<typeof postOffsetSalesCredit>[1] }) =>
       postOffsetSalesCredit(vars.creditId, vars.payload),
-    onSuccess: () => refreshSalesLedger(qc, false),
+    onSuccess: () => refreshSalesLedger(qc),
   });
 }

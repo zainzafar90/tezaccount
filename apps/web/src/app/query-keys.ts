@@ -4,6 +4,7 @@ import { SESSION_QUERY_KEY } from './workspace-query-key';
 
 export const queryKeys = {
   session: SESSION_QUERY_KEY,
+  shellSummary: ['shell-summary'] as const,
   orgProfile: ['org-profile'] as const,
   masters: ['masters'] as const,
   mastersSearchRoot: ['masters-search'] as const,
@@ -51,10 +52,26 @@ export const queryKeys = {
   salesClaims: ['sales-claims'] as const,
 };
 
+const SPECULATIVE_LEDGER_ROOTS = [
+  queryKeys.khata,
+  queryKeys.dashboardRoot,
+  queryKeys.salesRegister,
+  queryKeys.salesCustomers,
+  queryKeys.salesReceipts,
+  queryKeys.customerStatementRoot,
+  queryKeys.supplierStatementRoot,
+  queryKeys.salesInvoiceDetailRoot,
+  queryKeys.purchases,
+] as const;
+
 export async function invalidateLedgerQueries(queryClient: QueryClient): Promise<void> {
   refreshMastersSync(['products']);
 
+  /* Cancel in-flight hover prefetches before invalidating */
+  await Promise.all(SPECULATIVE_LEDGER_ROOTS.map((queryKey) => queryClient.cancelQueries({ queryKey })));
+
   await Promise.all([
+    queryClient.invalidateQueries({ queryKey: queryKeys.shellSummary }),
     queryClient.invalidateQueries({ queryKey: queryKeys.khata }),
     queryClient.invalidateQueries({ queryKey: queryKeys.mastersSearchRoot }),
     queryClient.invalidateQueries({ queryKey: queryKeys.dashboardRoot }),

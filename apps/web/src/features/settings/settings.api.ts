@@ -89,6 +89,7 @@ function useBranchMutation<V>(path: (vars: V) => string, method: 'POST' | 'PATCH
     mutationFn: (vars: V) => requestJson<{ ok: boolean }>(path(vars), { method, branchId: null, body: JSON.stringify(body(vars)) }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: BRANCHES_KEY });
+      void qc.invalidateQueries({ queryKey: queryKeys.shellSummary });
       void qc.invalidateQueries({ queryKey: queryKeys.khata });
     },
   });

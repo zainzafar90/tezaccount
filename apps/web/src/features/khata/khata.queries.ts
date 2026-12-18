@@ -1,6 +1,7 @@
 import type { DocumentDraftRef } from '@tezaccount/shared';
 import { keepPreviousData, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useTenantQuery } from '../../app/use-tenant-query';
+import { useCallback } from 'react';
+import { useTenantPrefetch, useTenantQuery } from '../../app/use-tenant-query';
 import { useTranslation } from 'react-i18next';
 import { invalidateLedgerQueries, queryKeys } from '../../app/query-keys';
 import { refreshInvoicePreviewOnConflict } from '../sales/sales-preview.api';
@@ -29,6 +30,20 @@ export function useKhataCustomerDetail(customerId: string | undefined) {
     queryFn: ({ signal }) => fetchKhataCustomerDetail(customerId ?? '', signal),
     enabled: Boolean(customerId),
   });
+}
+
+export function usePrefetchKhataCustomer() {
+  const prefetch = useTenantPrefetch();
+
+  return useCallback(
+    (customerId: string) => {
+      prefetch({
+        queryKey: [...queryKeys.khata, 'customer', customerId] as const,
+        queryFn: ({ signal }) => fetchKhataCustomerDetail(customerId, signal),
+      });
+    },
+    [prefetch]
+  );
 }
 
 export function usePartyTimeline(customerId: string | undefined, params?: PartyTimelineParams) {

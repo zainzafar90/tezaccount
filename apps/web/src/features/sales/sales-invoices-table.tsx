@@ -14,6 +14,7 @@ import type { VoidDocumentTarget } from '../../components/ui/void-document-dialo
 import type { useRegisterColumns } from '../views/register-columns';
 import type { PrintTemplateKind } from './invoice-print-modal';
 import type { SalesRegisterInvoiceRow } from './sales-register.api';
+import { usePrefetchInvoiceDetail } from './sales-register.queries';
 
 const RESTOCK_LABEL_KEYS: Record<'good_stock' | 'quarantine_claim' | 'mixed', ParseKeys<'sales'>> = {
   good_stock: 'invoices.returnRestock.good_stock',
@@ -47,6 +48,7 @@ export interface SalesInvoicesTableProps {
 
 function DocumentCell({ inv, onView }: { inv: SalesRegisterInvoiceRow; onView: (invoiceId: string) => void }) {
   const { t } = useTranslation('sales');
+  const prefetchDetail = usePrefetchInvoiceDetail();
 
   return (
     <>
@@ -54,6 +56,8 @@ function DocumentCell({ inv, onView }: { inv: SalesRegisterInvoiceRow; onView: (
         <Badge color={inv.docType === 'SC' ? 'amber' : 'zinc'}>{inv.docType === 'SC' ? t('print.creditNote') : t('print.invoice')}</Badge>
         <button
           type="button"
+          onMouseEnter={() => prefetchDetail(inv.id)}
+          onFocus={() => prefetchDetail(inv.id)}
           onClick={() => onView(inv.id)}
           className="cursor-pointer font-mono-num font-medium text-ui-fg-base hover:text-ui-fg-interactive hover:underline"
         >

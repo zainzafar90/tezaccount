@@ -1,5 +1,6 @@
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { describe, expect, it, vi } from 'vitest';
+import { invalidateLedgerQueries, queryKeys } from './query-keys';
 import {
   buildWorkspaceKey,
   invalidateBranchScopedQueries,
@@ -82,6 +83,36 @@ describe('workspace query keys', () => {
     expect(orgFetch).toHaveBeenCalledTimes(2);
 
     unsub();
+    qc.clear();
+  });
+
+  it('cancels in-flight speculative hover prefetches when invalidating ledger queries', async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { staleTime: 60_000, retry: false } } });
+    const detailKey = scopedQueryKey(queryKeys.salesInvoiceDetail('inv-1'), 'org-1|branch-a');
+    let aborted = false;
+    let release: () => void = () => {};
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+
+    const prefetchTask = qc.prefetchQuery({
+      queryKey: detailKey,
+      queryFn: async ({ signal }) => {
+        signal.addEventListener('abort', () => {
+          aborted = true;
+        });
+        await pending;
+
+        return { status: 'approved' };
+      },
+    });
+
+    await invalidateLedgerQueries(qc);
+    release();
+    await prefetchTask;
+
+    expect(aborted).toBe(true);
+    expect(qc.getQueryData(detailKey)).toBeUndefined();
     qc.clear();
   });
 });

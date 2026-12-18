@@ -1,5 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useTenantQuery } from '../../app/use-tenant-query';
+import { useCallback } from 'react';
+import { currentMonthPeriod } from '../../app/format-date';
+import { useTenantPrefetch, useTenantQuery } from '../../app/use-tenant-query';
 import type { DocumentDraftRef, CreateSupplierBillInput, ListRanges, RecordSupplierPaymentInput } from '@tezaccount/shared';
 import { requestJson } from '../../app/http-client';
 import { clearIdempotencyScope, idempotencyHeaders, useIdempotentMutation } from '../../app/idempotent-mutation';
@@ -98,6 +100,23 @@ export function useSupplierBillDetail(billId: string | null) {
   });
 }
 
+export function usePrefetchSupplierStatement() {
+  const prefetch = useTenantPrefetch();
+
+  return useCallback(
+    (supplierId: string) => {
+      const { from, to } = currentMonthPeriod();
+      const qs = new URLSearchParams({ fromDate: from, toDate: to, detailed: '1' }).toString();
+
+      prefetch({
+        queryKey: ['supplier-statement', supplierId, from, to, true] as const,
+        queryFn: ({ signal }) => requestJson(`/api/purchases/suppliers/${encodeURIComponent(supplierId)}/statement?${qs}`, { signal }),
+      });
+    },
+    [prefetch]
+  );
+}
+
 function usePurchasesPostMutation<TInput, TResult>(scope: string, mutationFn: (input: TInput, key?: string) => Promise<TResult>) {
   const queryClient = useQueryClient();
 
@@ -106,8 +125,7 @@ function usePurchasesPostMutation<TInput, TResult>(scope: string, mutationFn: (i
     mutationFn,
     onSuccess: () => {
       clearIdempotencyScope('fixed-assets:depreciation');
-      void queryClient.invalidateQueries({ queryKey: queryKeys.purchases });
-      invalidateLedgerQueries(queryClient);
+      void invalidateLedgerQueries(queryClient);
     },
   });
 }

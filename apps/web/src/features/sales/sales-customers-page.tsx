@@ -25,7 +25,7 @@ import { isDirectoryLocalSearchEligible, mergeLocalPartyRows, useLocalPartySearc
 import { useMasterCardPrint } from '../masters/use-master-card-print';
 import { CustomerStatementModal } from './customer-statement-modal';
 import type { SalesCustomersResponse } from './sales-activity.api';
-import { useSalesCustomers } from './sales-register.queries';
+import { usePrefetchCustomerStatement, useSalesCustomers } from './sales-register.queries';
 
 type CustomerRow = SalesCustomersResponse['customers'][number] & { balancePending?: boolean };
 
@@ -56,6 +56,7 @@ function SalesCustomersTable({
 }: SalesCustomersTableProps) {
   const { t } = useTranslation(['sales', 'common']);
   const { currencyPrefix } = useLocale();
+  const prefetchStatement = usePrefetchCustomerStatement();
 
   return (
     <TableContainer flush>
@@ -80,6 +81,7 @@ function SalesCustomersTable({
               <TableCell>
                 <button
                   type="button" onClick={() => onStatement(c.id)} title={c.name}
+                  onMouseEnter={() => prefetchStatement(c.id)} onFocus={() => prefetchStatement(c.id)}
                   className="max-w-64 cursor-pointer truncate font-medium text-ui-fg-base hover:text-ui-fg-interactive hover:underline"
                 >
                   {c.name}
@@ -185,13 +187,11 @@ export function SalesCustomersPage({ onNavigate, initialCustomerId, initialActio
         </ContainerSection>
         <SalesCustomersTable
           customers={customers} sort={sort} pending={tablePending} busy={pending} review={review}
-          cardAction={(id, code) => cards.action('customers', id, code)}
-          onEdit={(id) => setEditor({ mode: 'edit', id })} onStatement={setStatementId}
-          onReceipt={(id) => onNavigate('record-receipt', { customerId: id })}
+          cardAction={(id, code) => cards.action('customers', id, code)} onEdit={(id) => setEditor({ mode: 'edit', id })}
+          onStatement={setStatementId} onReceipt={(id) => onNavigate('record-receipt', { customerId: id })}
         />
         {!localSearch.active && <PaginationBar flush page={list.page} pageSize={list.pageSize} total={totalCustomers} onPageChange={list.setPage} />}
       </Container>
-
       <CustomerStatementModal customerId={statementId} onClose={() => setStatementId(null)} />
       {cards.preview}
       {!review && editor && <PartyMasterDrawer entity="customers" target={editor} onClose={() => setEditor(null)} />}
