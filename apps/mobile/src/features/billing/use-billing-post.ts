@@ -24,7 +24,7 @@ export function useBillingPost<T>(action: 'invoice' | 'payment', post: (body: T,
       void client.invalidateQueries({ queryKey: queryKeys.sales(scope) });
 
       if (action === 'invoice') {
-        void client.invalidateQueries({ queryKey: queryKeys.catalog(organization.id) });
+        void client.invalidateQueries({ queryKey: queryKeys.catalog(organization.id), refetchType: 'all' });
       }
 
       toast(message, 'success');

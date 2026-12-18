@@ -60,7 +60,7 @@ export function usePosCreditRunner(deps: CreditRunnerDeps) {
       setPending(null);
       resetDraft();
       void client.invalidateQueries({ queryKey: queryKeys.sales(scope) });
-      void client.invalidateQueries({ queryKey: queryKeys.catalog(organizationId) });
+      void client.invalidateQueries({ queryKey: queryKeys.catalog(organizationId), refetchType: 'all' });
 
       const saved = getSales().find((sale) => sale.id === submission.id);
 
@@ -78,6 +78,10 @@ export function usePosCreditRunner(deps: CreditRunnerDeps) {
 
       if (error instanceof ApiError && error.apiCode === 'POS_QUOTE_CHANGED') {
         retryPricing();
+      }
+
+      if (error instanceof ApiError && error.apiCode === 'INSUFFICIENT_STOCK') {
+        void client.invalidateQueries({ queryKey: queryKeys.catalog(organizationId), refetchType: 'all' });
       }
 
       throw error;

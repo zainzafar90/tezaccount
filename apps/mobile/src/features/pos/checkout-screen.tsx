@@ -11,6 +11,8 @@ import { Segments } from '../../design/segments';
 import { font, space } from '../../design/tokens';
 import { accessFor } from '../auth/permissions';
 import { useWorkspace } from '../auth/workspace-context';
+import { stockCapFor } from '../catalog/catalog-stock';
+import { useCatalog } from '../catalog/use-catalog';
 import { CartLineRow } from './cart-line-row';
 import { unavailablePricingMessage } from './cash-feedback';
 import { CheckoutCreditCard } from './checkout-credit-card';
@@ -33,9 +35,10 @@ function tenderedAmount(customText: string, selected: MinorUnits | null, totalMi
 
 export function CheckoutScreen() {
   const router = useRouter();
-  const { session } = useWorkspace();
+  const { session, organization } = useWorkspace();
   const access = accessFor(session);
   const pos = usePos();
+  const catalog = useCatalog(organization.id, pos.sales);
   const { submitting, completedSale, markCompleted, serverLimitBlockedFor, error, clearFeedback, submit } = useCheckoutSubmit();
   const [selected, setSelected] = useState<MinorUnits | null>(null);
   const [customText, setCustomText] = useState('');
@@ -144,6 +147,7 @@ export function CheckoutScreen() {
                 {pos.pricedCart.map((line, index) => (
                   <CartLineRow
                     key={line.productId} line={line} lineTotalMinor={pos.priced.quote.lines[index]?.lineTotalMinor ?? '0'}
+                    maxQty={stockCapFor(catalog.byId, line.productId)}
                     onStep={(productId, delta) => pos.cartDispatch({ type: 'step', productId, delta })}
                   />
                 ))}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildCatalogIndex, findByScan, isSellable, mergeCatalogDelta, searchCatalog, toCatalogProduct } from './catalog-search';
+import { buildCatalogIndex, findByScan, isCatalogActive, mergeCatalogDelta, searchCatalog, toCatalogProduct } from './catalog-search';
 import type { CatalogProduct, ProductSearchHit } from './catalog.types';
 
 function product(id: string, name: string, codes: Partial<Pick<CatalogProduct, 'code' | 'sku' | 'barcode'>> = {}): CatalogProduct {
@@ -61,42 +61,49 @@ describe('toCatalogProduct', () => {
     expect(toCatalogProduct({ ...hit, productType: 'service' }).isService).toBe(true);
   });
 
-  it('only keeps active sellable products with a valid price and merges delta updates & removals', () => {
-    expect(isSellable(hit)).toBe(true);
-    expect(isSellable({ ...hit, stockOnHand: 0 })).toBe(false);
-    expect(isSellable({ ...hit, productType: 'service', stockOnHand: 0 })).toBe(true);
-    expect(isSellable({ ...hit, status: 'archived' })).toBe(false);
-    expect(isSellable({ ...hit, salePriceMinor: '-5' })).toBe(false);
+  it('keeps active zero-stock products visible and removes archived or invalid-price hits', () => {
+    expect(isCatalogActive(hit)).toBe(true);
+    expect(isCatalogActive({ ...hit, stockOnHand: 0 })).toBe(true);
+    expect(isCatalogActive({ ...hit, productType: 'service', stockOnHand: 0 })).toBe(true);
+    expect(isCatalogActive({ ...hit, status: 'archived' })).toBe(false);
+    expect(isCatalogActive({ ...hit, salePriceMinor: '-5' })).toBe(false);
 
     const initial = mergeCatalogDelta([], [hit, { ...hit, id: 'p10', code: 'SRV', productType: 'service', stockOnHand: 0 }], true);
 
     expect(initial.map((p) => p.id)).toEqual(['p9', 'p10']);
 
-    const afterDelta = mergeCatalogDelta(initial, [{ ...hit, stockOnHand: 0 }], false);
+    const afterZero = mergeCatalogDelta(initial, [{ ...hit, stockOnHand: 0 }], false);
 
-    expect(afterDelta.map((p) => p.id)).toEqual(['p10']);
+    expect(afterZero.map((p) => [p.id, p.stockOnHand])).toEqual([['p9', 0], ['p10', 0]]);
+
+    const afterArchive = mergeCatalogDelta(afterZero, [{ ...hit, status: 'archived' }], false);
+
+    expect(afterArchive.map((p) => p.id)).toEqual(['p10']);
   });
 
-  it('handles Product Family SKUs with distinct prices, token search, and barcode scans', () => {
-    const familyHits: Array<ProductSearchHit & { familyId: string; optionValues: Record<string, string> }> = [
+  it('sorts in-stock items ahead of zero-stock items while browsing and searches family names and options', () => {
+    const familyHits: Array<ProductSearchHit & { familyId: string; familyName: string; optionValues: Record<string, string> }> = [
       {
         id: 'pf1', code: 'POLO-RED-S', sku: 'POLO-RED-S', barcode: '8964009001',
-        name: 'Cotton Polo — Red / S', productType: 'stock', salePrice: 1500, salePriceMinor: '150000',
-        itemDiscountBps: 0, stockOnHand: 8, status: 'active',
-        familyId: 'fam-1', optionValues: { Color: 'Red', Size: 'S' },
+        name: 'Summer Tee — S', productType: 'stock', salePrice: 1500, salePriceMinor: '150000',
+        itemDiscountBps: 0, stockOnHand: 0, status: 'active',
+        familyId: 'fam-1', familyName: 'Cotton Polo', optionValues: { Color: 'Red', Size: 'S' },
       },
       {
         id: 'pf2', code: 'POLO-RED-XL', sku: 'POLO-RED-XL', barcode: '8964009002',
-        name: 'Cotton Polo — Red / XL', productType: 'stock', salePrice: 1800, salePriceMinor: '180000',
+        name: 'Summer Tee — XL', productType: 'stock', salePrice: 1800, salePriceMinor: '180000',
         itemDiscountBps: 0, stockOnHand: 4, status: 'active',
-        familyId: 'fam-1', optionValues: { Color: 'Red', Size: 'XL' },
+        familyId: 'fam-1', familyName: 'Cotton Polo', optionValues: { Color: 'Red', Size: 'XL' },
       },
     ];
-    const mapped = familyHits.filter(isSellable).map(toCatalogProduct);
+    const mapped = familyHits.filter(isCatalogActive).map(toCatalogProduct);
     const familyIndex = buildCatalogIndex(mapped);
 
     expect(mapped.map((p) => p.priceMinor)).toEqual(['150000', '180000']);
+    expect(searchCatalog(familyIndex, '').map((p) => p.id)).toEqual(['pf2', 'pf1']);
+    expect(searchCatalog(familyIndex, 'polo red').map((p) => p.id)).toEqual(['pf2', 'pf1']);
     expect(searchCatalog(familyIndex, 'polo xl red').map((p) => p.id)).toEqual(['pf2']);
+    expect(findByScan(familyIndex, '8964009001')?.stockOnHand).toBe(0);
     expect(findByScan(familyIndex, '8964009002')?.priceMinor).toBe('180000');
   });
 });

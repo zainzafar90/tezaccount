@@ -4,6 +4,7 @@ import { readJsonFile, writeJsonFile } from '../../core/json-file-store';
 import { mergeCatalogDelta } from './catalog-search';
 import { catalogSnapshotSchema, type CatalogSnapshot, type ProductSearchHit } from './catalog.types';
 
+const CATALOG_VERSION = 2;
 const PAGE_SIZE = 500;
 const MAX_PAGES = 20;
 
@@ -80,17 +81,20 @@ async function pullSyncPages(since?: string) {
 }
 
 export async function fetchCatalog(organizationId: string): Promise<CatalogSnapshot> {
+  const startedAt = Date.now();
   const cached = readCachedCatalog(organizationId);
-  let pulled = await pullSyncPages(cached?.cursor);
+  const cursor = cached?.version === CATALOG_VERSION ? cached.cursor : undefined;
+  let pulled = await pullSyncPages(cursor);
 
   /* Truncated delta falls back to active snapshot */
-  if (pulled.capped && cached?.cursor) {
+  if (pulled.capped && cursor) {
     pulled = await pullSyncPages(undefined);
   }
 
   const products = mergeCatalogDelta(cached?.products ?? [], pulled.hits, pulled.full);
   const snapshot: CatalogSnapshot = {
-    savedAt: Date.now(),
+    version: CATALOG_VERSION,
+    savedAt: startedAt,
     ...(pulled.capped ? {} : { cursor: pulled.serverTime }),
     products,
   };

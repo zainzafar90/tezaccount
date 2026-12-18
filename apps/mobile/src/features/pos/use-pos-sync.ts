@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { submitCheckout } from './pos-checkout.api';
 import type { QueueEvent, QueuedSale } from './pos-queue';
-import { flushQueue } from './pos-sync';
+import { flushQueue, type FlushResult } from './pos-sync';
 
 const SYNC_INTERVAL_MS = 30_000;
 
@@ -11,6 +11,7 @@ interface SyncDeps {
   getSales: () => QueuedSale[];
   dispatch: (event: QueueEvent) => void;
   onSignedOut: () => void;
+  onQueueSettled?: (result: FlushResult) => void;
   autoSync?: boolean;
 }
 
@@ -20,7 +21,7 @@ export interface SyncStatus {
   lastError: string | null;
 }
 
-export function usePosSync({ getSales, dispatch, onSignedOut, autoSync = true }: SyncDeps) {
+export function usePosSync({ getSales, dispatch, onSignedOut, onQueueSettled, autoSync = true }: SyncDeps) {
   const network = useNetworkState();
   const online = network.isConnected !== false && network.isInternetReachable !== false;
   const runningRef = useRef(false);
@@ -40,6 +41,10 @@ export function usePosSync({ getSales, dispatch, onSignedOut, autoSync = true }:
 
       setState({ running: false, lastError: signedOut ? 'Sign in again to sync sales' : null });
 
+      if (result.synced > 0 || result.rejected > 0) {
+        onQueueSettled?.(result);
+      }
+
       if (signedOut) {
         onSignedOut();
       }
@@ -48,7 +53,7 @@ export function usePosSync({ getSales, dispatch, onSignedOut, autoSync = true }:
     } finally {
       runningRef.current = false;
     }
-  }, [getSales, dispatch, onSignedOut]);
+  }, [getSales, dispatch, onSignedOut, onQueueSettled]);
 
   useEffect(() => {
     if (online && autoSync) {

@@ -2,17 +2,19 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { IconButton } from '../../design/button';
-import { TextField } from '../../design/text-field';
-import { Screen } from '../../design/screen';
 import { CardBottom, CardCell, CardTop } from '../../design/card-list';
+import { Screen } from '../../design/screen';
+import { TextField } from '../../design/text-field';
+import { useToast } from '../../design/toast';
 import { cardShadow, colors, font, radius, space } from '../../design/tokens';
 import { useWorkspace } from '../auth/workspace-context';
 import { CatalogEmpty } from '../catalog/catalog-empty';
-import { CatalogStatus } from '../catalog/catalog-status';
+import { buildCatalogDisplayItems, familyCartQty, findFamilyGroup } from '../catalog/catalog-families';
 import { findByScan, searchCatalog } from '../catalog/catalog-search';
-import { buildCatalogDisplayItems, familyCartQty, type CatalogFamilyGroup } from '../catalog/catalog-families';
+import { stockBlockReason } from '../catalog/catalog-stock';
+import { CatalogStatus } from '../catalog/catalog-status';
 import { FamilyPickerSheet, FamilyRow } from '../catalog/family-picker-sheet';
 import type { CatalogProduct } from '../catalog/catalog.types';
 import { useCatalog } from '../catalog/use-catalog';
@@ -24,26 +26,41 @@ import { PosCustomerSheet, PosPriceListSheet } from './pos-pickers';
 import { usePos } from './pos-provider';
 import { ProductRow } from './product-row';
 
+const DISPLAY_LIMIT = 80;
+
 export function SaleScreen() {
   const router = useRouter();
+  const toast = useToast();
   const { organization } = useWorkspace();
-  const catalog = useCatalog(organization.id);
   const {
-    cart, pricedCart, cartDispatch, customer, setCustomer, pendingCredit, creditSubmitting,
+    cart, pricedCart, cartDispatch, customer, setCustomer, pendingCredit, creditSubmitting, sales,
     priceList, setPriceList, priceListOptions, optionsKnown, autoOptionName, priceListsEnabled, sync,
   } = usePos();
+  const catalog = useCatalog(organization.id, sales);
   const [query, setQuery] = useState('');
-  const [activeFamily, setActiveFamily] = useState<CatalogFamilyGroup | null>(null);
+  const [activeFamilyId, setActiveFamilyId] = useState<string | null>(null);
   const [picker, setPicker] = useState<'customer' | 'priceList' | null>(null);
-  const results = useMemo(() => searchCatalog(catalog.index, query), [catalog.index, query]);
-  const displayItems = useMemo(() => buildCatalogDisplayItems(results, Boolean(query.trim())), [results, query]);
+  const searching = Boolean(query.trim());
+  const results = useMemo(() => searchCatalog(catalog.index, query, Number.MAX_SAFE_INTEGER), [catalog.index, query]);
+  const allDisplayItems = useMemo(() => buildCatalogDisplayItems(results, searching), [results, searching]);
+  const displayItems = useMemo(() => allDisplayItems.slice(0, DISPLAY_LIMIT), [allDisplayItems]);
+  const activeFamily = useMemo(() => findFamilyGroup(allDisplayItems, activeFamilyId), [allDisplayItems, activeFamilyId]);
   const qtyById = useMemo(() => new Map(cart.map((line) => [line.productId, line.qty])), [cart]);
   const pricedById = useMemo(() => new Map(pricedCart.map((line) => [line.productId, line])), [pricedCart]);
 
   const addProduct = useCallback((product: CatalogProduct) => {
+    const blocked = stockBlockReason(product, qtyById.get(product.id) ?? 0);
+
+    if (blocked) {
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      toast(blocked, 'error');
+
+      return;
+    }
+
     void Haptics.selectionAsync();
     cartDispatch({ type: 'add', product });
-  }, [cartDispatch]);
+  }, [cartDispatch, qtyById, toast]);
 
   const removeOne = useCallback((productId: string) => {
     cartDispatch({ type: 'step', productId, delta: -1 });
@@ -112,12 +129,13 @@ export function SaleScreen() {
         data={displayItems}
         keyExtractor={(item) => item.key}
         contentContainerStyle={styles.list}
+        refreshControl={<RefreshControl refreshing={catalog.isFetching} onRefresh={() => void catalog.refetch()} />}
         ListHeaderComponent={displayItems.length ? <CardTop /> : undefined}
         ListFooterComponent={displayItems.length ? <CardBottom /> : undefined}
         renderItem={({ item, index }) => (
           <CardCell divider={index > 0}>
             {item.kind === 'family' ? (
-              <FamilyRow family={item.family} cartQty={familyCartQty(item.family, qtyById)} onPress={setActiveFamily} />
+              <FamilyRow family={item.family} cartQty={familyCartQty(item.family, qtyById)} onPress={(fam) => setActiveFamilyId(fam.id)} />
             ) : (
               <ProductRow
                 product={item.product}
@@ -132,13 +150,7 @@ export function SaleScreen() {
         )}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
-        ListEmptyComponent={
-          <CatalogEmpty
-            catalog={catalog}
-            searching={Boolean(query.trim())}
-            onClear={() => setQuery('')}
-          />
-        }
+        ListEmptyComponent={<CatalogEmpty catalog={catalog} searching={searching} onClear={() => setQuery('')} />}
       />
       <FamilyPickerSheet
         family={activeFamily}
@@ -146,7 +158,7 @@ export function SaleScreen() {
         pricedById={pricedById}
         onAdd={addProduct}
         onRemove={removeOne}
-        onClose={() => setActiveFamily(null)}
+        onClose={() => setActiveFamilyId(null)}
       />
       <PosCustomerSheet visible={picker === 'customer'} selected={customer} onSelect={setCustomer} onClose={() => setPicker(null)} />
       <PosPriceListSheet

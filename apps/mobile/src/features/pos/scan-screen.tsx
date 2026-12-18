@@ -13,6 +13,7 @@ import { colors, font, radius, space } from '../../design/tokens';
 import { useWorkspace } from '../auth/workspace-context';
 import { CatalogEmpty } from '../catalog/catalog-empty';
 import { findByScan } from '../catalog/catalog-search';
+import { stockBlockReason } from '../catalog/catalog-stock';
 import { useCatalog } from '../catalog/use-catalog';
 import { cartItemCount } from './pos-cart';
 import { usePos } from './pos-provider';
@@ -28,12 +29,13 @@ export function ScanScreen() {
   const router = useRouter();
   const [permission, requestPermission] = useCameraPermissions();
   const { organization } = useWorkspace();
-  const catalog = useCatalog(organization.id);
-  const { cart, cartDispatch } = usePos();
+  const { cart, cartDispatch, sales } = usePos();
+  const catalog = useCatalog(organization.id, sales);
   const lastScan = useRef({ code: '', at: 0 });
   const [banner, setBanner] = useState<Banner | null>(null);
   const [cameraFailed, setCameraFailed] = useState(false);
   const totalMinor = useMemo(() => priceCart(cart).totalMinor, [cart]);
+  const qtyById = useMemo(() => new Map(cart.map((line) => [line.productId, line.qty])), [cart]);
   const { index } = catalog;
   const count = cartItemCount(cart);
 
@@ -55,10 +57,19 @@ export function ScanScreen() {
       return;
     }
 
+    const blocked = stockBlockReason(product, qtyById.get(product.id) ?? 0);
+
+    if (blocked) {
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      setBanner({ tone: 'miss', text: blocked });
+
+      return;
+    }
+
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     cartDispatch({ type: 'add', product });
     setBanner({ tone: 'ok', text: `Added ${product.name}` });
-  }, [index, cartDispatch]);
+  }, [index, cartDispatch, qtyById]);
 
   const close = () => router.back();
 

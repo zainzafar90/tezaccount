@@ -7,12 +7,15 @@ import { CardBottom, CardCell, CardTop } from '../../design/card-list';
 import { QueryState, RegisterRow } from '../../design/register';
 import { ScreenState } from '../../design/screen-state';
 import { TextField } from '../../design/text-field';
+import { useToast } from '../../design/toast';
 import { colors, font, space } from '../../design/tokens';
 import { useWorkspace } from '../auth/workspace-context';
 import { CatalogEmpty } from '../catalog/catalog-empty';
-import { buildCatalogDisplayItems, familyCartQty, type CatalogFamilyGroup } from '../catalog/catalog-families';
+import { buildCatalogDisplayItems, familyCartQty, findFamilyGroup } from '../catalog/catalog-families';
 import { FamilyPickerSheet, FamilyRow } from '../catalog/family-picker-sheet';
 import { searchCatalog } from '../catalog/catalog-search';
+import { stockBlockReason } from '../catalog/catalog-stock';
+import type { CatalogProduct } from '../catalog/catalog.types';
 import { useCatalog } from '../catalog/use-catalog';
 import { cartItemCount, type CartAction, type CartLine } from '../pos/pos-cart';
 import { priceCart } from '../pos/pos-quote';
@@ -75,20 +78,33 @@ export function InvoiceCustomers({ onChoose }: { onChoose: (customer: CustomerCh
 }
 
 export function InvoiceProducts({ lines, dispatch, onDone }: ProductsProps) {
+  const toast = useToast();
   const { organization } = useWorkspace();
   const catalog = useCatalog(organization.id);
   const [search, setSearch] = useState('');
   const [limit, setLimit] = useState(PAGE_SIZE);
-  const [activeFamily, setActiveFamily] = useState<CatalogFamilyGroup | null>(null);
-  const results = useMemo(() => searchCatalog(catalog.index, search, limit + 1), [catalog.index, search, limit]);
-  const displayItems = useMemo(
-    () => buildCatalogDisplayItems(results.slice(0, limit), Boolean(search.trim())),
-    [results, limit, search]
-  );
-  const selected = new Map(lines.map((line) => [line.productId, line.qty]));
+  const [activeFamilyId, setActiveFamilyId] = useState<string | null>(null);
+  const searching = Boolean(search.trim());
+  const results = useMemo(() => searchCatalog(catalog.index, search, Number.MAX_SAFE_INTEGER), [catalog.index, search]);
+  const allDisplayItems = useMemo(() => buildCatalogDisplayItems(results, searching), [results, searching]);
+  const displayItems = useMemo(() => allDisplayItems.slice(0, limit), [allDisplayItems, limit]);
+  const activeFamily = useMemo(() => findFamilyGroup(allDisplayItems, activeFamilyId), [allDisplayItems, activeFamilyId]);
+  const selected = useMemo(() => new Map(lines.map((line) => [line.productId, line.qty])), [lines]);
   const count = cartItemCount(lines);
   const estimate = priceCart(lines);
   const denied = isAccessFailure(catalog.error);
+
+  const addProduct = (product: CatalogProduct) => {
+    const blocked = stockBlockReason(product, selected.get(product.id) ?? 0);
+
+    if (blocked) {
+      toast(blocked, 'error');
+
+      return;
+    }
+
+    dispatch({ type: 'add', product });
+  };
 
   const find = (value: string) => {
     setSearch(value);
@@ -113,21 +129,21 @@ export function InvoiceProducts({ lines, dispatch, onDone }: ProductsProps) {
         renderItem={({ item, index }) => (
           <CardCell divider={index > 0}>
             {item.kind === 'family' ? (
-              <FamilyRow family={item.family} cartQty={familyCartQty(item.family, selected)} onPress={setActiveFamily} />
+              <FamilyRow family={item.family} cartQty={familyCartQty(item.family, selected)} onPress={(fam) => setActiveFamilyId(fam.id)} />
             ) : (
               <ProductRow product={item.product} qtyInCart={selected.get(item.product.id) ?? 0}
-                onAdd={(product) => dispatch({ type: 'add', product })}
+                onAdd={addProduct}
                 onRemove={(productId) => dispatch({ type: 'step', productId, delta: -1 })} />
             )}
           </CardCell>
         )}
         ListEmptyComponent={!catalog.error ? (
-          <CatalogEmpty catalog={catalog} searching={Boolean(search.trim())} onClear={() => find('')} />
+          <CatalogEmpty catalog={catalog} searching={searching} onClear={() => find('')} />
         ) : undefined}
         ListFooterComponent={
           <View>
             {displayItems.length ? <CardBottom /> : null}
-            {!denied && results.length > limit ? (
+            {!denied && allDisplayItems.length > limit ? (
               <Button label="Load more" tone="quiet" onPress={() => setLimit(limit + PAGE_SIZE)} />
             ) : null}
           </View>
@@ -136,9 +152,9 @@ export function InvoiceProducts({ lines, dispatch, onDone }: ProductsProps) {
       <FamilyPickerSheet
         family={activeFamily}
         qtyById={selected}
-        onAdd={(product) => dispatch({ type: 'add', product })}
+        onAdd={addProduct}
         onRemove={(productId) => dispatch({ type: 'step', productId, delta: -1 })}
-        onClose={() => setActiveFamily(null)}
+        onClose={() => setActiveFamilyId(null)}
       />
       <View style={styles.footer}>
         {count > 0 ? (

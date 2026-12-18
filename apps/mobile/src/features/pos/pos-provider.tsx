@@ -12,6 +12,7 @@ import {
 } from './pos-credit-idempotency';
 import { priceListOverrideFor } from './pos-pricing';
 import type { QueuedSale } from './pos-queue';
+import { postFlushInvalidations, type FlushResult } from './pos-sync';
 import { usePosCreditRunner } from './use-pos-credit-runner';
 import { usePosDraft } from './use-pos-draft';
 import { usePosQueue } from './use-pos-queue';
@@ -55,7 +56,18 @@ export function PosProvider({
   const onSignedOut = useCallback(() => {
     void client.invalidateQueries({ queryKey: queryKeys.session });
   }, [client]);
-  const { status, syncNow } = usePosSync({ getSales, dispatch, onSignedOut, autoSync });
+  const onQueueSettled = useCallback((result: FlushResult) => {
+    const refresh = postFlushInvalidations(result);
+
+    if (refresh.catalog) {
+      void client.invalidateQueries({ queryKey: queryKeys.catalog(organizationId), refetchType: 'all' });
+    }
+
+    if (refresh.sales) {
+      void client.invalidateQueries({ queryKey: queryKeys.sales(scope) });
+    }
+  }, [client, organizationId, scope]);
+  const { status, syncNow } = usePosSync({ getSales, dispatch, onSignedOut, onQueueSettled, autoSync });
   const resetDraftRef = useRef<() => void>(() => undefined);
   const retryPricingRef = useRef<() => void>(() => undefined);
   const resetProxy = useCallback(() => resetDraftRef.current(), []);

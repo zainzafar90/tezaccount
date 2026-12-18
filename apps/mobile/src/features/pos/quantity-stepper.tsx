@@ -6,11 +6,12 @@ import { MAX_LINE_QTY } from './pos-cart';
 interface QuantityStepperProps {
   name: string;
   qty: number;
+  maxQty?: number;
   onStep: (delta: 1 | -1) => void;
 }
 
-export function QuantityStepper({ name, qty, onStep }: QuantityStepperProps) {
-  const capped = qty >= MAX_LINE_QTY;
+export function QuantityStepper({ name, qty, maxQty = MAX_LINE_QTY, onStep }: QuantityStepperProps) {
+  const capped = qty >= Math.min(maxQty, MAX_LINE_QTY);
 
   return (
     <View style={styles.stepper}>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildCatalogDisplayItems, familyCartQty, filterFamilyMembers } from './catalog-families';
+import { buildCatalogDisplayItems, familyCartQty, filterFamilyMembers, findFamilyGroup } from './catalog-families';
 import type { CatalogProduct } from './catalog.types';
 
 function sku(id: string, name: string, extra: Partial<CatalogProduct> = {}): CatalogProduct {
@@ -53,5 +53,26 @@ describe('Mobile catalog Product Family grouping', () => {
     expect(filterFamilyMembers(familyOnly, { Voltage: '24V' }).map((m) => m.id)).toEqual(['b2']);
     expect(filterFamilyMembers(familyOnly, { Voltage: '12V', Capacity: '150Ah' })).toEqual([]);
     expect(filterFamilyMembers(familyOnly, {}).map((m) => m.id)).toEqual(['b1', 'b2']);
+  });
+
+  it('keeps zero-stock family variants intact, puts in-stock variants first, and resolves live families by id', () => {
+    const mixed = [
+      sku('f0a', 'Screen Guard — S', { stockOnHand: 0, familyId: 'fam-empty', familyName: 'Screen Guard', optionValues: { Size: 'S' } }),
+      sku('f0b', 'Screen Guard — M', { stockOnHand: 0, familyId: 'fam-empty', familyName: 'Screen Guard', optionValues: { Size: 'M' } }),
+      sku('m1', 'Case — Black', { stockOnHand: 0, familyId: 'fam-case', familyName: 'Phone Case', optionValues: { Color: 'Black' } }),
+      sku('m2', 'Case — Clear', { stockOnHand: 3, familyId: 'fam-case', familyName: 'Phone Case', optionValues: { Color: 'Clear' } }),
+    ];
+    const items = buildCatalogDisplayItems(mixed, false);
+
+    expect(items.map((it) => it.key)).toEqual(['fam:fam-case', 'fam:fam-empty']);
+
+    const caseFam = findFamilyGroup(items, 'fam-case');
+    const emptyFam = findFamilyGroup(items, 'fam-empty');
+
+    expect(caseFam?.hasAvailable).toBe(true);
+    expect(caseFam?.members.map((m) => m.id)).toEqual(['m2', 'm1']);
+    expect(emptyFam?.hasAvailable).toBe(false);
+    expect(emptyFam?.totalStock).toBe(0);
+    expect(findFamilyGroup(items, 'missing')).toBeNull();
   });
 });

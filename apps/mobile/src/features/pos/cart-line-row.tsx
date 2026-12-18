@@ -8,10 +8,11 @@ import { unitPriceLabel } from './unit-price';
 interface CartLineRowProps {
   line: CartLine;
   lineTotalMinor: string;
+  maxQty?: number;
   onStep: (productId: string, delta: 1 | -1) => void;
 }
 
-export function CartLineRow({ line, lineTotalMinor, onStep }: CartLineRowProps) {
+export function CartLineRow({ line, lineTotalMinor, maxQty, onStep }: CartLineRowProps) {
   return (
     <View style={styles.row}>
       <View style={styles.pair}>
@@ -22,7 +23,7 @@ export function CartLineRow({ line, lineTotalMinor, onStep }: CartLineRowProps) 
         <Text style={[styles.unit, line.itemDiscountBps > 0 && styles.discount]}>
           {unitPriceLabel(line.unitPriceMinor, line.itemDiscountBps)}
         </Text>
-        <QuantityStepper name={line.name} qty={line.qty} onStep={(delta) => onStep(line.productId, delta)} />
+        <QuantityStepper name={line.name} qty={line.qty} maxQty={maxQty} onStep={(delta) => onStep(line.productId, delta)} />
       </View>
     </View>
   );

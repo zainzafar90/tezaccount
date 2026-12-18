@@ -1,9 +1,11 @@
 import { toMinor } from '@tezaccount/shared';
+import { isOutOfStock } from './catalog-stock';
 import type { CatalogProduct, ProductSearchHit } from './catalog.types';
 
 export interface CatalogEntry {
   product: CatalogProduct;
   name: string;
+  searchText: string;
   codes: string[];
 }
 
@@ -26,10 +28,8 @@ export function toCatalogProduct(hit: ProductSearchHit): CatalogProduct {
   };
 }
 
-export function isSellable(hit: ProductSearchHit): boolean {
-  return hit.status === 'active'
-    && (hit.productType === 'service' || hit.stockOnHand > 0)
-    && /^\d+$/.test(hit.salePriceMinor ?? '0');
+export function isCatalogActive(hit: ProductSearchHit): boolean {
+  return hit.status === 'active' && /^\d+$/.test(hit.salePriceMinor ?? '0');
 }
 
 export function mergeCatalogDelta(
@@ -46,7 +46,7 @@ export function mergeCatalogDelta(
   }
 
   for (const hit of delta) {
-    if (isSellable(hit)) {
+    if (isCatalogActive(hit)) {
       byId.set(hit.id, toCatalogProduct(hit));
     } else {
       byId.delete(hit.id);
@@ -61,28 +61,44 @@ export function mergeCatalogDelta(
 }
 
 export function buildCatalogIndex(products: readonly CatalogProduct[]): CatalogEntry[] {
-  return products.map((product) => ({
-    product,
-    name: product.name.toLowerCase(),
-    codes: [product.barcode, product.code, product.sku]
+  return products.map((product) => {
+    const optionText = Object.values(product.optionValues ?? {}).join(' ');
+    const codes = [product.barcode, product.code, product.sku]
       .filter((code): code is string => Boolean(code))
-      .map((code) => code.toLowerCase()),
-  }));
+      .map((code) => code.toLowerCase());
+
+    return {
+      product,
+      name: product.name.toLowerCase(),
+      searchText: `${product.name} ${product.familyName ?? ''} ${optionText} ${codes.join(' ')}`.toLowerCase(),
+      codes,
+    };
+  });
 }
 
 export function searchCatalog(index: readonly CatalogEntry[], raw: string, limit = 80): CatalogProduct[] {
   const query = raw.trim().toLowerCase();
 
   if (!query) {
-    return index.slice(0, limit).map((entry) => entry.product);
+    const ordered = [...index].sort((a, b) => Number(isOutOfStock(a.product)) - Number(isOutOfStock(b.product)));
+
+    return ordered.slice(0, limit).map((entry) => entry.product);
   }
 
   const tokens = query.split(/\s+/);
   const exact = index.filter((entry) => entry.codes.includes(query));
-  const named = index.filter((entry) => !entry.codes.includes(query) && tokens.every((token) => entry.name.includes(token)));
+  const named = index.filter((entry) => !entry.codes.includes(query) && tokens.every((token) => entry.searchText.includes(token)));
   const first = tokens[0] ?? '';
 
-  named.sort((a, b) => Number(!a.name.startsWith(first)) - Number(!b.name.startsWith(first)));
+  named.sort((a, b) => {
+    const byPrefix = Number(!a.name.startsWith(first)) - Number(!b.name.startsWith(first));
+
+    if (byPrefix !== 0) {
+      return byPrefix;
+    }
+
+    return Number(isOutOfStock(a.product)) - Number(isOutOfStock(b.product));
+  });
 
   return [...exact, ...named].slice(0, limit).map((entry) => entry.product);
 }

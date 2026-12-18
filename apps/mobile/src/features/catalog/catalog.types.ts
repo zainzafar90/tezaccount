@@ -18,6 +18,7 @@ export const catalogProductSchema = z.object({
 export type CatalogProduct = z.infer<typeof catalogProductSchema>;
 
 export const catalogSnapshotSchema = z.object({
+  version: z.number().int().optional(),
   savedAt: z.number(),
   cursor: z.string().optional(),
   products: z.array(catalogProductSchema),

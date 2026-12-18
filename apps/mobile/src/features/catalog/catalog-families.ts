@@ -1,3 +1,4 @@
+import { isOutOfStock } from './catalog-stock';
 import type { CatalogProduct } from './catalog.types';
 
 export interface CatalogFamilyOptionAxis {
@@ -12,6 +13,7 @@ export interface CatalogFamilyGroup {
   minPriceMinor: string;
   maxPriceMinor: string;
   totalStock: number;
+  hasAvailable: boolean;
   options: CatalogFamilyOptionAxis[];
 }
 
@@ -37,11 +39,13 @@ function extractAxes(members: readonly CatalogProduct[]): CatalogFamilyOptionAxi
 }
 
 function summarizeGroup(id: string, name: string, members: CatalogProduct[]): CatalogFamilyGroup {
-  let min = BigInt(members[0]?.priceMinor ?? '0');
+  const ordered = [...members].sort((a, b) => Number(isOutOfStock(a)) - Number(isOutOfStock(b)));
+  let min = BigInt(ordered[0]?.priceMinor ?? '0');
   let max = min;
   let totalStock = 0;
+  let hasAvailable = false;
 
-  for (const member of members) {
+  for (const member of ordered) {
     const price = BigInt(member.priceMinor);
 
     if (price < min) {
@@ -53,17 +57,26 @@ function summarizeGroup(id: string, name: string, members: CatalogProduct[]): Ca
     }
 
     totalStock += member.stockOnHand;
+
+    if (!isOutOfStock(member)) {
+      hasAvailable = true;
+    }
   }
 
   return {
     id,
     name,
-    members,
+    members: ordered,
     minPriceMinor: min.toString(),
     maxPriceMinor: max.toString(),
     totalStock,
-    options: extractAxes(members),
+    hasAvailable,
+    options: extractAxes(ordered),
   };
+}
+
+function displayItemUnavailable(item: CatalogDisplayItem): boolean {
+  return item.kind === 'family' ? !item.family.hasAvailable : isOutOfStock(item.product);
 }
 
 export function buildCatalogDisplayItems(products: readonly CatalogProduct[], isSearching: boolean): CatalogDisplayItem[] {
@@ -102,7 +115,23 @@ export function buildCatalogDisplayItems(products: readonly CatalogProduct[], is
     items.push({ kind: 'product', key: product.id, product });
   }
 
+  items.sort((a, b) => Number(displayItemUnavailable(a)) - Number(displayItemUnavailable(b)));
+
   return items;
+}
+
+export function findFamilyGroup(items: readonly CatalogDisplayItem[], familyId: string | null): CatalogFamilyGroup | null {
+  if (!familyId) {
+    return null;
+  }
+
+  for (const item of items) {
+    if (item.kind === 'family' && item.family.id === familyId) {
+      return item.family;
+    }
+  }
+
+  return null;
 }
 
 export function filterFamilyMembers(

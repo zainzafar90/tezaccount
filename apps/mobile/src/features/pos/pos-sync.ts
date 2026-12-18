@@ -51,6 +51,13 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'Unknown sync error';
 }
 
+export function postFlushInvalidations(result: FlushResult): { catalog: boolean; sales: boolean } {
+  return {
+    catalog: result.synced > 0 || result.rejected > 0,
+    sales: result.synced > 0,
+  };
+}
+
 export async function flushQueue(deps: FlushDeps): Promise<FlushResult> {
   const result: FlushResult = { synced: 0, rejected: 0, stoppedBy: 'done' };
 

@@ -32,7 +32,7 @@ describe('mobile catalog delta sync', () => {
     requestJsonMock.mockReset();
   });
 
-  it('pulls paginated full sync, saves cursor, then applies incremental updates & removals', async () => {
+  it('pulls paginated full sync, keeps zero-stock active items, saves cursor, then applies delta updates', async () => {
     requestJsonMock
       .mockResolvedValueOnce({
         serverTime: '2026-12-17T10:00:00.000Z', full: true, hasMore: true, nextCursorId: 'p1',
@@ -45,16 +45,18 @@ describe('mobile catalog delta sync', () => {
 
     const initial = await fetchCatalog('org-1');
 
+    expect(initial.version).toBe(2);
     expect(initial.cursor).toBe('2026-12-17T10:00:00.000Z');
-    expect(initial.products.map((p) => p.id)).toEqual(['p1', 'p2']);
+    expect(initial.products.map((p) => [p.id, p.stockOnHand])).toEqual([['p1', 5], ['p2', 0], ['p-empty', 0]]);
     expect(requestJsonMock).toHaveBeenNthCalledWith(1, '/api/masters/sync?type=products&limit=500', expect.anything());
     expect(requestJsonMock).toHaveBeenNthCalledWith(2, '/api/masters/sync?type=products&limit=500&cursorId=p1', expect.anything());
 
-    /* Next refresh sends updatedAfter and removes sold-out or inactive items */
+    /* Next refresh sends updatedAfter, keeps sold-out items at 0 stock, and removes archived items */
     requestJsonMock.mockResolvedValueOnce({
       serverTime: '2026-12-17T10:05:00.000Z', full: false, hasMore: false, nextCursorId: null,
       items: [
         prodHit('p1', 'A-1', { stockOnHand: 0 }),
+        prodHit('p-empty', 'Z-0', { status: 'archived', stockOnHand: 0 }),
         prodHit('p3', 'C-3', { salePriceMinor: '25000', stockOnHand: 4 }),
       ],
     });
@@ -67,22 +69,24 @@ describe('mobile catalog delta sync', () => {
       expect.anything()
     );
     expect(updated.cursor).toBe('2026-12-17T10:05:00.000Z');
-    expect(updated.products.map((p) => p.id)).toEqual(['p2', 'p3']);
+    expect(updated.products.map((p) => [p.id, p.stockOnHand])).toEqual([['p1', 0], ['p2', 0], ['p3', 4]]);
     expect(readCachedCatalog('org-1')?.cursor).toBe('2026-12-17T10:05:00.000Z');
   });
 
-  it('upgrades a legacy cache without cursor and falls back to full sync when delta hits page cap', async () => {
-    const legacy: CatalogSnapshot = { savedAt: 1, products: [] };
+  it('forces one full active sync when upgrading a v1 cache that hid zero-stock items, and handles cap fallback', async () => {
+    const legacy: CatalogSnapshot = { savedAt: 1, cursor: '2026-12-17T09:00:00.000Z', products: [] };
 
     files.set('catalog-org-2.json', legacy);
     requestJsonMock.mockResolvedValueOnce({
       serverTime: '2026-12-17T11:00:00.000Z', full: true, hasMore: false, nextCursorId: null,
-      items: [prodHit('p1', 'A-1')],
+      items: [prodHit('p1', 'A-1'), prodHit('p0', 'A-0', { stockOnHand: 0 })],
     });
 
     const upgraded = await fetchCatalog('org-2');
 
+    expect(upgraded.version).toBe(2);
     expect(upgraded.cursor).toBe('2026-12-17T11:00:00.000Z');
+    expect(upgraded.products.map((p) => p.id)).toEqual(['p0', 'p1']);
     expect(requestJsonMock).toHaveBeenCalledWith('/api/masters/sync?type=products&limit=500', expect.anything());
 
     /* Truncated delta triggers full active sync fallback */

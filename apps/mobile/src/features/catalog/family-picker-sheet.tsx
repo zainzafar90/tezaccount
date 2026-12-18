@@ -26,35 +26,44 @@ interface FamilyPickerSheetProps {
 }
 
 function priceRangeLabel(family: CatalogFamilyGroup): string {
+  const minLabel = formatRupees(family.minPriceMinor);
+
   if (family.minPriceMinor === family.maxPriceMinor) {
-    return formatRupees(family.minPriceMinor);
+    return minLabel;
   }
 
-  return `${formatRupees(family.minPriceMinor)}–${formatRupees(family.maxPriceMinor)}`;
+  const maxLabel = formatRupees(family.maxPriceMinor).replace(/^PKR\s+/, '');
+
+  return `${minLabel} – ${maxLabel}`;
 }
 
 export function FamilyRow({ family, cartQty, onPress }: FamilyRowProps) {
   const axisSummary = family.options.map((o) => o.name).join(' × ');
-  const meta = [`${family.members.length} options`, axisSummary, `${family.totalStock} in stock`].filter(Boolean).join(' · ');
+  const outOfStock = !family.hasAvailable;
+  const prefix = [`${family.members.length} options`, axisSummary].filter(Boolean).join(' · ');
+  const stockText = outOfStock ? 'Out of stock' : `${family.totalStock} in stock`;
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${family.name}, ${family.members.length} options`}
+      accessibilityLabel={`${family.name}, ${family.members.length} options, ${stockText}`}
       onPress={() => onPress(family)}
-      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.row, outOfStock && styles.rowMuted, pressed && styles.pressed]}
     >
       <View style={styles.rowBody}>
-        <Text style={styles.name} numberOfLines={1}>{family.name}</Text>
-        <Text style={font.small} numberOfLines={1}>{meta}</Text>
-      </View>
-      <View style={styles.rowRight}>
-        <Text style={styles.price}>{priceRangeLabel(family)}</Text>
-        {cartQty > 0 ? (
-          <View style={styles.badge}>
-            <Text style={styles.badgeText}>{cartQty} in cart</Text>
-          </View>
-        ) : null}
+        <View style={styles.topLine}>
+          <Text style={[styles.name, outOfStock && styles.mutedText]} numberOfLines={2}>{family.name}</Text>
+          {cartQty > 0 ? (
+            <View style={styles.badge}>
+              <Text style={styles.badgeText}>{cartQty} in cart</Text>
+            </View>
+          ) : null}
+        </View>
+        <Text style={font.small} numberOfLines={1}>{prefix}</Text>
+        <View style={styles.bottomLine}>
+          <Text style={[styles.price, outOfStock && styles.mutedPrice]}>{priceRangeLabel(family)}</Text>
+          <Text style={[font.small, outOfStock && styles.outOfStock]}> · {stockText}</Text>
+        </View>
       </View>
       <Ionicons name="chevron-forward" size={18} color={colors.muted} />
     </Pressable>
@@ -62,19 +71,31 @@ export function FamilyRow({ family, cartQty, onPress }: FamilyRowProps) {
 }
 
 export function FamilyPickerSheet({ family, qtyById, pricedById, onAdd, onRemove, onClose }: FamilyPickerSheetProps) {
-  const [selected, setSelected] = useState<Record<string, string>>({});
+  const [selection, setSelection] = useState<{ familyId: string; chips: Record<string, string> }>({ familyId: '', chips: {} });
+  const selected = useMemo(
+    () => (family && selection.familyId === family.id ? selection.chips : {}),
+    [family, selection]
+  );
   const visible = useMemo(
     () => (family ? filterFamilyMembers(family.members, selected) : []),
     [family, selected]
   );
 
   function handleClose() {
-    setSelected({});
+    setSelection({ familyId: '', chips: {} });
     onClose();
   }
 
   function toggleChip(optionName: string, value: string) {
-    setSelected((prev) => ({ ...prev, [optionName]: prev[optionName] === value ? '' : value }));
+    if (!family) {
+      return;
+    }
+
+    setSelection((prev) => {
+      const base = prev.familyId === family.id ? prev.chips : {};
+
+      return { familyId: family.id, chips: { ...base, [optionName]: base[optionName] === value ? '' : value } };
+    });
   }
 
   return (
@@ -142,12 +163,17 @@ export function FamilyPickerSheet({ family, qtyById, pricedById, onAdd, onRemove
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, paddingVertical: space.md },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg, paddingVertical: space.md },
+  rowMuted: { opacity: 0.62 },
   pressed: { backgroundColor: colors.surface },
-  rowBody: { flex: 1, gap: 2 },
-  rowRight: { alignItems: 'flex-end', gap: 2 },
-  name: { fontSize: 15, color: colors.text, ...typeface.semibold },
-  price: { fontSize: 14, color: colors.text, ...typeface.semibold, fontVariant: ['tabular-nums'] },
+  rowBody: { flex: 1, minWidth: 0, gap: 3 },
+  topLine: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  bottomLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline' },
+  name: { flex: 1, fontSize: 15, color: colors.text, ...typeface.semibold },
+  mutedText: { color: colors.subtle },
+  outOfStock: { color: colors.danger, ...typeface.semibold },
+  price: { fontSize: 13, color: colors.accentText, ...typeface.semibold, fontVariant: ['tabular-nums'] },
+  mutedPrice: { color: colors.muted },
   badge: { borderRadius: radius.pill, backgroundColor: colors.accentSoft, paddingHorizontal: 8, paddingVertical: 2 },
   badgeText: { fontSize: 11, color: colors.accent, ...typeface.semibold },
   sheet: { flex: 1, backgroundColor: colors.canvas },

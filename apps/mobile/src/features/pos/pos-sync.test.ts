@@ -4,7 +4,7 @@ import type { CartLine } from './pos-cart';
 import { buildCheckoutPayload, type PosCheckoutPayload } from './pos-checkout-payload';
 import { queueReducer, type QueueEvent, type QueuedSale } from './pos-queue';
 import { priceCart } from './pos-quote';
-import { classifyCheckoutFailure, flushQueue } from './pos-sync';
+import { classifyCheckoutFailure, flushQueue, postFlushInvalidations } from './pos-sync';
 
 const lines: CartLine[] = [{ productId: '0f8fad5b-d9cb-469f-a165-70867728950e', name: 'LED Bulb', unitPriceMinor: '45000', itemDiscountBps: 0, qty: 1 }];
 
@@ -91,5 +91,11 @@ describe('flushQueue', () => {
 
     expect(await flushQueue(deps)).toEqual({ synced: 1, rejected: 1, stoppedBy: 'done' });
     expect(sales().find((s) => s.id === 'sale-a')).toMatchObject({ status: 'rejected', reason: 'Not enough stock' });
+  });
+
+  it('refreshes catalog and sales after synced cash sales, and catalog after rejections', () => {
+    expect(postFlushInvalidations({ synced: 1, rejected: 0, stoppedBy: 'done' })).toEqual({ catalog: true, sales: true });
+    expect(postFlushInvalidations({ synced: 0, rejected: 1, stoppedBy: 'done' })).toEqual({ catalog: true, sales: false });
+    expect(postFlushInvalidations({ synced: 0, rejected: 0, stoppedBy: 'offline' })).toEqual({ catalog: false, sales: false });
   });
 });
