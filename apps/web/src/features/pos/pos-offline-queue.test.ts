@@ -54,6 +54,31 @@ describe('pos offline queue', () => {
 
     expect(queue.list()).toEqual([{ ...order('a'), revision: 1, failedMessage: 'Insufficient stock' }]);
   });
+
+  it('reads one order directly by key without scanning storage', () => {
+    let keyCalls = 0;
+    const base = window.localStorage;
+    const counted = {
+      get length() {
+        return base.length;
+      },
+      key: (i: number) => {
+        keyCalls += 1;
+
+        return base.key(i);
+      },
+      getItem: (k: string) => base.getItem(k),
+      setItem: (k: string, v: string) => base.setItem(k, v),
+      removeItem: (k: string) => base.removeItem(k),
+    };
+    const queue = createPosOfflineQueue('o1', 'u1', counted);
+
+    queue.enqueue(order('a'));
+    queue.enqueue(order('b'));
+    expect(queue.get('b')?.clientOfflineId).toBe('b');
+    expect(queue.get('missing')).toBeNull();
+    expect(keyCalls).toBe(0);
+  });
 });
 
 describe('pos offline queue branch', () => {

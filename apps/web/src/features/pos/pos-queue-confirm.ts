@@ -12,7 +12,8 @@ export async function runLockedOrderReview(params: {
   orgId: string; userId: string; id: string; queue: PosOfflineQueue; isSyncRunning: () => boolean; onRefresh: () => void; t: TFunction<'pos'>;
 }): Promise<QueuedPosOrder | null> {
   const { value } = await withCrossTabReviewLock(posOrderLockName(params.orgId, params.userId, params.id), async () => {
-    const item = params.queue.list().find((order) => order.clientOfflineId === params.id && (order.reviewPrices || Boolean(order.pendingAdjustment)));
+    const candidate = params.queue.get(params.id);
+    const item = candidate && (candidate.reviewPrices || Boolean(candidate.pendingAdjustment)) ? candidate : null;
 
     if (!item) {
       return null;
@@ -20,12 +21,12 @@ export async function runLockedOrderReview(params: {
 
     let currentFp = orderRevisionFingerprint(item);
     const isStillPending = () => {
-      const live = params.queue.list().find((order) => order.clientOfflineId === params.id);
+      const live = params.queue.get(params.id);
 
       return Boolean(!params.isSyncRunning() && live?.reviewPrices && orderRevisionFingerprint(live) === currentFp);
     };
     const persistOrder = (order: QueuedPosOrder, expectedFp: string): boolean => {
-      const live = params.queue.list().find((o) => o.clientOfflineId === params.id);
+      const live = params.queue.get(params.id);
 
       if (!live || orderRevisionFingerprint(live) !== expectedFp) {
         params.onRefresh();

@@ -42,6 +42,7 @@ export type PosQueueStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'
 export interface PosOfflineQueue {
   enqueue(order: QueuedPosOrder): void;
   enqueueIfAbsent(order: QueuedPosOrder): boolean;
+  get(clientOfflineId: string): QueuedPosOrder | null;
   list(): QueuedPosOrder[];
   remove(clientOfflineId: string): void;
   removeIfMatch(clientOfflineId: string, expectedFingerprint: string): boolean;
@@ -103,6 +104,11 @@ export function createPosOfflineQueue(orgId: string, userId: string, storage: Po
   }
 
   return {
+    get: (id) => {
+      const found = parseQueuedOrder(storage.getItem(keyOf(id)));
+
+      return found && found.clientOfflineId === id ? found : null;
+    },
     list,
     enqueue: (order) => storage.setItem(keyOf(order.clientOfflineId), JSON.stringify(order)),
     enqueueIfAbsent: (order) => {

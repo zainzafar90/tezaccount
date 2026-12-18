@@ -32,7 +32,7 @@ async function syncLockedQueuedOrder(params: QueueSyncParams & { clientOfflineId
   const outcome = { synced: 0, failed: 0, receipt: null as PosReceiptDto | null };
 
   await withCrossTabReviewLock(posOrderLockName(params.orgId, params.userId, params.clientOfflineId), async () => {
-    const live = params.queue.list().find((o) => o.clientOfflineId === params.clientOfflineId);
+    const live = params.queue.get(params.clientOfflineId);
 
     if (!live || live.reviewPrices || live.pendingAdjustment) {
       return;

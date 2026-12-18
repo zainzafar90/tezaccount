@@ -50,7 +50,7 @@ export function usePosOfflineSync(orgId: string, userId: string, onReceipt: (rec
       queue.enqueueIfAbsent(order);
     }, undefined, undefined, { kind: 'enqueue' });
 
-    if (!acquired && !queue.list().some((o) => o.clientOfflineId === order.clientOfflineId)) {
+    if (!acquired && queue.get(order.clientOfflineId) === null) {
       throw new Error(t('attention.storageError'));
     }
 
@@ -145,7 +145,7 @@ export function usePosOfflineSync(orgId: string, userId: string, onReceipt: (rec
 
   const remove = useCallback((id: string, expectedFingerprint?: string) => {
     void withCrossTabReviewLock(posOrderLockName(orgId, userId, id), async () => {
-      const live = queue.list().find((o) => o.clientOfflineId === id);
+      const live = queue.get(id);
 
       if (!live) {
         refresh();
