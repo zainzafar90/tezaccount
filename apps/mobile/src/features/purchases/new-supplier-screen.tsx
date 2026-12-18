@@ -38,11 +38,11 @@ export function NewSupplierScreen() {
           router.replace('/suppliers');
         }
 
-        toast('Supplier added');
+        toast('Supplier added', 'success');
       },
       onError: (error) => {
         logFailure('Create supplier', error);
-        toast(userMessage(error));
+        toast(userMessage(error), 'error');
       },
     });
   };

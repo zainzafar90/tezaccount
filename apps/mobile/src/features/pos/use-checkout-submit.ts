@@ -1,10 +1,11 @@
-import type { MinorUnits } from '@tezaccount/shared';
+import { minorStringToBigInt, type MinorUnits } from '@tezaccount/shared';
 import * as Haptics from 'expo-haptics';
 import { useNavigation, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BackHandler } from 'react-native';
 import { ApiError, userMessage } from '../../core/api-error';
 import { useToast } from '../../design/toast';
+import { cashSaleToastMessage, creditSaleToastMessage } from './cash-feedback';
 import { usePos } from './pos-provider';
 
 interface SubmitParams {
@@ -71,9 +72,17 @@ export function useCheckoutSubmit() {
           throw new Error('Enter a valid cash amount');
         }
 
-        pos.completeSale(tendered);
+        const saved = pos.completeSale(tendered);
+
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        toast(pos.sync.online ? 'Sale saved' : 'Saved offline. It will sync when you are back online.');
+        toast(
+          cashSaleToastMessage({
+            totalMinor: minorStringToBigInt(saved.totalMinor),
+            tenderedMinor: tendered,
+            online: pos.sync.online,
+          }),
+          'success'
+        );
         router.back();
       } catch (failure) {
         cashSubmittedRef.current = false;
@@ -91,7 +100,7 @@ export function useCheckoutSubmit() {
       const saved = await pos.completeCreditSale({ paidNowMinor: paidNow, overrideCreditLimit });
 
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      toast(saved.status === 'synced' ? `Credit sale ${saved.invoiceNumber} posted` : 'Credit sale posted');
+      toast(creditSaleToastMessage(saved.status === 'synced' ? saved.invoiceNumber : undefined), 'success');
 
       if (mountedRef.current) {
         router.back();
@@ -100,7 +109,7 @@ export function useCheckoutSubmit() {
       const message = userMessage(failure);
 
       if (!mountedRef.current) {
-        toast(message);
+        toast(message, 'error');
 
         return;
       }

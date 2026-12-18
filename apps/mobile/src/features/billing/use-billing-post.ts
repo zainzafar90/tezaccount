@@ -27,7 +27,7 @@ export function useBillingPost<T>(action: 'invoice' | 'payment', post: (body: T,
         void client.invalidateQueries({ queryKey: queryKeys.catalog(organization.id) });
       }
 
-      toast(message);
+      toast(message, 'success');
 
       if (navigation.isFocused() && router.canGoBack()) {
         router.back();
@@ -37,7 +37,7 @@ export function useBillingPost<T>(action: 'invoice' | 'payment', post: (body: T,
     },
     onError: (error) => {
       logFailure(action, error);
-      toast(userMessage(error));
+      toast(userMessage(error), 'error');
 
       if (error instanceof ApiError && error.apiCode === 'INVOICE_TOTAL_CHANGED') {
         void client.invalidateQueries({ queryKey: queryKeys.salesRegister(scope, 'invoice-preview') });

@@ -36,7 +36,7 @@ export function CustomerForm({ customer }: FormProps) {
 
     save.mutate({ name, phone }, {
       onSuccess: () => {
-        toast(customer ? 'Customer updated' : 'Customer added');
+        toast(customer ? 'Customer updated' : 'Customer added', 'success');
 
         if (navigation.isFocused() && router.canGoBack()) {
           router.back();
@@ -46,7 +46,7 @@ export function CustomerForm({ customer }: FormProps) {
       },
       onError: (error) => {
         logFailure(customer ? 'Edit customer' : 'New customer', error);
-        toast(userMessage(error));
+        toast(userMessage(error), 'error');
       },
     });
   };

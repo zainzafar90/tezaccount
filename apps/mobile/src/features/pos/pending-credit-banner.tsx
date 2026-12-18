@@ -8,6 +8,7 @@ import { formatRupees } from '../../design/money';
 import { Notice } from '../../design/screen-state';
 import { useToast } from '../../design/toast';
 import { colors, font, space, typeface } from '../../design/tokens';
+import { creditSaleToastMessage } from './cash-feedback';
 import { usePos } from './pos-provider';
 
 export function PendingCreditBanner({ onResolved }: { onResolved?: () => void }) {
@@ -31,7 +32,7 @@ export function PendingCreditBanner({ onResolved }: { onResolved?: () => void })
       const saved = await retryPendingCredit();
 
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      toast(saved.status === 'synced' ? `Credit sale ${saved.invoiceNumber} posted` : 'Credit sale posted');
+      toast(creditSaleToastMessage(saved.status === 'synced' ? saved.invoiceNumber : undefined), 'success');
       onResolved?.();
     } catch (failure) {
       setRetryError(userMessage(failure));
