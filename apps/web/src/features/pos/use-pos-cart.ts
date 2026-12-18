@@ -4,16 +4,14 @@ import {
   MAX_POS_LINE_QTY, removeCartLine, resolveLastAddedTarget, setCartLineCustomPrice, tryAddCartLine,
   tryChangeCartLineQty, trySetCartLineQty, type PosCartLine, type PosCartLineMutationResult, type PosLineDraft,
 } from './pos-cart-lines';
+import { cartLineStockCapHit, posStockBlock, usePosMaxQtyById } from './pos-stock';
 
 export interface PosCartOptions {
-  isLocked: () => boolean; onChange: () => void; onQtyLimitExceeded?: (maxQty: number) => void;
+  isLocked: () => boolean; onChange: () => void; onQtyLimitExceeded?: (maxQty: number) => void; onStockBlocked?: (name: string, available: number) => void;
 }
 
-export function usePosCart(
-  initial: PosCartLine[],
-  { isLocked, onChange, onQtyLimitExceeded }: PosCartOptions,
-  initialLineDrafts: Record<string, PosLineDraft> = {}
-) {
+export function usePosCart(initial: PosCartLine[], { isLocked, onChange, onQtyLimitExceeded, onStockBlocked }: PosCartOptions, initialLineDrafts: Record<string, PosLineDraft> = {}) {
+  const maxQtyById = usePosMaxQtyById();
   const [cart, setCart] = useState<PosCartLine[]>(initial);
   const [lineDrafts, setLineDrafts] = useState<Record<string, PosLineDraft>>(initialLineDrafts);
   const [saleEpoch, setSaleEpoch] = useState(0);
@@ -51,6 +49,16 @@ export function usePosCart(
   /* Late lookups from a finished sale are dropped */
   function add(prod: SearchProductHit, qty = 1, epoch = saleEpochRef.current, scanSeq?: number): boolean {
     if (isLocked() || epoch !== saleEpochRef.current) {
+      return false;
+    }
+
+    const step = Math.max(1, Number.isFinite(qty) ? Math.floor(qty) : 1);
+    const currentQty = cartRef.current.find((line) => line.productId === prod.id)?.qty ?? 0;
+    const blocked = posStockBlock(prod, currentQty, step);
+
+    if (blocked) {
+      onStockBlocked?.(prod.name, blocked.available);
+
       return false;
     }
 
@@ -93,8 +101,26 @@ export function usePosCart(
     return true;
   }
 
+  function isStockCapped(productId: string, targetQty: number): boolean {
+    const capHit = cartLineStockCapHit(cartRef.current, maxQtyById, productId, targetQty);
+
+    if (!capHit) {
+      return false;
+    }
+
+    onStockBlocked?.(capHit.name, capHit.available);
+
+    return true;
+  }
+
   function changeQty(productId: string, delta: number) {
-    if (isLocked() || !applyQtyResult(productId, tryChangeCartLineQty(cartRef.current, productId, delta))) {
+    const existing = cartRef.current.find((line) => line.productId === productId);
+
+    if (isLocked() || (existing && delta > 0 && isStockCapped(productId, existing.qty + delta))) {
+      return;
+    }
+
+    if (!applyQtyResult(productId, tryChangeCartLineQty(cartRef.current, productId, delta))) {
       return;
     }
 
@@ -103,13 +129,19 @@ export function usePosCart(
     setCart(cartRef.current);
   }
 
-  function setQty(productId: string, nextQty: number) {
-    if (isLocked() || !applyQtyResult(productId, trySetCartLineQty(cartRef.current, productId, nextQty))) {
-      return;
+  function setQty(productId: string, nextQty: number): boolean {
+    if (isLocked() || isStockCapped(productId, nextQty)) {
+      return false;
+    }
+
+    if (!applyQtyResult(productId, trySetCartLineQty(cartRef.current, productId, nextQty))) {
+      return false;
     }
 
     onChange();
     setCart(cartRef.current);
+
+    return true;
   }
 
   function setCustomPrice(productId: string, priceStr: string) {
@@ -160,7 +192,7 @@ export function usePosCart(
   }
 
   return {
-    cart, lineDrafts, setLineDraft, saleEpoch, cartQtyById, reserveSeq,
+    cart, lineDrafts, setLineDraft, saleEpoch, cartQtyById, maxQtyById, reserveSeq,
     add, changeQty, setQty, setCustomPrice, adjustLastQty, remove, reset,
   };
 }

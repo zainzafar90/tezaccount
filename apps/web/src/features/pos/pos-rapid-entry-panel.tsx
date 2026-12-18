@@ -16,16 +16,14 @@ export interface PosRapidEntryPanelProps {
   searchInputRef: RefObject<HTMLInputElement | null>; catalogNavRef?: RefObject<PosCatalogKeyboardHandle | null>;
   saleEpoch: number; pendingSearch?: PendingSearchHandle; onReserveSeq?: () => number;
   onAdd: (prod: SearchProductHit, qty?: number, saleEpoch?: number, scanSeq?: number) => boolean | void;
-  onSetQty: (productId: string, qty: number) => void; onSetCustomPrice: (productId: string, priceStr: string) => void;
+  onSetQty: (productId: string, qty: number) => boolean | void; onSetCustomPrice: (productId: string, priceStr: string) => void;
   onRemoveItem: (productId: string) => void; onAdjustLastQty?: (delta: number) => void;
   lineDrafts?: Readonly<Record<string, PosLineDraft>>; onLineDraftChange?: (productId: string, patch: Partial<PosLineDraft>) => void;
 }
 
-export interface PosRapidEntryRowProps
-  extends Pick<PosRapidEntryPanelProps, 'currencyPrefix' | 'canOverridePrice' | 'locked' | 'onSetQty' | 'onSetCustomPrice' | 'onRemoveItem'> {
+export interface PosRapidEntryRowProps extends Pick<PosRapidEntryPanelProps, 'currencyPrefix' | 'canOverridePrice' | 'locked' | 'onSetQty' | 'onSetCustomPrice' | 'onRemoveItem'> {
   index: number; item: PosCartLine; lineTotalMinor?: string; draft?: PosLineDraft; returnToSearchOnTab: boolean;
-  registerQtyRef: (productId: string, el: HTMLInputElement | null) => void; onFocusSearch: () => void;
-  onDraftChange?: (productId: string, patch: Partial<PosLineDraft>) => void;
+  registerQtyRef: (productId: string, el: HTMLInputElement | null) => void; onFocusSearch: () => void; onDraftChange?: (productId: string, patch: Partial<PosLineDraft>) => void;
 }
 
 export function PosRapidEntryRow(props: PosRapidEntryRowProps) {
@@ -55,7 +53,10 @@ export function PosRapidEntryRow(props: PosRapidEntryRowProps) {
 
     if (!next.invalid && next.parsed !== null) {
       onDraftChange?.(item.productId, { qtyText: undefined });
-      props.onSetQty(item.productId, next.parsed);
+
+      if (props.onSetQty(item.productId, next.parsed) === false) {
+        setLocalQty(String(item.qty));
+      }
 
       return;
     }

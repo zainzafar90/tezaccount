@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import { posCheckoutSchema, type PosQuote } from '@tezaccount/shared';
 import { ApiHttpError, isActiveWorkspace } from '../../app/http-client';
 import { apiErrorMessage } from '../../app/api-error-message';
-import { invalidateLedgerQueries } from '../../app/query-keys';
+import { invalidateLedgerQueries, refreshPosProductsCache } from '../../app/query-keys';
 import { beginWorkflow } from '../../app/workflow-events';
 import { postPosCheckout, type PosReceiptDto } from './pos.api';
 import type { PosCartLine, PosLineDraft } from './pos-cart-lines';
@@ -15,16 +15,12 @@ import { validateNewPosCheckoutDraft } from './pos-checkout-validation';
 import type { QueuedPosOrder } from './pos-offline-queue';
 
 export interface UsePosCheckoutParams {
-  orgId: string; userId: string; today: string;
-  initialClientOfflineId: string | null; initialSubmitted: SubmittedPosSale | null;
+  orgId: string; userId: string; today: string; initialClientOfflineId: string | null; initialSubmitted: SubmittedPosSale | null;
   cart: PosCartLine[]; lineDrafts?: Record<string, PosLineDraft>; cartTotal: number; quote: PosQuote;
-  pricingState: 'loading' | 'unavailable' | 'ready';
-  hasPendingLineEdit?: boolean; canOverridePrice?: boolean; discountExceedsSubtotal?: boolean;
+  pricingState: 'loading' | 'unavailable' | 'ready'; hasPendingLineEdit?: boolean; canOverridePrice?: boolean; discountExceedsSubtotal?: boolean;
   draft: PosCheckoutDraft; activeBankCode: string; postingBranchId: string | null;
   overrideCreditLimit: boolean; isNamedCustomer: boolean; isOffline: boolean;
-  onEnqueueOffline: (order: QueuedPosOrder) => Promise<void> | void;
-  onReceipt: (receipt: PosReceiptDto) => void;
-  onResetCart: () => void;
+  onEnqueueOffline: (order: QueuedPosOrder) => Promise<void> | void; onReceipt: (receipt: PosReceiptDto) => void; onResetCart: () => void;
 }
 
 export function usePosCheckout(params: UsePosCheckoutParams) {
@@ -174,6 +170,8 @@ export function usePosCheckout(params: UsePosCheckoutParams) {
 
       if (error instanceof ApiHttpError && error.status === 412) {
         void qc.invalidateQueries({ queryKey: ['pos-customer-prices'] });
+      } else if (error instanceof ApiHttpError && error.apiCode === 'INSUFFICIENT_STOCK') {
+        refreshPosProductsCache(qc);
       }
 
       if (isDefinitivePosClientError(error, Boolean(sale.ambiguous))) {

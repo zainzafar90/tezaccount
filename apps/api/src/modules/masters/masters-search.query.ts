@@ -14,14 +14,9 @@ import { assertMastersSearchAccess, type MastersActorContext } from './masters-a
 
 export interface MastersSearchInput {
   type: 'products' | 'customers' | 'suppliers';
-  q?: string;
-  limit?: number;
-  offset?: number;
-  inStock?: boolean;
-  posSellable?: boolean;
-  categoryIds?: string[];
-  ids?: string[];
-  includeInactive?: boolean;
+  q?: string; limit?: number; offset?: number;
+  inStock?: boolean; posSellable?: boolean; inStockFirst?: boolean; includeInactive?: boolean;
+  categoryIds?: string[]; ids?: string[];
 }
 
 function scopeClauses(
@@ -124,21 +119,24 @@ export async function searchMastersEntity(
         clauses.push(inArray(products.categoryId, expandedIds));
       }
 
-      if (input.posSellable || input.inStock) {
-        const stockExists = sql`EXISTS (
+      const stockExists = input.posSellable || input.inStock || input.inStockFirst
+        ? sql`EXISTS (
           SELECT 1 FROM inventory_cost_layers icl
           INNER JOIN warehouses w ON w.id = icl.warehouse_id
-          WHERE icl.organization_id = ${organizationId}
-            AND icl.product_id = ${products.id}
-            AND icl.qty_remaining_base > 0
-            AND w.warehouse_type <> 'quarantine_claim'
+          WHERE icl.organization_id = ${organizationId} AND icl.product_id = ${products.id}
+            AND icl.qty_remaining_base > 0 AND w.warehouse_type <> 'quarantine_claim'
             ${branchWarehouseId ? sql`AND icl.warehouse_id = ${branchWarehouseId}` : sql``}
-        )`;
+        )`
+        : undefined;
 
+      if (stockExists && (input.posSellable || input.inStock)) {
         clauses.push(input.posSellable ? sql`(${products.productType} = 'service' OR ${stockExists})` : stockExists);
       }
 
       const whereClause = and(...clauses);
+      const stockOrder = input.inStockFirst && stockExists
+        ? [asc(sql<number>`CASE WHEN ${products.productType} = 'service' OR ${stockExists} THEN 0 ELSE 1 END`)]
+        : [];
       const orderCols = q
         ? [
             asc(sql<number>`CASE
@@ -147,10 +145,11 @@ export async function searchMastersEntity(
               WHEN LOWER(${products.name}) LIKE ${qPrefix} ESCAPE '\\' THEN 2
               ELSE 3
             END`),
+            ...stockOrder,
             asc(products.code),
             asc(products.id),
           ]
-        : [asc(products.code), asc(products.id)];
+        : [...stockOrder, asc(products.code), asc(products.id)];
       const [[cnt], rows] = await Promise.all([
         tx.select({ cnt: sql<number>`COUNT(*)::int` }).from(products).where(whereClause),
         tx.select({ product: products, familyName: productFamilies.name }).from(products)

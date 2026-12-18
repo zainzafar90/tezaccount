@@ -52,6 +52,9 @@ describe('masters-sync-filter', () => {
 
     expect(filterSyncedProducts(prods, 'battery', { inStock: true }).items.map((p) => p.id)).toEqual(['p3']);
     expect(filterSyncedProducts(prods, 'battery', { posSellable: true }).items.map((p) => p.id)).toEqual(['p2', 'p3']);
+    expect(filterSyncedProducts(prods, '', { inStockFirst: true }).items.map((p) => p.id)).toEqual(['p3', 'p2', 'p1']);
+    expect(filterSyncedProducts(prods, 'battery', { inStockFirst: true }).items.map((p) => p.id)).toEqual(['p2', 'p3', 'p1']);
+    expect(filterSyncedProducts(prods, '999', { inStockFirst: true }).items.map((p) => p.id)).toEqual(['p1']);
     expect(filterSyncedProducts(prods, '', { posSellable: true, categoryIds: ['cat-a'] }).items.map((p) => p.id)).toEqual(['p3']);
     expect(filterSyncedProducts(prods, 'tubular').items.map((p) => p.id)).toEqual(['p3']);
     expect(filterSyncedProducts(prods, '888').items[0]?.id).toBe('p3');

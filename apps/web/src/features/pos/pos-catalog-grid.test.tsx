@@ -61,4 +61,28 @@ describe('PosCatalogGrid zero-jerk layout', () => {
     expect(html).toContain('group-hover:visible group-hover:opacity-100');
     expect(html).toContain('size-6 shrink-0');
   });
+
+  it('renders zero-stock products visibly as disabled out-of-stock cards while keeping services enabled', () => {
+    const base = SAMPLE_PRODUCTS[0];
+
+    if (!base) {
+      throw new Error('Expected sample product');
+    }
+
+    const outOfStock: SearchProductHit = { ...base, id: 'prod-oos', code: 'OOS-1', name: 'Charging Flex P30', stockOnHand: 0 };
+    const service: SearchProductHit = { ...base, id: 'prod-srv', code: 'SRV-1', name: 'Screen Install', productType: 'service', stockOnHand: 0 };
+    const html = renderToStaticMarkup(
+      <I18nextProvider i18n={i18n}>
+        <PosCatalogGrid catalog={[outOfStock, service]} cartQtyById={new Map()} currencyPrefix="PKR" onAdd={vi.fn()} />
+      </I18nextProvider>
+    );
+
+    expect(html).toContain('data-pos-product-id="prod-oos"');
+    expect(html).toContain('data-pos-out-of-stock="1"');
+    expect(html).toContain('disabled=""');
+    expect(html).toContain('Out of stock');
+    expect(html).toContain('data-pos-product-id="prod-srv"');
+    expect(html).toContain('data-pos-out-of-stock="0"');
+    expect(html).toContain('Service');
+  });
 });

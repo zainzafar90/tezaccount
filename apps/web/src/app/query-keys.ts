@@ -64,6 +64,11 @@ const SPECULATIVE_LEDGER_ROOTS = [
   queryKeys.purchases,
 ] as const;
 
+export function refreshPosProductsCache(queryClient: QueryClient): void {
+  refreshMastersSync(['products']);
+  void queryClient.invalidateQueries({ queryKey: queryKeys.mastersSearchRoot });
+}
+
 export async function invalidateLedgerQueries(queryClient: QueryClient): Promise<void> {
   refreshMastersSync(['products']);
 

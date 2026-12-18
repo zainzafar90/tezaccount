@@ -7,7 +7,7 @@ import { Button } from '../../components/ui/button';
 import type { PosCartLine } from './pos-cart-lines';
 
 export interface PosCartLinesProps {
-  cart: PosCartLine[]; currencyPrefix: string; stacked?: boolean;
+  cart: PosCartLine[]; currencyPrefix: string; stacked?: boolean; maxQtyById?: ReadonlyMap<string, number>;
   onChangeQty: (productId: string, delta: number) => void;
   onRemoveItem: (productId: string) => void;
   onEmptied: () => void;
@@ -28,11 +28,11 @@ const STACKED_LINE_CLS = {
   touch: 'size-9',
 };
 
-const STEP_BTN_CLS = 'flex shrink-0 cursor-pointer items-center justify-center text-zinc-600 transition-colors hover:bg-zinc-200/70 hover:text-zinc-950 dark:text-zinc-300 dark:hover:bg-white/10 dark:hover:text-white';
+const STEP_BTN_CLS = 'flex shrink-0 cursor-pointer items-center justify-center text-zinc-600 transition-colors hover:bg-zinc-200/70 hover:text-zinc-950 disabled:cursor-not-allowed disabled:opacity-35 dark:text-zinc-300 dark:hover:bg-white/10 dark:hover:text-white';
 
 type LineControl = 'decrease' | 'remove';
 
-export function PosCartLines({ cart, currencyPrefix, onChangeQty, onRemoveItem, onEmptied, stacked = false }: PosCartLinesProps) {
+export function PosCartLines({ cart, currencyPrefix, maxQtyById, onChangeQty, onRemoveItem, onEmptied, stacked = false }: PosCartLinesProps) {
   const { t } = useTranslation('pos');
   const cls = stacked ? STACKED_LINE_CLS : LINE_CLS;
   const listRef = useRef<HTMLDivElement | null>(null);
@@ -63,7 +63,11 @@ export function PosCartLines({ cart, currencyPrefix, onChangeQty, onRemoveItem, 
 
   return (
     <div ref={listRef} className="divide-y divide-zinc-950/5 dark:divide-white/5">
-      {cart.map((item, index) => (
+      {cart.map((item, index) => {
+        const maxQty = maxQtyById?.get(item.productId);
+        const atMaxStock = maxQty !== undefined && item.qty >= maxQty;
+
+        return (
         <div key={item.productId} className={cls.row}>
           <span className={cls.name}>{item.name}</span>
 
@@ -78,7 +82,7 @@ export function PosCartLines({ cart, currencyPrefix, onChangeQty, onRemoveItem, 
               {item.qty}
             </span>
             <button
-              type="button" aria-label={t('cart.increase', { name: item.name })}
+              type="button" aria-label={t('cart.increase', { name: item.name })} disabled={atMaxStock}
               onClick={() => onChangeQty(item.productId, 1)} className={`${STEP_BTN_CLS} ${cls.touch}`}
             >
               <Plus className="size-3" />
@@ -97,7 +101,8 @@ export function PosCartLines({ cart, currencyPrefix, onChangeQty, onRemoveItem, 
             <Trash2 className="size-3.5" />
           </button>
         </div>
-      ))}
+        );
+      })}
     </div>
   );
 }

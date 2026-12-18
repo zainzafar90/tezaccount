@@ -106,6 +106,7 @@ function productRank(item: SearchProductHit, qLower: string): number {
 export interface ProductFilterOptions {
   inStock?: boolean;
   posSellable?: boolean;
+  inStockFirst?: boolean;
   categoryIds?: readonly string[];
   offset?: number;
 }
@@ -151,6 +152,15 @@ export function filterSyncedProducts(
 
       if (diff !== 0) {
         return diff;
+      }
+    }
+
+    if (opts?.inStockFirst) {
+      const aOos = a.productType !== 'service' && Math.floor(a.stockOnHand) <= 0 ? 1 : 0;
+      const bOos = b.productType !== 'service' && Math.floor(b.stockOnHand) <= 0 ? 1 : 0;
+
+      if (aOos !== bOos) {
+        return aOos - bOos;
       }
     }
 

@@ -51,6 +51,7 @@ export interface MastersSearchResponse<T> {
 export interface MastersSearchExtraOpts {
   inStock?: boolean;
   posSellable?: boolean;
+  inStockFirst?: boolean;
   ids?: string[];
   categoryIds?: string[];
 }
@@ -66,6 +67,7 @@ export function fetchMastersSearch<T>(
   const qs = new URLSearchParams({ type, q, limit: String(limit), offset: String(offset) });
   const extras: Array<[string, string | undefined]> = [
     ['inStock', opts?.inStock ? '1' : undefined], ['posSellable', opts?.posSellable ? '1' : undefined],
+    ['inStockFirst', opts?.inStockFirst ? '1' : undefined],
     ['ids', opts?.ids?.length ? opts.ids.join(',') : undefined],
     ['categoryId', opts?.categoryIds?.length ? opts.categoryIds.join(',') : undefined],
   ];
@@ -91,7 +93,7 @@ export function useMastersSearch<T = SearchProductHit>(
   const branchKey = useSyncExternalStore(subscribeActiveBranch, getActiveBranchId, getActiveBranchId) ?? '';
 
   return useTenantQuery({
-    queryKey: ['masters-search', type, branchKey, q.trim(), limit, offset, opts?.inStock ? 1 : 0, opts?.posSellable ? 1 : 0, idsKey, opts?.categoryIds?.join(',') ?? ''],
+    queryKey: ['masters-search', type, branchKey, q.trim(), limit, offset, opts?.inStock ? 1 : 0, opts?.posSellable ? 1 : 0, opts?.inStockFirst ? 1 : 0, idsKey, opts?.categoryIds?.join(',') ?? ''],
     queryFn: ({ signal }) => fetchMastersSearch<T>(type, q.trim(), limit, offset, opts, signal),
     enabled,
     staleTime: 20_000,

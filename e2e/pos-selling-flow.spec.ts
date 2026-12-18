@@ -171,4 +171,46 @@ test.describe('POS selling by keyboard', () => {
     await expect(page.getByRole('radio', { name: 'Cash' })).toHaveAttribute('aria-checked', 'true');
     guard.assertClean();
   });
+
+  test('shows zero-stock items disabled, caps cart quantity, and disables immediately after selling last unit', async ({ page, request }) => {
+    const guard = attachBrowserErrorGuards(page);
+    const code = `OOS-${Date.now().toString(36).toUpperCase()}`;
+    const created = await request.post('/api/masters/products', {
+      data: { code, name: `Flex ${code}`, salePriceMajor: '550', purchaseCostMajor: '200' },
+    });
+
+    expect(created.status(), await created.text()).toBe(201);
+    const productId = (await created.json()).product.id as string;
+
+    await page.setViewportSize({ width: 1280, height: 720 });
+    const { search } = await openPos(page);
+
+    await search.fill(code);
+    const tile = page.locator(`[data-pos-product-id="${productId}"]`);
+
+    await expect(tile).toBeVisible();
+    await expect(tile).toBeDisabled();
+    await expect(tile).toHaveAttribute('data-pos-out-of-stock', '1');
+    await expect(tile).toContainText('Out of stock');
+
+    const stocked = await request.post('/api/inventory/adjustments', {
+      headers: { 'Idempotency-Key': `stk-${code}` },
+      data: { productId, direction: 'in', qty: 1, date: new Date().toISOString().slice(0, 10), unitCostMajor: '200' },
+    });
+
+    expect(stocked.status(), await stocked.text()).toBe(201);
+    await page.reload();
+    await page.locator('[data-pos-search="true"]').fill(code);
+    await expect(tile).toBeEnabled();
+    await tile.click();
+    await expect(page.getByRole('button', { name: `Increase Flex ${code}` })).toBeDisabled();
+    await page.locator('[data-pos-checkout-btn="true"]').click();
+    await expect(page.locator('[data-pos-new-sale="true"]')).toBeVisible();
+    await page.locator('[data-pos-new-sale="true"]').click();
+    await page.locator('[data-pos-search="true"]').fill(code);
+    await expect(tile).toBeVisible();
+    await expect(tile).toBeDisabled();
+    await expect(tile).toContainText('Out of stock');
+    guard.assertClean();
+  });
 });

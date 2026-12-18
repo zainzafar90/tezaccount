@@ -45,8 +45,10 @@ export function ProductFamilyMatrixGridView({
           inputMode="decimal"
           type="number"
           min="0"
+          max={mode !== 'purchase' && member.productType !== 'service' ? Math.max(0, Math.floor(member.stockOnHand)) : undefined}
           step="any"
           placeholder="0"
+          disabled={outOfStock}
           isMono
           value={qtyById[member.id] ?? ''}
           onChange={(e) => onQtyChange(member.id, e.target.value)}
@@ -104,23 +106,28 @@ export function ProductFamilyMatrixGridView({
                 }
 
                 const price = cellPrice(member, mode);
+                const outOfStock = mode !== 'purchase' && member.productType !== 'service' && member.stockOnHand <= 0;
 
                 return (
-                  <tr key={rv}>
+                  <tr key={rv} className={outOfStock ? 'opacity-60' : undefined}>
                     <td className="px-3 py-2 font-medium text-ui-fg-base">{rv}</td>
                     <td className="px-3 py-2 font-mono-num text-ui-fg-subtle">{member.code}</td>
                     {price !== null && (
                       <td className="px-3 py-2 text-end font-mono-num text-ui-fg-base">{formatDisplayCurrency(price, currencyPrefix)}</td>
                     )}
-                    <td className="px-3 py-2 text-end font-mono-num text-ui-fg-subtle">{member.stockOnHand}</td>
+                    <td className={cn('px-3 py-2 text-end font-mono-num text-ui-fg-subtle', outOfStock && 'font-medium text-rose-600 dark:text-rose-400')}>
+                      {member.stockOnHand}
+                    </td>
                     <td className="px-3 py-1.5">
                       <Input
                         aria-label={`${member.name} quantity`}
                         inputMode="decimal"
                         type="number"
                         min="0"
+                        max={mode !== 'purchase' && member.productType !== 'service' ? Math.max(0, Math.floor(member.stockOnHand)) : undefined}
                         step="any"
                         placeholder="0"
+                        disabled={outOfStock}
                         isMono
                         value={qtyById[member.id] ?? ''}
                         onChange={(e) => onQtyChange(member.id, e.target.value)}

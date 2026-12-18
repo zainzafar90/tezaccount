@@ -3,6 +3,7 @@ import { Check, Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import type { SearchProductHit } from '../masters/masters-search.api';
+import { isPosOutOfStock } from './pos-stock';
 
 export interface PosCatalogGridProps {
   catalog: SearchProductHit[]; cartQtyById: ReadonlyMap<string, number>; currencyPrefix: string; highlightedIndex?: number;
@@ -74,6 +75,10 @@ export function PosCatalogGrid({ catalog, cartQtyById, currencyPrefix, highlight
   }, [highlightedIndex]);
 
   const handleCardTap = (prod: SearchProductHit) => {
+    if (isPosOutOfStock(prod)) {
+      return;
+    }
+
     onAdd(prod);
     triggerFlash(prod.id);
   };
@@ -82,27 +87,46 @@ export function PosCatalogGrid({ catalog, cartQtyById, currencyPrefix, highlight
     <div ref={gridRef} className="grid grid-cols-1 gap-3 pt-2.5 pe-2.5 pb-10 @lg:grid-cols-2 @4xl:grid-cols-3 @6xl:grid-cols-4">
       {catalog.map((prod, idx) => {
         const cartQty = cartQtyById.get(prod.id) ?? 0;
-        const isFlashing = flashingIds.has(prod.id);
+        const outOfStock = isPosOutOfStock(prod);
+        const isFlashing = !outOfStock && flashingIds.has(prod.id);
         const isHighlighted = idx === highlightedIndex;
-        let cardTone = 'border-[var(--ui-border-base)] bg-[var(--ui-bg-base)] shadow-[var(--ui-elevation-card-rest)] hover:border-emerald-500/50';
+        let cardTone = 'cursor-pointer border-[var(--ui-border-base)] bg-[var(--ui-bg-base)] shadow-[var(--ui-elevation-card-rest)] hover:border-emerald-500/50 active:scale-[0.985]';
 
-        if (isFlashing) {
-          cardTone = 'border-emerald-500 bg-emerald-500/10 ring-2 ring-emerald-500/35 dark:border-emerald-400 dark:bg-emerald-500/15';
+        if (outOfStock) {
+          cardTone = 'cursor-not-allowed border-[var(--ui-border-base)] bg-[var(--ui-bg-subtle)]/70 opacity-60 shadow-none';
+        } else if (isFlashing) {
+          cardTone = 'cursor-pointer border-emerald-500 bg-emerald-500/10 ring-2 ring-emerald-500/35 active:scale-[0.985] dark:border-emerald-400 dark:bg-emerald-500/15';
         } else if (isHighlighted) {
-          cardTone = 'border-emerald-600/70 bg-emerald-500/[0.04] ring-2 ring-emerald-500/30 dark:border-emerald-400/70 dark:bg-emerald-500/10';
+          cardTone = 'cursor-pointer border-emerald-600/70 bg-emerald-500/[0.04] ring-2 ring-emerald-500/30 active:scale-[0.985] dark:border-emerald-400/70 dark:bg-emerald-500/10';
         } else if (cartQty > 0) {
-          cardTone = 'border-emerald-500/40 bg-[var(--ui-bg-base)] hover:border-emerald-500/60 dark:border-emerald-400/35';
+          cardTone = 'cursor-pointer border-emerald-500/40 bg-[var(--ui-bg-base)] hover:border-emerald-500/60 active:scale-[0.985] dark:border-emerald-400/35';
+        }
+
+        let stockLabel = t('page.inStock', { stock: prod.stockOnHand });
+
+        if (prod.productType === 'service') {
+          stockLabel = t('rapid.service');
+        } else if (outOfStock) {
+          stockLabel = t('page.outOfStock');
+        }
+
+        let iconTone = 'bg-zinc-950/[0.04] text-zinc-400 dark:bg-white/[0.06]';
+
+        if (outOfStock) {
+          iconTone = 'bg-zinc-950/[0.03] text-zinc-300 dark:bg-white/[0.04] dark:text-zinc-600';
+        } else if (isFlashing) {
+          iconTone = 'bg-emerald-500 text-white shadow-sm';
         }
 
         return (
           <button
-            key={prod.id} type="button" tabIndex={-1} data-pos-product-id={prod.id}
-            data-pos-flashing={isFlashing ? '1' : '0'} data-pos-highlighted={isHighlighted ? '1' : '0'}
+            key={prod.id} type="button" tabIndex={-1} disabled={outOfStock} data-pos-product-id={prod.id}
+            data-pos-out-of-stock={outOfStock ? '1' : '0'} data-pos-flashing={isFlashing ? '1' : '0'} data-pos-highlighted={isHighlighted ? '1' : '0'}
             ref={(el) => {
               cardRefs.current.set(idx, el);
             }}
             onMouseDown={(e) => e.preventDefault()} onClick={() => handleCardTap(prod)}
-            className={`group relative flex min-h-[94px] scroll-my-3 cursor-pointer flex-col justify-between gap-2 rounded-lg border p-3 text-start transition-[transform,border-color,background-color,box-shadow] duration-150 hover:z-20 focus-visible:z-20 active:scale-[0.985] ${cardTone}`}
+            className={`group relative flex min-h-[94px] scroll-my-3 flex-col justify-between gap-2 rounded-lg border p-3 text-start transition-[transform,border-color,background-color,box-shadow] duration-150 hover:z-20 focus-visible:z-20 ${cardTone}`}
           >
             <span
               role="tooltip" aria-hidden="true" data-pos-tooltip={prod.id}
@@ -119,19 +143,19 @@ export function PosCatalogGrid({ catalog, cartQtyById, currencyPrefix, highlight
               </span>
             )}
             <div className="flex w-full items-start justify-between gap-2">
-              <p className="line-clamp-2 min-w-0 flex-1 break-words text-sm font-semibold leading-snug text-zinc-950 dark:text-white">
+              <p className={`line-clamp-2 min-w-0 flex-1 break-words text-sm font-semibold leading-snug ${outOfStock ? 'text-zinc-500 dark:text-zinc-400' : 'text-zinc-950 dark:text-white'}`}>
                 {prod.name}
               </p>
-              <span aria-hidden="true" className={`${BADGE_CLS} ${isFlashing ? 'bg-emerald-500 text-white shadow-sm' : 'bg-zinc-950/[0.04] text-zinc-400 dark:bg-white/[0.06]'}`}>
+              <span aria-hidden="true" className={`${BADGE_CLS} ${iconTone}`}>
                 {isFlashing ? <Check className="size-3.5" /> : <Plus className="size-3.5" />}
               </span>
             </div>
             <div className="flex w-full items-baseline justify-between gap-1.5">
               <p className="min-w-0 flex-1 truncate text-[11px] text-zinc-500 dark:text-zinc-400">
                 <span className="font-mono-num">{prod.code}</span>
-                <span> · {prod.productType === 'service' ? t('rapid.service') : t('page.inStock', { stock: prod.stockOnHand })}</span>
+                <span className={outOfStock ? 'font-semibold text-rose-600 dark:text-rose-400' : undefined}> · {stockLabel}</span>
               </p>
-              <span className="font-mono-num shrink-0 whitespace-nowrap text-[13px] font-bold text-emerald-600 dark:text-emerald-400" dir="ltr">
+              <span className={`font-mono-num shrink-0 whitespace-nowrap text-[13px] font-bold ${outOfStock ? 'text-zinc-400 dark:text-zinc-500' : 'text-emerald-600 dark:text-emerald-400'}`} dir="ltr">
                 {formatDisplayCurrency(prod.salePrice, currencyPrefix)}
               </span>
             </div>

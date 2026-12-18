@@ -18,7 +18,7 @@ export interface PosHandheldViewProps {
 }
 
 const HANDHELD_RESULT_LIMIT = 20;
-const POS_SELLABLE = { posSellable: true };
+const POS_IN_STOCK_FIRST = { inStockFirst: true };
 
 export function PosHandheldView(props: PosHandheldViewProps) {
   const { cartQtyById, currencyPrefix, searchInputRef, catalogNavRef, saleEpoch, isOffline, pendingSearch, cart, onReserveSeq, onAdd } = props;
@@ -35,7 +35,7 @@ export function PosHandheldView(props: PosHandheldViewProps) {
   const { useLocal, queryMatches, isFetching } = catalogSource;
 
   /* Warm fallback cache when sync is unavailable */
-  useMastersSearch<SearchProductHit>('products', '', !isOffline && !useLocal, 40, POS_SELLABLE, 0);
+  useMastersSearch<SearchProductHit>('products', '', !isOffline && !useLocal, 40, POS_IN_STOCK_FIRST, 0);
   const isCurrent = isSearching && (useLocal || (debouncedTerm === parsed.term && queryMatches));
   const items = isSearching && (useLocal || isOffline || isCurrent) ? catalogSource.items : [];
 
@@ -86,7 +86,7 @@ export function PosHandheldView(props: PosHandheldViewProps) {
     activeSubmittedTokenRef.current = pending?.token ?? null;
 
     try {
-      const fresh = needsAsync ? await fetchMastersSearch<SearchProductHit>('products', submitParsed.term, 16, 0, POS_SELLABLE).catch(() => null) : null;
+      const fresh = needsAsync ? await fetchMastersSearch<SearchProductHit>('products', submitParsed.term, 16, 0, POS_IN_STOCK_FIRST).catch(() => null) : null;
 
       if (pending && !pendingSearch?.isCurrent(pending.cancelEpoch, pending.token)) {
         return;

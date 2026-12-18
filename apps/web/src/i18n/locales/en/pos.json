@@ -14,6 +14,7 @@
     "categoryAria": "Filter by product category",
     "allCategories": "All Categories",
     "inStock": "{{stock}} in stock",
+    "outOfStock": "Out of stock",
     "toast": {
       "emptyCart": "Add at least one item to cart",
       "queued": "Saved on this device — will sync automatically when back online",
@@ -23,7 +24,9 @@
       "creditOfflineBlocked": "Credit sales require an online connection — reconnect or switch to Cash",
       "synced_one": "Synced {{count}} offline sale",
       "synced_other": "Synced {{count}} offline sales",
-      "maxQtyExceeded": "Quantity cannot exceed {{max}} units per line"
+      "maxQtyExceeded": "Quantity cannot exceed {{max}} units per line",
+      "outOfStock": "{{name}} is out of stock",
+      "stockLimitExceeded": "Only {{available}} in stock for {{name}}"
     },
     "categoriesCount": "{{count}} categories",
     "clearCategories": "Show all categories",

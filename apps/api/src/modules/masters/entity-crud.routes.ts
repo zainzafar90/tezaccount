@@ -20,6 +20,7 @@ const mastersSearchQuery = z.object({
   type: z.enum(['products', 'customers', 'suppliers']), q: z.string().max(120).optional(),
   limit: z.coerce.number().int().min(1).max(100).optional(), offset: z.coerce.number().int().min(0).optional(),
   inStock: z.enum(['0', '1', 'true', 'false']).optional(), posSellable: z.enum(['0', '1', 'true', 'false']).optional(),
+  inStockFirst: z.enum(['0', '1', 'true', 'false']).optional(),
   includeInactive: z.enum(['0', '1', 'true', 'false']).optional(),
   categoryId: z
     .string()
@@ -73,6 +74,7 @@ export function createEntityCrudRoutes(db: TezAccountDb) {
           {
             type: q.type, q: q.q, limit: q.limit, offset: q.offset, inStock: q.inStock === '1' || q.inStock === 'true',
             posSellable: q.posSellable === '1' || q.posSellable === 'true',
+            inStockFirst: q.inStockFirst === '1' || q.inStockFirst === 'true',
             includeInactive: q.includeInactive === '1' || q.includeInactive === 'true',
             categoryIds: q.categoryId ? q.categoryId.split(',').map((s) => s.trim()).slice(0, 50) : undefined,
             ids: ids && ids.length > 0 ? ids : undefined,

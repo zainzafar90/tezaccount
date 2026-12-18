@@ -14,6 +14,7 @@
     "categoryAria": "Category se filter karein",
     "allCategories": "Tamam Categories",
     "inStock": "{{stock}} stock mein",
+    "outOfStock": "Stock khatam",
     "toast": {
       "emptyCart": "Cart mein kam az kam ek item shamil karein",
       "queued": "Is device par mehfooz — online hotay hi khud sync ho jayega",
@@ -23,7 +24,9 @@
       "creditOfflineBlocked": "Khata sale ke liye online hona zaroori hai — internet jorein ya Cash chunein",
       "synced_one": "{{count}} offline sale sync ho gayi",
       "synced_other": "{{count}} offline sales sync ho gayin",
-      "maxQtyExceeded": "Ek line mein tadaad {{max}} units se zyada nahi ho sakti"
+      "maxQtyExceeded": "Ek line mein tadaad {{max}} units se zyada nahi ho sakti",
+      "outOfStock": "{{name}} ka stock khatam hai",
+      "stockLimitExceeded": "{{name}} ke sirf {{available}} stock mein hain"
     },
     "categoriesCount": "{{count}} categories",
     "clearCategories": "Tamam categories dikhayein",

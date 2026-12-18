@@ -49,9 +49,9 @@ export function PosPage({ data }: { data: KhataOverviewResponse }) {
   const tenderInputRef = useRef<HTMLInputElement | null>(null);
   const catalogNavRef = useRef<PosCatalogKeyboardHandle | null>(null);
   const posCart = usePosCart(restored.cart, {
-    isLocked: () => posCheckout.isLocked,
-    onChange: () => setOverrideCreditLimit(false),
+    isLocked: () => posCheckout.isLocked, onChange: () => setOverrideCreditLimit(false),
     onQtyLimitExceeded: (max) => toast.error(t('page.toast.maxQtyExceeded', { max: max.toLocaleString() })),
+    onStockBlocked: (name, available) => toast.error(available <= 0 ? t('page.toast.outOfStock', { name }) : t('page.toast.stockLimitExceeded', { name, available })),
   }, restored.lineDrafts);
   const { hasPendingSearch, handle: pendingSearch } = usePosPendingSearch(posCart.saleEpoch, postingBranchId);
   const { cart, cartQtyById } = posCart;
@@ -145,7 +145,7 @@ export function PosPage({ data }: { data: KhataOverviewResponse }) {
   const cartPanel = (
     <PosCartPanel
       layout={isWorkstation ? 'workstation' : 'handheld'} hideItems={isWorkstation && workstationMode === 'rapid'}
-      pricingState={pricingState} cart={pricedCart} cartSubtotal={cartSubtotal} cartDiscount={cartDiscount} cartTotal={cartTotal} quoteTotalMinor={quote.totalMinor}
+      pricingState={pricingState} cart={pricedCart} maxQtyById={posCart.maxQtyById} cartSubtotal={cartSubtotal} cartDiscount={cartDiscount} cartTotal={cartTotal} quoteTotalMinor={quote.totalMinor}
       draft={draft} activeBankCode={activeBankCode} bankAccounts={bankAccounts} priceLists={priceLists} activePriceListName={priceListName}
       allowPosCreditSales={allowPosCreditSales} isNamedCustomer={isNamedCustomer} isOffline={isOffline} openBalance={openBalance} openBalanceMinor={openBalanceMinor}
       creditLimit={creditLimit} creditLimitMinor={creditLimitMinor} blockZeroCreditLimit={blockZeroCreditLimit} overrideCreditLimit={overrideCreditLimit}

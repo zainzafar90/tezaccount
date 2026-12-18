@@ -31,7 +31,7 @@ export function usePosProductCatalog(params: PosProductCatalogParams) {
   const synced = useSyncedMasters<SearchProductHit>('products', true);
   const useLocal = synced.ready && !synced.capped;
   const searchOpts = useMemo(
-    () => (categoryIds ? { posSellable: true, categoryIds } : { posSellable: true }),
+    () => (categoryIds ? { inStockFirst: true, categoryIds } : { inStockFirst: true }),
     [categoryIds]
   );
   const query = useMastersSearch<SearchProductHit>(
@@ -50,7 +50,7 @@ export function usePosProductCatalog(params: PosProductCatalogParams) {
 
   const localPage = useMemo(
     () => (useLocal
-      ? paginateSyncedProducts(synced.items, term, { posSellable: true, categoryIds: expandedCategoryIds }, pageSize, page)
+      ? paginateSyncedProducts(synced.items, term, { inStockFirst: true, categoryIds: expandedCategoryIds }, pageSize, page)
       : null),
     [useLocal, synced.items, term, expandedCategoryIds, pageSize, page]
   );
@@ -68,7 +68,7 @@ export function usePosProductCatalog(params: PosProductCatalogParams) {
       return filterSyncedProducts(
         synced.items,
         scanTerm,
-        { posSellable: true, categoryIds: expandedCategoryIds },
+        { inStockFirst: true, categoryIds: expandedCategoryIds },
         pageSize
       ).items;
     }

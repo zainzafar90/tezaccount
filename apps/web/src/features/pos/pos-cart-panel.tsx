@@ -14,7 +14,7 @@ import { PosHandheldPayment, PosPaymentSection, type PosPaymentSectionProps } fr
 
 export interface PosCartPanelProps extends Omit<PosPaymentSectionProps, 'currencyPrefix' | 'onSubmitShortcut'> {
   layout: 'workstation' | 'handheld'; hideItems?: boolean;
-  cart: PosCartLine[]; cartSubtotal: number; cartDiscount: number;
+  cart: PosCartLine[]; cartSubtotal: number; cartDiscount: number; maxQtyById?: ReadonlyMap<string, number>;
   priceLists?: PriceListOptionDto[]; activePriceListName?: string | null;
   hasPendingRetry: boolean; pendingRetryIsCredit: boolean; hasPendingLineEdit?: boolean; isBusy: boolean;
   pricingState?: 'loading' | 'unavailable' | 'ready';
@@ -101,7 +101,7 @@ export function PosCartPanel(props: PosCartPanelProps) {
           <fieldset disabled={locked} className={`space-y-3 ${FIELDSET_CLS}`}>
             {!props.hideItems && (
               <PosCartLines
-                cart={cart} currencyPrefix={currencyPrefix} stacked={isHandheld}
+                cart={cart} currencyPrefix={currencyPrefix} stacked={isHandheld} maxQtyById={props.maxQtyById}
                 onChangeQty={props.onChangeQty} onRemoveItem={props.onRemoveItem} onEmptied={props.onCartEmptied}
               />
             )}

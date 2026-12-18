@@ -1,5 +1,5 @@
 import { fetchMastersSearch, type SearchProductHit } from '../masters/masters-search.api';
-import { collectEligibleCached, isExactProductCode, isPosSellableProduct } from './pos-offline-catalog';
+import { collectEligibleCached, isExactProductCode, isPosActiveProduct } from './pos-offline-catalog';
 
 export interface PosSearchHit {
   product: SearchProductHit;
@@ -57,12 +57,12 @@ export async function resolvePosSearchHit(
   isStale = false, options: ResolvePosSearchOptions = {}
 ): Promise<PosSearchResult> {
   const { preferPickIndex = false, isOffline = false, cachedLists, offlineCategoryIds } = options;
-  const cachedPool = () => [...collectEligibleCached(cachedLists, offlineCategoryIds ?? categoryIds), ...(!isStale ? items.filter(isPosSellableProduct) : [])];
+  const cachedPool = () => [...collectEligibleCached(cachedLists, offlineCategoryIds ?? categoryIds), ...(!isStale ? items.filter(isPosActiveProduct) : [])];
 
   if (preferPickIndex && !isStale && items.length > 0) {
     const picked = items[Math.min(pickIndex, items.length - 1)];
 
-    if (picked && (!isOffline || isPosSellableProduct(picked))) {
+    if (picked && (!isOffline || isPosActiveProduct(picked))) {
       return { product: picked, matchedTerm: false };
     }
   }
@@ -82,7 +82,7 @@ export async function resolvePosSearchHit(
   }
 
   if (term && (term !== debouncedTerm || isStale)) {
-    const fresh = await fetchMastersSearch<SearchProductHit>('products', term, 16, 0, { posSellable: true, categoryIds }).catch(() => null);
+    const fresh = await fetchMastersSearch<SearchProductHit>('products', term, 16, 0, { inStockFirst: true, categoryIds }).catch(() => null);
 
     if (fresh) {
       const exactFresh = exactMatchToResult(resolveExactProductMatch(fresh.items, term));

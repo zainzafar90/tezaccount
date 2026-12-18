@@ -2,6 +2,8 @@ import type { QueryClient } from '@tanstack/react-query';
 import { getActiveBranchId } from '../../app/active-branch';
 import type { MastersSearchResponse, SearchProductHit } from '../masters/masters-search.api';
 
+import { isPosOutOfStock } from './pos-stock';
+
 export interface CategoryTreeNode {
   id: string;
   parentId?: string | null;
@@ -20,8 +22,12 @@ export function cachedPosProductLists(qc: QueryClient, branchId: string | null =
     .map((query) => (query.state.data as MastersSearchResponse<SearchProductHit> | undefined)?.items ?? []);
 }
 
+export function isPosActiveProduct(p: SearchProductHit): boolean {
+  return p.status === 'active';
+}
+
 export function isPosSellableProduct(p: SearchProductHit): boolean {
-  return p.status === 'active' && (p.productType === 'service' || p.stockOnHand > 0);
+  return p.status === 'active' && !isPosOutOfStock(p);
 }
 
 export function isExactProductCode(p: SearchProductHit, needle: string): boolean {
@@ -73,12 +79,14 @@ export function collectEligibleCached(lists: SearchProductHit[][] | undefined, c
   for (const prod of lists.flat()) {
     const isAllowed = !allowed || (Boolean(prod.categoryId) && allowed.has(prod.categoryId ?? ''));
 
-    if (!seen.has(prod.id) && isPosSellableProduct(prod) && isAllowed) {
+    if (!seen.has(prod.id) && isPosActiveProduct(prod) && isAllowed) {
       out.push(prod);
     }
 
     seen.add(prod.id);
   }
+
+  out.sort((a, b) => Number(isPosOutOfStock(a)) - Number(isPosOutOfStock(b)));
 
   return out;
 }

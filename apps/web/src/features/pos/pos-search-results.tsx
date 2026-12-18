@@ -4,6 +4,7 @@ import { Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import type { SearchProductHit } from '../masters/masters-search.api';
+import { isPosOutOfStock } from './pos-stock';
 
 export interface PosHandheldResultsProps {
   items: SearchProductHit[]; query: string; isSearching: boolean;
@@ -30,6 +31,16 @@ function anchorRect(el: HTMLElement): PopoverRect {
   return spaceBelow < 240 && box.top > spaceBelow ? { left, width, bottom: window.innerHeight - box.top + 4 } : { left, width, top: box.bottom + 4 };
 }
 
+function stockBadge(prod: SearchProductHit, labels: { service: string; outOfStock: string; inStock: string }) {
+  if (prod.productType === 'service') {
+    return { label: labels.service, outOfStock: false };
+  }
+
+  const outOfStock = isPosOutOfStock(prod);
+
+  return { label: outOfStock ? labels.outOfStock : labels.inStock, outOfStock };
+}
+
 export function PosHandheldResults({ items, query, isSearching, cartQtyById, currencyPrefix, onPick }: PosHandheldResultsProps) {
   const { t } = useTranslation(['pos', 'common', 'ui']);
 
@@ -45,25 +56,31 @@ export function PosHandheldResults({ items, query, isSearching, cartQtyById, cur
     <ul data-pos-handheld-results="true" className="divide-y divide-zinc-950/5 overflow-hidden ui-card dark:divide-white/5">
       {items.map((prod) => {
         const inCart = cartQtyById.get(prod.id) ?? 0;
+        const { label, outOfStock } = stockBadge(prod, {
+          service: t('pos:rapid.service'),
+          outOfStock: t('pos:page.outOfStock'),
+          inStock: t('pos:page.inStock', { stock: prod.stockOnHand }),
+        });
 
         return (
           <li key={prod.id}>
             <button
-              type="button" data-pos-handheld-item={prod.id} onClick={() => onPick(prod)}
-              className="flex min-h-14 w-full cursor-pointer items-center gap-3 px-3.5 py-2.5 text-start active:bg-emerald-500/10"
+              type="button" disabled={outOfStock} data-pos-handheld-item={prod.id} data-pos-out-of-stock={outOfStock ? '1' : '0'}
+              onClick={() => !outOfStock && onPick(prod)}
+              className={`flex min-h-14 w-full items-center gap-3 px-3.5 py-2.5 text-start ${outOfStock ? 'cursor-not-allowed opacity-60' : 'cursor-pointer active:bg-emerald-500/10'}`}
             >
               <span className="min-w-0 flex-1">
-                <span className="line-clamp-2 break-words text-sm font-semibold text-zinc-950 dark:text-white">{prod.name}</span>
+                <span className={`line-clamp-2 break-words text-sm font-semibold ${outOfStock ? 'text-zinc-500 dark:text-zinc-400' : 'text-zinc-950 dark:text-white'}`}>{prod.name}</span>
                 <span className="mt-0.5 block truncate text-xs text-zinc-500 dark:text-zinc-400">
                   <span className="font-mono-num">{prod.code}</span>
-                  <span> · {t('pos:page.inStock', { stock: prod.stockOnHand })}</span>
+                  <span className={outOfStock ? 'font-semibold text-rose-600 dark:text-rose-400' : undefined}> · {label}</span>
                   {inCart > 0 && <span className="font-semibold text-emerald-700 dark:text-emerald-400"> · ×{inCart}</span>}
                 </span>
               </span>
-              <span className="font-mono-num shrink-0 whitespace-nowrap text-sm font-bold text-emerald-600 dark:text-emerald-400" dir="ltr">
+              <span className={`font-mono-num shrink-0 whitespace-nowrap text-sm font-bold ${outOfStock ? 'text-zinc-400 dark:text-zinc-500' : 'text-emerald-600 dark:text-emerald-400'}`} dir="ltr">
                 {formatDisplayCurrency(prod.salePrice, currencyPrefix)}
               </span>
-              <span aria-hidden="true" className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white">
+              <span aria-hidden="true" className={`inline-flex size-8 shrink-0 items-center justify-center rounded-full ${outOfStock ? 'border border-zinc-200 bg-zinc-100 text-zinc-300 dark:border-white/10 dark:bg-white/5 dark:text-zinc-600' : 'bg-emerald-600 text-white'}`}>
                 <Plus className="size-4" />
               </span>
             </button>
@@ -125,10 +142,16 @@ export function PosRapidSearchDropdown(props: PosRapidSearchDropdownProps) {
       {catalog.map((prod, idx) => {
         const active = idx === safeHighlight;
         const inCart = cartQtyById.get(prod.id) ?? 0;
+        const { label, outOfStock } = stockBadge(prod, {
+          service: t('rapid.service'),
+          outOfStock: t('page.outOfStock'),
+          inStock: t('page.inStock', { stock: prod.stockOnHand }),
+        });
 
         return (
           <button
-            key={prod.id} id={`pos-rapid-opt-${idx}`} type="button" role="option" aria-selected={active} data-pos-option-id={prod.id}
+            key={prod.id} id={`pos-rapid-opt-${idx}`} type="button" role="option" aria-selected={active} aria-disabled={outOfStock}
+            disabled={outOfStock} data-pos-option-id={prod.id} data-pos-out-of-stock={outOfStock ? '1' : '0'}
             ref={(el) => {
               optionRefs.current[idx] = el;
             }}
@@ -138,7 +161,7 @@ export function PosRapidSearchDropdown(props: PosRapidSearchDropdownProps) {
               }
             }}
             onClick={(e) => {
-              if (e.button === 0) {
+              if (!outOfStock && e.button === 0) {
                 onSelect(prod);
               }
             }}
@@ -147,7 +170,7 @@ export function PosRapidSearchDropdown(props: PosRapidSearchDropdownProps) {
                 onHighlight(idx);
               }
             }}
-            className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-md px-2.5 py-1.5 text-start text-[var(--ui-fg-base)] transition-colors ${active ? 'bg-[var(--ui-bg-base-hover)]' : ''}`}
+            className={`flex w-full items-center justify-between gap-3 rounded-md px-2.5 py-1.5 text-start text-[var(--ui-fg-base)] transition-colors ${outOfStock ? 'cursor-not-allowed opacity-55' : 'cursor-pointer'} ${active && !outOfStock ? 'bg-[var(--ui-bg-base-hover)]' : ''}`}
           >
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5">
@@ -159,10 +182,10 @@ export function PosRapidSearchDropdown(props: PosRapidSearchDropdownProps) {
                 )}
               </div>
               <div className="font-mono-num truncate text-[11px] text-[var(--ui-fg-muted)]">
-                {prod.code} · {prod.productType === 'service' ? t('rapid.service') : t('page.inStock', { stock: prod.stockOnHand })}
+                {prod.code} · <span className={outOfStock ? 'font-semibold text-rose-600 dark:text-rose-400' : undefined}>{label}</span>
               </div>
             </div>
-            <span className="font-mono-num shrink-0 text-xs font-semibold text-[var(--ui-accent-text)]" dir="ltr">
+            <span className={`font-mono-num shrink-0 text-xs font-semibold ${outOfStock ? 'text-zinc-400 dark:text-zinc-500' : 'text-[var(--ui-accent-text)]'}`} dir="ltr">
               {formatDisplayCurrency(prod.salePrice, currencyPrefix)}
             </span>
           </button>
