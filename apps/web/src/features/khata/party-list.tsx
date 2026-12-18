@@ -7,23 +7,48 @@ import { Container, ContainerSection } from '../../components/ui/container';
 import { Input } from '../../components/ui/input';
 import { PaginationBar } from '../../components/ui/pagination-bar';
 import { Switch } from '../../components/ui/switch';
-import type { CustomerKhataView } from './khata.types';
+import type { CustomerKhataView, KhataOverviewResponse } from './khata.types';
+
+export function KhataSummaryStrip({ summary, pending = false }: { summary: KhataOverviewResponse['summary']; pending?: boolean }) {
+  const { t } = useTranslation('ledger');
+  const { currencyPrefix } = useLocale();
+
+  return (
+    <dl className="grid grid-cols-2 divide-x divide-ui-border-base">
+      <div className="min-w-0 px-4 py-4 sm:px-6">
+        <dt className="text-sm text-ui-fg-subtle">{t('youWillGet')}</dt>
+        <dd className="font-mono-num mt-1 text-base/6 font-medium sm:text-lg/7 text-emerald-700 dark:text-emerald-400">
+          {pending ? '—' : formatDisplayCurrency(summary.youWillGet, currencyPrefix)}
+        </dd>
+      </div>
+      <div className="min-w-0 px-4 py-4 sm:px-6">
+        <dt className="text-sm text-ui-fg-subtle">{t('cashCollected')}</dt>
+        <dd className="font-mono-num mt-1 text-base/6 font-medium sm:text-lg/7 text-ui-fg-base">
+          {pending ? '—' : formatDisplayCurrency(summary.cashCollected, currencyPrefix)}
+        </dd>
+      </div>
+    </dl>
+  );
+}
+
+export type PartyListCustomer = CustomerKhataView & { balancePending?: boolean };
 
 export interface PartyListProps {
-  customers: CustomerKhataView[];
+  customers: PartyListCustomer[];
   selectedId: string;
   searchQuery: string;
   showZero: boolean;
   page: number;
   pageSize: number;
   total: number;
+  hidePagination?: boolean;
   onSearchChange: (value: string) => void;
   onToggleZero: () => void;
   onSelectCustomer: (customerId: string) => void;
   onPageChange: (page: number) => void;
 }
 
-function PartyRow({ customer, isSelected, onSelect }: { customer: CustomerKhataView; isSelected: boolean; onSelect: () => void }) {
+function PartyRow({ customer, isSelected, onSelect }: { customer: PartyListCustomer; isSelected: boolean; onSelect: () => void }) {
   const { currencyPrefix } = useLocale();
   const unitSummary = customer.openByUnit.map((u) => `${u.unitName} ${u.remaining.toLocaleString()}`).join(' · ');
   const meta = unitSummary || `${customer.accountNumber} · ${customer.phone}`;
@@ -47,10 +72,10 @@ function PartyRow({ customer, isSelected, onSelect }: { customer: CustomerKhataV
           <span
             className={cn(
               'font-mono-num text-sm font-medium',
-              customer.openReceivable > 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-ui-fg-muted'
+              !customer.balancePending && customer.openReceivable > 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-ui-fg-muted'
             )}
           >
-            {formatDisplayCurrency(customer.openReceivable, currencyPrefix)}
+            {customer.balancePending ? '—' : formatDisplayCurrency(customer.openReceivable, currencyPrefix)}
           </span>
           <ChevronRight className="size-4 text-ui-fg-muted lg:hidden rtl:rotate-180" />
         </span>
@@ -60,7 +85,7 @@ function PartyRow({ customer, isSelected, onSelect }: { customer: CustomerKhataV
 }
 
 export function PartyList({
-  customers, selectedId, searchQuery, showZero, page, pageSize, total,
+  customers, selectedId, searchQuery, showZero, page, pageSize, total, hidePagination = false,
   onSearchChange, onToggleZero, onSelectCustomer, onPageChange,
 }: PartyListProps) {
   const { t } = useTranslation('ledger');
@@ -97,7 +122,7 @@ export function PartyList({
           <li className="px-6 py-10 text-center text-sm text-ui-fg-muted">{t('noParties')}</li>
         )}
       </ul>
-      <PaginationBar flush page={page} pageSize={pageSize} total={total} onPageChange={onPageChange} />
+      {!hidePagination && <PaginationBar flush page={page} pageSize={pageSize} total={total} onPageChange={onPageChange} />}
     </Container>
   );
 }

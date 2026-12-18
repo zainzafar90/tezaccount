@@ -20,11 +20,23 @@ import {
 } from '../../components/ui/table';
 import { TableContainer } from '../../components/ui/table-container';
 import { PartyMasterDrawer, type PartyEditorTarget } from '../masters/party-master-drawer';
+import type { SearchPartyHit } from '../masters/masters-search.api';
+import { isDirectoryLocalSearchEligible, mergeLocalPartyRows, useLocalPartySearch } from '../masters/use-local-party-search';
 import { useMasterCardPrint } from '../masters/use-master-card-print';
-import { useSupplierDirectory } from '../masters/party-directory.api';
+import { useSupplierDirectory, type SupplierDirectory } from '../masters/party-directory.api';
 import { usePurchasesOverview } from './purchases.api';
 import { SupplierPaymentDrawer } from './supplier-payment-drawer';
 import { SupplierStatementModal } from './supplier-statement-modal';
+
+type SupplierRow = SupplierDirectory['suppliers'][number] & { balancePending?: boolean };
+
+function toLocalSupplierRow(hit: SearchPartyHit): SupplierDirectory['suppliers'][number] {
+  return {
+    id: hit.id, accountNumber: hit.accountNumber, businessName: hit.businessName, phone: hit.phone,
+    mobile: null, contactName: null, email: null, status: hit.status, termDays: hit.termDays,
+    defaultSupplierWarrantyDays: null, balanceDueMinor: '0', balanceDue: 0,
+  };
+}
 
 export interface PurchaseSuppliersPageProps {
   onNavigate: NavigateFn;
@@ -51,6 +63,8 @@ export function PurchaseSuppliersPage({
   const directory = useSupplierDirectory(filters.params);
   const purchQuery = usePurchasesOverview({ limit: 200, slim: true, supplierId: paySupplierId ?? undefined }, Boolean(paySupplierId));
   const pending = useDirectoryPagePending(list, directory.data?.totalSuppliers, directory.isPlaceholderData);
+  const eligible = isDirectoryLocalSearchEligible({ ...filters.params, sortBy: sort.activeSortBy, page: list.page, status: filters.status });
+  const localSearch = useLocalPartySearch('suppliers', { query: list.search, serverPending: pending, eligible, pageSize: list.pageSize });
 
   useEffect(() => {
     if (initialSupplierId) {
@@ -73,8 +87,17 @@ export function PurchaseSuppliersPage({
     return <PageSkeleton variant="table" label={t('suppliers.loading')} />;
   }
 
-  const { suppliers, totalSuppliers, totalPayables, showBalance } = directory.data;
+  const { suppliers: serverSuppliers, totalSuppliers, totalPayables, showBalance } = directory.data;
+  const suppliers: SupplierRow[] = localSearch.active
+    ? mergeLocalPartyRows(localSearch.items, serverSuppliers, toLocalSupplierRow, (row, hit) => ({
+      ...row, accountNumber: hit.accountNumber, businessName: hit.businessName, phone: hit.phone,
+    }))
+    : serverSuppliers;
+  const tablePending = pending && !localSearch.active;
   const span = showBalance ? 6 : 5;
+  const serverSubtitle = showBalance
+    ? t('suppliers.subtitle', { count: totalSuppliers, amount: formatDisplayCurrency(totalPayables, currencyPrefix) })
+    : totalSuppliers.toLocaleString();
 
   return (
     <div className="space-y-4">
@@ -82,9 +105,7 @@ export function PurchaseSuppliersPage({
         <ContainerHeader
           level="h1"
           title={t('suppliers.title')}
-          subtitle={showBalance
-            ? t('suppliers.subtitle', { count: totalSuppliers, amount: formatDisplayCurrency(totalPayables, currencyPrefix) })
-            : totalSuppliers.toLocaleString()}
+          subtitle={localSearch.active ? undefined : serverSubtitle}
           actions={!review && (
             <>
               <Button size="sm" variant="outline" onClick={() => onNavigate('new-supplier-bill')}>
@@ -112,9 +133,9 @@ export function PurchaseSuppliersPage({
               </tr>
             </TableHead>
             <TableBody aria-busy={pending}>
-              {pending && <TableEmptyRow colSpan={span}><span role="status">{t('suppliers.loading')}</span></TableEmptyRow>}
-              {!pending && suppliers.length === 0 && <TableEmptyRow colSpan={span}>{t('suppliers.empty')}</TableEmptyRow>}
-              {!pending && suppliers.map((s) => (
+              {tablePending && <TableEmptyRow colSpan={span}><span role="status">{t('suppliers.loading')}</span></TableEmptyRow>}
+              {!tablePending && suppliers.length === 0 && <TableEmptyRow colSpan={span}>{t('suppliers.empty')}</TableEmptyRow>}
+              {!tablePending && suppliers.map((s) => (
                 <TableRow key={s.id}>
                   <TableCell className="font-mono-num text-ui-fg-muted">{s.accountNumber}</TableCell>
                   <TableCell>
@@ -127,7 +148,7 @@ export function PurchaseSuppliersPage({
                       {s.businessName}
                     </button>
                     <p className="text-xs text-ui-fg-muted">
-                      {t('suppliers.terms', { days: s.termDays, warranty: s.defaultSupplierWarrantyDays ?? 0 })}
+                      {s.balancePending ? '—' : t('suppliers.terms', { days: s.termDays, warranty: s.defaultSupplierWarrantyDays ?? 0 })}
                     </p>
                   </TableCell>
                   <TableCell>
@@ -135,7 +156,7 @@ export function PurchaseSuppliersPage({
                   </TableCell>
                   {showBalance && (
                     <TableCell isNumeric>
-                      <Money amount={s.balanceDue} prefix={currencyPrefix} mode="signed" />
+                      {s.balancePending ? <span className="text-ui-fg-muted">—</span> : <Money amount={s.balanceDue} prefix={currencyPrefix} mode="signed" />}
                     </TableCell>
                   )}
                   <TableCell><StatusBadge status={s.status} /></TableCell>
@@ -156,7 +177,7 @@ export function PurchaseSuppliersPage({
             </TableBody>
           </Table>
         </TableContainer>
-        <PaginationBar flush page={list.page} pageSize={list.pageSize} total={totalSuppliers} onPageChange={list.setPage} />
+        {!localSearch.active && <PaginationBar flush page={list.page} pageSize={list.pageSize} total={totalSuppliers} onPageChange={list.setPage} />}
       </Container>
       {cards.preview}
 
