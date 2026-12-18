@@ -146,6 +146,27 @@ export function serializeRatesMap(rates: Map<string, ResolvedPriceRate>): Record
   return out;
 }
 
+export async function getCustomerPriceListInfoMapTx(
+  tx: TezAccountTx,
+  organizationId: string,
+  customerIds: string[]
+): Promise<Map<string, { id: string; name: string }>> {
+  if (customerIds.length === 0) {
+    return new Map();
+  }
+
+  const rows = await tx
+    .select({ customerId: priceListCustomers.customerId, id: priceLists.id, name: priceLists.name })
+    .from(priceListCustomers)
+    .innerJoin(
+      priceLists,
+      and(eq(priceLists.id, priceListCustomers.priceListId), eq(priceLists.organizationId, organizationId), eq(priceLists.status, 'active'))
+    )
+    .where(and(eq(priceListCustomers.organizationId, organizationId), inArray(priceListCustomers.customerId, customerIds)));
+
+  return new Map(rows.map((r) => [r.customerId, { id: r.id, name: r.name }]));
+}
+
 export async function getPriceListRatesById(
   db: TezAccountDb,
   organizationId: string,

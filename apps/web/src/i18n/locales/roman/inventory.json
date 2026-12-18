@@ -123,6 +123,7 @@
     "selectPrompt": "Product ke custom rates aur assign kiye gaye wholesale customers manage karne ke liye price list select karein ya nayi banayein.",
     "searchLists": "Price list talash karein",
     "searchCustomers": "Naam ya account se customer talash karein",
+    "assignedOnly": "Sirf assign kiye gaye",
     "noMatches": "Koi nataij nahi milay.",
     "assignedHeading": "Assign Kiye Gaye Wholesale Customers",
     "toast": {

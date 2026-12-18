@@ -123,6 +123,7 @@
     "selectPrompt": "Select or create a price list to manage product custom rates and assigned wholesale customers.",
     "searchLists": "Search price lists",
     "searchCustomers": "Search customers by name or account",
+    "assignedOnly": "Assigned only",
     "noMatches": "No matches found.",
     "assignedHeading": "Assigned Wholesale Customers",
     "toast": {

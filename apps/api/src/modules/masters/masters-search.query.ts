@@ -7,6 +7,7 @@ import { minorToNumber } from '@tezaccount/shared';
 import { buildSearchTextTokenSql, escapeLikeToken } from '../../infra/pagination.helper.js';
 import { currentRequestBranchId } from '../../infra/request-branch.js';
 import { canActorViewPublicKhata, resolveTenantDefaultsTx } from '../../infra/tenant-context.js';
+import { getCustomerPriceListInfoMapTx } from '../inventory/price-lists-helpers.js';
 import { isCostHiddenForActorTx } from '../pdf/pdf-access.helper.js';
 import { resolveCategorySubtreeIdsTx } from './category-tree.helper.js';
 import { assertMastersSearchAccess, type MastersActorContext } from './masters-access.helper.js';
@@ -72,15 +73,20 @@ export async function searchMastersEntity(
           tx.select({ cnt: sql<number>`COUNT(*)::int` }).from(customers).where(whereClause),
           tx.select().from(customers).where(whereClause).orderBy(...orderCols).limit(limit).offset(offset),
         ]);
+        const tierByCustomer = await getCustomerPriceListInfoMapTx(tx, organizationId, rows.map((c) => c.id));
 
         return {
           type: 'customers' as const, query: q, total: cnt?.cnt ?? 0, limit, offset,
-          items: rows.map((c) => ({
-            id: c.id, accountNumber: c.accountNumber, businessName: c.businessName, phone: c.phone ?? '', termDays: c.termDays,
-            creditLimit: minorToNumber(c.creditLimitMinor), creditLimitMinor: c.creditLimitMinor.toString(),
-            defaultDiscountPct: c.defaultDiscountBps / 100,
-            liveKhataToken: !hideTokens && c.portalEnabled && c.status === 'active' ? c.liveKhataToken : null, status: c.status,
-          })),
+          items: rows.map((c) => {
+            const tier = tierByCustomer.get(c.id);
+
+            return {
+              id: c.id, accountNumber: c.accountNumber, businessName: c.businessName, phone: c.phone ?? '', termDays: c.termDays,
+              creditLimit: minorToNumber(c.creditLimitMinor), creditLimitMinor: c.creditLimitMinor.toString(),
+              defaultDiscountPct: c.defaultDiscountBps / 100, priceListId: tier?.id ?? null, priceListName: tier?.name ?? null,
+              liveKhataToken: !hideTokens && c.portalEnabled && c.status === 'active' ? c.liveKhataToken : null, status: c.status,
+            };
+          }),
         };
       }
 

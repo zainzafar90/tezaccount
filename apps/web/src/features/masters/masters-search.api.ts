@@ -34,6 +34,8 @@ export interface SearchPartyHit {
   creditLimit?: number;
   creditLimitMinor?: string;
   defaultDiscountPct?: number;
+  priceListId?: string | null;
+  priceListName?: string | null;
   status: string;
 }
 

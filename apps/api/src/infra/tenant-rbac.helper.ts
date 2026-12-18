@@ -82,7 +82,8 @@ export function assertAnyPermission(
   perms: Record<string, string[]> | undefined,
   isOrgAdmin: boolean | undefined,
   resourceKeys: readonly string[],
-  action: string
+  action: string,
+  extraGrants?: ReadonlyArray<readonly [string, string]>
 ): void {
   if (isOrgAdmin || perms === undefined) {
     return;
@@ -92,7 +93,7 @@ export function assertAnyPermission(
     const allowed = perms[key] ?? [];
 
     return allowed.includes(action) || (action === 'create' && allowed.includes('add'));
-  });
+  }) || Boolean(extraGrants?.some(([key, grantAction]) => (perms[key] ?? []).includes(grantAction)));
 
   if (!ok) {
     const needed = resourceKeys.map((key) => `${key}:${action}`).join(' or ');
@@ -160,7 +161,8 @@ export function canActorViewPublicKhata(
 export function requireAnyPermission(
   resourceKeys: readonly string[],
   action: string,
-  fallbackRoles?: readonly ActorRole[]
+  fallbackRoles?: readonly ActorRole[],
+  extraGrants?: ReadonlyArray<readonly [string, string]>
 ): MiddlewareHandler<ApiEnv> {
   return async (c, next) => {
     if (c.get('isOrgAdmin')) {
@@ -172,7 +174,7 @@ export function requireAnyPermission(
     const perms = c.get('permissions');
 
     if (perms !== undefined) {
-      assertAnyPermission(perms, false, resourceKeys, action);
+      assertAnyPermission(perms, false, resourceKeys, action, extraGrants);
     } else if (fallbackRoles && fallbackRoles.length > 0) {
       assertActorRole(c.get('actorRole'), ...fallbackRoles);
     }

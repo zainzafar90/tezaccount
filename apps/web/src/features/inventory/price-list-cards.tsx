@@ -3,6 +3,7 @@ import { Archive, Check, Pencil, RotateCcw, Search, Star, X } from 'lucide-react
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '../../app/api-error-message';
+import { useUrlParam } from '../../app/url-state';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Container, ContainerHeader, ContainerSection } from '../../components/ui/container';
@@ -108,12 +109,19 @@ export function PriceListHeaderCard({ active }: { active: PriceListDto }) {
 export function PriceListCustomersCard({ active }: { active: PriceListDto }) {
   const { t } = useTranslation('inventory');
   const paging = usePriceListPage('customer', 20);
-  const query = usePriceListCustomers(active.id, paging.filter);
+  const [filter, setFilter] = useUrlParam('assignedOnly', '0');
+  const assignedOnly = filter === '1';
+  const query = usePriceListCustomers(active.id, paging.filter, assignedOnly);
 
   usePriceListPageBounds(paging, query);
 
   const mutation = useAssignPriceListCustomersMutation();
   const loading = paging.isSearchPending || query.isFetching;
+
+  function toggleAssignedOnly() {
+    setFilter(assignedOnly ? '0' : '1');
+    paging.pagination.onPageChange(0);
+  }
 
   async function toggle(customerId: string, assigned: boolean) {
     try {
@@ -128,10 +136,15 @@ export function PriceListCustomersCard({ active }: { active: PriceListDto }) {
     <Container>
       <ContainerHeader title={t('priceLists.assignedHeading')} />
       <ContainerSection className="space-y-3">
-        <div className="relative w-full sm:w-80">
-          <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-ui-fg-muted" />
-          <Input aria-label={t('priceLists.searchCustomers')} placeholder={t('priceLists.searchCustomers')} maxLength={120}
-            value={paging.search} onChange={(e) => paging.onSearch(e.target.value)} hasLeadingIcon />
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="relative w-full sm:w-80">
+            <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-ui-fg-muted" />
+            <Input aria-label={t('priceLists.searchCustomers')} placeholder={t('priceLists.searchCustomers')} maxLength={120}
+              value={paging.search} onChange={(e) => paging.onSearch(e.target.value)} hasLeadingIcon />
+          </div>
+          <Button type="button" size="sm" variant={assignedOnly ? 'dark' : 'outline'} aria-pressed={assignedOnly} onClick={toggleAssignedOnly}>
+            {t('priceLists.assignedOnly')}
+          </Button>
         </div>
         {query.isError && <QueryErrorState title={t('priceLists.loadFailed')} error={query.error} onRetry={() => void query.refetch()} />}
         {query.isPending && <p className="text-sm text-ui-fg-muted">{t('priceLists.loading')}</p>}

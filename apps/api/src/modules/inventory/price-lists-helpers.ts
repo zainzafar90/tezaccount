@@ -16,6 +16,7 @@ export async function lockPriceListsTx(tx: TezAccountTx, organizationId: string)
 
 export {
   serializeRatesMap,
+  getCustomerPriceListInfoMapTx,
   getPriceListRatesById,
   lookupCustomerPriceOverridesTx,
   resolvePriceOverridesTx,

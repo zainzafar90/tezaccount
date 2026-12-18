@@ -57,6 +57,19 @@ export function getPriceListOptions(db: TezAccountDb, organizationId: string) {
   }), snapshot);
 }
 
+export function getPriceListById(db: TezAccountDb, organizationId: string, priceListId: string) {
+  return withTenantTx(db, organizationId, async (tx) => {
+    const [priceList] = await tx.select(priceListSummary(tx, organizationId)).from(priceLists)
+      .where(and(eq(priceLists.organizationId, organizationId), eq(priceLists.id, priceListId))).limit(1);
+
+    if (!priceList) {
+      throw new NotFoundError('Price list not found');
+    }
+
+    return { priceList };
+  }, snapshot);
+}
+
 export function getPriceListsOverview(db: TezAccountDb, organizationId: string, page: PriceListPage & { selectedId?: string }) {
   return withTenantTx(db, organizationId, async (tx) => {
     const tenant = eq(priceLists.organizationId, organizationId);
@@ -75,6 +88,18 @@ export function getPriceListsOverview(db: TezAccountDb, organizationId: string, 
   }, snapshot);
 }
 
+function serializeProductRates(rows: Array<{
+  id: string; code: string; name: string; salePriceMinor: bigint;
+  customPriceMinor: bigint | null; overrideDiscounts: boolean | null;
+}>) {
+  return rows.map((row) => ({
+    id: row.id, code: row.code, name: row.name,
+    salePrice: minorToDecimalString(row.salePriceMinor),
+    customPrice: row.customPriceMinor === null ? null : minorToDecimalString(row.customPriceMinor),
+    overrideDiscounts: row.overrideDiscounts,
+  }));
+}
+
 export function getPriceListProducts(
   db: TezAccountDb, organizationId: string, priceListId: string, page: PriceListPage & { customOnly?: string }
 ) {
@@ -82,52 +107,64 @@ export function getPriceListProducts(
     await requirePriceList(tx, organizationId, priceListId);
 
     const needle = page.q ? `%${escapeLikeToken(page.q)}%` : null;
-    const match = and(
-      eq(priceListItems.organizationId, organizationId),
-      eq(priceListItems.priceListId, priceListId),
-      eq(priceListItems.productId, products.id)
-    );
-    const where = and(
-      eq(products.organizationId, organizationId),
-      needle ? or(ilike(products.name, needle), ilike(products.code, needle)) : undefined,
-      page.customOnly === '1' ? isNotNull(priceListItems.id) : undefined
-    );
-    const rows = await tx.select({
+    const searchClause = needle ? or(ilike(products.name, needle), ilike(products.code, needle)) : undefined;
+    const cols = {
       id: products.id, name: products.name, code: products.code, salePriceMinor: products.salePriceMinor,
       customPriceMinor: priceListItems.customPriceMinor, overrideDiscounts: priceListItems.overrideDiscounts,
-    }).from(products).leftJoin(priceListItems, match).where(where)
-      .orderBy(asc(products.code), asc(products.id)).limit(page.limit).offset(page.offset);
-    const [aggregate] = await tx.select({ total: count() }).from(products).leftJoin(priceListItems, match).where(where);
-
-    return {
-      total: aggregate?.total ?? 0,
-      products: rows.map((row) => ({
-        id: row.id, code: row.code, name: row.name,
-        salePrice: minorToDecimalString(row.salePriceMinor),
-        customPrice: row.customPriceMinor === null ? null : minorToDecimalString(row.customPriceMinor),
-        overrideDiscounts: row.overrideDiscounts,
-      })),
     };
+
+    if (page.customOnly === '1') {
+      const join = and(eq(products.id, priceListItems.productId), eq(products.organizationId, organizationId));
+      const where = and(eq(priceListItems.organizationId, organizationId), eq(priceListItems.priceListId, priceListId), searchClause);
+      const rows = await tx.select(cols).from(priceListItems).innerJoin(products, join).where(where)
+        .orderBy(asc(products.code), asc(products.id)).limit(page.limit).offset(page.offset);
+      const [agg] = await tx.select({ total: count() }).from(priceListItems).innerJoin(products, join).where(where);
+
+      return { total: agg?.total ?? 0, products: serializeProductRates(rows) };
+    }
+
+    const match = and(
+      eq(priceListItems.organizationId, organizationId), eq(priceListItems.priceListId, priceListId), eq(priceListItems.productId, products.id)
+    );
+    const where = and(eq(products.organizationId, organizationId), searchClause);
+    const rows = await tx.select(cols).from(products).leftJoin(priceListItems, match).where(where)
+      .orderBy(asc(products.code), asc(products.id)).limit(page.limit).offset(page.offset);
+    const total = await tx.$count(products, where);
+
+    return { total, products: serializeProductRates(rows) };
   }, snapshot);
 }
 
-export function getPriceListCustomers(db: TezAccountDb, organizationId: string, priceListId: string, page: PriceListPage) {
+export function getPriceListCustomers(
+  db: TezAccountDb, organizationId: string, priceListId: string, page: PriceListPage & { assignedOnly?: string }
+) {
   return withTenantTx(db, organizationId, async (tx) => {
     await requirePriceList(tx, organizationId, priceListId);
 
     const needle = page.q ? `%${escapeLikeToken(page.q)}%` : null;
-    const where = and(
-      eq(customers.organizationId, organizationId),
-      needle ? or(ilike(customers.businessName, needle), ilike(customers.accountNumber, needle)) : undefined
+    const searchClause = needle ? or(ilike(customers.businessName, needle), ilike(customers.accountNumber, needle)) : undefined;
+
+    if (page.assignedOnly === '1') {
+      const join = and(eq(customers.id, priceListCustomers.customerId), eq(customers.organizationId, organizationId));
+      const where = and(eq(priceListCustomers.organizationId, organizationId), eq(priceListCustomers.priceListId, priceListId), searchClause);
+      const rows = await tx.select({
+        id: customers.id, name: customers.businessName, accountNumber: customers.accountNumber,
+      }).from(priceListCustomers).innerJoin(customers, join).where(where)
+        .orderBy(asc(customers.businessName), asc(customers.id)).limit(page.limit).offset(page.offset);
+      const [agg] = await tx.select({ total: count() }).from(priceListCustomers).innerJoin(customers, join).where(where);
+
+      return { customers: rows.map((row) => ({ ...row, assigned: true })), total: agg?.total ?? 0 };
+    }
+
+    const match = and(
+      eq(priceListCustomers.organizationId, organizationId), eq(priceListCustomers.priceListId, priceListId), eq(priceListCustomers.customerId, customers.id)
     );
+    const where = and(eq(customers.organizationId, organizationId), searchClause);
     const rows = await tx.select({
       id: customers.id, name: customers.businessName, accountNumber: customers.accountNumber,
       assigned: isNotNull(priceListCustomers.customerId),
-    }).from(customers).leftJoin(priceListCustomers, and(
-      eq(priceListCustomers.organizationId, organizationId),
-      eq(priceListCustomers.priceListId, priceListId),
-      eq(priceListCustomers.customerId, customers.id)
-    )).where(where).orderBy(asc(customers.businessName), asc(customers.id)).limit(page.limit).offset(page.offset);
+    }).from(customers).leftJoin(priceListCustomers, match).where(where)
+      .orderBy(asc(customers.businessName), asc(customers.id)).limit(page.limit).offset(page.offset);
     const total = await tx.$count(customers, where);
 
     return { customers: rows, total };
@@ -148,11 +185,8 @@ export function getPriceListExport(db: TezAccountDb, organizationId: string, pri
     return {
       name,
       items: rows.map((row) => ({
-        code: row.code,
-        name: row.name,
-        basePrice: minorToDecimalString(row.salePriceMinor),
-        customPrice: minorToDecimalString(row.customPriceMinor),
-        overrideDiscounts: row.overrideDiscounts ? 'Yes' : 'No',
+        code: row.code, name: row.name, basePrice: minorToDecimalString(row.salePriceMinor),
+        customPrice: minorToDecimalString(row.customPriceMinor), overrideDiscounts: row.overrideDiscounts ? 'Yes' : 'No',
       })),
     };
   }, snapshot);

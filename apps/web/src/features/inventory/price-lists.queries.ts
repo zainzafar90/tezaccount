@@ -97,8 +97,8 @@ export function usePriceListProducts(id: string, filter: Record<string, string>,
   });
 }
 
-export function usePriceListCustomers(id: string, filter: Record<string, string>) {
-  const query = new URLSearchParams(filter).toString();
+export function usePriceListCustomers(id: string, filter: Record<string, string>, assignedOnly = false) {
+  const query = new URLSearchParams({ ...filter, assignedOnly: assignedOnly ? '1' : '0' }).toString();
 
   return useTenantQuery({
     queryKey: [...queryKeys.priceLists, id, 'customers', query],

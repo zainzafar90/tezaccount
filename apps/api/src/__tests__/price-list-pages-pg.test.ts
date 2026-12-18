@@ -65,6 +65,10 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Price List pages', () => {
     expect(overview).not.toHaveProperty('products');
     expect(overview).not.toHaveProperty('customers');
     expect(await read('?q=%25')).toMatchObject({ total: 0, priceLists: [] });
+    expect(await read(`/${list}`)).toMatchObject({
+      priceList: { id: list, name: 'Dealer A', productCount: 2, customerCount: 2, status: 'active' },
+    });
+    expect((await app.request(`${root}/${crypto.randomUUID()}`)).status).toBe(404);
     expect(await read(`/${list}/products?customOnly=1&limit=1&offset=1`)).toMatchObject({
       total: 2, products: [{ id: second, salePrice: '1200.30', customPrice: '850.75', overrideDiscounts: true }],
     });
@@ -85,11 +89,19 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Price List pages', () => {
     expect((await assign([bob], [alice])).status).toBe(400);
     expect((await assign([], [alice])).status).toBe(200);
     expect(await read(`${page}?q=alice`)).toMatchObject({ total: 1, customers: [{ id: alice, assigned: false }] });
+    expect(await read(`${page}?assignedOnly=1`)).toMatchObject({ total: 1, customers: [{ id: bob, assigned: true }] });
+    expect(await read(`${page}?assignedOnly=1&q=alice`)).toMatchObject({ total: 0, customers: [] });
     expect(await read(`${page}?limit=1&offset=1`)).toMatchObject({ total: 2, customers: [{ id: bob, assigned: true }] });
     expect((await assign([alice], [alice])).status).toBe(200);
     expect(await read('?q=dealer%20a')).toMatchObject({ total: 1, priceLists: [{ id: list, customerCount: 2 }] });
     expect((await assign([bob])).status).toBe(200);
     expect(await read('?q=dealer%20a')).toMatchObject({ total: 1, priceLists: [{ id: list, customerCount: 1 }] });
+
+    const bobSearch = await app.request('/api/masters/search?type=customers&q=bob');
+    expect(bobSearch.status).toBe(200);
+    expect(await bobSearch.json()).toMatchObject({
+      items: [{ id: bob, priceListId: list, priceListName: 'Dealer A' }],
+    });
 
     const rates = root + '/' + list + '/rates';
     const items = [
@@ -115,5 +127,39 @@ describe.skipIf(!process.env.RUN_PG_TESTS)('Price List pages', () => {
     expect(await read('/options')).toEqual({ priceLists: [{ id: alternate, name: 'Dealer B', isDefault: false }] });
     expect((await app.request(`${root}/${crypto.randomUUID()}/products`)).status).toBe(404);
     expect((await app.request(`${root}/${list}/customers?limit=101`)).status).toBe(400);
+
+    const posClerkApp = createApp({
+      db, adminDb, nodeEnv: 'test',
+      resolveSession: async () => ({
+        organizationId: org.id, actorId, actorRole: 'clerk', canOverrideWarranty: false, isOrgAdmin: false,
+        permissions: { pos_counter: ['add'] },
+      }),
+    });
+
+    expect((await posClerkApp.request(`${root}/options`)).status).toBe(200);
+    expect((await posClerkApp.request(`/api/pos/customer-prices/walk-in?productIds=${first}`)).status).toBe(200);
+    expect((await posClerkApp.request(root)).status).toBe(403);
+    expect((await posClerkApp.request(`${root}/${alternate}`)).status).toBe(403);
+
+    const inventoryClerkApp = createApp({
+      db, adminDb, nodeEnv: 'test',
+      resolveSession: async () => ({
+        organizationId: org.id, actorId, actorRole: 'clerk', canOverrideWarranty: false, isOrgAdmin: false,
+        permissions: { products: ['view'] },
+      }),
+    });
+
+    expect((await inventoryClerkApp.request(`${root}/${alternate}`)).status).toBe(200);
+
+    const khataCreatorApp = createApp({
+      db, adminDb, nodeEnv: 'test',
+      resolveSession: async () => ({
+        organizationId: org.id, actorId, actorRole: 'clerk', canOverrideWarranty: false, isOrgAdmin: false,
+        permissions: { combined_statements: ['view'], sales_invoices: ['add'] },
+      }),
+    });
+
+    expect((await khataCreatorApp.request(`${root}/options`)).status).toBe(200);
+    expect((await khataCreatorApp.request(root)).status).toBe(403);
   });
 });
