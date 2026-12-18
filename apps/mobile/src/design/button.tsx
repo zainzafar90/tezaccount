@@ -21,6 +21,8 @@ const BUTTON_ICONS = {
   'link-outline': 'link-variant',
   'log-out-outline': 'logout',
   'logo-whatsapp': 'whatsapp',
+  'open-outline': 'open-in-new',
+  'person-outline': 'account-outline',
   'reader-outline': 'book-open-page-variant-outline',
   'share-outline': 'export-variant',
 } as const satisfies Record<string, HeavyIconName>;

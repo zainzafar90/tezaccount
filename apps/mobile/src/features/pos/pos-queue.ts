@@ -13,6 +13,9 @@ const saleCoreSchema = z.object({
   lines: z.array(cartLineSchema),
   totalMinor: z.string().regex(/^\d+$/),
   tenderedMinor: z.string().regex(/^\d+$/),
+  customerName: z.string().optional(),
+  priceListName: z.string().nullable().optional(),
+  saleType: z.enum(['paid', 'credit']).optional(),
 });
 
 export const queuedSaleSchema = z.discriminatedUnion('status', [
@@ -27,6 +30,7 @@ export type NewSale = z.infer<typeof saleCoreSchema>;
 
 export type QueueEvent =
   | { type: 'enqueue'; sale: NewSale }
+  | { type: 'record_synced'; sale: NewSale; invoiceNumber: string }
   | { type: 'start'; id: string }
   | { type: 'succeeded'; id: string; invoiceNumber: string }
   | { type: 'retry'; id: string; error: string }
@@ -47,7 +51,17 @@ export function backoffMs(attempts: number): number {
 }
 
 function core(sale: QueuedSale): NewSale {
-  return { id: sale.id, createdAt: sale.createdAt, payload: sale.payload, lines: sale.lines, totalMinor: sale.totalMinor, tenderedMinor: sale.tenderedMinor };
+  return {
+    id: sale.id,
+    createdAt: sale.createdAt,
+    payload: sale.payload,
+    lines: sale.lines,
+    totalMinor: sale.totalMinor,
+    tenderedMinor: sale.tenderedMinor,
+    ...(sale.customerName !== undefined ? { customerName: sale.customerName } : {}),
+    ...(sale.priceListName !== undefined ? { priceListName: sale.priceListName } : {}),
+    ...(sale.saleType !== undefined ? { saleType: sale.saleType } : {}),
+  };
 }
 
 function transition(sale: QueuedSale, event: QueueEvent, now: number): QueuedSale | null {
@@ -106,6 +120,14 @@ export function queueReducer(sales: QueuedSale[], event: QueueEvent, now: number
     }
 
     return [{ ...event.sale, status: 'pending', attempts: 0, nextAttemptAt: now, lastError: null }, ...sales];
+  }
+
+  if (event.type === 'record_synced') {
+    if (sales.some((sale) => sale.id === event.sale.id)) {
+      throw new InvalidQueueTransitionError('record_synced', 'duplicate');
+    }
+
+    return [{ ...event.sale, status: 'synced', invoiceNumber: event.invoiceNumber, syncedAt: now }, ...sales];
   }
 
   if (event.type === 'recover') {

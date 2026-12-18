@@ -14,6 +14,7 @@ import { colors, font, radius, space, typeface } from '../../design/tokens';
 import { accessFor } from '../auth/permissions';
 import { useSignOut } from '../auth/use-session';
 import { useWorkspace } from '../auth/workspace-context';
+import { usePosSmartSettings } from '../pos/pos-pricing.api';
 import { usePos } from '../pos/pos-provider';
 import { unsyncedCount } from '../pos/pos-queue';
 import { appVersionLabel, legalPages, webAppUrl, webAreas } from './web-areas';
@@ -80,7 +81,10 @@ export function MoreScreen() {
   const router = useRouter();
   const toast = useToast();
   const access = accessFor(session);
-  const links = webAreas(session);
+  const smart = usePosSmartSettings(access.priceLists);
+  const priceListsEnabled = smart.data?.priceListsEnabled !== false;
+  const showPriceLists = access.priceLists && priceListsEnabled;
+  const links = webAreas(session).filter((area) => priceListsEnabled || area.path !== '/inventory/price-lists');
   const config = Constants.expoConfig;
   const versionLabel = appVersionLabel({
     version: config?.version,
@@ -120,6 +124,12 @@ export function MoreScreen() {
             <Text style={styles.role}>{session.actorRole}</Text>
           </View>
         </Card>
+        {showPriceLists ? (
+          <Card>
+            <SectionTitle title="Pricing" />
+            <AreaLink title="Price Lists" description="View custom rates and assigned customers" onPress={() => router.push('/price-lists')} />
+          </Card>
+        ) : null}
         {access.suppliers || access.bills || access.payments ? (
           <Card>
             <SectionTitle title="Purchases" />

@@ -7,7 +7,7 @@ export interface PricedCart {
   quote: PosQuote;
 }
 
-export function priceCart(lines: readonly CartLine[]): PricedCart {
+export function priceCart(lines: readonly CartLine[], priceListId: string | null = null): PricedCart {
   const priced = lines.map((line) => {
     const unitPriceMinor = minorStringToBigInt(line.unitPriceMinor);
     const amounts = calculateDocumentLine({
@@ -25,7 +25,7 @@ export function priceCart(lines: readonly CartLine[]): PricedCart {
   return {
     totalMinor,
     quote: {
-      priceListId: null,
+      priceListId,
       totalMinor: totalMinor.toString(),
       lines: priced.map((line) => ({
         productId: line.productId,

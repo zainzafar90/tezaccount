@@ -6,7 +6,14 @@ import { CASH_ON_HAND } from './nominal-codes';
 export const customerChoicesSchema = z.object({
   total: z.number().int().nonnegative(),
   items: z.array(z.object({
-    id: z.uuid(), businessName: z.string(), phone: z.string(), accountNumber: z.string(), status: z.string(),
+    id: z.uuid(),
+    businessName: z.string(),
+    phone: z.string(),
+    accountNumber: z.string(),
+    status: z.string(),
+    creditLimitMinor: z.string().regex(/^\d+$/).optional(),
+    priceListId: z.string().uuid().nullish(),
+    priceListName: z.string().nullish(),
   })),
 });
 

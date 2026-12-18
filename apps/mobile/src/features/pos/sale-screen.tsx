@@ -17,6 +17,9 @@ import { FamilyPickerSheet, FamilyRow } from '../catalog/family-picker-sheet';
 import type { CatalogProduct } from '../catalog/catalog.types';
 import { useCatalog } from '../catalog/use-catalog';
 import { CartBar } from './cart-bar';
+import { PendingCreditBanner } from './pending-credit-banner';
+import { PosContextBar } from './pos-context-bar';
+import { PosCustomerSheet, PosPriceListSheet } from './pos-pickers';
 import { usePos } from './pos-provider';
 import { ProductRow } from './product-row';
 
@@ -24,12 +27,17 @@ export function SaleScreen() {
   const router = useRouter();
   const { organization } = useWorkspace();
   const catalog = useCatalog(organization.id);
-  const { cart, cartDispatch } = usePos();
+  const {
+    cart, pricedCart, cartDispatch, customer, setCustomer, pendingCredit,
+    priceList, setPriceList, priceListOptions, optionsKnown, autoOptionName, priceListsEnabled, sync,
+  } = usePos();
   const [query, setQuery] = useState('');
   const [activeFamily, setActiveFamily] = useState<CatalogFamilyGroup | null>(null);
+  const [picker, setPicker] = useState<'customer' | 'priceList' | null>(null);
   const results = useMemo(() => searchCatalog(catalog.index, query), [catalog.index, query]);
   const displayItems = useMemo(() => buildCatalogDisplayItems(results, Boolean(query.trim())), [results, query]);
   const qtyById = useMemo(() => new Map(cart.map((line) => [line.productId, line.qty])), [cart]);
+  const pricedById = useMemo(() => new Map(pricedCart.map((line) => [line.productId, line])), [pricedCart]);
 
   const addProduct = useCallback((product: CatalogProduct) => {
     void Haptics.selectionAsync();
@@ -89,6 +97,15 @@ export function SaleScreen() {
             <Ionicons name="barcode-outline" size={22} color={colors.text} />
           </Pressable>
         </View>
+        <PosContextBar
+          customer={customer}
+          priceList={priceList}
+          autoPriceListName={autoOptionName}
+          showPriceList={(priceListsEnabled && (priceListOptions.length > 0 || priceList.kind !== 'auto')) || (!sync.online && !optionsKnown)}
+          onPressCustomer={() => setPicker('customer')}
+          onPressPriceList={() => setPicker('priceList')}
+        />
+        {pendingCredit ? <PendingCreditBanner /> : null}
       </View>
       <FlatList
         data={displayItems}
@@ -101,7 +118,14 @@ export function SaleScreen() {
             {item.kind === 'family' ? (
               <FamilyRow family={item.family} cartQty={familyCartQty(item.family, qtyById)} onPress={setActiveFamily} />
             ) : (
-              <ProductRow product={item.product} qtyInCart={qtyById.get(item.product.id) ?? 0} onAdd={addProduct} onRemove={removeOne} />
+              <ProductRow
+                product={item.product}
+                qtyInCart={qtyById.get(item.product.id) ?? 0}
+                displayPriceMinor={pricedById.get(item.product.id)?.unitPriceMinor}
+                displayDiscountBps={pricedById.get(item.product.id)?.itemDiscountBps}
+                onAdd={addProduct}
+                onRemove={removeOne}
+              />
             )}
           </CardCell>
         )}
@@ -118,9 +142,19 @@ export function SaleScreen() {
       <FamilyPickerSheet
         family={activeFamily}
         qtyById={qtyById}
+        pricedById={pricedById}
         onAdd={addProduct}
         onRemove={removeOne}
         onClose={() => setActiveFamily(null)}
+      />
+      <PosCustomerSheet visible={picker === 'customer'} selected={customer} onSelect={setCustomer} onClose={() => setPicker(null)} />
+      <PosPriceListSheet
+        visible={picker === 'priceList'}
+        selection={priceList}
+        options={priceListOptions}
+        resolvedName={autoOptionName}
+        onSelect={setPriceList}
+        onClose={() => setPicker(null)}
       />
       <CartBar />
     </Screen>

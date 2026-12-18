@@ -5,6 +5,7 @@ import { IconButton } from '../../design/button';
 import { CardBottom, CardCell, CardTop } from '../../design/card-list';
 import { formatRupees } from '../../design/money';
 import { colors, font, radius, space, typeface } from '../../design/tokens';
+import type { CartLine } from '../pos/pos-cart';
 import { ProductRow } from '../pos/product-row';
 import { filterFamilyMembers, type CatalogFamilyGroup } from './catalog-families';
 import type { CatalogProduct } from './catalog.types';
@@ -18,6 +19,7 @@ interface FamilyRowProps {
 interface FamilyPickerSheetProps {
   family: CatalogFamilyGroup | null;
   qtyById: ReadonlyMap<string, number>;
+  pricedById?: ReadonlyMap<string, CartLine>;
   onAdd: (product: CatalogProduct) => void;
   onRemove: (productId: string) => void;
   onClose: () => void;
@@ -59,7 +61,7 @@ export function FamilyRow({ family, cartQty, onPress }: FamilyRowProps) {
   );
 }
 
-export function FamilyPickerSheet({ family, qtyById, onAdd, onRemove, onClose }: FamilyPickerSheetProps) {
+export function FamilyPickerSheet({ family, qtyById, pricedById, onAdd, onRemove, onClose }: FamilyPickerSheetProps) {
   const [selected, setSelected] = useState<Record<string, string>>({});
   const visible = useMemo(
     () => (family ? filterFamilyMembers(family.members, selected) : []),
@@ -122,7 +124,14 @@ export function FamilyPickerSheet({ family, qtyById, onAdd, onRemove, onClose }:
             ListFooterComponent={visible.length ? <CardBottom /> : undefined}
             renderItem={({ item, index }) => (
               <CardCell divider={index > 0}>
-                <ProductRow product={item} qtyInCart={qtyById.get(item.id) ?? 0} onAdd={onAdd} onRemove={onRemove} />
+                <ProductRow
+                  product={item}
+                  qtyInCart={qtyById.get(item.id) ?? 0}
+                  displayPriceMinor={pricedById?.get(item.id)?.unitPriceMinor}
+                  displayDiscountBps={pricedById?.get(item.id)?.itemDiscountBps}
+                  onAdd={onAdd}
+                  onRemove={onRemove}
+                />
               </CardCell>
             )}
           />

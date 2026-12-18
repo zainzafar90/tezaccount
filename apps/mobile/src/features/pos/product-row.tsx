@@ -11,6 +11,8 @@ import { unitPriceLabel } from './unit-price';
 interface ProductRowProps {
   product: CatalogProduct;
   qtyInCart: number;
+  displayPriceMinor?: string;
+  displayDiscountBps?: number;
   onAdd: (product: CatalogProduct) => void;
   onRemove: (id: string) => void;
 }
@@ -23,10 +25,19 @@ function stockLabel(product: CatalogProduct): string {
   return product.stockOnHand > 0 ? `${product.stockOnHand} in stock` : 'Out of stock';
 }
 
-export const ProductRow = memo(function ProductRow({ product, qtyInCart, onAdd, onRemove }: ProductRowProps) {
+export const ProductRow = memo(function ProductRow({
+  product,
+  qtyInCart,
+  displayPriceMinor,
+  displayDiscountBps,
+  onAdd,
+  onRemove,
+}: ProductRowProps) {
   const lowStock = !product.isService && product.stockOnHand <= 0;
   const selected = qtyInCart > 0;
-  const price = selected ? unitPriceLabel(product.priceMinor, product.itemDiscountBps) : formatRupees(product.priceMinor);
+  const effectivePrice = displayPriceMinor ?? product.priceMinor;
+  const effectiveDiscount = displayDiscountBps ?? product.itemDiscountBps;
+  const price = selected ? unitPriceLabel(effectivePrice, effectiveDiscount) : formatRupees(effectivePrice);
   const stock = stockLabel(product);
 
   return (

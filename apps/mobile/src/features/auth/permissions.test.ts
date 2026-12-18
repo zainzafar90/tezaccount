@@ -46,7 +46,13 @@ describe('session permissions', () => {
     expect(can(clerk, 'customers', 'modify')).toBe(false);
     expect(accessFor(clerk)).toMatchObject({
       customers: true, newCustomer: true, editCustomer: false, khata: true, receipts: false,
-      invoices: true, newInvoice: false, receive: false, pos: true, publicKhata: false,
+      invoices: true, newInvoice: false, receive: false, pos: true, posPricing: true, creditLimitOverride: false, priceLists: false, publicKhata: false,
+    });
+    expect(accessFor({ ...clerk, actorRole: 'manager', permissions: { pos_counter: ['add'] } })).toMatchObject({
+      pos: true, posPricing: true, creditLimitOverride: false,
+    });
+    expect(accessFor({ ...clerk, permissions: { ...clerk.permissions, products: ['view'], credit_limit_override: ['approve'] } })).toMatchObject({
+      priceLists: true, creditLimitOverride: true,
     });
     expect(accessFor({ ...clerk, permissions: { customers: ['view'] } }).khata).toBe(false);
     expect(accessFor({ ...clerk, permissions: { combined_statements: ['view'] } }).khata).toBe(true);

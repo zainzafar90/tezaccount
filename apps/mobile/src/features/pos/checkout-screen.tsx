@@ -1,68 +1,108 @@
-import type { MinorUnits } from '@tezaccount/shared';
-import * as Haptics from 'expo-haptics';
+import { minorStringToBigInt, type MinorUnits } from '@tezaccount/shared';
 import { useRouter } from 'expo-router';
-import { useMemo, useRef, useState } from 'react';
+import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Button, IconButton } from '../../design/button';
 import { Card } from '../../design/card';
-import { formatRupees } from '../../design/money';
+import { RegisterRow } from '../../design/register';
 import { Notice, ScreenState } from '../../design/screen-state';
 import { Screen } from '../../design/screen';
-import { useToast } from '../../design/toast';
-import { colors, font, radius, space, totalFontSize } from '../../design/tokens';
-import { cashFeedback } from './cash-feedback';
+import { Segments } from '../../design/segments';
+import { font, space } from '../../design/tokens';
+import { accessFor } from '../auth/permissions';
+import { useWorkspace } from '../auth/workspace-context';
 import { CartLineRow } from './cart-line-row';
+import { CheckoutCreditCard } from './checkout-credit-card';
+import { CheckoutFooter } from './checkout-footer';
+import { PendingCreditBanner } from './pending-credit-banner';
+import { PosCustomerSheet, PosPriceListSheet } from './pos-pickers';
+import { evaluateCreditSale, isNamedPosCustomer, priceListChipLabel, type PosCustomer } from './pos-pricing';
+import { usePosCustomerBalance } from './pos-pricing.api';
 import { usePos } from './pos-provider';
-import { cashTenderOptions, parseCashInput, priceCart } from './pos-quote';
+import { cashTenderOptions, parseCashInput } from './pos-quote';
 import { TenderPicker } from './tender-picker';
+import { useCheckoutSubmit } from './use-checkout-submit';
+
+const SALE_MODES = ['Cash', 'Credit'] as const;
 
 function tenderedAmount(customText: string, selected: MinorUnits | null, totalMinor: MinorUnits): MinorUnits | null {
-  if (customText.trim()) {
-    return parseCashInput(customText);
+  return customText.trim() ? parseCashInput(customText) : (selected ?? totalMinor);
+}
+
+function unavailablePricingMessage(online: boolean, walkInAuto: boolean): string {
+  if (online) {
+    return 'Could not verify current prices. Retry before completing.';
   }
 
-  return selected ?? totalMinor;
+  if (walkInAuto) {
+    return 'Offline: switch Price list to Standard to sell at catalog prices, or connect to verify Auto pricing.';
+  }
+
+  return 'Connect to verify customer or price list rates, or switch to Walk-in and Standard.';
 }
 
 export function CheckoutScreen() {
   const router = useRouter();
-  const toast = useToast();
-  const { cart, cartDispatch, completeSale, sync } = usePos();
+  const { session } = useWorkspace();
+  const access = accessFor(session);
+  const pos = usePos();
+  const { submitting, serverLimitBlockedFor, error, clearFeedback, submit } = useCheckoutSubmit();
   const [selected, setSelected] = useState<MinorUnits | null>(null);
   const [customText, setCustomText] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const submittedRef = useRef(false);
-  const priced = useMemo(() => priceCart(cart), [cart]);
-  const total = formatRupees(priced.totalMinor);
-  const tendered = tenderedAmount(customText, selected, priced.totalMinor);
-  const shortBy = tendered === null ? null : priced.totalMinor - tendered;
-  const feedback = cashFeedback(shortBy);
-  const canComplete = cart.length > 0 && shortBy !== null && shortBy <= 0n;
+  const [overrideFor, setOverrideFor] = useState<string | null>(null);
+  const [picker, setPicker] = useState<'customer' | 'priceList' | null>(null);
+  const isCredit = pos.creditAllowed && pos.saleType === 'credit';
+  const isNamed = isNamedPosCustomer(pos.customer);
+  const balance = usePosCustomerBalance(pos.customer?.id, isCredit && isNamed);
+  const activeBalance = balance.data && balance.data.customerId === pos.customer?.id ? balance.data : undefined;
+  const openBalanceMinor = activeBalance?.openBalanceMinor;
+  const fallbackLimit = pos.customer?.creditLimitMinor ? minorStringToBigInt(pos.customer.creditLimitMinor) : undefined;
+  const creditLimitMinor = activeBalance?.creditLimitMinor ?? fallbackLimit;
+  const tendered = tenderedAmount(customText, selected, pos.priced.totalMinor);
+  const shortBy = tendered === null ? null : pos.priced.totalMinor - tendered;
+  const paidNow = pos.paidNowText.trim() ? parseCashInput(pos.paidNowText) : 0n;
+  const creditEval = evaluateCreditSale({
+    totalMinor: pos.priced.totalMinor, paidNowMinor: paidNow, openBalanceMinor, creditLimitMinor, blockZeroCreditLimit: pos.blockZeroCreditLimit,
+  });
+  const creditSignature = `${pos.customer?.id ?? ''}:${pos.priced.quote.totalMinor}:${paidNow?.toString() ?? ''}`;
+  const serverLimitBlocked = serverLimitBlockedFor === creditSignature;
+  const needsOverride = creditEval.overLimit || serverLimitBlocked;
+  const overrideCreditLimit = needsOverride && overrideFor === creditSignature;
+  const blockedByLimit = needsOverride && !(access.creditLimitOverride && overrideCreditLimit);
+  const pricingReady = pos.pricingState === 'ready' && pos.priced.totalMinor > 0n;
+  const blockedByPending = Boolean(pos.pendingCredit);
+  const canCash = !blockedByPending && pos.cart.length > 0 && pricingReady && shortBy !== null && shortBy <= 0n;
+  const canCredit = !blockedByPending && pos.cart.length > 0 && pricingReady && pos.sync.online && isNamed
+    && creditEval.validAmount && !creditEval.exceedsTotal && !creditEval.fullPaidOnCredit && !blockedByLimit;
+  const canComplete = !submitting && (isCredit ? canCredit : canCash);
+  const tierLabel = priceListChipLabel(pos.priceList, pos.autoOptionName, null);
+  const showPriceListRow = (pos.priceListsEnabled && (pos.priceListOptions.length > 0 || pos.priceList.kind !== 'auto'))
+    || (!pos.sync.online && !pos.optionsKnown);
 
   const selectAmount = (amount: MinorUnits) => {
     setSelected(amount);
     setCustomText('');
   };
 
-  const complete = () => {
-    if (!canComplete || tendered === null || submittedRef.current) {
-      return;
-    }
-
-    submittedRef.current = true;
-
-    try {
-      completeSale(tendered);
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      toast(sync.online ? 'Sale saved' : 'Saved offline. It will sync when you are back online.');
-      router.back();
-    } catch (failure) {
-      submittedRef.current = false;
-      setError(failure instanceof Error ? failure.message : 'Could not save the sale');
-    }
+  const selectMode = (mode: string) => {
+    pos.setSaleType(mode === 'Credit' ? 'credit' : 'paid');
+    setOverrideFor(null);
+    clearFeedback();
   };
 
-  if (cart.length === 0) {
+  const selectCustomer = (next: PosCustomer | null) => {
+    pos.setCustomer(next);
+    setOverrideFor(null);
+    clearFeedback();
+  };
+
+  const changePaidNow = (text: string) => {
+    pos.setPaidNowText(text);
+    setOverrideFor(null);
+    clearFeedback();
+  };
+
+  if (pos.cart.length === 0 && !pos.pendingCredit) {
     return (
       <Screen edges={['top', 'bottom']}>
         <View style={styles.empty}>
@@ -78,59 +118,82 @@ export function CheckoutScreen() {
     <Screen edges={['top', 'bottom']}>
       <View style={styles.titleRow}>
         <Text accessibilityRole="header" style={font.title}>Checkout</Text>
-        <IconButton icon="close" label="Close checkout" onPress={() => router.back()} />
+        <IconButton icon="close" label="Close checkout" disabled={submitting} onPress={() => router.back()} />
       </View>
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
-        <Card>
-          {cart.map((line, index) => (
-            <CartLineRow
-              key={line.productId}
-              line={line}
-              lineTotalMinor={priced.quote.lines[index]?.lineTotalMinor ?? '0'}
-              onStep={(productId, delta) => cartDispatch({ type: 'step', productId, delta })}
-            />
-          ))}
-        </Card>
-        <Card>
-          <TenderPicker
-          options={cashTenderOptions(priced.totalMinor)}
-          tendered={tendered}
-          selected={selected}
-          customText={customText}
-          onSelect={selectAmount}
-          onCustomChange={setCustomText}
-          />
-        </Card>
-      </ScrollView>
-      <View style={styles.footer}>
-        <View style={styles.pair}>
-          <Text style={font.heading}>Total</Text>
-          <Text style={[font.total, { fontSize: totalFontSize(total, 24) }]}>{total}</Text>
-        </View>
-        <View style={[styles.pair, styles.change, !canComplete && styles.short]} accessible accessibilityLiveRegion="polite">
-          <Text style={[font.label, styles.good, !canComplete && styles.bad]}>{feedback.label}</Text>
-          {feedback.amount ? (
-            <Text style={[styles.amount, { fontSize: totalFontSize(feedback.amount, 22) }, !canComplete && styles.bad]}>
-              {feedback.amount}
-            </Text>
+        <View style={styles.section}>
+          <PendingCreditBanner onResolved={() => router.back()} />
+          {pos.cart.length > 0 ? (
+            <View style={styles.section} pointerEvents={submitting || blockedByPending ? 'none' : 'auto'}>
+              <Card>
+                <RegisterRow
+                  title={pos.customer ? pos.customer.businessName : 'Walk-in customer'}
+                  detail={pos.customer ? (pos.customer.accountNumber || pos.customer.phone) : 'Cash counter'}
+                  caption="Change"
+                  onPress={() => setPicker('customer')}
+                />
+                {showPriceListRow ? (
+                  <RegisterRow title="Price list" detail={tierLabel} caption="Change" onPress={() => setPicker('priceList')} />
+                ) : null}
+              </Card>
+              {pos.creditAllowed ? <Segments options={SALE_MODES} value={isCredit ? 'Credit' : 'Cash'} onChange={selectMode} /> : null}
+              {pos.pricingState === 'loading' ? <Notice message="Updating customer and price list rates…" /> : null}
+              {pos.pricingState === 'unavailable' ? (
+                <View style={styles.retryWrap}>
+                  <Notice message={unavailablePricingMessage(pos.sync.online, !pos.customer && pos.priceList.kind === 'auto')} />
+                  {pos.sync.online ? <Button label="Retry prices" size="sm" tone="secondary" onPress={pos.retryPricing} /> : null}
+                </View>
+              ) : null}
+              <Card>
+                {pos.pricedCart.map((line, index) => (
+                  <CartLineRow
+                    key={line.productId} line={line} lineTotalMinor={pos.priced.quote.lines[index]?.lineTotalMinor ?? '0'}
+                    onStep={(productId, delta) => pos.cartDispatch({ type: 'step', productId, delta })}
+                  />
+                ))}
+              </Card>
+              <Card>
+                {isCredit ? (
+                  <CheckoutCreditCard
+                    customer={pos.customer} isNamedCustomer={isNamed} online={pos.sync.online}
+                    paidNowText={pos.paidNowText} onPaidNowChange={changePaidNow}
+                    evaluation={creditEval} openBalanceMinor={openBalanceMinor} creditLimitMinor={creditLimitMinor}
+                    canOverrideCreditLimit={access.creditLimitOverride} overrideCreditLimit={overrideCreditLimit}
+                    onOverrideChange={(checked) => setOverrideFor(checked ? creditSignature : null)}
+                    serverLimitBlocked={serverLimitBlocked} onPickCustomer={() => setPicker('customer')}
+                  />
+                ) : (
+                  <TenderPicker
+                    options={cashTenderOptions(pos.priced.totalMinor)} tendered={tendered} selected={selected} customText={customText}
+                    onSelect={selectAmount} onCustomChange={setCustomText}
+                  />
+                )}
+              </Card>
+            </View>
           ) : null}
         </View>
-        {error ? <Notice message={error} /> : null}
-        <Button label="Complete Sale" icon="checkmark" onPress={complete} disabled={!canComplete} />
-      </View>
+      </ScrollView>
+      {pos.cart.length > 0 ? (
+        <CheckoutFooter
+          isCredit={isCredit} totalMinor={pos.priced.totalMinor} priceListName={pos.resolvedPriceListName}
+          shortBy={shortBy} onCreditMinor={creditEval.onCreditMinor} canComplete={canComplete}
+          submitting={submitting} error={error}
+          onComplete={() => void submit({ isCredit, canComplete, tendered, paidNow, overrideCreditLimit, creditSignature })}
+        />
+      ) : null}
+      <PosCustomerSheet visible={picker === 'customer'} selected={pos.customer} onClose={() => setPicker(null)} onSelect={selectCustomer} />
+      <PosPriceListSheet
+        visible={picker === 'priceList'} selection={pos.priceList} options={pos.priceListOptions}
+        resolvedName={pos.autoOptionName} onSelect={pos.setPriceList} onClose={() => setPicker(null)}
+      />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  body: { paddingHorizontal: space.lg, paddingBottom: space.lg, gap: space.md },
+  body: { paddingHorizontal: space.lg, paddingBottom: space.lg },
+  section: { gap: space.md },
+  retryWrap: { gap: space.sm },
   titleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingLeft: space.lg, paddingRight: space.sm, paddingTop: space.sm },
-  pair: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: space.xs },
-  change: { backgroundColor: colors.accentSoft, borderRadius: radius.lg, padding: space.md },
-  short: { backgroundColor: colors.dangerSoft },
-  amount: { ...font.money, color: colors.accentText },
-  good: { color: colors.accentText },
-  bad: { color: colors.danger },
   empty: { flex: 1, justifyContent: 'center' },
-  footer: { padding: space.lg, gap: space.md, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.bg },
 });

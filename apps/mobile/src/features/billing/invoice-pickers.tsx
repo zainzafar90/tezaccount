@@ -50,8 +50,11 @@ export function InvoiceCustomers({ onChoose }: { onChoose: (customer: CustomerCh
         ListHeaderComponent={items.length ? <CardTop /> : undefined}
         renderItem={({ item, index }) => (
           <CardCell divider={index > 0}>
-            <RegisterRow title={item.businessName} detail={[item.phone, item.accountNumber].filter(Boolean).join(' · ')}
-              onPress={() => onChoose(item)} />
+            <RegisterRow
+              title={item.businessName}
+              detail={[item.phone, item.accountNumber, item.priceListName].filter(Boolean).join(' · ')}
+              onPress={() => onChoose(item)}
+            />
           </CardCell>
         )}
         ListEmptyComponent={!customers.error && !customers.isPending ? (

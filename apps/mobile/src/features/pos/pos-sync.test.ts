@@ -33,8 +33,19 @@ function harness(ids: string[], submit: (payload: PosCheckoutPayload) => Promise
 describe('classifyCheckoutFailure', () => {
   it('rejects only errors the server proved are final', () => {
     expect(classifyCheckoutFailure(new ApiError('Stock', { status: 409, kind: 'http', apiCode: 'INSUFFICIENT_STOCK' }))).toBe('reject');
+    expect(classifyCheckoutFailure(new ApiError('Credit', { status: 409, kind: 'http', apiCode: 'CREDIT_REQUIRES_CUSTOMER' }))).toBe('reject');
+    expect(classifyCheckoutFailure(new ApiError('Disabled', { status: 409, kind: 'http', apiCode: 'POS_CREDIT_DISABLED' }))).toBe('reject');
+    expect(classifyCheckoutFailure(new ApiError('Archived', { status: 409, kind: 'http', apiCode: 'ARCHIVED_PRICE_LIST' }))).toBe('reject');
     expect(classifyCheckoutFailure(new ApiError('Bad', { status: 400, kind: 'http' }))).toBe('reject');
     expect(classifyCheckoutFailure(new ApiError('Changed', { status: 412, kind: 'http' }))).toBe('reject');
+  });
+
+  it('keeps ambiguous retries protected against pre-idempotency 403s while still rejecting proven post-idempotency errors', () => {
+    expect(classifyCheckoutFailure(new ApiError('Denied', { status: 403, kind: 'http' }), false)).toBe('reject');
+    expect(classifyCheckoutFailure(new ApiError('Denied', { status: 403, kind: 'http' }), true)).toBe('retry');
+    expect(classifyCheckoutFailure(new ApiError('Bad', { status: 400, kind: 'http' }), true)).toBe('retry');
+    expect(classifyCheckoutFailure(new ApiError('Changed', { status: 412, kind: 'http' }), true)).toBe('reject');
+    expect(classifyCheckoutFailure(new ApiError('Limit', { status: 400, kind: 'http', apiCode: 'CREDIT_LIMIT_EXCEEDED' }), true)).toBe('reject');
   });
 
   it('retries anything that might still succeed', () => {

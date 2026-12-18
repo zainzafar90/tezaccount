@@ -5,8 +5,10 @@ import { dueSales, type QueueEvent, type QueuedSale } from './pos-queue';
 const POST_IDEMPOTENCY_POS_CODES = new Set([
   'POS_QUOTE_CHANGED', 'INSUFFICIENT_STOCK', 'CREDIT_LIMIT_EXCEEDED', 'CREDIT_LIMIT_NOT_SET',
   'DISCOUNT_OVERRIDE_FORBIDDEN', 'PRICE_OVERRIDE_FORBIDDEN', 'PRICE_AND_DISCOUNT_OVERRIDE_FORBIDDEN',
-  'DISCOUNT_EXCEEDS_SUBTOTAL', 'ZERO_TOTAL_PAID', 'TENDER_SHORTFALL',
-  'CREDIT_CUSTOMER_REQUIRED', 'CREDIT_FULL_TENDER', 'FOREIGN_SALES_UNSUPPORTED',
+  'DISCOUNT_EXCEEDS_SUBTOTAL', 'ZERO_TOTAL_PAID', 'ZERO_TOTAL_CREDIT_SALE', 'TENDER_SHORTFALL',
+  'INSUFFICIENT_TENDER', 'TENDER_EXCEEDS_TOTAL', 'CREDIT_CUSTOMER_REQUIRED', 'CREDIT_REQUIRES_CUSTOMER',
+  'CREDIT_FULL_TENDER', 'POS_CREDIT_DISABLED', 'INACTIVE_CUSTOMER', 'ARCHIVED_PRICE_LIST',
+  'FOREIGN_SALES_UNSUPPORTED',
 ]);
 
 export type CheckoutFailure = 'retry' | 'reject' | 'signed_out';
@@ -24,7 +26,7 @@ export interface FlushResult {
   stoppedBy: 'done' | 'offline' | 'signed_out';
 }
 
-export function classifyCheckoutFailure(error: unknown): CheckoutFailure {
+export function classifyCheckoutFailure(error: unknown, ambiguous = false): CheckoutFailure {
   if (!(error instanceof ApiError) || error.kind !== 'http') {
     return 'retry';
   }
@@ -37,7 +39,7 @@ export function classifyCheckoutFailure(error: unknown): CheckoutFailure {
     return 'reject';
   }
 
-  if (error.status === 409 || error.status === 408 || error.status === 429 || error.status >= 500) {
+  if (ambiguous || error.status === 409 || error.status === 408 || error.status === 429 || error.status >= 500) {
     return 'retry';
   }
 

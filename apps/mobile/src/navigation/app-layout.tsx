@@ -39,6 +39,10 @@ function AppStack({ access }: { access: ReturnType<typeof accessFor> }) {
       <Stack.Protected guard={access.receive && (access.invoices || (access.customers && access.khata))}>
         <Stack.Screen name="receive-payment" options={modal} />
       </Stack.Protected>
+      <Stack.Protected guard={access.priceLists}>
+        <Stack.Screen name="price-lists" />
+        <Stack.Screen name="price-list-detail" />
+      </Stack.Protected>
       <Stack.Protected guard={access.suppliers}>
         <Stack.Screen name="suppliers" />
       </Stack.Protected>

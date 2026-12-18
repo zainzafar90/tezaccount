@@ -65,6 +65,22 @@ describe('queueReducer', () => {
     expect(queueReducer(sales, { type: 'prune', keepSynced: 1 }, 0).map((s) => s.id).sort()).toEqual(['sale-b', 'sale-c']);
   });
 
+  it('records online synced credit sales directly and preserves metadata', () => {
+    const creditSale: NewSale = { ...sale('sale-credit', 5), customerName: 'Noori Lab', priceListName: 'Wholesale', saleType: 'credit' };
+    const sales = queueReducer([], { type: 'record_synced', sale: creditSale, invoiceNumber: 'SI-0099' }, 99);
+
+    expect(sales[0]).toMatchObject({
+      status: 'synced',
+      invoiceNumber: 'SI-0099',
+      syncedAt: 99,
+      customerName: 'Noori Lab',
+      priceListName: 'Wholesale',
+      saleType: 'credit',
+    });
+    expect(unsyncedCount(sales)).toBe(0);
+    expect(() => queueReducer(sales, { type: 'record_synced', sale: creditSale, invoiceNumber: 'SI-0100' }, 100)).toThrow(InvalidQueueTransitionError);
+  });
+
   it('throws on invalid transitions and duplicates', () => {
     const sales = enqueue('sale-a');
 

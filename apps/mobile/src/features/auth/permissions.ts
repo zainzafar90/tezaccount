@@ -26,6 +26,8 @@ export function accessFor(session: Session) {
   const customers = can(session, 'customers', 'view');
   const suppliers = can(session, 'suppliers', 'view');
   const cost = session.canViewCost && can(session, 'cost_visibility', 'view');
+  const pos = can(session, 'pos_counter', 'add');
+  const creditLimitOverride = pos && can(session, 'credit_limit_override', 'approve');
 
   return {
     invoices,
@@ -34,7 +36,10 @@ export function accessFor(session: Session) {
     customers,
     suppliers,
     cost,
-    pos: can(session, 'pos_counter', 'add'),
+    pos,
+    posPricing: pos || can(session, 'pos_counter', 'view') || invoices || can(session, 'sales_quotations', 'view') || can(session, 'sales_orders', 'view'),
+    creditLimitOverride,
+    priceLists: can(session, 'products', 'view'),
     khata: invoices || receipts || can(session, 'combined_statements', 'view'),
     publicKhata: can(session, 'public_khata', 'view'),
     newCustomer: customers && can(session, 'customers', 'add'),

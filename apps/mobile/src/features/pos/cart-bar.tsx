@@ -1,28 +1,40 @@
 import { useRouter } from 'expo-router';
-import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button, IconButton } from '../../design/button';
 import { formatRupees } from '../../design/money';
 import { colors, space } from '../../design/tokens';
 import { cartItemCount } from './pos-cart';
 import { usePos } from './pos-provider';
-import { priceCart } from './pos-quote';
+
+function chargeLabel(pricingState: 'ready' | 'loading' | 'unavailable', totalMinor: bigint, countLabel: string): string {
+  if (pricingState === 'loading') {
+    return `Updating prices… · ${countLabel}`;
+  }
+
+  if (pricingState === 'unavailable') {
+    return `Review prices · ${countLabel}`;
+  }
+
+  return `Charge ${formatRupees(totalMinor)} · ${countLabel}`;
+}
 
 export function CartBar() {
   const router = useRouter();
-  const { cart, cartDispatch } = usePos();
-  const totalMinor = useMemo(() => priceCart(cart).totalMinor, [cart]);
+  const { cart, priced, pricingState, cartDispatch } = usePos();
   const count = cartItemCount(cart);
 
   if (count === 0) {
     return null;
   }
 
+  const countLabel = `${count} ${count === 1 ? 'item' : 'items'}`;
+  const label = chargeLabel(pricingState, priced.totalMinor, countLabel);
+
   return (
     <View style={styles.bar} accessibilityLiveRegion="polite">
       <IconButton icon="trash-outline" label="Clear cart" onPress={() => cartDispatch({ type: 'clear' })} />
       <Button
-        label={`Charge ${formatRupees(totalMinor)} · ${count} ${count === 1 ? 'item' : 'items'}`}
+        label={label}
         icon="cart-outline"
         onPress={() => router.push('/checkout')}
         style={styles.charge}

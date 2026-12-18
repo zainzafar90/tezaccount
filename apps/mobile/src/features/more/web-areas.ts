@@ -60,7 +60,7 @@ const areas: WebArea[] = [
     resources: ['warehouses', 'stock_transfers'],
   },
   {
-    title: 'Price lists', description: 'Customer pricing and product rates', path: '/inventory/price-lists',
+    title: 'Price lists', description: 'Create and edit customer pricing tiers', path: '/inventory/price-lists',
     resources: ['products'],
   },
   {
