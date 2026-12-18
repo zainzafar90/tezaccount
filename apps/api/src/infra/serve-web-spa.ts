@@ -36,7 +36,7 @@ interface CachedAsset {
 }
 
 function cacheControlFor(relPath: string, ext: string): string {
-  if (ext === '.html') {
+  if (ext === '.html' || relPath === 'sw.js') {
     return 'no-cache';
   }
 
@@ -153,6 +153,10 @@ export function registerWebSpaFallback(
 
     if (candidate !== webDistDir && existsSync(candidate) && statSync(candidate).isFile()) {
       return respondWithAsset(acceptEncoding, loadAsset(candidate, relPath));
+    }
+
+    if (relPath.startsWith('assets/') || relPath.startsWith(`assets${sep}`) || relPath === 'sw.js') {
+      return c.notFound();
     }
 
     return respondWithAsset(acceptEncoding, indexAsset);
