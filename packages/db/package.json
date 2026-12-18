@@ -19,12 +19,12 @@
   },
   "dependencies": {
     "@tezaccount/shared": "workspace:*",
+    "drizzle-kit": "^0.31.11",
     "drizzle-orm": "^0.45.4",
     "pg": "^8.14.1"
   },
   "devDependencies": {
     "@types/pg": "^8.11.11",
-    "drizzle-kit": "^0.31.11",
     "typescript": "^5.8.2"
   }
 }
