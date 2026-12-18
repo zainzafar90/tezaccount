@@ -49,12 +49,18 @@ export function usePosCreditRunner(deps: CreditRunnerDeps) {
       const receipt = await submitCheckout(submission.payload);
 
       if (!getSales().some((sale) => sale.id === submission.id)) {
-        dispatch({ type: 'record_synced', invoiceNumber: receipt.invoiceNumber, sale: pendingToSyncedSale(submission) });
+        dispatch({
+          type: 'record_synced',
+          invoiceNumber: receipt.invoiceNumber,
+          invoiceId: receipt.invoiceId,
+          sale: pendingToSyncedSale(submission),
+        });
       }
 
       setPending(null);
       resetDraft();
       void client.invalidateQueries({ queryKey: queryKeys.sales(scope) });
+      void client.invalidateQueries({ queryKey: queryKeys.catalog(organizationId) });
 
       const saved = getSales().find((sale) => sale.id === submission.id);
 
@@ -79,7 +85,7 @@ export function usePosCreditRunner(deps: CreditRunnerDeps) {
       submittingRef.current = false;
       setSubmitting(false);
     }
-  }, [client, dispatch, getSales, resetDraft, retryPricing, scope, setPending]);
+  }, [client, dispatch, getSales, organizationId, resetDraft, retryPricing, scope, setPending]);
 
   const startSubmission = useCallback(async (submission: PendingCreditSubmission): Promise<QueuedSale> => {
     if (submittingRef.current) {

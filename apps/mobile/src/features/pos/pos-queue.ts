@@ -21,7 +21,7 @@ const saleCoreSchema = z.object({
 export const queuedSaleSchema = z.discriminatedUnion('status', [
   saleCoreSchema.extend({ status: z.literal('pending'), attempts: z.number().int().min(0), nextAttemptAt: z.number(), lastError: z.string().nullable() }),
   saleCoreSchema.extend({ status: z.literal('syncing'), attempts: z.number().int().min(0) }),
-  saleCoreSchema.extend({ status: z.literal('synced'), invoiceNumber: z.string(), syncedAt: z.number() }),
+  saleCoreSchema.extend({ status: z.literal('synced'), invoiceId: z.string().uuid().optional(), invoiceNumber: z.string(), syncedAt: z.number() }),
   saleCoreSchema.extend({ status: z.literal('rejected'), reason: z.string(), rejectedAt: z.number() }),
 ]);
 
@@ -30,9 +30,9 @@ export type NewSale = z.infer<typeof saleCoreSchema>;
 
 export type QueueEvent =
   | { type: 'enqueue'; sale: NewSale }
-  | { type: 'record_synced'; sale: NewSale; invoiceNumber: string }
+  | { type: 'record_synced'; sale: NewSale; invoiceNumber: string; invoiceId?: string }
   | { type: 'start'; id: string }
-  | { type: 'succeeded'; id: string; invoiceNumber: string }
+  | { type: 'succeeded'; id: string; invoiceNumber: string; invoiceId?: string }
   | { type: 'retry'; id: string; error: string }
   | { type: 'rejected'; id: string; reason: string }
   | { type: 'dismiss'; id: string }
@@ -77,7 +77,13 @@ function transition(sale: QueuedSale, event: QueueEvent, now: number): QueuedSal
         throw new InvalidQueueTransitionError('complete', sale.status);
       }
 
-      return { ...core(sale), status: 'synced', invoiceNumber: event.invoiceNumber, syncedAt: now };
+      return {
+        ...core(sale),
+        status: 'synced',
+        invoiceNumber: event.invoiceNumber,
+        ...(event.invoiceId ? { invoiceId: event.invoiceId } : {}),
+        syncedAt: now,
+      };
     case 'retry':
       if (sale.status !== 'syncing') {
         throw new InvalidQueueTransitionError('retry', sale.status);
@@ -127,7 +133,13 @@ export function queueReducer(sales: QueuedSale[], event: QueueEvent, now: number
       throw new InvalidQueueTransitionError('record_synced', 'duplicate');
     }
 
-    return [{ ...event.sale, status: 'synced', invoiceNumber: event.invoiceNumber, syncedAt: now }, ...sales];
+    return [{
+      ...event.sale,
+      status: 'synced',
+      invoiceNumber: event.invoiceNumber,
+      ...(event.invoiceId ? { invoiceId: event.invoiceId } : {}),
+      syncedAt: now,
+    }, ...sales];
   }
 
   if (event.type === 'recover') {

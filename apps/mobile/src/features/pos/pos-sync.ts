@@ -1,4 +1,5 @@
 import { ApiError } from '../../core/api-error';
+import type { CheckoutReceiptRef } from './pos-checkout.api';
 import type { PosCheckoutPayload } from './pos-checkout-payload';
 import { dueSales, type QueueEvent, type QueuedSale } from './pos-queue';
 
@@ -16,7 +17,7 @@ export type CheckoutFailure = 'retry' | 'reject' | 'signed_out';
 export interface FlushDeps {
   getSales: () => QueuedSale[];
   dispatch: (event: QueueEvent) => void;
-  submit: (payload: PosCheckoutPayload) => Promise<{ invoiceNumber: string }>;
+  submit: (payload: PosCheckoutPayload) => Promise<CheckoutReceiptRef>;
   now: () => number;
 }
 
@@ -59,7 +60,7 @@ export async function flushQueue(deps: FlushDeps): Promise<FlushResult> {
     try {
       const receipt = await deps.submit(sale.payload);
 
-      deps.dispatch({ type: 'succeeded', id: sale.id, invoiceNumber: receipt.invoiceNumber });
+      deps.dispatch({ type: 'succeeded', id: sale.id, invoiceNumber: receipt.invoiceNumber, invoiceId: receipt.invoiceId });
       result.synced += 1;
     } catch (error) {
       const failure = classifyCheckoutFailure(error);

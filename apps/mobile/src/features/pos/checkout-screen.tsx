@@ -12,6 +12,7 @@ import { font, space } from '../../design/tokens';
 import { accessFor } from '../auth/permissions';
 import { useWorkspace } from '../auth/workspace-context';
 import { CartLineRow } from './cart-line-row';
+import { unavailablePricingMessage } from './cash-feedback';
 import { CheckoutCreditCard } from './checkout-credit-card';
 import { CheckoutFooter } from './checkout-footer';
 import { PendingCreditBanner } from './pending-credit-banner';
@@ -20,6 +21,7 @@ import { evaluateCreditSale, isNamedPosCustomer, priceListChipLabel, type PosCus
 import { usePosCustomerBalance } from './pos-pricing.api';
 import { usePos } from './pos-provider';
 import { cashTenderOptions, parseCashInput } from './pos-quote';
+import { SaleCompleteView } from './sale-complete-view';
 import { TenderPicker } from './tender-picker';
 import { useCheckoutSubmit } from './use-checkout-submit';
 
@@ -29,24 +31,12 @@ function tenderedAmount(customText: string, selected: MinorUnits | null, totalMi
   return customText.trim() ? parseCashInput(customText) : (selected ?? totalMinor);
 }
 
-function unavailablePricingMessage(online: boolean, walkInAuto: boolean): string {
-  if (online) {
-    return 'Could not verify current prices. Retry before completing.';
-  }
-
-  if (walkInAuto) {
-    return 'Offline: switch Price list to Standard to sell at catalog prices, or connect to verify Auto pricing.';
-  }
-
-  return 'Connect to verify customer or price list rates, or switch to Walk-in and Standard.';
-}
-
 export function CheckoutScreen() {
   const router = useRouter();
   const { session } = useWorkspace();
   const access = accessFor(session);
   const pos = usePos();
-  const { submitting, serverLimitBlockedFor, error, clearFeedback, submit } = useCheckoutSubmit();
+  const { submitting, completedSale, markCompleted, serverLimitBlockedFor, error, clearFeedback, submit } = useCheckoutSubmit();
   const [selected, setSelected] = useState<MinorUnits | null>(null);
   const [customText, setCustomText] = useState('');
   const [overrideFor, setOverrideFor] = useState<string | null>(null);
@@ -102,6 +92,12 @@ export function CheckoutScreen() {
     clearFeedback();
   };
 
+  if (completedSale) {
+    const liveSale = pos.sales.find((sale) => sale.id === completedSale.id) ?? completedSale;
+
+    return <SaleCompleteView sale={liveSale} online={pos.sync.online} onDone={() => router.back()} />;
+  }
+
   if (pos.cart.length === 0 && !pos.pendingCredit) {
     return (
       <Screen edges={['top', 'bottom']}>
@@ -122,7 +118,7 @@ export function CheckoutScreen() {
       </View>
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
         <View style={styles.section}>
-          <PendingCreditBanner onResolved={() => router.back()} />
+          <PendingCreditBanner onResolved={(saved) => (saved ? markCompleted(saved) : router.back())} />
           {pos.cart.length > 0 ? (
             <View style={styles.section} pointerEvents={submitting || blockedByPending ? 'none' : 'auto'}>
               <Card>

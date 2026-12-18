@@ -1,12 +1,13 @@
-import { minorStringToBigInt, type MinorUnits } from '@tezaccount/shared';
+import type { MinorUnits } from '@tezaccount/shared';
 import * as Haptics from 'expo-haptics';
-import { useNavigation, useRouter } from 'expo-router';
+import { useNavigation } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BackHandler } from 'react-native';
 import { ApiError, userMessage } from '../../core/api-error';
 import { useToast } from '../../design/toast';
-import { cashSaleToastMessage, creditSaleToastMessage } from './cash-feedback';
+import { creditSaleToastMessage } from './cash-feedback';
 import { usePos } from './pos-provider';
+import type { QueuedSale } from './pos-queue';
 
 interface SubmitParams {
   isCredit: boolean;
@@ -18,13 +19,13 @@ interface SubmitParams {
 }
 
 export function useCheckoutSubmit() {
-  const router = useRouter();
   const navigation = useNavigation();
   const toast = useToast();
   const pos = usePos();
   const mountedRef = useRef(true);
   const submittingRef = useRef(pos.creditSubmitting);
   const cashSubmittedRef = useRef(false);
+  const [completedSale, setCompletedSale] = useState<QueuedSale | null>(null);
   const [serverLimitBlockedFor, setServerLimitBlockedFor] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -75,15 +76,7 @@ export function useCheckoutSubmit() {
         const saved = pos.completeSale(tendered);
 
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        toast(
-          cashSaleToastMessage({
-            totalMinor: minorStringToBigInt(saved.totalMinor),
-            tenderedMinor: tendered,
-            online: pos.sync.online,
-          }),
-          'success'
-        );
-        router.back();
+        setCompletedSale(saved);
       } catch (failure) {
         cashSubmittedRef.current = false;
         setError(userMessage(failure));
@@ -100,10 +93,11 @@ export function useCheckoutSubmit() {
       const saved = await pos.completeCreditSale({ paidNowMinor: paidNow, overrideCreditLimit });
 
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      toast(creditSaleToastMessage(saved.status === 'synced' ? saved.invoiceNumber : undefined), 'success');
 
       if (mountedRef.current) {
-        router.back();
+        setCompletedSale(saved);
+      } else {
+        toast(creditSaleToastMessage(saved.status === 'synced' ? saved.invoiceNumber : undefined), 'success');
       }
     } catch (failure) {
       const message = userMessage(failure);
@@ -120,7 +114,15 @@ export function useCheckoutSubmit() {
 
       setError(message);
     }
-  }, [pos, router, toast]);
+  }, [pos, toast]);
 
-  return { submitting: pos.creditSubmitting, serverLimitBlockedFor, error, clearFeedback, submit };
+  return {
+    submitting: pos.creditSubmitting,
+    completedSale,
+    markCompleted: setCompletedSale,
+    serverLimitBlockedFor,
+    error,
+    clearFeedback,
+    submit,
+  };
 }
