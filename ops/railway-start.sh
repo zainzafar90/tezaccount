@@ -18,6 +18,7 @@ AUTH_ROLE="${AUTH_ROLE:-tezaccount_auth}"
 migrate_database() {
   psql "$1" -v ON_ERROR_STOP=1 -f packages/db/src/sql/pre-push.sql
   DATABASE_ADMIN_URL="$1" ./packages/db/node_modules/.bin/drizzle-kit push --force --config=packages/db/drizzle.config.ts
+  psql "$1" -v ON_ERROR_STOP=1 -f packages/db/src/sql/concurrent-indexes.sql
   psql "$1" -v ON_ERROR_STOP=1 \
     -v "app_role=${APP_ROLE}" \
     -v "auth_role=${AUTH_ROLE}" \

@@ -9,12 +9,12 @@ import { ReceivePaymentDrawer } from '../khata/receive-payment-drawer';
 import { BatchInvoiceDrawer } from './batch-invoice-drawer';
 import { InvoicePrintModal, type PrintTemplateKind } from './invoice-print-modal';
 import { QuickReturnDrawer } from './quick-return/quick-return-drawer';
-import { CreditOffsetDrawer, type CreditOffsetTarget } from './receipt-allocate-drawer';
+import { CreditOffsetDrawer, type CreditOffsetTarget } from './credit-offset-drawer';
 import { SalesCreditDrawer } from './sales-credit-drawer';
 import { SalesInvoiceViewDrawer } from './sales-invoice-view-drawer';
 import { SalesInvoicesTable } from './sales-invoices-table';
 import { SalesRegisterFilters } from './sales-register-filters';
-import { useSalesRegister } from './sales-register.queries';
+import type { useSalesRegister } from './sales-register.queries';
 import type { useSalesRegisterFilters } from './use-sales-register-filters';
 import { useRegisterColumns } from '../views/register-columns';
 
@@ -56,10 +56,6 @@ export interface SalesInvoicesDrawersProps {
 
 export function SalesInvoicesDrawers({ drawers, defaultTpl, currencyPrefix, onDuplicate, onPostedClaim, onViewClaim }: SalesInvoicesDrawersProps) {
   const { viewInvoiceId, print, quickReturn, offset, receipt, batchOpen, voidTarget, creditInvoiceId } = drawers;
-  const offsetQuery = useSalesRegister({ customerId: offset?.customerId, docType: 'SI', statusFilter: 'open', slim: true }, Boolean(offset));
-  const openForOffset = offset && !offsetQuery.isPending
-    ? (offsetQuery.data?.invoices ?? []).filter((row) => row.customerId === offset.customerId)
-    : [];
   const printCredit = (creditId: string) => drawers.setPrint({ id: creditId, template: defaultTpl });
 
   return (
@@ -97,7 +93,7 @@ export function SalesInvoicesDrawers({ drawers, defaultTpl, currencyPrefix, onDu
         onClose={() => drawers.setReceipt(null)}
       />
       <CreditOffsetDrawer
-        key={offset?.creditId ?? 'co-drawer'} target={offset} openInvoices={openForOffset}
+        key={offset?.creditId ?? 'co-drawer'} target={offset}
         currencyPrefix={currencyPrefix} onClose={() => drawers.setOffset(null)}
       />
       <VoidDocumentDialog key={voidTarget?.endpoint ?? 'void-si'} target={voidTarget} onClose={() => drawers.setVoidTarget(null)} />

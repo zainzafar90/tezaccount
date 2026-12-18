@@ -17,7 +17,6 @@ import {
 } from './sales-register-filter.helper.js';
 
 const MAX_UNPAGINATED_REGISTER_LIMIT = 500;
-const MAX_SINGLE_CUSTOMER_OPEN_LIMIT = 2000;
 
 const registerInvoice = {
   id: salesInvoices.id, docType: salesInvoices.docType, origin: salesInvoices.origin, invoiceNumber: salesInvoices.invoiceNumber,
@@ -57,10 +56,7 @@ export async function listSalesInvoicesRegister(
   const canSi = hasActorPermission(actor, 'sales_invoices', 'view');
   const canSc = hasActorPermission(actor, 'sales_credits', 'view');
   const allowedDocTypes: Array<'SI' | 'SC'> = [...(canSi ? ['SI' as const] : []), ...(canSc ? ['SC' as const] : [])];
-  const defaultLimit = Boolean(opts?.customerId) && opts?.statusFilter === 'open'
-    ? MAX_SINGLE_CUSTOMER_OPEN_LIMIT
-    : MAX_UNPAGINATED_REGISTER_LIMIT;
-  const limit = opts?.limit !== undefined ? Math.min(Math.max(opts.limit, 1), 500) : defaultLimit;
+  const limit = opts?.limit !== undefined ? Math.min(Math.max(opts.limit, 1), 500) : MAX_UNPAGINATED_REGISTER_LIMIT;
   const offset = Math.max(opts?.offset ?? 0, 0);
   const slim = !canSi || Boolean(opts?.slim);
   const todayIso = todayIsoDate();
