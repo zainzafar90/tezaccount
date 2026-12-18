@@ -56,6 +56,14 @@ load_apple_env() {
     echo "Missing App Store Connect .p8 key file at $ASC_API_KEY_PATH." >&2
     exit 1
   fi
+
+  export EXPO_ASC_API_KEY_PATH="$ASC_API_KEY_PATH"
+  export EXPO_ASC_KEY_ID="$ASC_API_KEY_ID"
+  export EXPO_ASC_ISSUER_ID="$ASC_API_KEY_ISSUER_ID"
+  export EXPO_APPLE_TEAM_ID="$APPLE_TEAM_ID"
+  if [ -n "${APPLE_TEAM_TYPE:-}" ]; then
+    export EXPO_APPLE_TEAM_TYPE="$APPLE_TEAM_TYPE"
+  fi
 }
 
 release_ios() {
