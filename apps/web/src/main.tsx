@@ -6,16 +6,24 @@ import { AppShell } from './app/app-shell';
 import { installGlobalErrorHandlers } from './app/client-error-reporter';
 import { LocaleProvider } from './app/locale-context';
 import { parseNavUrl } from './app/nav-params';
+import { attachQueryCachePersistence } from './app/query-cache-idb';
 import { SectionErrorBoundary } from './app/section-error-boundary';
 import { prefetchSection } from './app/section-loaders';
+import { registerAppServiceWorker } from './app/sw-register';
 import { ThemeProvider } from './app/theme-provider';
 import { readSessionShellHint } from './features/auth/session-boot';
-import { applyDocumentLocale, i18n, initStoredLocale, localeFromI18nCode } from './i18n';
+import { applyDocumentLocale, ensureNamespaces, i18n, initStoredLocale, localeFromI18nCode } from './i18n';
+import { namespacesForSection } from './i18n/section-namespaces';
 import './index.css';
 
-const PublicKhataPage = lazy(() =>
-  import('./features/public-khata/public-khata-page').then((mod) => ({ default: mod.PublicKhataPage }))
-);
+const PublicKhataPage = lazy(async () => {
+  const [mod] = await Promise.all([
+    import('./features/public-khata/public-khata-page'),
+    ensureNamespaces(['ledger']),
+  ]);
+
+  return { default: mod.PublicKhataPage };
+});
 
 function LoadingStatementFallback() {
   const { t } = useTranslation('nav');
@@ -41,8 +49,17 @@ const publicMatch = window.location.pathname.match(/^\/khata\/([^/]+)\/?$/);
 const publicToken = publicMatch?.[1] ? decodeURIComponent(publicMatch[1]) : null;
 const rootElement = document.getElementById('root');
 
+const initialSection = parseNavUrl(window.location.pathname, window.location.search).section;
+const initialNamespaces = publicToken ? (['ledger'] as const) : namespacesForSection(initialSection);
+
+void ensureNamespaces(initialNamespaces).catch(() => undefined);
+
+if (!publicToken) {
+  attachQueryCachePersistence(queryClient);
+}
+
 if (!publicToken && readSessionShellHint()) {
-  prefetchSection(parseNavUrl(window.location.pathname, window.location.search).section);
+  prefetchSection(initialSection);
 }
 
 async function mountApp() {
@@ -51,7 +68,14 @@ async function mountApp() {
   }
 
   installGlobalErrorHandlers();
-  await initStoredLocale();
+  registerAppServiceWorker();
+
+  try {
+    await initStoredLocale(initialSection === 'settings' ? ['settings'] : []);
+  } catch {
+    /* Fall back to bundled boot resources */
+  }
+
   applyDocumentLocale(localeFromI18nCode(i18n.language));
 
   ReactDOM.createRoot(rootElement).render(

@@ -1,9 +1,8 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Toaster } from 'sonner';
 import { QueryErrorState } from '../components/ui/query-error-state';
 import { SidebarLayout } from '../components/ui/sidebar-layout';
-import { AuthGatePage } from '../features/auth/auth-gate-page';
 import { workspaceScope } from '../features/auth/auth.api';
 import { useSessionQuery, useSignOutMutation } from '../features/auth/auth.queries';
 import { readSessionShellHint } from '../features/auth/session-boot';
@@ -11,8 +10,8 @@ import { useKhataOverview } from '../features/khata/khata.queries';
 import { FALLBACK_SMART_SETTINGS } from '../features/settings/smart-settings.api';
 import { useSmartSettings } from '../features/settings/smart-settings.queries';
 import { AppMobileHeader } from './app-mobile-header';
-import { CommandPalette } from './command-palette';
 import { DesktopSidebar, fiscalLabelKey } from './desktop-sidebar';
+import { LazyCommandPalette } from './lazy-command-palette';
 import { MobileBottomNav } from './mobile-bottom-nav';
 import type { AppSection, NavParams } from './nav-items';
 import { scheduleCorePrefetch } from './section-loaders';
@@ -31,6 +30,7 @@ import { useMediaQuery } from './use-media-query';
 import { usePaletteHotkey } from './use-palette-hotkey';
 import { useSettingsReturnMemory } from './use-settings-return-memory';
 
+const AuthGatePage = lazy(() => import('../features/auth/auth-gate-page').then((m) => ({ default: m.AuthGatePage })));
 const KHATA_DEPENDENT_SECTIONS = new Set<AppSection>(['khata', 'pos', 'accounting', 'accounting-coa']);
 
 export function AppShell() {
@@ -99,7 +99,9 @@ export function AppShell() {
   if (!sessionQuery.isPending && !sessionQuery.isError && !hasWorkspace) {
     return (
       <>
-        <AuthGatePage session={sessionQuery.data ?? null} />
+        <Suspense fallback={<div className="min-h-dvh bg-ui-bg-subtle" />}>
+          <AuthGatePage session={sessionQuery.data ?? null} />
+        </Suspense>
         <Toaster richColors position={isMobile ? 'top-center' : 'bottom-right'} mobileOffset={{ top: 12, right: 12, left: 12 }} theme={isDark ? 'dark' : 'light'} />
       </>
     );
@@ -181,12 +183,7 @@ export function AppShell() {
         {mainContent}
       </SidebarLayout>
 
-      <CommandPalette
-        isOpen={isPaletteOpen}
-        modules={modules}
-        onClose={() => setIsPaletteOpen(false)}
-        onNavigate={handleNavigate}
-      />
+      <LazyCommandPalette isOpen={isPaletteOpen} modules={modules} onClose={() => setIsPaletteOpen(false)} onNavigate={handleNavigate} />
       <Toaster richColors position={isPos || isMobile ? 'top-center' : 'bottom-right'} mobileOffset={{ top: 12, right: 12, left: 12 }} theme={isDark ? 'dark' : 'light'} />
     </ActiveOrganization.Provider>
   );

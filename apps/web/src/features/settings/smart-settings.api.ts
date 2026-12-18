@@ -1,7 +1,7 @@
-import {
-  type BarcodeTemplate, DOCUMENT_PRINT_DEFAULTS, type DocumentPreferences, type PrintTemplate,
-  type ReportPrintPreferences, type UpdateSmartSettingsInput,
+import type {
+  BarcodeTemplate, DocumentPreferences, PrintTemplate, ReportPrintPreferences, UpdateSmartSettingsInput,
 } from '@tezaccount/shared';
+import { DOCUMENT_PRINT_DEFAULTS } from '@tezaccount/shared/document-print-defaults';
 import { ApiHttpError, requestJson } from '../../app/http-client';
 
 export interface SmartModulesDto {

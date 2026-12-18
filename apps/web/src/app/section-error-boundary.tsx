@@ -6,6 +6,8 @@ import { reportClientException } from './client-error-reporter';
 export interface SectionErrorBoundaryProps {
   resetKey: string;
   children: ReactNode;
+  fallback?: ReactNode;
+  onError?: () => void;
 }
 
 interface SectionErrorBoundaryState {
@@ -31,11 +33,16 @@ export class SectionErrorBoundary extends Component<SectionErrorBoundaryProps, S
       error,
       componentStack: info.componentStack ?? undefined,
     });
+    this.props.onError?.();
   }
 
   render() {
     if (!this.state.error) {
       return this.props.children;
+    }
+
+    if (this.props.fallback !== undefined) {
+      return this.props.fallback;
     }
 
     return (

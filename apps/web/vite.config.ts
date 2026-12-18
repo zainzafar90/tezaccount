@@ -1,9 +1,10 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import { serviceWorkerPlugin } from './vite-sw-plugin';
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), serviceWorkerPlugin()],
   build: {
     rollupOptions: {
       treeshake: {
@@ -17,24 +18,8 @@ export default defineConfig({
       },
       output: {
         manualChunks(id) {
-          if (id.includes('/src/i18n/locales/en/')) {
-            return 'locale-en';
-          }
-
-          if (id.includes('/packages/shared/src/')) {
-            return 'vendor-shared';
-          }
-
           if (!id.includes('node_modules')) {
             return undefined;
-          }
-
-          if (id.includes('/node_modules/zod/') || id.includes('/.pnpm/zod@')) {
-            return 'vendor-zod';
-          }
-
-          if (id.includes('/@headlessui/') || id.includes('/lucide-react/') || id.includes('/sonner/')) {
-            return 'vendor-ui';
           }
 
           if (id.includes('/@tanstack/react-query')) {

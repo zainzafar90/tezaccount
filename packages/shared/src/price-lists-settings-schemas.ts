@@ -1,8 +1,13 @@
 import { z } from 'zod';
 import { barcodeTemplatesSchema } from './barcode-templates.js';
+import {
+  DOCUMENT_PRINT_DEFAULTS, type DocumentPreferences, type DocumentTemplate,
+} from './document-print-defaults.js';
 import { reportPrintPreferences } from './report-schemas.js';
 import { printTemplatesSchema } from './print-templates.js';
 import { createCombinedInvoiceSchema, positiveMoneySchema } from './schemas.js';
+
+export { DOCUMENT_PRINT_DEFAULTS, type DocumentPreferences, type DocumentTemplate };
 
 const smartModulesBaseShape = {
   divisions: z.boolean(),
@@ -22,22 +27,12 @@ const smartModulesBaseShape = {
 };
 
 export const documentTemplateSchema = z.enum(['a4', 'mini80mm']);
-export type DocumentTemplate = z.infer<typeof documentTemplateSchema>;
 
 const documentPreferences = {
   salesOrderTemplate: documentTemplateSchema,
   purchaseOrderTemplate: documentTemplateSchema,
   dispatchTemplate: documentTemplateSchema,
   journalTemplate: documentTemplateSchema,
-};
-
-export type DocumentPreferences = Record<keyof typeof documentPreferences, DocumentTemplate>;
-
-export const DOCUMENT_PRINT_DEFAULTS: DocumentPreferences = {
-  salesOrderTemplate: 'a4',
-  purchaseOrderTemplate: 'a4',
-  dispatchTemplate: 'a4',
-  journalTemplate: 'a4',
 };
 
 const templatePreferences = {

@@ -1,3 +1,3 @@
-import { ensureLocaleLoaded } from './i18n';
+import { ensureAllNamespacesLoaded } from './i18n';
 
-await ensureLocaleLoaded('roman');
+await ensureAllNamespacesLoaded();

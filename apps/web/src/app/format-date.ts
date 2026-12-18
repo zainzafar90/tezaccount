@@ -2,7 +2,7 @@ import {
   DEFAULT_DISPLAY_DATE_FORMAT,
   formatDisplayDate,
   type DisplayDateFormat,
-} from '@tezaccount/shared';
+} from '@tezaccount/shared/date-format';
 
 export { DEFAULT_DISPLAY_DATE_FORMAT, formatDisplayDate, type DisplayDateFormat };
 

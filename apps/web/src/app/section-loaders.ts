@@ -1,5 +1,8 @@
 import { lazy, type LazyExoticComponent } from 'react';
+import { ensureNamespaces, type AppNamespace } from '../i18n';
+import { ensureSectionNamespaces, namespacesForSection } from '../i18n/section-namespaces';
 import type { AppSection } from './nav-items';
+import { isSlowOrMeteredConnection } from './network-hint';
 
 const RELOAD_GUARD_KEY = 'tez_chunk_reload_at';
 
@@ -45,11 +48,22 @@ type LazyPageMap<L extends PageModules> = {
   [K in keyof L]: Awaited<ReturnType<L[K]>> extends Record<K, infer C extends LazyComponent> ? LazyExoticComponent<C> : never;
 };
 
-function lazyPages<L extends PageModules>(loaders: L): LazyPageMap<L> {
-  const entries = Object.entries(loaders).map(([key, load]) => [
-    key,
-    lazyWithRetry(() => load().then((m) => ({ default: m[key] as LazyComponent }))),
-  ]);
+function lazyPages<L extends PageModules>(
+  loaders: L,
+  namespacesByLoader: Map<() => Promise<unknown>, readonly AppNamespace[]>
+): LazyPageMap<L> {
+  const entries = Object.entries(loaders).map(([key, load]) => {
+    const ns = namespacesByLoader.get(load) ?? [];
+
+    return [
+      key,
+      lazyWithRetry(async () => {
+        const [mod] = await Promise.all([load(), ns.length > 0 ? ensureNamespaces(ns) : Promise.resolve()]);
+
+        return { default: mod[key] as LazyComponent };
+      }),
+    ];
+  });
 
   return Object.fromEntries(entries) as LazyPageMap<L>;
 }
@@ -87,8 +101,6 @@ const PAGE_LOADERS = {
   SettingsHubPage: () => import('../features/settings/settings-hub-page'),
 };
 
-export const LazyPages = lazyPages(PAGE_LOADERS);
-
 const L = PAGE_LOADERS;
 const SECTION_PREFETCH_MAP: Record<AppSection, () => Promise<unknown>> = {
   dashboard: L.DashboardPage, khata: L.KhataPage,
@@ -115,6 +127,16 @@ const SECTION_PREFETCH_MAP: Record<AppSection, () => Promise<unknown>> = {
   reports: L.ReportsPage, settings: L.SettingsHubPage,
 };
 
+const LOADER_NAMESPACES = new Map<() => Promise<unknown>, readonly AppNamespace[]>();
+
+for (const [section, loader] of Object.entries(SECTION_PREFETCH_MAP) as Array<[AppSection, () => Promise<unknown>]>) {
+  const merged = new Set<AppNamespace>([...(LOADER_NAMESPACES.get(loader) ?? []), ...namespacesForSection(section)]);
+
+  LOADER_NAMESPACES.set(loader, [...merged]);
+}
+
+export const LazyPages = lazyPages(PAGE_LOADERS, LOADER_NAMESPACES);
+
 const CORE_SECTIONS: AppSection[] = [
   'dashboard', 'khata', 'sales-invoices', 'sales-receipts', 'sales-customers',
   'purchases', 'banking', 'accounting', 'reports', 'settings',
@@ -124,6 +146,8 @@ const prefetched = new Set<() => Promise<unknown>>();
 export function prefetchSection(section: AppSection): void {
   const loader = SECTION_PREFETCH_MAP[section];
 
+  void ensureSectionNamespaces(section).catch(() => undefined);
+
   if (prefetched.has(loader)) {
     return;
   }
@@ -132,25 +156,6 @@ export function prefetchSection(section: AppSection): void {
   void loader().catch(() => {
     prefetched.delete(loader);
   });
-}
-
-const SLOW_NETS = new Set(['slow-2g', '2g', '3g']);
-
-function isSlowOrMeteredConnection(): boolean {
-  const conn = typeof navigator !== 'undefined'
-    ? (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string; downlink?: number } }).connection
-    : undefined;
-
-  if (conn && (conn.saveData || (conn.effectiveType && SLOW_NETS.has(conn.effectiveType)) || (typeof conn.downlink === 'number' && conn.downlink > 0 && conn.downlink < 1.5))) {
-    return true;
-  }
-
-  /* Fallback when Network Information API is unavailable */
-  const navEntry = typeof performance !== 'undefined'
-    ? (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)
-    : undefined;
-
-  return Boolean(navEntry && navEntry.domInteractive > 2500);
 }
 
 export function prefetchCoreSections(): () => void {
