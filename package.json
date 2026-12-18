@@ -7,7 +7,9 @@
     "node": ">=22.0.0"
   },
   "scripts": {
-    "release:android": "bash ops/mobile-release.sh",
+    "release:android": "bash ops/mobile-release.sh android",
+    "release:ios": "bash ops/mobile-release.sh ios",
+    "release:ota": "bash ops/mobile-ota.sh",
     "dev": "turbo run dev --parallel",
     "dev:api": "pnpm --filter @tezaccount/api dev",
     "dev:web": "pnpm --filter @tezaccount/web dev",
@@ -43,7 +45,8 @@
       "@headlessui/react@2.2.10": "ops/patches/headlessui-combobox.patch"
     },
     "overrides": {
-      "esbuild": ">=0.25.0"
+      "esbuild": ">=0.25.0",
+      "vite>esbuild": "0.25.12"
     }
   }
 }

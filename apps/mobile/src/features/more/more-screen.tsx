@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import Constants from 'expo-constants';
 import * as Linking from 'expo-linking';
 import { useRouter } from 'expo-router';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { logFailure } from '../../core/api-error';
 import { Button } from '../../design/button';
 import { BrandMark } from '../../design/brand';
@@ -17,7 +17,8 @@ import { useWorkspace } from '../auth/workspace-context';
 import { usePosSmartSettings } from '../pos/pos-pricing.api';
 import { usePos } from '../pos/pos-provider';
 import { unsyncedCount } from '../pos/pos-queue';
-import { appVersionLabel, legalPages, webAppUrl, webAreas } from './web-areas';
+import { AppUpdateRow, PosAppUpdateRow, useOtaRunningInfo } from './app-update-row';
+import { appVersionLabel, legalPages, platformBuildNumber, webAppUrl, webAreas } from './web-areas';
 
 function SignOut({ waiting = 0 }: { waiting?: number }) {
   const signOut = useSignOut();
@@ -86,11 +87,18 @@ export function MoreScreen() {
   const showPriceLists = access.priceLists && priceListsEnabled;
   const links = webAreas(session).filter((area) => priceListsEnabled || area.path !== '/inventory/price-lists');
   const config = Constants.expoConfig;
+  const ota = useOtaRunningInfo();
   const versionLabel = appVersionLabel({
     version: config?.version,
-    buildNumber: config?.android?.versionCode ?? Constants.platform?.android?.versionCode ?? config?.ios?.buildNumber,
+    buildNumber: platformBuildNumber({
+      platform: Platform.OS,
+      iosBuildNumber: Constants.platform?.ios?.buildNumber ?? config?.ios?.buildNumber,
+      androidVersionCode: config?.android?.versionCode ?? Constants.platform?.android?.versionCode,
+    }),
     buildId: config?.extra?.buildId,
     commitSha: config?.extra?.commitSha,
+    updateId: ota.updateId,
+    isEmbeddedLaunch: ota.isEmbeddedLaunch,
   });
 
   const open = async (path: string) => {
@@ -155,6 +163,7 @@ export function MoreScreen() {
         <Card>
           <SectionTitle title="About" />
           <RegisterRow title="Version" caption={versionLabel} />
+          {access.pos ? <PosAppUpdateRow /> : <AppUpdateRow />}
           {legalPages.map(({ path, title, description }) => (
             <AreaLink key={path} title={title} description={description} external onPress={() => void open(path)} />
           ))}

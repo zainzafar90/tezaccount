@@ -9,17 +9,22 @@
         "EXPO_PUBLIC_API_URL": "https://tezaccount.com",
         "EXPO_PUBLIC_WEB_URL": "https://tezaccount.com"
       },
-      "credentialsSource": "local"
+      "android": { "credentialsSource": "local" },
+      "ios": { "credentialsSource": "remote" }
     },
     "preview": {
       "extends": "base",
+      "channel": "preview",
       "distribution": "internal",
-      "android": { "buildType": "apk" }
+      "android": { "buildType": "apk" },
+      "ios": { "simulator": true }
     },
     "production": {
       "extends": "base",
+      "channel": "production",
       "autoIncrement": true,
-      "android": { "buildType": "app-bundle" }
+      "android": { "buildType": "app-bundle" },
+      "ios": { "distribution": "store" }
     }
   },
   "submit": {
@@ -28,6 +33,13 @@
         "serviceAccountKeyPath": "./play-service-account.json",
         "track": "internal",
         "releaseStatus": "completed"
+      },
+      "ios": {
+        "ascApiKeyPath": "$ASC_API_KEY_PATH",
+        "ascApiKeyId": "$ASC_API_KEY_ID",
+        "ascApiKeyIssuerId": "$ASC_API_KEY_ISSUER_ID",
+        "ascAppId": "$ASC_APP_ID",
+        "appleTeamId": "$APPLE_TEAM_ID"
       }
     }
   }

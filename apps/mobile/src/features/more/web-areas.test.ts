@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { sessionSchema } from '../auth/session.types';
-import { appVersionLabel, legalPages, webAppUrl, webAreas } from './web-areas';
+import { appVersionLabel, legalPages, platformBuildNumber, webAppUrl, webAreas } from './web-areas';
 
 const session = sessionSchema.parse({
   authenticated: true,
@@ -64,9 +64,22 @@ describe('web app URL', () => {
     ]);
   });
 
-  it('formats app version with optional build code and short commit or build id', () => {
+  it('formats app version with optional build code, commit/build id, and OTA indicator', () => {
     expect(appVersionLabel({ version: '0.1.2', buildNumber: 9, commitSha: 'abcdef123456' })).toBe('0.1.2 (9) · abcdef12');
     expect(appVersionLabel({ version: '0.1.2', buildNumber: 9, buildId: 'd1d8848a-3dbc' })).toBe('0.1.2 (9) · d1d8848a');
+    expect(appVersionLabel({
+      version: '0.1.4', buildNumber: 12, commitSha: 'bbab0d55', updateId: '9f8e7d6c-1111', isEmbeddedLaunch: false,
+    })).toBe('0.1.4 (12) · bbab0d55 · OTA');
+    expect(appVersionLabel({
+      version: '0.1.4', buildNumber: 12, updateId: '9f8e7d6c-1111', isEmbeddedLaunch: false,
+    })).toBe('0.1.4 (12) · OTA 9f8e7d6c');
     expect(appVersionLabel({ version: '0.1.2' })).toBe('0.1.2');
+  });
+
+  it('picks platform-specific native build number without cross-platform leaks', () => {
+    expect(platformBuildNumber({ platform: 'ios', iosBuildNumber: '4', androidVersionCode: 12 })).toBe('4');
+    expect(platformBuildNumber({ platform: 'ios', iosBuildNumber: null, androidVersionCode: 12 })).toBeNull();
+    expect(platformBuildNumber({ platform: 'android', iosBuildNumber: '4', androidVersionCode: 12 })).toBe(12);
+    expect(platformBuildNumber({ platform: 'web', iosBuildNumber: '4', androidVersionCode: 12 })).toBe(12);
   });
 });
