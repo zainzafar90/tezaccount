@@ -6,6 +6,7 @@ import { SidebarLayout } from '../components/ui/sidebar-layout';
 import { AuthGatePage } from '../features/auth/auth-gate-page';
 import { workspaceScope } from '../features/auth/auth.api';
 import { useSessionQuery, useSignOutMutation } from '../features/auth/auth.queries';
+import { readSessionShellHint } from '../features/auth/session-boot';
 import { useKhataOverview } from '../features/khata/khata.queries';
 import { FALLBACK_SMART_SETTINGS } from '../features/settings/smart-settings.api';
 import { useSmartSettings } from '../features/settings/smart-settings.queries';
@@ -14,7 +15,8 @@ import { CommandPalette } from './command-palette';
 import { DesktopSidebar, fiscalLabelKey } from './desktop-sidebar';
 import { MobileBottomNav } from './mobile-bottom-nav';
 import type { AppSection, NavParams } from './nav-items';
-import { prefetchCoreSections } from './section-loaders';
+import { scheduleCorePrefetch } from './section-loaders';
+import { SectionSkeleton } from './section-skeleton';
 import { ActiveOrganization, ReviewBanner } from './review-mode';
 import { SectionErrorBoundary } from './section-error-boundary';
 import { SectionRouter } from './section-router';
@@ -35,6 +37,7 @@ export function AppShell() {
   const { activeSection, displaySection, navParams, navSeq, isNavigating, navigate, navigateToUrl, clearAction } = useAppNavigation();
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [isPaletteOpen, setIsPaletteOpen] = useState(false);
+  const [shellHint] = useState(readSessionShellHint);
 
   const { t } = useTranslation('nav');
   const { isDark } = useTheme();
@@ -57,27 +60,12 @@ export function AppShell() {
       return;
     }
 
-    let cancelPrefetch: (() => void) | null = null;
-    const delayTimer = globalThis.setTimeout(() => {
-      if ('requestIdleCallback' in window) {
-        const idleId = window.requestIdleCallback(() => {
-          cancelPrefetch = prefetchCoreSections();
-        });
-
-        cancelPrefetch = () => window.cancelIdleCallback(idleId);
-      } else {
-        cancelPrefetch = prefetchCoreSections();
-      }
-    }, 2000);
-
-    return () => {
-      globalThis.clearTimeout(delayTimer);
-      cancelPrefetch?.();
-    };
+    return scheduleCorePrefetch();
   }, [hasWorkspace]);
 
-  const orgName = sessionQuery.data?.organization?.name ?? 'TezAccount';
-  const fiscalMode = sessionQuery.data?.organization?.fiscalMode ?? 'off';
+  const showBootShell = sessionQuery.isPending && Boolean(shellHint);
+  const orgName = sessionQuery.data?.organization?.name ?? shellHint?.orgName ?? 'TezAccount';
+  const fiscalMode = sessionQuery.data?.organization?.fiscalMode ?? shellHint?.fiscalMode ?? 'off';
   const fiscalKey = fiscalLabelKey(fiscalMode);
   const fiscalText = fiscalKey ? t(fiscalKey) : null;
   const atRiskLots = shellSummary.data?.atRiskLots ?? 0;
@@ -100,15 +88,15 @@ export function AppShell() {
     setIsMobileSidebarOpen(false);
   }
 
-  if (sessionQuery.isPending) {
+  if (sessionQuery.isPending && !showBootShell) {
     return (
-      <div className="flex min-h-dvh items-center justify-center bg-ui-bg-subtle text-sm text-ui-fg-muted">
-        {t('shell.verifyingSession')}
+      <div role="status" className="min-h-dvh bg-ui-bg-subtle">
+        <span className="sr-only">{t('shell.verifyingSession')}</span>
       </div>
     );
   }
 
-  if (!sessionQuery.isError && !hasWorkspace) {
+  if (!sessionQuery.isPending && !sessionQuery.isError && !hasWorkspace) {
     return (
       <>
         <AuthGatePage session={sessionQuery.data ?? null} />
@@ -118,9 +106,25 @@ export function AppShell() {
   }
 
   const isPos = activeSection === 'pos' && !reviewAsOf;
+  const providerKey = orgId || shellHint?.scope || '';
+  let mainContent = (
+    <SectionErrorBoundary resetKey={`${activeSection}-${navSeq}`}>
+      <SectionRouter
+        activeSection={activeSection} navParams={navParams} navSeq={navSeq}
+        khataData={khataQuery.data} khataLoading={needsKhataData && khataQuery.isPending && !khataQuery.data}
+        onNavigate={handleNavigate} onConsumeAction={clearAction}
+      />
+    </SectionErrorBoundary>
+  );
+
+  if (sessionQuery.isError) {
+    mainContent = <QueryErrorState title={t('shell.apiUnreachable')} error={sessionQuery.error} onRetry={() => void sessionQuery.refetch()} />;
+  } else if (showBootShell) {
+    mainContent = <SectionSkeleton section={activeSection} label={t('shell.loadingWorkspace')} />;
+  }
 
   return (
-    <ActiveOrganization.Provider key={orgId} value={sessionQuery.data?.organization ?? null}>
+    <ActiveOrganization.Provider key={providerKey} value={sessionQuery.data?.organization ?? null}>
       <SidebarLayout
         fillViewport={isPos}
         isMobileSidebarOpen={isMobileSidebarOpen}
@@ -174,17 +178,7 @@ export function AppShell() {
           </div>
         )}
 
-        <SectionErrorBoundary resetKey={`${activeSection}-${navSeq}`}>
-          <SectionRouter
-            activeSection={activeSection}
-            navParams={navParams}
-            navSeq={navSeq}
-            khataData={khataQuery.data}
-            khataLoading={needsKhataData && khataQuery.isPending && !khataQuery.data}
-            onNavigate={handleNavigate}
-            onConsumeAction={clearAction}
-          />
-        </SectionErrorBoundary>
+        {mainContent}
       </SidebarLayout>
 
       <CommandPalette

@@ -23,14 +23,22 @@ interface PosContextValue {
 
 const PosContext = createContext<PosContextValue | null>(null);
 
-export function PosProvider({ organizationId, children }: { organizationId: string; children: ReactNode }) {
+export function PosProvider({
+  organizationId,
+  autoSync = true,
+  children,
+}: {
+  organizationId: string;
+  autoSync?: boolean;
+  children: ReactNode;
+}) {
   const client = useQueryClient();
   const [cart, cartDispatch] = useReducer(cartReducer, []);
   const { sales, warning, dispatch, getSales } = usePosQueue(organizationId);
   const onSignedOut = useCallback(() => {
     void client.invalidateQueries({ queryKey: queryKeys.session });
   }, [client]);
-  const { status, syncNow } = usePosSync({ getSales, dispatch, onSignedOut });
+  const { status, syncNow } = usePosSync({ getSales, dispatch, onSignedOut, autoSync });
 
   const completeSale = useCallback((tenderedMinor: MinorUnits): QueuedSale => {
     const priced = priceCart(cart);

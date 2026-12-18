@@ -5,8 +5,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AppShell } from './app/app-shell';
 import { installGlobalErrorHandlers } from './app/client-error-reporter';
 import { LocaleProvider } from './app/locale-context';
+import { parseNavUrl } from './app/nav-params';
 import { SectionErrorBoundary } from './app/section-error-boundary';
+import { prefetchSection } from './app/section-loaders';
 import { ThemeProvider } from './app/theme-provider';
+import { readSessionShellHint } from './features/auth/session-boot';
 import { applyDocumentLocale, i18n, initStoredLocale, localeFromI18nCode } from './i18n';
 import './index.css';
 
@@ -37,6 +40,10 @@ const queryClient = new QueryClient({
 const publicMatch = window.location.pathname.match(/^\/khata\/([^/]+)\/?$/);
 const publicToken = publicMatch?.[1] ? decodeURIComponent(publicMatch[1]) : null;
 const rootElement = document.getElementById('root');
+
+if (!publicToken && readSessionShellHint()) {
+  prefetchSection(parseNavUrl(window.location.pathname, window.location.search).section);
+}
 
 async function mountApp() {
   if (!rootElement) {

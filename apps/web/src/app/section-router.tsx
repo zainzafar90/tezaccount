@@ -1,11 +1,10 @@
 import { Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
-import { PageSkeleton, type PageSkeletonVariant } from '../components/ui/page-skeleton';
-import { PosPageSkeleton } from '../features/pos/pos-page-skeleton';
 import type { KhataOverviewResponse } from '../features/khata/khata.types';
 import type { AppSection, NavigateFn, NavParams } from './nav-items';
 import { ReviewNavigation, useIsolatedDemo, useReviewMode } from './review-mode';
 import { LazyPages } from './section-loaders';
+import { isFormSection, SectionSkeleton } from './section-skeleton';
 
 const {
   DashboardPage, KhataPage, SalesInvoicesPage, SalesReceiptsPage, SalesCustomersPage,
@@ -44,21 +43,6 @@ const WORKFORCE_SECTION_TAB: Partial<Record<AppSection, 'employees' | 'targets' 
   'workforce-recurring': 'recurring',
 };
 
-const SPLIT_SECTIONS = new Set<AppSection>(['khata', 'reports', 'price-lists', 'settings']);
-const FORM_SECTIONS = new Set<AppSection>(['new-invoice', 'record-receipt', 'new-supplier-bill', 'sales-quotation-workbench']);
-
-function skeletonVariantFor(section: AppSection): PageSkeletonVariant {
-  if (section === 'dashboard') {
-    return 'dashboard';
-  }
-
-  if (SPLIT_SECTIONS.has(section)) {
-    return 'split';
-  }
-
-  return FORM_SECTIONS.has(section) ? 'form' : 'table';
-}
-
 export interface SectionRouterProps {
   activeSection: AppSection;
   navParams: NavParams;
@@ -87,24 +71,21 @@ export function SectionRouter({
   const warehouseTab = WAREHOUSE_SECTION_TAB[activeSection];
   const workforceTab = WORKFORCE_SECTION_TAB[activeSection];
   const action = { initialAction: navParams.action, actionSeq: navSeq, onConsumeAction };
-  const skeleton = (label: string) => (activeSection === 'pos'
-    ? <PosPageSkeleton label={label} />
-    : <PageSkeleton variant={skeletonVariantFor(activeSection)} label={label} />);
 
   if (demo && (activeSection === 'governance' || activeSection === 'workforce-recurring')) {
     return <ReviewNavigation onNavigate={onNavigate} demo />;
   }
 
-  if (review && (activeSection === 'pos' || FORM_SECTIONS.has(activeSection))) {
+  if (review && (activeSection === 'pos' || isFormSection(activeSection))) {
     return <ReviewNavigation onNavigate={onNavigate} />;
   }
 
   if (khataLoading && !khataData) {
-    return skeleton(t('shell.loadingWorkspace'));
+    return <SectionSkeleton section={activeSection} label={t('shell.loadingWorkspace')} />;
   }
 
   return (
-    <Suspense fallback={skeleton(t('shell.loadingView'))}>
+    <Suspense fallback={<SectionSkeleton section={activeSection} label={t('shell.loadingView')} />}>
       {activeSection === 'dashboard' && <DashboardPage onNavigate={onNavigate} />}
       {activeSection === 'khata' && khataData && <KhataPage data={khataData} {...action} />}
       {activeSection === 'sales-quotations' && (

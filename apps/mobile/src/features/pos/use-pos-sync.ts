@@ -11,6 +11,7 @@ interface SyncDeps {
   getSales: () => QueuedSale[];
   dispatch: (event: QueueEvent) => void;
   onSignedOut: () => void;
+  autoSync?: boolean;
 }
 
 export interface SyncStatus {
@@ -19,7 +20,7 @@ export interface SyncStatus {
   lastError: string | null;
 }
 
-export function usePosSync({ getSales, dispatch, onSignedOut }: SyncDeps) {
+export function usePosSync({ getSales, dispatch, onSignedOut, autoSync = true }: SyncDeps) {
   const network = useNetworkState();
   const online = network.isConnected !== false && network.isInternetReachable !== false;
   const runningRef = useRef(false);
@@ -50,12 +51,16 @@ export function usePosSync({ getSales, dispatch, onSignedOut }: SyncDeps) {
   }, [getSales, dispatch, onSignedOut]);
 
   useEffect(() => {
-    if (online) {
+    if (online && autoSync) {
       void syncNow();
     }
-  }, [online, syncNow]);
+  }, [online, autoSync, syncNow]);
 
   useEffect(() => {
+    if (!autoSync) {
+      return;
+    }
+
     const subscription = AppState.addEventListener('change', (next) => {
       if (next === 'active') {
         void syncNow();
@@ -67,7 +72,7 @@ export function usePosSync({ getSales, dispatch, onSignedOut }: SyncDeps) {
       subscription.remove();
       clearInterval(timer);
     };
-  }, [syncNow]);
+  }, [autoSync, syncNow]);
 
   const status = useMemo<SyncStatus>(() => ({ online, ...state }), [online, state]);
 

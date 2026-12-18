@@ -11,7 +11,7 @@ import { BrandMark } from '../../components/ui/brand-mark';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { SheetDialog } from '../../components/ui/sheet-dialog';
-import { resetSessionScopedCache, useOnboardOrgMutation } from '../auth/auth.queries';
+import { resetSessionScopedCache, useOnboardOrgMutation, useSessionQuery } from '../auth/auth.queries';
 
 interface AccessibleOrganizationDto {
   id: string;
@@ -35,9 +35,12 @@ export function OrganizationSwitcher({ orgName, subtitle, compact = false, iconO
   const [createOpen, setCreateOpen] = useState(false);
   const [newName, setNewName] = useState('');
   const qc = useQueryClient();
+  const { data: session } = useSessionQuery();
+  const canLoadOrgs = Boolean(session?.authenticated && session.hasOrganization);
   const orgsQuery = useQuery({
     queryKey: ['session-organizations'] as const,
     queryFn: () => requestJson<{ organizations: AccessibleOrganizationDto[] }>('/api/session/organizations'),
+    enabled: canLoadOrgs,
     staleTime: 60_000,
   });
   const switchMut = useMutation({

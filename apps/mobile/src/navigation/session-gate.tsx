@@ -1,4 +1,5 @@
 import { Stack } from 'expo-router';
+import { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ScreenState } from '../design/screen-state';
 import { Button } from '../design/button';
@@ -9,8 +10,15 @@ function Centered({ children }: { children: React.ReactNode }) {
   return <View style={styles.centered}>{children}</View>;
 }
 
-export function SessionGate() {
+export function SessionGate({ onSettled }: { onSettled?: () => void }) {
   const session = useSessionQuery();
+  const settled = Boolean(session.data || session.error);
+
+  useEffect(() => {
+    if (settled) {
+      onSettled?.();
+    }
+  }, [settled, onSettled]);
 
   if (!session.data) {
     if (session.error) {

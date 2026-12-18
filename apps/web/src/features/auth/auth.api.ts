@@ -1,4 +1,5 @@
 import { ApiHttpError, requestJson } from '../../app/http-client';
+import { consumeBootSession } from './session-boot';
 
 export interface SessionResponse {
   authenticated: boolean;
@@ -90,6 +91,12 @@ export function hasAnySessionPermission(session: MaybeSession, resourceKeys: rea
 }
 
 export async function fetchSession(signal?: AbortSignal): Promise<SessionResponse | null> {
+  const boot = consumeBootSession<SessionResponse>(signal);
+
+  if (boot) {
+    return boot;
+  }
+
   try {
     return await requestJson<SessionResponse>('/api/session', { branchId: null, signal });
   } catch (error) {

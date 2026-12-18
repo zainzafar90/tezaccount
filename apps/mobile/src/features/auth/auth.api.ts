@@ -43,8 +43,23 @@ async function clearLocalSession(): Promise<void> {
   await clearSessionToken();
 }
 
+export function readCachedSession(): SessionState | undefined {
+  const cached = readJsonFile(SESSION_FILE, sessionSchema);
+
+  if (cached.status !== 'ok') {
+    return undefined;
+  }
+
+  const state = activateSession(cached.value, false);
+
+  return state.status === 'ready' ? state : undefined;
+}
+
 export async function loadSession(): Promise<SessionState> {
   if (!(await readSessionToken())) {
+    bindIsolatedDemo(false);
+    deleteJsonFile(SESSION_FILE);
+
     return { status: 'signed_out' };
   }
 

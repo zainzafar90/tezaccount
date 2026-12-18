@@ -62,11 +62,12 @@ function AppStack({ access }: { access: ReturnType<typeof accessFor> }) {
 }
 
 export function AppLayout() {
-  const { data, refetch } = useSessionQuery();
+  const { data, dataUpdatedAt, refetch } = useSessionQuery();
   const network = useNetworkState();
   const ready = data?.status === 'ready' ? data : null;
   const connected = network.isConnected ?? !ready?.offline;
   const online = connected && network.isInternetReachable !== false;
+  const sessionVerified = dataUpdatedAt > 0;
   const workspace = useMemo<Workspace | null>(() => {
     if (!ready) {
       return null;
@@ -94,7 +95,7 @@ export function AppLayout() {
     <WorkspaceProvider value={workspace}>
       <SyncStatusProvider online={online}>
         {access.pos ? (
-          <PosProvider key={workspace.organization.id} organizationId={workspace.organization.id}>
+          <PosProvider key={workspace.organization.id} organizationId={workspace.organization.id} autoSync={sessionVerified && !ready?.offline}>
             {stack}
           </PosProvider>
         ) : stack}

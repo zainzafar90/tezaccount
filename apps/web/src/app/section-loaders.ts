@@ -168,3 +168,23 @@ export function prefetchCoreSections(): () => void {
 
   return () => timers.forEach((id) => globalThis.clearTimeout(id));
 }
+
+export function scheduleCorePrefetch(): () => void {
+  let cancelPrefetch: (() => void) | null = null;
+  const delayTimer = globalThis.setTimeout(() => {
+    if ('requestIdleCallback' in window) {
+      const idleId = window.requestIdleCallback(() => {
+        cancelPrefetch = prefetchCoreSections();
+      });
+
+      cancelPrefetch = () => window.cancelIdleCallback(idleId);
+    } else {
+      cancelPrefetch = prefetchCoreSections();
+    }
+  }, 2000);
+
+  return () => {
+    globalThis.clearTimeout(delayTimer);
+    cancelPrefetch?.();
+  };
+}

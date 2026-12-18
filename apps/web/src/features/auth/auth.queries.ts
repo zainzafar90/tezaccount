@@ -4,6 +4,7 @@ import { bindApiWorkspace } from '../../app/http-client';
 import { clearAllIdempotencyKeys } from '../../app/idempotent-mutation';
 import { queryKeys } from '../../app/query-keys';
 import { clearMastersSyncCache } from '../masters/masters-sync-store';
+import { clearBootSession, clearSessionShellHint, writeSessionShellHint } from './session-boot';
 import {
   fetchSession,
   onboardOrganization,
@@ -15,6 +16,7 @@ import {
 } from './auth.api';
 
 function removeScopedQueries(queryClient: QueryClient) {
+  clearBootSession();
   clearAllIdempotencyKeys();
   clearMastersSyncCache();
   queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== queryKeys.session[0] });
@@ -24,6 +26,7 @@ export function resetSessionScopedCache(queryClient: QueryClient, clearSession =
   removeScopedQueries(queryClient);
 
   if (clearSession) {
+    clearSessionShellHint();
     queryClient.setQueryData(queryKeys.session, null);
   }
 
@@ -46,6 +49,7 @@ export const sessionOptions = {
 
     bindApiWorkspace(scope, next?.organization?.isolatedDemo === true);
     bindActiveBranchOrg(scope);
+    writeSessionShellHint(next, scope);
 
     return next;
   },

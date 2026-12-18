@@ -31,12 +31,137 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
+      rel="preload"
+      as="style"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+    />
+    <link
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
       rel="stylesheet"
+      media="print"
+      onload="this.media='all'"
     />
+    <noscript>
+      <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+        rel="stylesheet"
+      />
+    </noscript>
+    <style>
+      html{background-color:#fafafa;color:#18181b}
+      html.dark{background-color:#18181b;color:#f4f4f5}
+      .tz-boot{display:flex;min-height:100dvh;background:#fafafa;font-family:Inter,system-ui,-apple-system,sans-serif}
+      html.dark .tz-boot{background:#18181b}
+      .tz-boot-side{display:none;width:220px;flex-shrink:0;border-inline-end:1px solid #e4e4e7;padding:12px;box-sizing:border-box}
+      .tz-boot.rail .tz-boot-side{width:64px}
+      html.dark .tz-boot-side{border-color:#27272a}
+      .tz-boot-main{display:flex;flex:1;min-width:0;flex-direction:column}
+      .tz-boot-top{display:flex;align-items:center;height:49px;padding:0 16px;border-bottom:1px solid #e4e4e7;box-sizing:border-box}
+      html.dark .tz-boot-top{border-color:#27272a}
+      .tz-boot-org{font-size:14px;font-weight:500;color:#18181b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      html.dark .tz-boot-org{color:#f4f4f5}
+      .tz-boot-body{max-width:1600px;width:100%;margin:0 auto;padding:16px;box-sizing:border-box;display:flex;flex-direction:column;gap:16px}
+      .tz-boot-bar{border-radius:6px;background:#f4f4f5;animation:tzp 1.6s ease-in-out infinite}
+      html.dark .tz-boot-bar{background:#27272a}
+      .tz-boot-card{border-radius:8px;background:#fff;box-shadow:0 0 0 1px rgba(24,24,27,.06),0 1px 2px rgba(24,24,27,.05);padding:16px}
+      html.dark .tz-boot-card{background:#212225;box-shadow:0 0 0 1px rgba(255,255,255,.08)}
+      .tz-boot-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+      .tz-boot-nav{display:flex;flex-direction:column;gap:8px;margin-top:20px}
+      @media(min-width:1024px){.tz-boot-side{display:block}.tz-boot-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.tz-boot-mob-org{display:none}}
+      @keyframes tzp{0%,100%{opacity:1}50%{opacity:.55}}
+      @media(prefers-reduced-motion:reduce){.tz-boot-bar{animation:none}}
+    </style>
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('tezaccount-theme');
+          var dark = saved === 'dark' || (saved !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+          if (dark) document.documentElement.classList.add('dark');
+        } catch (e) {}
+        if (location.pathname === '/' || /^\/(pos|sales|purchases|inventory|accounts|governance|reports|settings)(\/|$)/.test(location.pathname)) {
+          try {
+            var p = fetch('/api/session', { credentials: 'include', headers: { Accept: 'application/json' } });
+            p.catch(function () {});
+            window.__tzSessionBoot = p;
+          } catch (e) {}
+        }
+      })();
+    </script>
   </head>
   <body class="antialiased [font-feature-settings:'ss01']">
     <div id="root"></div>
+    <script>
+      (function () {
+        if (!(location.pathname === '/' || /^\/(pos|sales|purchases|inventory|accounts|governance|reports|settings)(\/|$)/.test(location.pathname))) return;
+        try {
+          var raw = localStorage.getItem('tezaccount_shell_hint');
+          if (!raw) return;
+          var hint = JSON.parse(raw);
+          if (!hint || typeof hint.orgName !== 'string' || !hint.orgName.trim()) return;
+          var root = document.getElementById('root');
+          if (!root || root.childNodes.length) return;
+          var rail = localStorage.getItem('tezaccount-sidebar-rail') === 'collapsed';
+          var isPos = location.pathname === '/pos' || location.pathname.indexOf('/pos/') === 0;
+          var wrap = document.createElement('div');
+          wrap.className = 'tz-boot' + (rail ? ' rail' : '');
+          wrap.setAttribute('aria-hidden', 'true');
+          var side = document.createElement('div');
+          side.className = 'tz-boot-side';
+          if (!rail) {
+            var org = document.createElement('div');
+            org.className = 'tz-boot-org';
+            org.textContent = hint.orgName.trim();
+            side.appendChild(org);
+          }
+          var nav = document.createElement('div');
+          nav.className = 'tz-boot-nav';
+          for (var i = 0; i < 7; i++) {
+            var item = document.createElement('div');
+            item.className = 'tz-boot-bar';
+            item.style.height = '28px';
+            nav.appendChild(item);
+          }
+          side.appendChild(nav);
+          wrap.appendChild(side);
+          var main = document.createElement('div');
+          main.className = 'tz-boot-main';
+          if (!isPos) {
+            var top = document.createElement('div');
+            top.className = 'tz-boot-top';
+            var mobOrg = document.createElement('div');
+            mobOrg.className = 'tz-boot-org tz-boot-mob-org';
+            mobOrg.textContent = hint.orgName.trim();
+            top.appendChild(mobOrg);
+            main.appendChild(top);
+          }
+          var body = document.createElement('div');
+          body.className = 'tz-boot-body';
+          var grid = document.createElement('div');
+          grid.className = 'tz-boot-grid';
+          for (var j = 0; j < 4; j++) {
+            var card = document.createElement('div');
+            card.className = 'tz-boot-card';
+            var b1 = document.createElement('div');
+            b1.className = 'tz-boot-bar';
+            b1.style.cssText = 'height:12px;width:55%;margin-bottom:12px';
+            var b2 = document.createElement('div');
+            b2.className = 'tz-boot-bar';
+            b2.style.cssText = 'height:24px;width:75%';
+            card.appendChild(b1);
+            card.appendChild(b2);
+            grid.appendChild(card);
+          }
+          var panel = document.createElement('div');
+          panel.className = 'tz-boot-card';
+          panel.style.height = '260px';
+          body.appendChild(grid);
+          body.appendChild(panel);
+          main.appendChild(body);
+          wrap.appendChild(main);
+          root.appendChild(wrap);
+        } catch (e) {}
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

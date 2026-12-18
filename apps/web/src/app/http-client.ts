@@ -126,19 +126,7 @@ export function serverErrorMessage(text: string): string | null {
   }
 }
 
-export async function requestJson<T>(path: string, init?: BranchRequestInit): Promise<T> {
-  const headers = new Headers(init?.headers);
-
-  if (!headers.has('Content-Type')) {
-    headers.set('Content-Type', 'application/json');
-  }
-
-  const response = await fetchWithNetworkError(path, {
-    credentials: 'include',
-    ...init,
-    headers,
-  });
-
+export async function parseJsonResponse<T>(response: Response): Promise<T> {
   const headerRequestId = response.headers.get('X-Request-Id') ?? undefined;
   const text = await response.text();
 
@@ -187,4 +175,20 @@ export async function requestJson<T>(path: string, init?: BranchRequestInit): Pr
   }
 
   return parsed;
+}
+
+export async function requestJson<T>(path: string, init?: BranchRequestInit): Promise<T> {
+  const headers = new Headers(init?.headers);
+
+  if (!headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
+
+  const response = await fetchWithNetworkError(path, {
+    credentials: 'include',
+    ...init,
+    headers,
+  });
+
+  return parseJsonResponse<T>(response);
 }
