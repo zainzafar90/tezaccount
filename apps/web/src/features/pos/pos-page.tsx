@@ -49,7 +49,7 @@ export function PosPage({ data }: { data: KhataOverviewResponse }) {
   const tenderInputRef = useRef<HTMLInputElement | null>(null);
   const catalogNavRef = useRef<PosCatalogKeyboardHandle | null>(null);
   const posCart = usePosCart(restored.cart, {
-    isLocked: () => posCheckout.hasPendingRetry,
+    isLocked: () => posCheckout.isLocked,
     onChange: () => setOverrideCreditLimit(false),
     onQtyLimitExceeded: (max) => toast.error(t('page.toast.maxQtyExceeded', { max: max.toLocaleString() })),
   }, restored.lineDrafts);
@@ -91,7 +91,7 @@ export function PosPage({ data }: { data: KhataOverviewResponse }) {
   });
 
   function patchDraft(patch: Partial<PosCheckoutDraft>) {
-    if (posCheckout.hasPendingRetry) {
+    if (posCheckout.isLocked) {
       return;
     }
 
@@ -109,7 +109,7 @@ export function PosPage({ data }: { data: KhataOverviewResponse }) {
   }
 
   function handleToggleSaleType() {
-    if (!allowPosCreditSales || posCheckout.hasPendingRetry) {
+    if (!allowPosCreditSales || posCheckout.isLocked) {
       return;
     }
 
@@ -181,7 +181,7 @@ export function PosPage({ data }: { data: KhataOverviewResponse }) {
         <div className={POS_WORKSTATION_GRID_CLS}>
           {workstationMode === 'rapid' ? (
             <PosRapidEntryPanel
-              {...searchProps} cart={pricedCart} quoteLines={quote.lines} canOverridePrice={canOverridePrice} locked={posCheckout.hasPendingRetry}
+              {...searchProps} cart={pricedCart} quoteLines={quote.lines} canOverridePrice={canOverridePrice} locked={posCheckout.isLocked}
               onSetQty={posCart.setQty} onSetCustomPrice={posCart.setCustomPrice} onRemoveItem={posCart.remove}
               onAdjustLastQty={posCart.adjustLastQty} lineDrafts={posCart.lineDrafts} onLineDraftChange={posCart.setLineDraft}
             />

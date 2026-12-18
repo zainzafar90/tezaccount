@@ -98,6 +98,17 @@ export function freezeSubmittedSale(
   return existing ?? { ...build(), branchId: activeBranchId };
 }
 
+export function shouldShowPosPendingRetry(
+  submitted: Pick<SubmittedPosSale, 'ambiguous'> | null,
+  isBusy: boolean
+): boolean {
+  if (!submitted) {
+    return false;
+  }
+
+  return Boolean(submitted.ambiguous) || !isBusy;
+}
+
 export function isPosQuoteOutOfRange(quote: PosQuote | undefined, tenderedMajor?: string, lines?: ReadonlyArray<{ qty: number }>): boolean {
   const trimmedTender = tenderedMajor?.trim();
 

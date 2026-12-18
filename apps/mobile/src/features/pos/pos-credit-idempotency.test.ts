@@ -6,6 +6,7 @@ import {
   markPendingAmbiguous,
   pendingCreditSchema,
   pendingToSyncedSale,
+  shouldShowPendingCreditBanner,
 } from './pos-credit-idempotency';
 import { priceCart } from './pos-quote';
 
@@ -51,5 +52,14 @@ describe('pending credit submission state', () => {
       saleType: 'credit',
       tenderedMinor: '20000',
     });
+  });
+
+  it('never shows the retry banner during a normal fresh credit submission and shows it on timeout, retry, or crash recovery', () => {
+    expect(shouldShowPendingCreditBanner(null, false)).toBe(false);
+    expect(shouldShowPendingCreditBanner(null, true)).toBe(false);
+    expect(shouldShowPendingCreditBanner({ ambiguous: false }, true)).toBe(false);
+    expect(shouldShowPendingCreditBanner({ ambiguous: true }, false)).toBe(true);
+    expect(shouldShowPendingCreditBanner({ ambiguous: true }, true)).toBe(true);
+    expect(shouldShowPendingCreditBanner({ ambiguous: false }, false)).toBe(true);
   });
 });

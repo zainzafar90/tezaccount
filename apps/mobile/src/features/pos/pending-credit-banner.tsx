@@ -9,14 +9,16 @@ import { Notice } from '../../design/screen-state';
 import { useToast } from '../../design/toast';
 import { colors, font, space, typeface } from '../../design/tokens';
 import { creditSaleToastMessage } from './cash-feedback';
+import { shouldShowPendingCreditBanner } from './pos-credit-idempotency';
 import { usePos } from './pos-provider';
+import type { QueuedSale } from './pos-queue';
 
-export function PendingCreditBanner({ onResolved }: { onResolved?: () => void }) {
+export function PendingCreditBanner({ onResolved }: { onResolved?: (saved?: QueuedSale) => void }) {
   const toast = useToast();
   const { pendingCredit, creditSubmitting, sync, retryPendingCredit, discardPendingCredit } = usePos();
   const [retryError, setRetryError] = useState<string | null>(null);
 
-  if (!pendingCredit) {
+  if (!pendingCredit || !shouldShowPendingCreditBanner(pendingCredit, creditSubmitting)) {
     return null;
   }
 
@@ -32,8 +34,12 @@ export function PendingCreditBanner({ onResolved }: { onResolved?: () => void })
       const saved = await retryPendingCredit();
 
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      toast(creditSaleToastMessage(saved.status === 'synced' ? saved.invoiceNumber : undefined), 'success');
-      onResolved?.();
+
+      if (onResolved) {
+        onResolved(saved);
+      } else {
+        toast(creditSaleToastMessage(saved.status === 'synced' ? saved.invoiceNumber : undefined), 'success');
+      }
     } catch (failure) {
       setRetryError(userMessage(failure));
     }

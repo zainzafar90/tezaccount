@@ -19,6 +19,7 @@ import { useCatalog } from '../catalog/use-catalog';
 import { CartBar } from './cart-bar';
 import { PendingCreditBanner } from './pending-credit-banner';
 import { PosContextBar } from './pos-context-bar';
+import { shouldShowPendingCreditBanner } from './pos-credit-idempotency';
 import { PosCustomerSheet, PosPriceListSheet } from './pos-pickers';
 import { usePos } from './pos-provider';
 import { ProductRow } from './product-row';
@@ -28,7 +29,7 @@ export function SaleScreen() {
   const { organization } = useWorkspace();
   const catalog = useCatalog(organization.id);
   const {
-    cart, pricedCart, cartDispatch, customer, setCustomer, pendingCredit,
+    cart, pricedCart, cartDispatch, customer, setCustomer, pendingCredit, creditSubmitting,
     priceList, setPriceList, priceListOptions, optionsKnown, autoOptionName, priceListsEnabled, sync,
   } = usePos();
   const [query, setQuery] = useState('');
@@ -105,7 +106,7 @@ export function SaleScreen() {
           onPressCustomer={() => setPicker('customer')}
           onPressPriceList={() => setPicker('priceList')}
         />
-        {pendingCredit ? <PendingCreditBanner /> : null}
+        {shouldShowPendingCreditBanner(pendingCredit, creditSubmitting) ? <PendingCreditBanner /> : null}
       </View>
       <FlatList
         data={displayItems}

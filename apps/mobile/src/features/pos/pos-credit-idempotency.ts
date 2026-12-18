@@ -36,6 +36,17 @@ export function markPendingAmbiguous(submission: PendingCreditSubmission): Pendi
   return submission.ambiguous ? submission : { ...submission, ambiguous: true };
 }
 
+export function shouldShowPendingCreditBanner(
+  pending: Pick<PendingCreditSubmission, 'ambiguous'> | null,
+  submitting: boolean
+): boolean {
+  if (!pending) {
+    return false;
+  }
+
+  return pending.ambiguous || !submitting;
+}
+
 export function pendingToSyncedSale(submission: PendingCreditSubmission): NewSale {
   return {
     id: submission.id,

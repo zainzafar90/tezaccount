@@ -10,7 +10,7 @@ import { beginWorkflow } from '../../app/workflow-events';
 import { postPosCheckout, type PosReceiptDto } from './pos.api';
 import type { PosCartLine, PosLineDraft } from './pos-cart-lines';
 import { newSaleDraft, reuseOrCreateClientOfflineId, savePosCart, type PosCheckoutDraft, type SubmittedPosSale } from './pos-cart-storage';
-import { buildPosCheckoutPayload, freezeSubmittedSale, isDefinitivePosClientError, offlineEnqueueErrorKey } from './pos-checkout-payload';
+import { buildPosCheckoutPayload, freezeSubmittedSale, isDefinitivePosClientError, offlineEnqueueErrorKey, shouldShowPosPendingRetry } from './pos-checkout-payload';
 import { validateNewPosCheckoutDraft } from './pos-checkout-validation';
 import type { QueuedPosOrder } from './pos-offline-queue';
 
@@ -34,9 +34,10 @@ export function usePosCheckout(params: UsePosCheckoutParams) {
   const clientOfflineIdRef = useRef<string | null>(params.initialClientOfflineId);
   const submittedRef = useRef<SubmittedPosSale | null>(params.initialSubmitted);
   const inFlightRef = useRef(false);
-  const [hasPendingRetry, setHasPendingRetry] = useState(() => Boolean(params.initialSubmitted));
-  const [pendingRetryIsCredit, setPendingRetryIsCredit] = useState(() => params.initialSubmitted?.payload.saleType === 'credit');
+  const [submitted, setSubmitted] = useState<SubmittedPosSale | null>(() => params.initialSubmitted);
   const [isBusy, setIsBusy] = useState(false);
+  const hasPendingRetry = shouldShowPosPendingRetry(submitted, isBusy);
+  const pendingRetryIsCredit = hasPendingRetry && submitted?.payload.saleType === 'credit';
 
   function persistCart(clientOfflineId: string | null, submitted: SubmittedPosSale | null, empty = false) {
     const drafts = !empty && params.lineDrafts && Object.keys(params.lineDrafts).length > 0 ? params.lineDrafts : undefined;
@@ -63,8 +64,7 @@ export function usePosCheckout(params: UsePosCheckoutParams) {
   function clearSubmission() {
     clientOfflineIdRef.current = null;
     submittedRef.current = null;
-    setHasPendingRetry(false);
-    setPendingRetryIsCredit(false);
+    setSubmitted(null);
   }
 
   async function checkout() {
@@ -154,8 +154,7 @@ export function usePosCheckout(params: UsePosCheckoutParams) {
 
     clientOfflineIdRef.current = clientOfflineId;
     submittedRef.current = sale;
-    setHasPendingRetry(true);
-    setPendingRetryIsCredit(sale.payload.saleType === 'credit');
+    setSubmitted(sale);
     persistCart(clientOfflineId, sale);
 
     inFlightRef.current = true;
@@ -185,6 +184,7 @@ export function usePosCheckout(params: UsePosCheckoutParams) {
         persistCart(keptId, null);
       } else {
         submittedRef.current = { ...sale, ambiguous: true };
+        setSubmitted(submittedRef.current);
         persistCart(clientOfflineId, submittedRef.current);
       }
 
@@ -195,5 +195,5 @@ export function usePosCheckout(params: UsePosCheckoutParams) {
     }
   }
 
-  return { isBusy, hasPendingRetry, pendingRetryIsCredit, checkout, clearSubmission };
+  return { isBusy, isLocked: isBusy || hasPendingRetry, hasPendingRetry, pendingRetryIsCredit, checkout, clearSubmission };
 }

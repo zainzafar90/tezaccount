@@ -46,6 +46,7 @@ export function PosCartPanel(props: PosCartPanelProps) {
   const waitingForPrices = !hasPendingRetry && pricingState && pricingState !== 'ready';
   const disableCheckout = isBusy || Boolean(waitingForPrices) || (cart.length === 0 && !hasPendingRetry) || creditBlockedOffline
     || (!hasPendingRetry && (paymentNeedsFix || (!isCredit && cart.length > 0 && totalMinor <= 0n) || Boolean(props.hasPendingLineEdit)));
+  const locked = isBusy || hasPendingRetry;
   const saleLabel = isCredit ? t('cart.completeCreditSale') : t('cart.completeSale');
 
   function handleShortcutSubmit() {
@@ -69,7 +70,7 @@ export function PosCartPanel(props: PosCartPanelProps) {
         {props.allowPosCreditSales !== false ? (
           <SettlementToggle
             value={isCredit ? 'later' : 'now'} nowLabel={t('settlement.cash')} laterLabel={t('settlement.credit')}
-            ariaLabel={t('settlement.label')} disabled={hasPendingRetry}
+            ariaLabel={t('settlement.label')} disabled={locked}
             onChange={(next) => {
               if ((next === 'later') !== isCredit) {
                 onPatchDraft(next === 'later' ? { saleType: 'credit', tendered: '' } : { saleType: 'paid' });
@@ -84,7 +85,7 @@ export function PosCartPanel(props: PosCartPanelProps) {
       </header>
 
       <div className="shrink-0 border-b border-[var(--ui-border-base)] px-4 py-2.5">
-        <fieldset disabled={hasPendingRetry} className={FIELDSET_CLS}>
+        <fieldset disabled={locked} className={FIELDSET_CLS}>
           <PosCartCustomer {...props} isCredit={isCredit} showTopTill={!isCredit && props.bankAccounts.length > 0} currencyPrefix={currencyPrefix} />
         </fieldset>
       </div>
@@ -97,7 +98,7 @@ export function PosCartPanel(props: PosCartPanelProps) {
         )}
 
         {cart.length > 0 && (
-          <fieldset disabled={hasPendingRetry} className={`space-y-3 ${FIELDSET_CLS}`}>
+          <fieldset disabled={locked} className={`space-y-3 ${FIELDSET_CLS}`}>
             {!props.hideItems && (
               <PosCartLines
                 cart={cart} currencyPrefix={currencyPrefix} stacked={isHandheld}
@@ -122,11 +123,11 @@ export function PosCartPanel(props: PosCartPanelProps) {
       <footer className={`shrink-0 space-y-2.5 rounded-b-lg border-t border-[var(--ui-border-base)] p-3.5 ${isHandheld ? HANDHELD_FOOTER_CLS : 'bg-[var(--ui-bg-subtle)]'}`}>
         {isHandheld ? (
           <PosHandheldPayment
-            draft={draft} currencyPrefix={currencyPrefix} disabled={hasPendingRetry} renderSection={renderPaymentSection}
+            draft={draft} currencyPrefix={currencyPrefix} disabled={locked} renderSection={renderPaymentSection}
             needsAttention={creditBlockedOffline || (!hasPendingRetry && paymentNeedsFix)}
           />
         ) : (
-          <fieldset disabled={hasPendingRetry} className={FIELDSET_CLS}>
+          <fieldset disabled={locked} className={FIELDSET_CLS}>
             {renderPaymentSection(handleShortcutSubmit)}
           </fieldset>
         )}
