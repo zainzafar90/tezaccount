@@ -12,6 +12,7 @@ import {
   type BranchOption,
 } from './active-branch';
 import { useShellSummary } from './shell-summary.queries';
+import { invalidateBranchScopedQueries } from './workspace-query-key';
 
 export interface ActiveBranchState {
   branches: BranchOption[];
@@ -41,14 +42,14 @@ export function useActiveBranch(): ActiveBranchState {
 
     if (loaded && wantedId !== storedId) {
       setActiveBranchId(wantedId, storedId !== null);
-      void qc.invalidateQueries();
+      void invalidateBranchScopedQueries(qc, true);
     }
   }, [loaded, storedId, activeBranch, qc]);
 
   const selectBranch = useCallback(
     (branchId: string | null) => {
       setActiveBranchId(branchId);
-      void qc.invalidateQueries();
+      void invalidateBranchScopedQueries(qc);
     },
     [qc]
   );

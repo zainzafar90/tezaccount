@@ -1,4 +1,5 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
+import { useTenantQuery } from '../../app/use-tenant-query';
 import type {
   GenerateProductFamilyInput, GroupProductFamilyInput, OptionValuesRecord,
   ProductFamilyActionInput, ProductFamilyOption,
@@ -62,7 +63,7 @@ function useFamilyInvalidator() {
 export function useProductFamilies(enabled = true, warehouseId?: string) {
   const qs = warehouseId ? `?warehouseId=${encodeURIComponent(warehouseId)}` : '';
 
-  return useQuery({
+  return useTenantQuery({
     queryKey: [...queryKeys.masters, 'product-families', warehouseId ?? ''],
     queryFn: ({ signal }) => requestJson<ProductFamiliesListResponse>(`/api/masters/product-families${qs}`, { signal }),
     enabled,

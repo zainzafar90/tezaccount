@@ -1,10 +1,11 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTenantQuery } from '../../app/use-tenant-query';
 import { useIdempotentMutation } from '../../app/idempotent-mutation';
 import { queryKeys } from '../../app/query-keys';
 import { manufacturingApi } from './manufacturing.api';
 
 export function useManufacturingOverview() {
-  return useQuery({
+  return useTenantQuery({
     queryKey: queryKeys.manufacturingOverview,
     queryFn: ({ signal }) => manufacturingApi.getOverview(signal),
   });

@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useTenantQuery } from '../../app/use-tenant-query';
 import type { ParseKeys } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { createReportTranslator, resolveReportVariant, sortReportRows, type ReportSort } from '@tezaccount/shared';
@@ -129,7 +129,7 @@ function VarianceTransactions({ scope, customerId, close }: { scope: RunReportPa
   const { t } = useTranslation('reports');
   const [sort, setSort] = useState<ReportSort>();
   const payload = { ...scope, partyId: undefined, customerIds: [customerId], varianceDetail: true };
-  const detail = useQuery({
+  const detail = useTenantQuery({
     queryKey: [...queryKeys.varianceTransactions, payload],
     queryFn: () => runReportEngineApi(payload),
     gcTime: 0,

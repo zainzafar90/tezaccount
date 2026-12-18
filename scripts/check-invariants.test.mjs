@@ -19,6 +19,7 @@ import {
   checkSqlRawSafety,
   checkStatechartCoverage,
   checkTenantTransactions,
+  checkWebTenantQueryScope,
   checkWriteRouteRbac,
   checkZodPatchDefaults,
   runAll,
@@ -716,6 +717,27 @@ export const auditLogs = pgTable('audit_logs', {
     failWith({ 'playwright.config.ts': "export default { testDir: './e2e', testMatch: '**/*.spec.ts', workers: 1, retries: 0, forbidOnly: true, failOnFlakyTests: true, use: { baseURL: `http://127.0.0.1:${process.env.E2E_PORT}`, ...(process.env.CI ? { baseURL: 'http://127.0.0.1:4000' } : {}) } };" }, /unresolvable object spread/);
     failWith({ 'playwright.config.ts': "export default defineConfig({ testDir: './e2e', testMatch: '**/*.spec.ts', workers: 1, retries: 0, forbidOnly: true, failOnFlakyTests: true, use: { baseURL: `http://127.0.0.1:${process.env.E2E_PORT}` }, projects: [{ name: 'ci', use: { ...(process.env.CI ? { baseURL: 'http://127.0.0.1:4000' } : {}) } }] });" }, /unresolvable object spread/);
     failWith({ 'e2e/uat-coverage.manifest.json': JSON.stringify({ uatSpecs: ['e2e/uat-all-routes-surface.spec.ts', 'e2e/sales.spec.ts'], routes: { dashboard: 'e2e/sales.spec.ts', invoices: 'e2e/sales.spec.ts', ghost: 'e2e/sales.spec.ts' }, settingsTabs: { business: 'e2e/sales.spec.ts' } }) }, /stale route entry 'ghost'/);
+  });
+
+  test('web tenant query scope flags raw query hooks, namespace imports, and direct client fetches outside allowlist', () => {
+    const bad = fixture({
+      'apps/web/src/features/sales/bad-hook.ts': "import { useQuery } from '@tanstack/react-query'; export const useBad = () => useQuery({ queryKey: ['sales'], queryFn: async () => [] });",
+      'apps/web/src/features/sales/bad-ns.ts': "import * as RQ from '@tanstack/react-query'; export const useNs = () => RQ.useSuspenseQuery<Array<string>>({ queryKey: ['sales'], queryFn: async () => [] });",
+      'apps/web/src/features/sales/bad-prefetch.ts': "import { usePrefetchQuery } from '@tanstack/react-query'; export const warm = (qc: { query: (o: unknown) => void }) => { usePrefetchQuery({ queryKey: ['sales'] }); qc.query({ queryKey: ['sales'] }); };",
+    });
+    const good = fixture({
+      'apps/web/src/features/sales/good.ts': "import { useTenantQuery } from '../../app/use-tenant-query'; export const useGood = () => useTenantQuery({ queryKey: ['sales'], queryFn: async () => [] });",
+      'apps/web/src/features/auth/auth.queries.ts': "import { useQuery } from '@tanstack/react-query'; export const useSess = () => useQuery({ queryKey: ['session'], queryFn: async () => null });",
+    });
+
+    const badErrors = checkWebTenantQueryScope(bad);
+
+    assert.ok(badErrors.some((e) => /bad-hook\.ts.*calls raw useQuery\(\)/.test(e)));
+    assert.ok(badErrors.some((e) => /bad-ns\.ts.*calls raw useSuspenseQuery\(\)/.test(e)));
+    assert.ok(badErrors.some((e) => /bad-ns\.ts.*imports raw \*/.test(e)));
+    assert.ok(badErrors.some((e) => /bad-prefetch\.ts.*calls raw usePrefetchQuery\(\)/.test(e)));
+    assert.ok(badErrors.some((e) => /bad-prefetch\.ts.*calls \.query\(\)/.test(e)));
+    assert.deepEqual(checkWebTenantQueryScope(good), []);
   });
 
   test('every check runs against the real repo without crashing', () => {

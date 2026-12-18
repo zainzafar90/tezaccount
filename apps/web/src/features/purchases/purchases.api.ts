@@ -1,4 +1,5 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
+import { useTenantQuery } from '../../app/use-tenant-query';
 import type { DocumentDraftRef, CreateSupplierBillInput, ListRanges, RecordSupplierPaymentInput } from '@tezaccount/shared';
 import { requestJson } from '../../app/http-client';
 import { clearIdempotencyScope, idempotencyHeaders, useIdempotentMutation } from '../../app/idempotent-mutation';
@@ -81,7 +82,7 @@ export function postSupplierPayment(payload: RecordSupplierPaymentInput & { draf
 }
 
 export function usePurchasesOverview(params?: PurchasesOverviewParams, enabled = true) {
-  return useQuery({
+  return useTenantQuery({
     queryKey: params ? [...queryKeys.purchases, params] : queryKeys.purchases,
     queryFn: ({ signal }) => fetchPurchasesOverview(params, signal),
     enabled,
@@ -90,7 +91,7 @@ export function usePurchasesOverview(params?: PurchasesOverviewParams, enabled =
 }
 
 export function useSupplierBillDetail(billId: string | null) {
-  return useQuery({
+  return useTenantQuery({
     queryKey: [...queryKeys.purchases, 'bill-detail', billId],
     queryFn: ({ signal }) => requestJson<SupplierBillDetailDto>(`/api/purchases/bills/${encodeURIComponent(billId ?? '')}/detail`, { signal }),
     enabled: Boolean(billId),

@@ -1,4 +1,5 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTenantQuery } from '../../app/use-tenant-query';
 import { useIdempotentMutation } from '../../app/idempotent-mutation';
 import { queryKeys } from '../../app/query-keys';
 import { refreshMastersSync } from '../masters/masters-sync-store';
@@ -20,11 +21,11 @@ import {
 } from './warehouses.api';
 
 export function useWarehousesOverview() {
-  return useQuery({ queryKey: queryKeys.warehousesOverview, queryFn: ({ signal }) => fetchWarehousesOverview(signal) });
+  return useTenantQuery({ queryKey: queryKeys.warehousesOverview, queryFn: ({ signal }) => fetchWarehousesOverview(signal) });
 }
 
 function usePagedInventoryQuery<T>(kind: string, path: string, params: PageParams) {
-  return useQuery({
+  return useTenantQuery({
     queryKey: [...queryKeys.warehousesOverview, kind, params],
     queryFn: ({ signal }) => fetchInventoryPage<T>(path, params, signal),
     placeholderData: keepPreviousData,
@@ -36,7 +37,7 @@ export function useStockAdjustments(params: PageParams) {
 }
 
 export function useStockAdjustmentDetail(id: string | null) {
-  return useQuery({
+  return useTenantQuery({
     queryKey: [...queryKeys.warehousesOverview, 'adjustment-detail', id],
     queryFn: ({ signal }) => fetchStockAdjustmentDetail(id ?? '', signal),
     enabled: Boolean(id),

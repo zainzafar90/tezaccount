@@ -1,4 +1,5 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useTenantQuery } from '../../app/use-tenant-query';
 import type { BillingAction, BillingPolicy, BillingTerms } from '@tezaccount/shared';
 import { ApiHttpError, requestJson } from '../../app/http-client';
 import { createIdempotencyTracker, idempotencyHeaders } from '../../app/idempotent-mutation';
@@ -37,7 +38,7 @@ function invalidateQuote(qc: QueryClient, quoteId?: string) {
 }
 
 export function useQuotationsList(params: QuotationsFilterParams) {
-  return useQuery({
+  return useTenantQuery({
     queryKey: ['quotations', params] as const,
     queryFn: ({ signal }) => fetchQuotations(params, signal),
     placeholderData: keepPreviousData,
@@ -45,7 +46,7 @@ export function useQuotationsList(params: QuotationsFilterParams) {
 }
 
 export function useQuotationDetail(quoteId: string | null) {
-  return useQuery({
+  return useTenantQuery({
     queryKey: ['quotation-detail', quoteId ?? ''] as const,
     queryFn: ({ signal }) => fetchQuotationDetail(quoteId ?? '', signal),
     enabled: Boolean(quoteId),
@@ -106,7 +107,7 @@ export function useQuotationBilling(quoteId?: string) {
   const client = useQueryClient();
   const path = quoteId ? '/api/sales/quotes/' + quoteId + '/billing' : '/api/sales/quotation-policy';
 
-  const query = useQuery({
+  const query = useTenantQuery({
     queryKey: [...queryKeys.quotationBilling, path],
     queryFn: ({ signal }) => requestJson<BillingDetails>(path, { signal }),
     gcTime: 0,

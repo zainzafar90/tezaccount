@@ -1,4 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTenantQuery } from '../../app/use-tenant-query';
 import { queryKeys } from '../../app/query-keys';
 import { fetchAuditLogs, fetchGovernanceOverview, fetchTasksWorkspace, sendGovernance, type AuditLogFilters } from './governance.api';
 
@@ -6,15 +7,15 @@ type Permissions = Array<{ permissionGroup: string; resourceKey: string; actions
 type Payload = Record<string, unknown>;
 
 export function useGovernanceOverview() {
-  return useQuery({ queryKey: queryKeys.governanceOverview, queryFn: ({ signal }) => fetchGovernanceOverview(signal) });
+  return useTenantQuery({ queryKey: queryKeys.governanceOverview, queryFn: ({ signal }) => fetchGovernanceOverview(signal), branchScoped: false });
 }
 
 export function useTasksWorkspace() {
-  return useQuery({ queryKey: [...queryKeys.governanceOverview, 'tasks'], queryFn: ({ signal }) => fetchTasksWorkspace(signal) });
+  return useTenantQuery({ queryKey: [...queryKeys.governanceOverview, 'tasks'], queryFn: ({ signal }) => fetchTasksWorkspace(signal) });
 }
 
 export function useAuditLogs(filters: AuditLogFilters) {
-  return useQuery({
+  return useTenantQuery({
     queryKey: [...queryKeys.governanceOverview, 'audit', filters],
     queryFn: () => fetchAuditLogs(filters),
     enabled: !filters.fromDate || !filters.toDate || filters.fromDate <= filters.toDate,

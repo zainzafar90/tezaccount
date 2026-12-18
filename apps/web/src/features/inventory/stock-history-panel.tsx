@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useTenantQuery } from '../../app/use-tenant-query';
 import { useTranslation } from 'react-i18next';
 import { requestJson } from '../../app/http-client';
 import { queryKeys } from '../../app/query-keys';
@@ -62,7 +62,7 @@ export function StockHistoryPanel({ warehouses }: Pick<WarehousesOverviewDto, 'w
     }
   }
 
-  const query = useQuery({
+  const query = useTenantQuery({
     queryKey: [...queryKeys.warehousesOverview, 'stock-history', params.toString()],
     queryFn: ({ signal }) => requestJson<StockHistory>('/api/inventory/stock-history?' + params.toString(), { signal }),
   });

@@ -49,6 +49,13 @@ const TEST_SUPPORT_FILES = new Set([
   'apps/web/src/features/pos/pos-memory-storage.ts',
   'apps/web/src/i18n/locale-catalog.ts',
 ]);
+const WEB_RAW_QUERY_ALLOWLIST = new Set([
+  'apps/web/src/app/use-tenant-query.ts',
+  'apps/web/src/features/auth/auth.queries.ts',
+  'apps/web/src/features/organizations/organization-switcher.tsx',
+  'apps/web/src/features/pos/pos-queue-review.ts',
+  'apps/web/src/features/public-khata/public-khata-page.tsx',
+]);
 const WRITE_EXEMPT_EXTRA = ['POST:/api/client-error', 'POST:/api/client-event'];
 const DEAD_FILE_ENTRY = /^(index|main|app|vite-env\.d|i18next\.d|test-setup|vitest\.config|drizzle\.config|seed.*|push)$/;
 const CIRCULAR_ROOTS = ['packages/shared/src', 'packages/accounting-core/src', 'packages/db/src', 'apps/api/src', 'apps/web/src'];
@@ -899,6 +906,35 @@ export function checkSchemaTimestampAndStatus(root = DEFAULT_ROOT, masterTables 
   return errors;
 }
 
+export function checkWebTenantQueryScope(root = DEFAULT_ROOT) {
+  const errors = [];
+  const rawQueryRe = /\b(useQuery|useInfiniteQuery|useQueries|useSuspenseQuery|useSuspenseInfiniteQuery|useSuspenseQueries|usePrefetchQuery|usePrefetchInfiniteQuery)\s*[<(]/g;
+  const rawClientFetchRe = /\.(fetchQuery|prefetchQuery|ensureQueryData|fetchInfiniteQuery|prefetchInfiniteQuery|ensureInfiniteQueryData|query|infiniteQuery)\s*[<(]/g;
+  const rawImportRe = /import\s+(?:\*\s+as\s+\w+|\{[^}]*\b(useQuery|useInfiniteQuery|useQueries|useSuspenseQuery|useSuspenseInfiniteQuery|useSuspenseQueries|usePrefetchQuery|usePrefetchInfiniteQuery)\b[^}]*\})\s+from\s+['"]@tanstack\/react-query['"]/g;
+
+  for (const rel of sourceFiles(root, 'apps/web/src')) {
+    if (WEB_RAW_QUERY_ALLOWLIST.has(rel)) {
+      continue;
+    }
+
+    const content = read(root, rel);
+
+    for (const match of content.matchAll(rawQueryRe)) {
+      errors.push(`${rel}:${lineOf(content, match.index)} calls raw ${match[1]}(); use useTenantQuery() so workspace and branch scope are included in the query key`);
+    }
+
+    for (const match of content.matchAll(rawClientFetchRe)) {
+      errors.push(`${rel}:${lineOf(content, match.index)} calls .${match[1]}() directly; include scopedQueryKey() via a scoped helper or allowlist non-tenant queries`);
+    }
+
+    for (const match of content.matchAll(rawImportRe)) {
+      errors.push(`${rel}:${lineOf(content, match.index)} imports raw ${match[1] ?? '*'} from @tanstack/react-query; use useTenantQuery() instead`);
+    }
+  }
+
+  return errors;
+}
+
 export const CHECKS = [
   ['RLS parity', checkRlsParity],
   ['Schema timestamps & status', checkSchemaTimestampAndStatus],
@@ -914,6 +950,7 @@ export const CHECKS = [
   ['Dead files', checkDeadFiles],
   ['Draft-first journals', checkDraftFirstJournals],
   ['Statechart coverage', checkStatechartCoverage],
+  ['Web tenant query scope', checkWebTenantQueryScope],
   ['E2E coverage & hygiene', checkE2eCoverageAndHygiene],
 ];
 

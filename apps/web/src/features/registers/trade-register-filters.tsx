@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useTenantQuery } from '../../app/use-tenant-query';
 import { TRADE_SORTS, type TradeArea, type TradeRegister } from '@tezaccount/shared';
 import { ArrowDown, ArrowUp, Search, SlidersHorizontal } from 'lucide-react';
 import { useState } from 'react';
@@ -81,12 +81,12 @@ export function useTradeRegister(area: TradeArea) {
   }
 
   const root = sales ? queryKeys.salesRegister : queryKeys.purchases;
-  const query = useQuery({
+  const query = useTenantQuery({
     queryKey: [...root, 'all', session?.organization?.id, session?.user.id, branchId, search.toString()],
     queryFn: ({ signal }) => requestJson<TradeRegister>(`/api/${area}/all?${search}`, { signal, branchId }),
     enabled: Boolean(session && summary.data), staleTime: 0, retry: false,
   });
-  const options = useQuery({
+  const options = useTenantQuery({
     queryKey: [...queryKeys.masters, 'trade-fields', session?.organization?.id, session?.user.id, area],
     queryFn: ({ signal }) => requestJson<string[][]>(`/api/${area}/all/fields`, { signal }),
     enabled: directory, staleTime: 60_000, retry: false,

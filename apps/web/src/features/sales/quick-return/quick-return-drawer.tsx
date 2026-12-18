@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
+import { useTenantQuery } from '../../../app/use-tenant-query';
 import { CURRENCY_BY_CODE, isWalkInCustomerName, minorToDecimalString, type SalesCreditRefundMode } from '@tezaccount/shared';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -60,7 +61,7 @@ export function QuickReturnDrawer({ isOpen, initialCustomerId = '', initialInvoi
 
   const debouncedQ = useDebouncedValue(search, 160);
   const enabled = isOpen && Boolean(customerId || invoiceFilterId || debouncedQ.trim().length >= 2);
-  const linesQuery = useQuery({
+  const linesQuery = useTenantQuery({
     queryKey: ['returnable-lines', customerId, invoiceFilterId, initialLineId, debouncedQ],
     queryFn: () => fetchReturnableLines({ customerId: customerId || undefined, invoiceId: invoiceFilterId || undefined, lineId: initialLineId, q: debouncedQ || undefined, limit: 40 }),
     enabled,

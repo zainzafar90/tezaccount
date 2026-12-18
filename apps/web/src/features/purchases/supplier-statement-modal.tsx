@@ -1,6 +1,6 @@
 import { useCanDeliver } from '../../app/review-mode';
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useTenantQuery } from '../../app/use-tenant-query';
 import { FileText, ListTree, MessageCircle, Table2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatCurrency, formatDisplayCurrency, isolateLtr } from '../../app/format-currency';
@@ -71,7 +71,7 @@ function SupplierStatementContent({ supplierId, onClose }: { supplierId: string;
     Object.entries({ fromDate, toDate, detailed: detailed ? '1' : '' }).filter(([, value]) => value)
   );
   const querySuffix = qs.toString() ? `?${qs.toString()}` : '';
-  const stmtQuery = useQuery({
+  const stmtQuery = useTenantQuery({
     queryKey: ['supplier-statement', supplierId, fromDate, toDate, detailed],
     queryFn: () => requestJson<SupplierStatementDto>(`/api/purchases/suppliers/${encodeURIComponent(supplierId)}/statement${querySuffix}`),
   });

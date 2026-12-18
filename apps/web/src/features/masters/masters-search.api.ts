@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useTenantQuery } from '../../app/use-tenant-query';
 import { getActiveBranchId, subscribeActiveBranch } from '../../app/active-branch';
 import { requestJson } from '../../app/http-client';
 
@@ -88,7 +88,7 @@ export function useMastersSearch<T = SearchProductHit>(
   const idsKey = opts?.ids?.join(',') ?? '';
   const branchKey = useSyncExternalStore(subscribeActiveBranch, getActiveBranchId, getActiveBranchId) ?? '';
 
-  return useQuery({
+  return useTenantQuery({
     queryKey: ['masters-search', type, branchKey, q.trim(), limit, offset, opts?.inStock ? 1 : 0, opts?.posSellable ? 1 : 0, idsKey, opts?.categoryIds?.join(',') ?? ''],
     queryFn: ({ signal }) => fetchMastersSearch<T>(type, q.trim(), limit, offset, opts, signal),
     enabled,

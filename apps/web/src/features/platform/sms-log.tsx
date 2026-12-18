@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useTenantQuery } from '../../app/use-tenant-query';
 import { useTranslation } from 'react-i18next';
 import { formatKarachiTimestamp } from '../../app/format-date';
 import { requestJson } from '../../app/http-client';
@@ -35,7 +35,7 @@ export function SmsLog({ onClose }: { onClose: () => void }) {
     limit: String(pageSize), offset: String(page * pageSize),
     ...fromDate && { fromDate }, ...toDate && { toDate }, ...status && { status }, ...recipient && { recipient },
   });
-  const query = useQuery({
+  const query = useTenantQuery({
     queryKey: [...queryKeys.platformOverview, 'sms-log', filters.toString()],
     queryFn: ({ signal }) => requestJson<SmsLogPage>('/api/platform/sms-log?' + filters, { signal }),
     enabled: !invalidDate && recipient === search.trim(), gcTime: 0, retry: false,

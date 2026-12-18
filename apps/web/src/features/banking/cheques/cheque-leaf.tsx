@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ChequeFormat } from '@tezaccount/shared';
 import { useRef, type Ref } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { apiErrorMessage } from '../../../app/api-error-message';
 import { requestJson } from '../../../app/http-client';
 import { queryKeys } from '../../../app/query-keys';
+import { useScopedQueryKey, useTenantQuery } from '../../../app/use-tenant-query';
 import { chequeAmount, chequeDate, type ChequeDetails, type ChequeField } from './cheque-layout';
 
 interface LeafProps {
@@ -118,10 +119,11 @@ export function useChequePrint(cheque: ChequeDetails | undefined, format: Cheque
   const frame = useRef<HTMLIFrameElement>(null);
   const leaf = useRef<SVGSVGElement>(null);
   const client = useQueryClient();
-  const queryKey = [...queryKeys.banking, 'cheque-preview', cheque?.id];
+  const baseKey = [...queryKeys.banking, 'cheque-preview', cheque?.id];
+  const scopedKey = useScopedQueryKey(baseKey);
   const path = '/api/banking/pdcs/' + cheque?.id + '/print';
-  const preview = useQuery({
-    queryKey, enabled: Boolean(cheque), gcTime: 0, retry: false, refetchOnWindowFocus: false,
+  const preview = useTenantQuery({
+    queryKey: baseKey, enabled: Boolean(cheque), gcTime: 0, retry: false, refetchOnWindowFocus: false,
     queryFn: async ({ signal }) => {
       const current = await requestJson<Preview>(path + '?history=1', { signal, cache: 'no-store' });
 
@@ -150,7 +152,7 @@ export function useChequePrint(cheque: ChequeDetails | undefined, format: Cheque
       return result;
     },
     onSuccess: result => {
-      client.setQueryData(queryKey, result);
+      client.setQueryData(scopedKey, result);
       onSettled();
       frame.current?.contentWindow?.print();
     },
@@ -158,7 +160,7 @@ export function useChequePrint(cheque: ChequeDetails | undefined, format: Cheque
       frame.current?.contentDocument?.body.replaceChildren();
       onSettled();
       toast.error(apiErrorMessage(err));
-      void client.invalidateQueries({ queryKey });
+      void client.invalidateQueries({ queryKey: baseKey });
     },
   });
 

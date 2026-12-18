@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData } from '@tanstack/react-query';
+import { useTenantQuery } from '../../app/use-tenant-query';
 import { useTranslation } from 'react-i18next';
 import { formatDisplayCurrency } from '../../app/format-currency';
 import { useLocale } from '../../app/locale-context';
@@ -179,7 +180,7 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
 }
 
 export function useDashboardOverview(role: string, period: DashboardPeriod = 'month', months = 6, branchId = '') {
-  return useQuery({
+  return useTenantQuery({
     queryKey: queryKeys.dashboard(role, period, months, branchId),
     queryFn: ({ signal }) => fetchDashboardOverview(role, period, months, branchId, signal),
     placeholderData: keepPreviousData,

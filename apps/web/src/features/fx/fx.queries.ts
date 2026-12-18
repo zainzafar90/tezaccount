@@ -1,4 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTenantQuery } from '../../app/use-tenant-query';
 import type {
   FxPartyDecision, FxPartyDesk, FxPartyPolicy, FxPartyPreview, FxPartySelection,
   FxPartySubmission, FxPartyType, RunMonthEndRevaluationInput,
@@ -18,11 +19,11 @@ function postRequest<T>(payload: T, token?: string) {
 }
 
 export function useFxOverview() {
-  return useQuery({ queryKey: queryKeys.fxOverview, queryFn: ({ signal }) => fetchFxOverview(signal) });
+  return useTenantQuery({ queryKey: queryKeys.fxOverview, queryFn: ({ signal }) => fetchFxOverview(signal) });
 }
 
 export function useFxExposures(asOfDate: string, enabled: boolean) {
-  return useQuery({
+  return useTenantQuery({
     queryKey: [...queryKeys.fxExposures, asOfDate],
     queryFn: ({ signal }) => fetchFxExposures(asOfDate, signal),
     enabled,
@@ -47,7 +48,7 @@ export function useFxMutations() {
 export function usePartyFx(asOfDate: string, partyType: FxPartyType) {
   const params = new URLSearchParams({ partyType, asOfDate });
 
-  return useQuery({
+  return useTenantQuery({
     queryKey: [...queryKeys.fxParty, partyType, asOfDate],
     queryFn: ({ signal }) => requestJson<FxPartyDesk>('/api/fx/party?' + params, { signal }),
     enabled: Boolean(asOfDate),

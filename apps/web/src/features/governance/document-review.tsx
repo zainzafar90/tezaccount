@@ -1,4 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTenantQuery } from '../../app/use-tenant-query';
 import { CURRENCY_BY_CODE, formatMinor, type ReviewCommand, type ReviewTarget } from '@tezaccount/shared';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -69,7 +70,7 @@ export function DocumentReviewDialog({ target, onClose }: { target: ReviewTarget
   const [declined, setDeclined] = useState(false);
   const [choice, setChoice] = useState<'approve' | 'reject' | null>(null);
   const path = '/api/document-reviews/' + target.type + '/' + target.id;
-  const query = useQuery({
+  const query = useTenantQuery({
     queryKey: ['document-review', target], queryFn: ({ signal }) => requestJson<Review>(path, { signal }),
     gcTime: 0, retry: false,
   });

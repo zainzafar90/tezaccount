@@ -1,4 +1,5 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTenantQuery } from '../../app/use-tenant-query';
 import type { PostCashVoucherInput, TransitionPdcInput } from '@tezaccount/shared';
 import { useIdempotentMutation } from '../../app/idempotent-mutation';
 import { invalidateLedgerQueries, queryKeys } from '../../app/query-keys';
@@ -17,14 +18,15 @@ import {
 } from './banking.api';
 
 export function useBankingOverview() {
-  return useQuery({
+  return useTenantQuery({
     queryKey: queryKeys.banking,
     queryFn: ({ signal }) => fetchBankingOverview(signal),
+    branchScoped: false,
   });
 }
 
 export function useBankActivity() {
-  return useQuery({
+  return useTenantQuery({
     queryKey: [...queryKeys.banking, 'activity'],
     queryFn: ({ signal }) => fetchBankActivity(signal),
   });
@@ -36,7 +38,7 @@ export function useBankAccountLedger(
   toDate?: string,
   page?: { limit: number; offset: number }
 ) {
-  return useQuery({
+  return useTenantQuery({
     queryKey: [...queryKeys.banking, 'ledger', bankAccountId, fromDate ?? '', toDate ?? '', page?.offset ?? 0],
     queryFn: ({ signal }) => fetchBankAccountLedger(bankAccountId ?? '', fromDate, toDate, page, signal),
     enabled: Boolean(bankAccountId),
@@ -45,9 +47,10 @@ export function useBankAccountLedger(
 }
 
 export function useBankReconciliation(bankAccountId: string | null, asOfDate: string) {
-  return useQuery({
+  return useTenantQuery({
     queryKey: [...queryKeys.banking, 'reconciliation', bankAccountId, asOfDate],
     queryFn: ({ signal }) => fetchBankReconciliation(bankAccountId ?? '', asOfDate, signal),
+    branchScoped: false,
     enabled: Boolean(bankAccountId && asOfDate),
   });
 }
@@ -80,7 +83,7 @@ export function useBankingMutations() {
 }
 
 export function useExpenseForm() {
-  return useQuery({ queryKey: [...queryKeys.banking, 'expense-form'], queryFn: ({ signal }) => fetchExpenseForm(signal) });
+  return useTenantQuery({ queryKey: [...queryKeys.banking, 'expense-form'], queryFn: ({ signal }) => fetchExpenseForm(signal) });
 }
 
 export function useQuickExpenseMutation() {

@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTenantQuery } from '../../app/use-tenant-query';
 import { queryKeys } from '../../app/query-keys';
 import { useUrlParam } from '../../app/url-state';
 import { useDebouncedValue } from '../../app/use-debounced-value';
@@ -73,23 +74,25 @@ export function usePriceListsOverview(filter: Record<string, string>, selectedId
 
   const query = params.toString();
 
-  return useQuery({
+  return useTenantQuery({
     queryKey: [...queryKeys.priceLists, 'overview', query],
     queryFn: () => fetchPriceListsOverview(query),
+    branchScoped: false,
     placeholderData: keepPreviousData,
   });
 }
 
 export function usePriceListOptions() {
-  return useQuery({ queryKey: [...queryKeys.priceLists, 'options'], queryFn: fetchPriceListOptions });
+  return useTenantQuery({ queryKey: [...queryKeys.priceLists, 'options'], queryFn: fetchPriceListOptions, branchScoped: false });
 }
 
 export function usePriceListProducts(id: string, filter: Record<string, string>, customOnly: boolean) {
   const query = new URLSearchParams({ ...filter, customOnly: customOnly ? '1' : '0' }).toString();
 
-  return useQuery({
+  return useTenantQuery({
     queryKey: [...queryKeys.priceLists, id, 'products', query],
     queryFn: () => fetchPriceListProducts(id, query),
+    branchScoped: false,
     placeholderData: (previous, last) => last?.queryKey[1] === id ? previous : undefined,
   });
 }
@@ -97,9 +100,10 @@ export function usePriceListProducts(id: string, filter: Record<string, string>,
 export function usePriceListCustomers(id: string, filter: Record<string, string>) {
   const query = new URLSearchParams(filter).toString();
 
-  return useQuery({
+  return useTenantQuery({
     queryKey: [...queryKeys.priceLists, id, 'customers', query],
     queryFn: () => fetchPriceListCustomers(id, query),
+    branchScoped: false,
     placeholderData: (previous, last) => last?.queryKey[1] === id ? previous : undefined,
   });
 }

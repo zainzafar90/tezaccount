@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useTenantQuery } from '../../app/use-tenant-query';
 import { Printer } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -101,7 +101,7 @@ function DocumentRegister({ kinds, first }: { kinds: Kind[]; first: Kind }) {
   const params = new URLSearchParams({ q, order, limit: String(limit), offset: String(offset) });
   const path = '/api/manufacturing/shipment-documents/' + kind + '?' + params;
   const matches = list.search.trim() === q;
-  const result = useQuery({
+  const result = useTenantQuery({
     queryKey: [...queryKeys.manufacturingOverview, 'shipments', session?.organization?.id, session?.user.id, path],
     queryFn: ({ signal }) => requestJson<Documents>(path, { signal }),
     retry: false, enabled: matches,

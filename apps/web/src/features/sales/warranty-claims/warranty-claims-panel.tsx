@@ -1,4 +1,5 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData } from '@tanstack/react-query';
+import { useTenantQuery } from '../../../app/use-tenant-query';
 import type { ParseKeys } from 'i18next';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -80,7 +81,7 @@ export function useClaimListParams() {
 }
 
 function useClaimList(params: ClaimListParams, enabled = true) {
-  return useQuery({
+  return useTenantQuery({
     queryKey: [...queryKeys.salesClaims, params] as const,
     queryFn: ({ signal }) => fetchClaimList(params, signal),
     placeholderData: keepPreviousData,

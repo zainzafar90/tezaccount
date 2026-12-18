@@ -1,4 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTenantQuery } from '../../app/use-tenant-query';
 import { requestJson } from '../../app/http-client';
 import { queryKeys } from '../../app/query-keys';
 
@@ -30,7 +31,7 @@ export const projectsBudgetsApi = {
 };
 
 export function useProjectsBudgetsOverview(enabled = true) {
-  return useQuery({
+  return useTenantQuery({
     enabled,
     queryKey: queryKeys.projectsBudgetsOverview,
     queryFn: ({ signal }) => projectsBudgetsApi.getOverview(signal),

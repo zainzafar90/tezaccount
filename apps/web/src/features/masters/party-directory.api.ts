@@ -1,4 +1,5 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData } from '@tanstack/react-query';
+import { useTenantQuery } from '../../app/use-tenant-query';
 import { requestJson } from '../../app/http-client';
 import { queryKeys } from '../../app/query-keys';
 import type { PurchasesSupplierDto } from '../purchases/purchases.types';
@@ -44,7 +45,7 @@ export function partyDirectoryQuery(params?: DirectoryParams) {
 }
 
 export function useSupplierDirectory(params: DirectoryParams) {
-  return useQuery({
+  return useTenantQuery({
     queryKey: [...queryKeys.purchases, 'suppliers', params],
     queryFn: ({ signal }) => requestJson<SupplierDirectory>('/api/purchases/suppliers' + partyDirectoryQuery(params), { signal }),
     placeholderData: keepPreviousData,

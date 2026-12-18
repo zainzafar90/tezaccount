@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useTenantQuery } from '../../../app/use-tenant-query';
 import { useTranslation } from 'react-i18next';
 import { formatCurrency } from '../../../app/format-currency';
 import { requestJson } from '../../../app/http-client';
@@ -12,7 +12,7 @@ export interface InvoiceLineContextDto {
 }
 
 function useInvoiceLineContext(productId: string, customerId: string) {
-  return useQuery({
+  return useTenantQuery({
     queryKey: queryKeys.invoiceLineContext(productId, customerId),
     queryFn: () => {
       const qs = new URLSearchParams({ productId });

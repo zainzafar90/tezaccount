@@ -1,4 +1,5 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTenantQuery } from '../../app/use-tenant-query';
 import { requestJson } from '../../app/http-client';
 import { invalidateLedgerQueries, queryKeys } from '../../app/query-keys';
 import type { LotSeverity } from '../khata/khata.types';
@@ -121,7 +122,7 @@ function postSettleQuarantineLot(
 }
 
 export function useShelfWarranty(params: ClaimsPageParams) {
-  return useQuery({
+  return useTenantQuery({
     queryKey: [...queryKeys.shelfWarranty, params],
     queryFn: ({ signal }) => fetchShelfWarranty(params, signal),
     placeholderData: keepPreviousData,

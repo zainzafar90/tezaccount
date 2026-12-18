@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useTenantQuery } from '../../app/use-tenant-query';
 import { RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { queryKeys } from '../../app/query-keys';
@@ -49,7 +49,7 @@ export function RecurringActivity({ data, history, refreshing, onRefresh, onRun 
     query.set('status', status);
   }
 
-  const runs = useQuery({
+  const runs = useTenantQuery({
     queryKey: [...queryKeys.recurringOverview, 'history', session?.organization?.id, session?.user.id, query.toString()],
     queryFn: ({ signal }) => workforceRecurringApi.getHistory(query.toString(), signal),
     enabled: history, retry: false,

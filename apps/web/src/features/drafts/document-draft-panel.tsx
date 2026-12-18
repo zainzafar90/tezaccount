@@ -1,4 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTenantQuery } from '../../app/use-tenant-query';
 import { DOCUMENT_DRAFT_RESOURCES, supportsTemplate, type SavedDocumentDraft, type DocumentDraftPayload, type DocumentDraftSummary } from '@tezaccount/shared';
 import { FolderOpen } from 'lucide-react';
 import { useState } from 'react';
@@ -41,7 +42,7 @@ export function DocumentDraftPanel({ state, payload, disabled, onRestore }: Draf
   const url = '/api/drafts/' + payload.kind;
   const costRequired = ['bill', 'goods_receipt', 'payment'].includes(payload.kind);
   const allowed = !(costRequired && session?.canViewCost === false) && hasSessionPermission(session, DOCUMENT_DRAFT_RESOURCES[payload.kind], 'add');
-  const list = useQuery({
+  const list = useTenantQuery({
     queryKey: [...queryKeys.documentDrafts, session?.organization?.id, session?.user.id, payload.kind, offset],
     queryFn: ({ signal }) => requestJson<{ drafts: DocumentDraftSummary[]; hasMore: boolean }>(url + '?offset=' + offset, { signal }),
     enabled: open && allowed,

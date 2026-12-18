@@ -1,5 +1,5 @@
 import { Popover, PopoverButton, PopoverPanel } from '@headlessui/react';
-import { useQuery } from '@tanstack/react-query';
+import { useTenantQuery } from '../../../app/use-tenant-query';
 import { Info } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { apiErrorMessage } from '../../../app/api-error-message';
@@ -27,7 +27,7 @@ interface ProductCostInsightDto {
 }
 
 function useProductCostInsight(productId: string) {
-  return useQuery({
+  return useTenantQuery({
     queryKey: ['product-cost-insight', productId] as const,
     queryFn: () => requestJson<ProductCostInsightDto>(`/api/inventory/products/${encodeURIComponent(productId)}/cost-insight`),
     enabled: Boolean(productId),

@@ -1,17 +1,18 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTenantQuery } from '../../app/use-tenant-query';
 import { queryKeys } from '../../app/query-keys';
 import { fetchIrisAnnexH1, fetchIrisAnnexJ, fetchTaxOverview, patchTaxRate, postTaxRate, postWhtRemittance } from './tax.api';
 
 export function useTaxOverview() {
-  return useQuery({ queryKey: queryKeys.taxOverview, queryFn: ({ signal }) => fetchTaxOverview(signal) });
+  return useTenantQuery({ queryKey: queryKeys.taxOverview, queryFn: ({ signal }) => fetchTaxOverview(signal) });
 }
 
 export function useIrisAnnexH1(month: string) {
-  return useQuery({ queryKey: [...queryKeys.taxOverview, 'h1', month], queryFn: ({ signal }) => fetchIrisAnnexH1(month, signal), enabled: Boolean(month) });
+  return useTenantQuery({ queryKey: [...queryKeys.taxOverview, 'h1', month], queryFn: ({ signal }) => fetchIrisAnnexH1(month, signal), enabled: Boolean(month) });
 }
 
 export function useIrisAnnexJ(month: string) {
-  return useQuery({ queryKey: [...queryKeys.taxOverview, 'j', month], queryFn: ({ signal }) => fetchIrisAnnexJ(month, signal), enabled: Boolean(month) });
+  return useTenantQuery({ queryKey: [...queryKeys.taxOverview, 'j', month], queryFn: ({ signal }) => fetchIrisAnnexJ(month, signal), enabled: Boolean(month) });
 }
 
 export function useTaxMutations() {

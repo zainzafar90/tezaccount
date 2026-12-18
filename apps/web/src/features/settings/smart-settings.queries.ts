@@ -1,5 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UpdateSmartSettingsInput } from '@tezaccount/shared';
+import { useScopedQueryKey, useTenantQuery } from '../../app/use-tenant-query';
 import {
   FALLBACK_SMART_SETTINGS,
   fetchSmartSettings,
@@ -84,8 +85,9 @@ export function useSmartSettings(enabled = true, orgId?: string | null) {
     activeSmartOrgId = orgId;
   }
 
-  return useQuery({
+  return useTenantQuery({
     queryKey: SMART_SETTINGS_KEY,
+    branchScoped: false,
     queryFn: async () => {
       const settings = await fetchSmartSettings();
 
@@ -101,31 +103,32 @@ export function useSmartSettings(enabled = true, orgId?: string | null) {
 
 export function useUpdateSmartSettingsMutation() {
   const qc = useQueryClient();
+  const settingsKey = useScopedQueryKey(SMART_SETTINGS_KEY, false);
 
   return useMutation({
     mutationFn: enqueueSmartSave,
     onMutate: (payload) => {
-      void qc.cancelQueries({ queryKey: SMART_SETTINGS_KEY });
+      void qc.cancelQueries({ queryKey: settingsKey });
 
       if (payload.expectedTemplates) {
         return;
       }
 
-      const previous = qc.getQueryData<SmartSettingsResponse>(SMART_SETTINGS_KEY);
+      const previous = qc.getQueryData<SmartSettingsResponse>(settingsKey);
 
-      qc.setQueryData<SmartSettingsResponse>(SMART_SETTINGS_KEY, (curr) => mergeSmartPatch(curr, payload));
+      qc.setQueryData<SmartSettingsResponse>(settingsKey, (curr) => mergeSmartPatch(curr, payload));
 
       return { previous };
     },
     onSuccess: (res) => {
       if (inFlightSaves === 0) {
-        qc.setQueryData(SMART_SETTINGS_KEY, res.settings);
+        qc.setQueryData(settingsKey, res.settings);
         writeCachedSmartSettings(activeSmartOrgId, res.settings);
       }
     },
     onError: (_err, _payload, ctx) => {
       if (ctx?.previous) {
-        qc.setQueryData(SMART_SETTINGS_KEY, ctx.previous);
+        qc.setQueryData(settingsKey, ctx.previous);
       }
 
       return qc.invalidateQueries({ queryKey: SMART_SETTINGS_KEY });
@@ -135,11 +138,12 @@ export function useUpdateSmartSettingsMutation() {
 
 export function useToggleFavouriteReportMutation() {
   const qc = useQueryClient();
+  const settingsKey = useScopedQueryKey(SMART_SETTINGS_KEY, false);
 
   return useMutation({
     mutationFn: (reportKey: string) => toggleFavouriteReportApi(reportKey),
     onSuccess: (res) => {
-      qc.setQueryData(SMART_SETTINGS_KEY, (prev: SmartSettingsResponse | undefined) => ({
+      qc.setQueryData(settingsKey, (prev: SmartSettingsResponse | undefined) => ({
         ...(prev ?? FALLBACK_SMART_SETTINGS),
         favouriteReports: res.favouriteReports,
       }));

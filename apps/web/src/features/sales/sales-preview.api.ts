@@ -1,4 +1,5 @@
-import { useQuery, type QueryClient } from '@tanstack/react-query';
+import { type QueryClient } from '@tanstack/react-query';
+import { useTenantQuery } from '../../app/use-tenant-query';
 import { queryKeys } from '../../app/query-keys';
 import { ApiHttpError, requestJson } from '../../app/http-client';
 
@@ -78,7 +79,7 @@ export function refreshInvoicePreviewOnConflict(client: QueryClient, error: unkn
 
 export function useInvoicePreview({ enabled = true, ...payload }: InvoicePreviewRequest & { enabled?: boolean }): PreviewState {
   const canRun = enabled && Boolean(payload.customerId) && payload.lines.length > 0;
-  const query = useQuery({
+  const query = useTenantQuery({
     queryKey: [...queryKeys.invoicePreviewRoot, payload],
     queryFn: ({ signal }) => requestJson<InvoicePreviewResponse>('/api/sales/invoices/preview', {
       method: 'POST', body: JSON.stringify(payload), signal,

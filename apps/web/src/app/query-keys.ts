@@ -1,8 +1,9 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { refreshMastersSync } from '../features/masters/masters-sync-store';
+import { SESSION_QUERY_KEY } from './workspace-query-key';
 
 export const queryKeys = {
-  session: ['session'] as const,
+  session: SESSION_QUERY_KEY,
   orgProfile: ['org-profile'] as const,
   masters: ['masters'] as const,
   mastersSearchRoot: ['masters-search'] as const,

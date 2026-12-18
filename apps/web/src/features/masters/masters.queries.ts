@@ -1,5 +1,6 @@
 import { useRef } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTenantQuery } from '../../app/use-tenant-query';
 import type {
   AssignProductBrandInput, SaveProductBrandInput, CreateBusinessUnitInput, CreateCustomerInput, CreateProductInput, CreateSupplierInput, CreateCategoryInput, SplitFlatCategoriesInput,
   UpdateBusinessUnitInput, UpdateCategoryInput, UpdateCustomerInput, UpdateProductInput, UpdateSupplierInput,
@@ -93,14 +94,14 @@ function useUpdateMaster<TPayload>(path: string) {
 }
 
 export function useCategoryOptions() {
-  return useQuery({
+  return useTenantQuery({
     queryKey: [...queryKeys.masters, 'categories'],
     queryFn: ({ signal }) => requestJson<Pick<MastersOverviewDto, 'categories'>>('/api/masters/categories', { signal }),
   });
 }
 
 export function useMastersOverview(params?: MastersOverviewParams, enabled = true) {
-  return useQuery({
+  return useTenantQuery({
     queryKey: params ? [...queryKeys.masters, params] : queryKeys.masters,
     queryFn: ({ signal }) => requestJson<MastersOverviewDto>('/api/masters' + overviewQueryString(params), { signal }),
     enabled,
@@ -148,7 +149,7 @@ export function useToggleMasterStatusMutation() {
 }
 
 export function useProductBrands(enabled = true) {
-  return useQuery({
+  return useTenantQuery({
     queryKey: [...queryKeys.masters, 'brands'],
     queryFn: ({ signal }) => requestJson<{ brands: ProductBrand[]; canManage: boolean; canAssign: boolean }>('/api/masters/brands', { signal }),
     enabled,

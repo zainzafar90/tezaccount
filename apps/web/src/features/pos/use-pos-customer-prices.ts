@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useTenantQuery } from '../../app/use-tenant-query';
 import { minorStringToBigInt, minorToNumber, toMinor } from '@tezaccount/shared';
 import { isWalkInCustomerName } from '../sales/default-settlement';
 import { useCustomerStatement } from '../sales/sales-register.queries';
@@ -45,9 +45,10 @@ export function usePosCustomerPrices(
   orgId: string, customerId: string, priceListChoice: string, cart: PosCartLine[], isOffline: boolean, defaultPriceListId?: string
 ) {
   const sortedIds = useMemo(() => [...new Set(cart.map((line) => line.productId))].sort(), [cart]);
-  const query = useQuery({
+  const query = useTenantQuery({
     queryKey: ['pos-customer-prices', orgId, customerId, priceListChoice, sortedIds],
     queryFn: ({ signal }) => fetchPosCustomerPrices(customerId, sortedIds, toPriceListOverride(priceListChoice), signal),
+    branchScoped: false,
     enabled: !isOffline && sortedIds.length > 0,
     staleTime: 30_000,
   });

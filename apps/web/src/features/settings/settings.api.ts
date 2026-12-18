@@ -1,4 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTenantQuery } from '../../app/use-tenant-query';
 import type { FiscalMode, MemberLockRecord, SetMemberLocks, UpdateOrganizationProfileInput } from '@tezaccount/shared';
 import { requestJson } from '../../app/http-client';
 import { queryKeys } from '../../app/query-keys';
@@ -49,8 +50,9 @@ const LOCKS_PATH = '/api/governance/members/lock-dates';
 const BRANCHES_KEY = ['organization-branches'] as const;
 
 export function useOrganizationProfile(enabled = true) {
-  return useQuery({
+  return useTenantQuery({
     queryKey: queryKeys.orgProfile,
+    branchScoped: false,
     queryFn: () => requestJson<OrganizationProfileDto>(ORG_PATH),
     enabled,
   });
@@ -73,8 +75,9 @@ export function useUpdateOrganizationProfileMutation() {
 }
 
 export function useBranchesQuery() {
-  return useQuery({
+  return useTenantQuery({
     queryKey: BRANCHES_KEY,
+    branchScoped: false,
     queryFn: () => requestJson<{ branches: BranchDto[] }>(BRANCHES_PATH, { branchId: null }),
   });
 }
@@ -123,7 +126,7 @@ export function useLockHistory(policyId: string, page: number) {
     params.set('policyId', policyId);
   }
 
-  return useQuery({
+  return useTenantQuery({
     queryKey: [...queryKeys.governanceOverview, 'lock-dates', policyId, page],
     queryFn: ({ signal }) => requestJson<{ rows: MemberLockRecord[]; total: number }>(`${LOCKS_PATH}?${params}`, { signal }),
     retry: false,

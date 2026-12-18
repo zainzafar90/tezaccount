@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useTenantQuery } from '../../app/use-tenant-query';
 import { useTranslation } from 'react-i18next';
 import { todayPktIsoDate } from '../../app/format-date';
 import { requestJson } from '../../app/http-client';
@@ -29,7 +29,7 @@ export function GoodsReceiptDrawer({ order, canReceive, canBill, canVoid, canPri
   const [form, setForm] = useState<GoodsForm | null>(() => canReceive && order.lines.every(l => l.qtyReceived === 0) ? { kind: 'receive' } : null);
   const [voidTarget, setVoidTarget] = useState<VoidDocumentTarget | null>(null);
   const [pdf, setPdf] = useState<GoodsReceipt | null>(null);
-  const receipts = useQuery({
+  const receipts = useTenantQuery({
     queryKey: [...queryKeys.purchases, 'goods-receipts', order.id],
     queryFn: ({ signal }) => requestJson<{ notes: GoodsReceipt[] }>(`/api/purchases/orders/${order.id}/goods-receipts`, { signal }),
   });

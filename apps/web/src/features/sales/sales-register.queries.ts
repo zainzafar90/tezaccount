@@ -1,4 +1,5 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useTenantQuery } from '../../app/use-tenant-query';
 import type { DirectoryParams } from '../masters/party-directory.api';
 import { invalidateLedgerQueries, queryKeys } from '../../app/query-keys';
 import { refreshInvoicePreviewOnConflict } from './sales-preview.api';
@@ -31,7 +32,7 @@ function refreshSalesLedger(qc: QueryClient, receipts = true) {
 }
 
 export function useSalesReceipts(params?: SalesReceiptsQueryParams) {
-  return useQuery({
+  return useTenantQuery({
     queryKey: params ? [...queryKeys.salesReceipts, params] : queryKeys.salesReceipts,
     queryFn: ({ signal }) => fetchSalesReceipts(params, signal),
     placeholderData: keepPreviousData,
@@ -39,7 +40,7 @@ export function useSalesReceipts(params?: SalesReceiptsQueryParams) {
 }
 
 export function useSalesCustomers(params?: DirectoryParams) {
-  return useQuery({
+  return useTenantQuery({
     queryKey: [...queryKeys.salesCustomers, params] as const,
     queryFn: ({ signal }) => fetchSalesCustomers(params, signal),
     placeholderData: keepPreviousData,
@@ -47,7 +48,7 @@ export function useSalesCustomers(params?: DirectoryParams) {
 }
 
 export function useCustomerStatement(customerId: string | null, fromDate?: string, toDate?: string, detailed = false) {
-  return useQuery({
+  return useTenantQuery({
     queryKey: ['customer-statement', customerId ?? '', fromDate ?? '', toDate ?? '', detailed ? 1 : 0] as const,
     queryFn: ({ signal }) => fetchCustomerStatement(customerId ?? '', fromDate, toDate, detailed, signal),
     enabled: Boolean(customerId),
@@ -56,7 +57,7 @@ export function useCustomerStatement(customerId: string | null, fromDate?: strin
 }
 
 export function useSalesRegister(params?: SalesRegisterParams, enabled = true) {
-  return useQuery({
+  return useTenantQuery({
     queryKey: params ? [...queryKeys.salesRegister, params] : queryKeys.salesRegister,
     queryFn: ({ signal }) => fetchSalesRegister(params, signal),
     enabled,
@@ -65,7 +66,7 @@ export function useSalesRegister(params?: SalesRegisterParams, enabled = true) {
 }
 
 export function useSalesInvoiceDetail(invoiceId: string | null) {
-  return useQuery({
+  return useTenantQuery({
     queryKey: queryKeys.salesInvoiceDetail(invoiceId ?? ''),
     queryFn: ({ signal }) => fetchSalesInvoiceDetail(invoiceId ?? '', signal),
     enabled: Boolean(invoiceId),

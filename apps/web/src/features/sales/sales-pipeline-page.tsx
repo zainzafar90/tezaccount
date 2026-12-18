@@ -1,4 +1,5 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData } from '@tanstack/react-query';
+import { useTenantQuery } from '../../app/use-tenant-query';
 import { formatMinor } from '@tezaccount/shared';
 import { useEffect } from 'react';
 import { FilePlus2 } from 'lucide-react';
@@ -40,14 +41,14 @@ export function SalesPipelinePage({
   const [tab, setTab] = useUrlParam('tab', initialTab);
   const [quotePage, setQuotePage] = usePageParam('quotePage');
   const filters = useSalesRegisterFilters('orders');
-  const orders = useQuery({
+  const orders = useTenantQuery({
     queryKey: [...queryKeys.salesPipeline, 'orders', filters.params],
     queryFn: ({ signal }) => fetchSalesOrders(filters.params, signal),
     placeholderData: keepPreviousData,
   });
   const data = orders.data;
   const showQuotes = tab === 'quotations' && data?.totalQuotations !== undefined;
-  const quotes = useQuery({
+  const quotes = useTenantQuery({
     queryKey: [...queryKeys.salesPipeline, 'quotation-tab', quotePage],
     queryFn: ({ signal }) => fetchQuotations({ limit: 50, offset: quotePage * 50 }, signal),
     enabled: showQuotes,

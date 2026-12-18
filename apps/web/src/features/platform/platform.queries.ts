@@ -1,5 +1,6 @@
 import { useRef } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTenantQuery } from '../../app/use-tenant-query';
 import { useTranslation } from 'react-i18next';
 import { CURRENCY_BY_CODE, minorStringToBigInt, minorToDecimalString,
   type MessageChannel, type MessageHistory, type MessagingCenter } from '@tezaccount/shared';
@@ -49,9 +50,10 @@ export function runOctalImport(payload: Record<string, unknown> & { idempotencyK
 }
 
 export function usePlatformOverview() {
-  return useQuery({
+  return useTenantQuery({
     queryKey: queryKeys.platformOverview,
     queryFn: fetchPlatformOverview,
+    branchScoped: false,
   });
 }
 
@@ -106,7 +108,7 @@ export function messagePrice(currency: string, minor: string) {
 }
 
 export function useMessageCenter() {
-  return useQuery({
+  return useTenantQuery({
     queryKey: key, queryFn: ({ signal }) => requestJson<MessagingCenter>(messagingPath, { signal }),
     gcTime: 0, retry: false,
   });
@@ -115,7 +117,7 @@ export function useMessageCenter() {
 export function useMessageHistory(channel: MessageChannel, page: number) {
   const url = messagingPath + '/history?channel=' + channel + '&offset=' + page * 25;
 
-  return useQuery({
+  return useTenantQuery({
     queryKey: [...key, channel, page], queryFn: ({ signal }) => requestJson<MessageHistory>(url, { signal }),
     gcTime: 0, retry: false,
   });

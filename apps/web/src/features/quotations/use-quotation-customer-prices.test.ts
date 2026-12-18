@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { I18nextProvider } from 'react-i18next';
 import { positiveMoneySchema } from '@tezaccount/shared';
 import { ApiHttpError } from '../../app/http-client';
+import { buildWorkspaceKey, scopedQueryKey } from '../../app/workspace-query-key';
 import { i18n } from '../../i18n';
 import type { SearchProductHit } from '../masters/masters-search.api';
 import { computeSalesDraftTotals, createEmptySalesLine, MAX_SALES_LINE_QTY } from '../sales/sales-lines/sales-line-draft.reducer';
@@ -188,30 +189,31 @@ describe('quotation customer pricing and save guards', () => {
     expect(roHtml).toContain('90.00');
   });
 
-  it('ignores cached live customer pricing for historical non-editable quotations', () => {
+  it('ignores cached live customer pricing for historical quotations while editable quotes consume it', () => {
     const qc = new QueryClient();
     const product = { id: 'p1', salePrice: 100, salePriceMinor: '10000' } as SearchProductHit;
     const selectedProducts = new Map([['p1', product]]);
     const lines = [{ ...createEmptySalesLine('h1'), productId: 'p1', qty: '1', unitPrice: '100.00', discountPct: '0', taxRatePct: '0' }];
 
-    qc.setQueryData(['quotation-customer-prices', 'c1', ['p1']], {
-      priceListId: null,
-      priceListName: null,
-      prices: { p1: { unitPriceMinor: '10000', defaultDiscountBps: 1000 } },
+    qc.setQueryData(scopedQueryKey(['quotation-customer-prices', 'c1', ['p1']], buildWorkspaceKey('', null, false)), {
+      priceListId: null, priceListName: null, prices: { p1: { unitPriceMinor: '10000', defaultDiscountBps: 1000 } },
     });
 
-    let historicalTotal = 0;
+    let totals = { historical: 0, editable: 0 };
 
     function Probe() {
-      const { effectiveProducts } = useQuotationCustomerPrices('c1', lines, selectedProducts, false);
+      const historical = useQuotationCustomerPrices('c1', lines, selectedProducts, false);
+      const editable = useQuotationCustomerPrices('c1', lines, selectedProducts, true);
 
-      historicalTotal = computeSalesDraftTotals(lines, effectiveProducts, 0).estimatedTotal;
+      totals = {
+        historical: computeSalesDraftTotals(lines, historical.effectiveProducts, 0).estimatedTotal,
+        editable: computeSalesDraftTotals(lines, editable.effectiveProducts, 0).estimatedTotal,
+      };
 
-      return createElement('span', null, historicalTotal);
+      return createElement('span', null, totals.historical);
     }
 
     renderToStaticMarkup(createElement(QueryClientProvider, { client: qc }, createElement(Probe)));
-
-    expect(historicalTotal).toBe(100);
+    expect(totals).toEqual({ historical: 100, editable: 90 });
   });
 });

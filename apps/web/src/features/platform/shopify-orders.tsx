@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useTenantQuery } from '../../app/use-tenant-query';
 import { RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { CURRENCY_BY_CODE, formatMinor, minorStringToBigInt } from '@tezaccount/shared';
@@ -69,7 +69,7 @@ export function ShopifyOrders({ onClose }: { onClose: () => void }) {
     limit: String(pageSize), offset: String(page * pageSize),
     ...fromDate && { fromDate }, ...toDate && { toDate }, ...status && { status }, ...q && { q },
   });
-  const query = useQuery({
+  const query = useTenantQuery({
     queryKey: [...queryKeys.platformOverview, 'shopify-orders', branchId, params.toString()],
     queryFn: ({ signal }) => requestJson<ShopifyPage>('/api/platform/shopify-orders?' + params, { signal, branchId }),
     enabled: Boolean(branchId) && !invalid && q === search.trim(), gcTime: 0, retry: false,

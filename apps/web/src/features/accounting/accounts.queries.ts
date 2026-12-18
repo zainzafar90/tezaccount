@@ -1,4 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTenantQuery } from '../../app/use-tenant-query';
 import type { CreateAccountInput, UpdateAccountInput } from '@tezaccount/shared';
 import { useIdempotentMutation } from '../../app/idempotent-mutation';
 import { invalidateLedgerQueries, queryKeys } from '../../app/query-keys';
@@ -10,16 +11,18 @@ import {
 } from './accounting.api';
 
 export function useChartOfAccounts() {
-  return useQuery({
+  return useTenantQuery({
     queryKey: queryKeys.coaAccounts,
     queryFn: fetchChartOfAccounts,
+    branchScoped: false,
   });
 }
 
 export function useActiveBankAccounts() {
-  return useQuery({
+  return useTenantQuery({
     queryKey: queryKeys.bankingAccounts,
     queryFn: fetchActiveBankAccounts,
+    branchScoped: false,
   });
 }
 

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useTenantQuery } from '../../app/use-tenant-query';
 import { useTranslation } from 'react-i18next';
 import { requestJson } from '../../app/http-client';
 import { queryKeys } from '../../app/query-keys';
@@ -32,7 +32,7 @@ export function ShopifyStockDialog({ warehouses, onClose }: ShopifyStockDialogPr
   const [location, setLocation] = useState('');
   const [warehouse, setWarehouse] = useState('');
   const [submitted, setSubmitted] = useState(false);
-  const query = useQuery({
+  const query = useTenantQuery({
     queryKey: [...queryKeys.warehousesOverview, 'shopify-stock', warehouse],
     queryFn: ({ signal }) => requestJson<WarehouseStock>('/api/inventory/shopify-stock?warehouseId=' + encodeURIComponent(warehouse), { signal }),
     enabled: false, gcTime: 0, retry: false,

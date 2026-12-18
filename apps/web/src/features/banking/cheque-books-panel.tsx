@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTenantQuery } from '../../app/use-tenant-query';
 import { Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -42,7 +43,7 @@ export function ChequeBooksPanel({ bankAccounts }: ChequeBooksPanelProps) {
   const [startNumber, setStartNumber] = useState('100001');
   const [endNumber, setEndNumber] = useState('100050');
 
-  const query = useQuery({
+  const query = useTenantQuery({
     queryKey: CHEQUE_BOOKS_KEY,
     queryFn: () => requestJson<{ chequeBooks: ChequeBookDto[] }>('/api/banking/cheque-books'),
   });

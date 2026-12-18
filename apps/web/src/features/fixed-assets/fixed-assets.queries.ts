@@ -1,4 +1,5 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
+import { useTenantQuery } from '../../app/use-tenant-query';
 import { clearIdempotencyScope, useIdempotentMutation } from '../../app/idempotent-mutation';
 import { queryKeys } from '../../app/query-keys';
 import { fixedAssetsApi } from './fixed-assets.api';
@@ -6,7 +7,7 @@ import { fixedAssetsApi } from './fixed-assets.api';
 export const DEPRECIATION_SCOPE = 'fixed-assets:depreciation';
 
 export function useFixedAssetsOverview() {
-  return useQuery({
+  return useTenantQuery({
     queryKey: queryKeys.fixedAssetsOverview,
     queryFn: ({ signal }) => fixedAssetsApi.getOverview(signal),
   });

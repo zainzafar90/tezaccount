@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useTenantQuery } from '../../app/use-tenant-query';
 import { minorStringToBigInt, minorToNumber, toMinor } from '@tezaccount/shared';
 import type { SearchProductHit } from '../masters/masters-search.api';
 import { fetchPosCustomerPrices } from '../pos/pos.api';
@@ -141,9 +141,10 @@ export function useQuotationCustomerPrices(
 ): { effectiveProducts: ReadonlyMap<string, EffectiveQuotationProduct>; pricingState: QuotationPricingState } {
   const productIds = useMemo(() => [...new Set(lines.map((line) => line.productId).filter(Boolean))].sort(), [lines]);
   const needsLookup = enabled && Boolean(customerId) && productIds.length > 0;
-  const priceListQuery = useQuery({
+  const priceListQuery = useTenantQuery({
     queryKey: ['quotation-customer-prices', customerId, productIds],
     queryFn: ({ signal }) => fetchPosCustomerPrices(customerId, productIds, undefined, signal),
+    branchScoped: false,
     enabled: needsLookup,
     staleTime: 0,
   });

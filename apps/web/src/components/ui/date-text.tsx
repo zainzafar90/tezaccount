@@ -5,6 +5,9 @@ import {
   formatDisplayDate,
   type DisplayDateFormat,
 } from '../../app/format-date';
+import { useWorkspaceScope } from '../../app/review-mode';
+import { SESSION_QUERY_KEY, buildWorkspaceKey, scopedQueryKey } from '../../app/workspace-query-key';
+import { workspaceScope, type SessionResponse } from '../../features/auth/auth.api';
 import type { SmartSettingsResponse } from '../../features/settings/smart-settings.api';
 import { SMART_SETTINGS_KEY } from '../../features/settings/smart-settings.queries';
 
@@ -25,9 +28,14 @@ function readDateFormat(raw: DisplayDateFormat | undefined): DisplayDateFormat {
 
 export function useDateFormat(): DisplayDateFormat {
   const qc = useContext(QueryClientContext);
+  const contextScope = useWorkspaceScope();
   const subscribe = qc ? (cb: () => void) => qc.getQueryCache().subscribe(cb) : NOOP_SUBSCRIBE;
-  const getSnapshot = () =>
-    readDateFormat(qc?.getQueryData<SmartSettingsResponse>(SMART_SETTINGS_KEY)?.preferences.dateFormat);
+  const getSnapshot = () => {
+    const scope = contextScope || workspaceScope(qc?.getQueryData<SessionResponse | null>(SESSION_QUERY_KEY));
+    const settingsKey = scopedQueryKey(SMART_SETTINGS_KEY, buildWorkspaceKey(scope, null, false));
+
+    return readDateFormat(qc?.getQueryData<SmartSettingsResponse>(settingsKey)?.preferences.dateFormat);
+  };
 
   return useSyncExternalStore(subscribe, getSnapshot, () => DEFAULT_DISPLAY_DATE_FORMAT);
 }

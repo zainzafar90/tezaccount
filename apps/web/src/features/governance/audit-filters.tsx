@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useTenantQuery } from '../../app/use-tenant-query';
 import type { RunReportInput } from '@tezaccount/shared';
 import type { ParseKeys } from 'i18next';
 import { useTranslation } from 'react-i18next';
@@ -60,7 +60,7 @@ export function useAuditLabels() {
 export function AuditFilters({ values, onChange }: { values: Values; onChange: (patch: Values) => void }) {
   const { t } = useTranslation('settings');
   const labels = useAuditLabels();
-  const query = useQuery({
+  const query = useTenantQuery({
     queryKey: [...queryKeys.governanceOverview, 'audit-options'],
     queryFn: ({ signal }) => requestJson<AuditOptions>('/api/governance/audit-options', { signal }),
     retry: false,

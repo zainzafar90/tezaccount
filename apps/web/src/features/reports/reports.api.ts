@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useTenantQuery } from '../../app/use-tenant-query';
 import type { ReportHintCode, ReportLocale, ReportPaper, ReportTitleParams, RunReportInput } from '@tezaccount/shared';
 import { ApiHttpError, fetchWithNetworkError, requestJson, serverErrorMessage } from '../../app/http-client';
 import { queryKeys } from '../../app/query-keys';
@@ -85,8 +85,9 @@ export async function downloadReportExport(payload: RunReportPayload & { format:
 }
 
 export function useReportsCatalog() {
-  return useQuery({
+  return useTenantQuery({
     queryKey: queryKeys.reportsCatalog,
+    branchScoped: false,
     queryFn: ({ signal }) => fetchReportsCatalog(signal),
   });
 }

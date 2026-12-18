@@ -1,4 +1,5 @@
-import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQueryClient } from '@tanstack/react-query';
+import { useTenantQuery } from '../../app/use-tenant-query';
 import type { ReverseJournalInput } from '@tezaccount/shared';
 import { useIdempotentMutation } from '../../app/idempotent-mutation';
 import { invalidateLedgerQueries, queryKeys } from '../../app/query-keys';
@@ -12,7 +13,7 @@ export function useAccountingStatements(
   toDate?: string,
   nominalPage?: { limit: number; offset: number }
 ) {
-  return useQuery({
+  return useTenantQuery({
     queryKey: [...queryKeys.accounting(basis, unitFilter), fromDate ?? '', toDate ?? '', nominalPage?.offset ?? 0],
     queryFn: ({ signal }) => fetchAccountingStatements(basis, unitFilter || undefined, fromDate || undefined, toDate || undefined, nominalPage, signal),
     placeholderData: keepPreviousData,
@@ -20,7 +21,7 @@ export function useAccountingStatements(
 }
 
 export function useJournalRegister(params: JournalRegisterParams) {
-  return useQuery({
+  return useTenantQuery({
     queryKey: [...queryKeys.accountingJournals, params],
     queryFn: ({ signal }) => fetchJournalRegister(params, signal),
     placeholderData: keepPreviousData,
@@ -28,7 +29,7 @@ export function useJournalRegister(params: JournalRegisterParams) {
 }
 
 export function useJournalDetail(journalId: string | null) {
-  return useQuery({
+  return useTenantQuery({
     queryKey: [...queryKeys.accountingJournals, 'detail', journalId ?? ''],
     queryFn: ({ signal }) => fetchJournalDetail(journalId ?? '', signal),
     enabled: Boolean(journalId),

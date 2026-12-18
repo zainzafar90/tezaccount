@@ -1,5 +1,6 @@
 import type { DocumentDraftRef } from '@tezaccount/shared';
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTenantQuery } from '../../app/use-tenant-query';
 import { useTranslation } from 'react-i18next';
 import { invalidateLedgerQueries, queryKeys } from '../../app/query-keys';
 import { refreshInvoicePreviewOnConflict } from '../sales/sales-preview.api';
@@ -11,18 +12,19 @@ import type { ReceiveRequest } from './receive-payment-request';
 import { apiErrorMessage } from '../../app/api-error-message';
 
 export function useKhataOverview(enabled = true, params?: KhataOverviewParams) {
-  return useQuery({
+  return useTenantQuery({
     queryKey: params
       ? [...queryKeys.khata, params.limit ?? 0, params.offset ?? 0, params.q ?? '', params.slim ? 1 : 0, params.customerId ?? '', params.showZero ? 1 : 0]
       : queryKeys.khata,
     queryFn: ({ signal }) => fetchKhataOverview(params, signal),
+    branchScoped: false,
     enabled,
     placeholderData: params?.customerId ? undefined : (prev) => prev,
   });
 }
 
 export function useKhataCustomerDetail(customerId: string | undefined) {
-  return useQuery({
+  return useTenantQuery({
     queryKey: [...queryKeys.khata, 'customer', customerId ?? ''],
     queryFn: ({ signal }) => fetchKhataCustomerDetail(customerId ?? '', signal),
     enabled: Boolean(customerId),
@@ -30,7 +32,7 @@ export function useKhataCustomerDetail(customerId: string | undefined) {
 }
 
 export function usePartyTimeline(customerId: string | undefined, params?: PartyTimelineParams) {
-  return useQuery({
+  return useTenantQuery({
     queryKey: [
       ...queryKeys.khata,
       'timeline',
