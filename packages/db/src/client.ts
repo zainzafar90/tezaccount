@@ -6,29 +6,56 @@ import * as schema from './schema/index.js';
 export type TezAccountDb = NodePgDatabase<typeof schema>;
 export type TezAccountTx = Parameters<Parameters<TezAccountDb['transaction']>[0]>[0];
 
-export function createPgPool(connectionString: string): Pool {
+export interface PgPoolOptions {
+  max?: number;
+  idleTimeoutMillis?: number;
+  connectionTimeoutMillis?: number;
+  statementTimeoutMs?: number;
+  idleInTransactionTimeoutMs?: number;
+  onError?: (error: Error) => void;
+}
+
+const DEFAULT_POOL_MAX = 25;
+
+export function createPgPool(connectionString: string, options: PgPoolOptions = {}): Pool {
   if (!connectionString) {
     throw new Error('DATABASE_URL is not configured');
   }
 
-  return new Pool({
+  const pool = new Pool({
     connectionString,
-    max: 25,
-    idleTimeoutMillis: 30_000,
-    connectionTimeoutMillis: 10_000,
-    statement_timeout: 60_000,
-    idle_in_transaction_session_timeout: 60_000,
+    max: options.max ?? DEFAULT_POOL_MAX,
+    idleTimeoutMillis: options.idleTimeoutMillis ?? 30_000,
+    connectionTimeoutMillis: options.connectionTimeoutMillis ?? 10_000,
+    statement_timeout: options.statementTimeoutMs ?? 60_000,
+    idle_in_transaction_session_timeout: options.idleInTransactionTimeoutMs ?? 60_000,
   });
+
+  /* Prevent unhandled idle disconnects crashing Node */
+  pool.on('error', (err) => {
+    if (options.onError) {
+      options.onError(err);
+
+      return;
+    }
+
+    process.stderr.write(`pg.pool_error: ${err.message}\n`);
+  });
+
+  return pool;
 }
 
-export function createDbWithPool(connectionString: string): { db: TezAccountDb; pool: Pool } {
-  const pool = createPgPool(connectionString);
+export function createDbWithPool(
+  connectionString: string,
+  options?: PgPoolOptions
+): { db: TezAccountDb; pool: Pool } {
+  const pool = createPgPool(connectionString, options);
 
   return { db: drizzle(pool, { schema }), pool };
 }
 
-export function createDb(connectionString: string): TezAccountDb {
-  return createDbWithPool(connectionString).db;
+export function createDb(connectionString: string, options?: PgPoolOptions): TezAccountDb {
+  return createDbWithPool(connectionString, options).db;
 }
 
 export interface TenantTxOptions {

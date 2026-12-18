@@ -30,7 +30,10 @@ export function createAuth(options: {
   trustedOrigins?: string[];
   isProduction?: boolean;
 }): TezAccountAuth {
-  const { db: authDb, pool: authPool } = createDbWithPool(options.databaseUrl);
+  const { db: authDb, pool: authPool } = createDbWithPool(options.databaseUrl, {
+    max: 8,
+    onError: (err) => logWarn('db.auth_pool_error', 'Idle auth database connection lost', undefined, err),
+  });
   const instance = betterAuth({
     database: drizzleAdapter(authDb, {
       provider: 'pg',

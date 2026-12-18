@@ -52,10 +52,6 @@ export async function registerRecurringWorker(
   boss: PgBoss, adminDb: TezAccountDb,
   appDb: TezAccountDb
 ): Promise<void> {
-  boss.on('error', (err) => {
-    logError('worker.queue_error', 'pg-boss queue error', err, { queue: JOB_QUEUES.RECURRENCE_EXECUTE });
-  });
-
   await boss.work(JOB_QUEUES.RECURRENCE_SCAN, async () => {
     try {
       await enqueueDueTemplates(boss, adminDb, appDb);

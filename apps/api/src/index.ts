@@ -29,8 +29,14 @@ async function startServer() {
   configureLogger({ env: config.nodeEnv, silent: config.nodeEnv === 'test', revision: config.releaseSha });
   registerProcessErrorHandlers();
 
-  const { db: appDb, pool: appPool } = createDbWithPool(config.databaseUrl);
-  const { db: adminDb, pool: adminPool } = createDbWithPool(config.databaseAdminUrl);
+  const { db: appDb, pool: appPool } = createDbWithPool(config.databaseUrl, {
+    max: 20,
+    onError: (err) => logWarn('db.app_pool_error', 'Idle app database connection lost', undefined, err),
+  });
+  const { db: adminDb, pool: adminPool } = createDbWithPool(config.databaseAdminUrl, {
+    max: 12,
+    onError: (err) => logWarn('db.admin_pool_error', 'Idle admin database connection lost', undefined, err),
+  });
   const getReviewDb = createReviewDatabaseProvider(config.databaseUrl);
   const auth = createAuth({
     databaseUrl: config.databaseAuthUrl,

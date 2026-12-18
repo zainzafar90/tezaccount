@@ -43,7 +43,7 @@ import { createWorkforceRoutes } from '../modules/workforce/workforce.routes.js'
 import { ForbiddenError, handleApiError, StateConflictError } from './errors.js';
 import { MigrationHoldError } from './migration-hold.js';
 import { assertOrgBranchTx, currentRequestBranchId } from './request-branch.js';
-import { getVerifiedReviewDb, type ReviewDatabaseProvider } from './review-database.js';
+import { acquireVerifiedReviewDb, type ReviewDatabaseProvider } from './review-database.js';
 import type { ApiEnv } from './tenant-context.js';
 
 type ReviewEnv = ApiEnv & { Bindings: Readonly<ApiEnv['Variables']> };
@@ -164,17 +164,22 @@ export function routeOrganizationReview(getReviewDb?: ReviewDatabaseProvider): M
     }
 
     const mode = isolatedDemo ? 'demo' : undefined;
-    const db = await getVerifiedReviewDb(getReviewDb, organizationId, actorId, reviewAsOf, mode);
-    const branchId = currentRequestBranchId();
+    const lease = await acquireVerifiedReviewDb(getReviewDb, organizationId, actorId, reviewAsOf, mode);
 
-    if (branchId) {
-      await withTenantTx(db, organizationId, tx => assertOrgBranchTx(tx, organizationId, branchId, { activeOnly: true }));
+    try {
+      const branchId = currentRequestBranchId();
+
+      if (branchId) {
+        await withTenantTx(lease.db, organizationId, tx => assertOrgBranchTx(tx, organizationId, branchId, { activeOnly: true }));
+      }
+
+      const router = routers.get(lease.db) ?? createReviewRouter(lease.db, isolatedDemo === true);
+
+      routers.set(lease.db, router);
+
+      return await router.fetch(c.req.raw, c.var);
+    } finally {
+      lease.release();
     }
-
-    const router = routers.get(db) ?? createReviewRouter(db, isolatedDemo === true);
-
-    routers.set(db, router);
-
-    return router.fetch(c.req.raw, c.var);
   };
 }

@@ -1,68 +1,28 @@
 import { eq, sql } from 'drizzle-orm';
-import { drizzle } from 'drizzle-orm/node-postgres';
-import { z } from 'zod';
-import * as schema from '@tezaccount/db';
-import { createPgPool, organizations, withTenantTx, type TezAccountDb } from '@tezaccount/db';
+import { organizations, withTenantTx, type TezAccountDb } from '@tezaccount/db';
 import { DomainError, ForbiddenError, NotFoundError } from './errors.js';
-import { logWarn } from './logger.js';
+import {
+  createReviewDatabaseProvider,
+  reviewDatabaseName,
+  reviewDatabaseUrl,
+  type ReviewDatabaseLease,
+  type ReviewDatabaseProvider,
+  type ReviewDatabaseProviderOptions,
+} from './review-database-pool.js';
 import type { AuthenticatedContext } from './tenant-types.js';
 
-export type ReviewDatabaseProvider = ((organizationId: string, mode?: 'demo') => TezAccountDb) & {
-  close?: () => Promise<void>;
+export {
+  createReviewDatabaseProvider,
+  reviewDatabaseUrl,
+  type ReviewDatabaseLease,
+  type ReviewDatabaseProvider,
+  type ReviewDatabaseProviderOptions,
 };
 
 const verifiedClients = new WeakSet<TezAccountDb>();
 
 export function isReviewDatabase(db: TezAccountDb) {
   return verifiedClients.has(db);
-}
-
-function databaseName(organizationId: string, mode?: 'demo') {
-  const prefix = mode === 'demo' ? 'demo_' : 'review_';
-
-  return prefix + z.string().uuid().parse(organizationId).replaceAll('-', '').toLowerCase();
-}
-
-export function reviewDatabaseUrl(databaseUrl: string, organizationId: string, mode?: 'demo') {
-  const url = new URL(databaseUrl);
-  const options = url.searchParams.get('options')?.trim();
-
-  url.pathname = '/' + databaseName(organizationId, mode);
-
-  if (mode !== 'demo') {
-    url.searchParams.set('options', [options, '-c default_transaction_read_only=on'].filter(Boolean).join(' '));
-  }
-
-  return url.toString();
-}
-
-function openReviewDatabase(databaseUrl: string, organizationId: string, mode?: 'demo') {
-  const pool = createPgPool(reviewDatabaseUrl(databaseUrl, organizationId, mode));
-
-  pool.on('error', () => logWarn('review.connection_lost', 'Idle review database connection lost'));
-
-  return { db: drizzle(pool, { schema }), pool };
-}
-
-export function createReviewDatabaseProvider(databaseUrl: string) {
-  const clients = new Map<string, ReturnType<typeof openReviewDatabase>>();
-  const provider = (organizationId: string, mode?: 'demo') => {
-    const key = databaseName(organizationId, mode);
-    const entry = clients.get(key) ?? openReviewDatabase(databaseUrl, organizationId, mode);
-
-    clients.set(key, entry);
-
-    return entry.db;
-  };
-
-  provider.close = async () => {
-    const entries = [...clients.values()];
-
-    clients.clear();
-    await Promise.allSettled(entries.map((entry) => entry.pool.end()));
-  };
-
-  return provider;
 }
 
 async function reviewMarker(db: TezAccountDb, id: string) {
@@ -106,18 +66,29 @@ export async function authorizedReviewDay(
   return { day: org.day, isolatedDemo: org.isolatedDemo };
 }
 
-export async function getVerifiedReviewDb(
+export async function acquireVerifiedReviewDb(
   getReviewDb: ReviewDatabaseProvider | undefined, organizationId: string, actorId: string, reviewAsOf: string, mode?: 'demo'
-): Promise<TezAccountDb> {
+): Promise<ReviewDatabaseLease> {
   const unavailable = new DomainError('Organization review is unavailable', 503, 'REVIEW_UNAVAILABLE');
 
   if (!getReviewDb) {
     throw unavailable;
   }
 
+  let lease: ReviewDatabaseLease | undefined;
+
   try {
     const demo = mode === 'demo';
-    const db = demo ? getReviewDb(organizationId, mode) : getReviewDb(organizationId);
+
+    if (getReviewDb.acquire) {
+      lease = demo ? getReviewDb.acquire(organizationId, mode) : getReviewDb.acquire(organizationId);
+    } else {
+      const db = demo ? getReviewDb(organizationId, mode) : getReviewDb(organizationId);
+
+      lease = { db, release: () => undefined };
+    }
+
+    const { db } = lease;
     const readOnly = demo ? 'off' : 'on';
     const matches = demo
       ? sql`public.isolated_demo_matches(${organizationId}::uuid, ${actorId}::uuid, ${reviewAsOf}::date)`
@@ -130,7 +101,7 @@ export async function getVerifiedReviewDb(
       fiscal: organizations.fiscalMode,
       valid: sql<boolean>`
         ${matches}
-        AND current_database() = ${databaseName(organizationId, mode)}
+        AND current_database() = ${reviewDatabaseName(organizationId, mode)}
         AND current_setting('transaction_read_only') = ${readOnly}
         AND current_setting('default_transaction_read_only') = ${readOnly}
         AND row_security_active('public.organizations'::regclass)
@@ -152,8 +123,14 @@ export async function getVerifiedReviewDb(
 
     verifiedClients.add(db);
 
-    return db;
-  } catch {
+    return lease;
+  } catch (err) {
+    lease?.release();
+
+    if (err instanceof DomainError && err.code === 'REVIEW_BUSY') {
+      throw err;
+    }
+
     throw unavailable;
   }
 }

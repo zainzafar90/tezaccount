@@ -1,4 +1,5 @@
 import PgBoss from 'pg-boss';
+import { logError } from './logger.js';
 
 export const JOB_QUEUES = {
   TENANT_BACKUP_EXPORT: 'backup.tenant-export',
@@ -16,7 +17,10 @@ export async function createJobQueue(connectionString: string): Promise<PgBoss> 
   const boss = new PgBoss({
     connectionString,
     schema: 'pgboss',
+    max: 4,
   });
+
+  boss.on('error', (err) => logError('worker.queue_error', 'pg-boss queue error', err));
 
   await boss.start();
 

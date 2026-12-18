@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { OpenAPIHono, z } from '@hono/zod-openapi';
+import { bodyLimit } from 'hono/body-limit';
 import { logWarn } from './logger.js';
 import { createPublicRateLimiter } from './public-rate-limit.js';
 import { apiRoute } from './route-helpers.js';
@@ -36,6 +37,7 @@ export function createClientErrorRoutes() {
   let globalCount = 0;
 
   app.use('/api/public/client-errors', createPublicRateLimiter({ postLimitPerMinute: 20, getLimitPerMinute: 20 }));
+  app.use('/api/public/client-errors', bodyLimit({ maxSize: 32 * 1024, onError: (c) => c.json({ ok: false }, 413) }));
 
   app.openapi(
     apiRoute({
@@ -48,6 +50,10 @@ export function createClientErrorRoutes() {
         202: {
           description: 'Client exception accepted for structured logging',
           content: { 'application/json': { schema: z.object({ ok: z.boolean(), requestId: z.string().optional() }) } },
+        },
+        413: {
+          description: 'Payload too large',
+          content: { 'application/json': { schema: z.object({ ok: z.boolean() }) } },
         },
       },
     }),
