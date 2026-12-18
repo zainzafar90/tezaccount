@@ -10,7 +10,8 @@
     "e2e/goods-receipt.spec.ts",
     "e2e/claims-rma.spec.ts",
     "e2e/product-families.spec.ts",
-    "e2e/web-perf-cache-sw.spec.ts"
+    "e2e/web-perf-cache-sw.spec.ts",
+    "e2e/sw-update-toast.spec.ts"
   ],
   "routes": {
     "dashboard": "e2e/uat-uncovered-features.spec.ts",

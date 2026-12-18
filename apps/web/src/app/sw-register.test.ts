@@ -1,6 +1,52 @@
 import { describe, expect, it } from 'vitest';
 import { renderServiceWorkerSource } from '../../vite-sw-plugin';
-import { shouldRegisterServiceWorker } from './sw-register';
+import {
+  attachServiceWorkerUpdateWatcher,
+  shouldRegisterServiceWorker,
+  type ServiceWorkerLike,
+  type ServiceWorkerRegistrationLike,
+} from './sw-register';
+
+function makeFakeWorker(initialState = 'installing') {
+  const listeners: Array<() => void> = [];
+  const worker: ServiceWorkerLike = {
+    state: initialState,
+    addEventListener: (_type, fn) => {
+      listeners.push(fn);
+    },
+  };
+
+  const setState = (next: string) => {
+    worker.state = next;
+
+    for (const fn of listeners) {
+      fn();
+    }
+  };
+
+  return { worker, setState };
+}
+
+function makeFakeRegistration() {
+  const listeners: Array<() => void> = [];
+  const reg: ServiceWorkerRegistrationLike = {
+    installing: null,
+    addEventListener: (_type, fn) => {
+      listeners.push(fn);
+    },
+    update: () => Promise.resolve(),
+  };
+
+  const triggerUpdateFound = (worker: ServiceWorkerLike | null) => {
+    reg.installing = worker;
+
+    for (const fn of listeners) {
+      fn();
+    }
+  };
+
+  return { reg, triggerUpdateFound };
+}
 
 describe('service worker registration and script safety', () => {
   it('registers only on production secure origins and never on public share links', () => {
@@ -26,5 +72,41 @@ describe('service worker registration and script safety', () => {
     expect(src).not.toContain('skipWaiting');
     expect(src).not.toContain('clients.claim');
     expect(src).toContain('/assets/pos-page-1.js');
+  });
+
+  it('notifies once per waiting update only when an active controller already exists', () => {
+    let controlled = false;
+    let notifications = 0;
+    const { reg, triggerUpdateFound } = makeFakeRegistration();
+
+    attachServiceWorkerUpdateWatcher(reg, () => controlled, () => {
+      notifications += 1;
+    });
+
+    const firstInstall = makeFakeWorker();
+
+    triggerUpdateFound(firstInstall.worker);
+    firstInstall.setState('installed');
+    expect(notifications).toBe(0);
+
+    controlled = true;
+
+    const v2 = makeFakeWorker();
+
+    triggerUpdateFound(v2.worker);
+    v2.setState('installed');
+    v2.setState('installed');
+    expect(notifications).toBe(1);
+
+    const failed = makeFakeWorker();
+
+    triggerUpdateFound(failed.worker);
+    failed.setState('redundant');
+    expect(notifications).toBe(1);
+
+    const v3 = makeFakeWorker('installed');
+
+    triggerUpdateFound(v3.worker);
+    expect(notifications).toBe(2);
   });
 });

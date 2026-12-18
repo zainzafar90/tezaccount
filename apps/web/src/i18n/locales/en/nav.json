@@ -200,7 +200,11 @@
     "switchLanguage": "Switch language (current: {{current}})",
     "mobileNav": "Mobile navigation",
     "collapseSidebar": "Collapse sidebar",
-    "expandSidebar": "Expand sidebar"
+    "expandSidebar": "Expand sidebar",
+    "updateAvailable": "A new version is available",
+    "updateDescription": "Reload when ready to use the latest update.",
+    "reloadAction": "Reload",
+    "laterAction": "Later"
   },
   "fiscal": {
     "live": "FBR: Live",

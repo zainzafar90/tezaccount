@@ -26,6 +26,7 @@ import { useShellSummary } from './shell-summary.queries';
 import { useTheme } from './theme-provider';
 import { TopBar } from './top-bar';
 import { useAppNavigation } from './url-state';
+import { useAppUpdateToast } from './use-app-update-toast';
 import { useMediaQuery } from './use-media-query';
 import { usePaletteHotkey } from './use-palette-hotkey';
 import { useSettingsReturnMemory } from './use-settings-return-memory';
@@ -54,6 +55,7 @@ export function AppShell() {
 
   usePaletteHotkey(setIsPaletteOpen, setIsMobileSidebarOpen);
   useSettingsReturnMemory(activeSection, navSeq);
+  useAppUpdateToast(!sessionQuery.isPending || Boolean(shellHint));
 
   useEffect(() => {
     if (!hasWorkspace) {

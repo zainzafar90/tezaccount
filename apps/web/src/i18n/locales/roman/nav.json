@@ -200,7 +200,11 @@
     "switchLanguage": "Zabaan badlein (abhi: {{current}})",
     "mobileNav": "Mobile navigation",
     "collapseSidebar": "Sidebar chhota karein",
-    "expandSidebar": "Sidebar bara karein"
+    "expandSidebar": "Sidebar bara karein",
+    "updateAvailable": "Naya version dastiyab hai",
+    "updateDescription": "Jab tayyar hon to naye update ke liye reload karein.",
+    "reloadAction": "Reload",
+    "laterAction": "Baad mein"
   },
   "fiscal": {
     "live": "FBR: Live",
