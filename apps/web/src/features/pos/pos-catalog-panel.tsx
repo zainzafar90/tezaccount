@@ -15,7 +15,7 @@ import { runPendingPosScan, useEpochSearchDraft, type PendingSearchHandle } from
 import { isPlainEnter, measureGridColumns, parsePosSearchQuery, stepGridIndex, type GridNavDirection, type PosCatalogKeyboardHandle } from './pos-keyboard-utils';
 
 export interface PosCatalogPanelProps {
-  cartQtyById: ReadonlyMap<string, number>; currencyPrefix: string; isOffline?: boolean;
+  cartQtyById: ReadonlyMap<string, number>; reservedById?: ReadonlyMap<string, number>; currencyPrefix: string; isOffline?: boolean;
   searchInputRef?: RefObject<HTMLInputElement | null>; catalogNavRef?: RefObject<PosCatalogKeyboardHandle | null>;
   saleEpoch: number; pendingSearch?: PendingSearchHandle; onReserveSeq?: () => number;
   onAdd: (prod: SearchProductHit, qty?: number, saleEpoch?: number, scanSeq?: number) => boolean | void;
@@ -26,7 +26,7 @@ const POS_PAGE_SIZE = 24;
 const ARROW_DIRECTIONS = { ArrowDown: 'down', ArrowUp: 'up', ArrowLeft: 'left', ArrowRight: 'right' } as const;
 
 export function PosCatalogPanel({
-  cartQtyById, currencyPrefix, isOffline = false, searchInputRef, catalogNavRef, saleEpoch, pendingSearch, onReserveSeq, onAdd, onAdjustLastQty,
+  cartQtyById, reservedById, currencyPrefix, isOffline = false, searchInputRef, catalogNavRef, saleEpoch, pendingSearch, onReserveSeq, onAdd, onAdjustLastQty,
 }: PosCatalogPanelProps) {
   const { t } = useTranslation('pos');
   const gridRef = useRef<HTMLDivElement | null>(null);
@@ -42,7 +42,7 @@ export function PosCatalogPanel({
   const activeCategories = orderedCategoriesOf(allCategories).filter((c) => c.status === 'active');
   const expandedCategoryIds = expandCategorySubtree(categoryIds, allCategories);
   const catalogSource = usePosProductCatalog({
-    term: parsed.term, debouncedTerm, isOffline, pageSize: POS_PAGE_SIZE, page, categoryIds, expandedCategoryIds,
+    term: parsed.term, debouncedTerm, isOffline, pageSize: POS_PAGE_SIZE, page, categoryIds, expandedCategoryIds, reservedById,
   });
   const { useLocal, items: catalog, total: totalCatalog, activePage, queryMatches, cachedLists } = catalogSource;
 

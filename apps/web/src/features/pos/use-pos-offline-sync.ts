@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '../../app/api-error-message';
-import { invalidateLedgerQueries } from '../../app/query-keys';
+import { invalidateLedgerQueries, refreshPosProductsCache } from '../../app/query-keys';
 import { reportQueue } from '../../app/workflow-events';
 import type { PosReceiptDto } from './pos.api';
 import {
@@ -12,6 +12,7 @@ import {
 } from './pos-offline-queue';
 import { runLockedOrderReview } from './pos-queue-confirm';
 import { hasCurrentPosSession, syncPendingQueuedOrders, type PosSyncResult } from './pos-queue-review';
+import { reservedOfflineQtyById } from './pos-stock';
 
 export function usePosOfflineSync(orgId: string, userId: string, onReceipt: (receipt: PosReceiptDto) => void, allowLegacy: boolean) {
   const { t } = useTranslation('pos');
@@ -21,6 +22,7 @@ export function usePosOfflineSync(orgId: string, userId: string, onReceipt: (rec
   const [legacyItems, setLegacyItems] = useState<QueuedPosOrder[]>(() => allowLegacy ? listLegacyPosOrders() : []);
   const [isSyncing, setIsSyncing] = useState(false);
   const [isOnline, setIsOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine));
+  const reservedById = useMemo(() => reservedOfflineQtyById(items), [items]);
   const running = useRef(false);
   const reviewingIdsRef = useRef<Set<string>>(new Set());
   const notifyRef = useRef<(result: PosSyncResult) => void>(() => undefined);
@@ -36,6 +38,10 @@ export function usePosOfflineSync(orgId: string, userId: string, onReceipt: (rec
     }
 
     if (result.failed > 0) {
+      if (result.synced === 0) {
+        refreshPosProductsCache(qc);
+      }
+
       toast.error(t('page.toast.syncFailed', { count: result.failed }));
     }
   };
@@ -180,5 +186,5 @@ export function usePosOfflineSync(orgId: string, userId: string, onReceipt: (rec
     }
   }, [allowLegacy, refresh]);
 
-  return { items, legacyItems, isSyncing, isOnline, enqueue, sync, review, remove, adoptLegacy, discardLegacy };
+  return { items, legacyItems, reservedById, isSyncing, isOnline, enqueue, sync, review, remove, adoptLegacy, discardLegacy };
 }

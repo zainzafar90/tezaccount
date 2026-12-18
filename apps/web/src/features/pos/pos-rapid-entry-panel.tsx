@@ -11,7 +11,7 @@ import type { PendingSearchHandle } from './use-pos-pending-search';
 import { usePosRapidSearch } from './use-pos-rapid-search';
 
 export interface PosRapidEntryPanelProps {
-  cart: PosCartLine[]; quoteLines: PosQuote['lines']; cartQtyById: ReadonlyMap<string, number>;
+  cart: PosCartLine[]; quoteLines: PosQuote['lines']; cartQtyById: ReadonlyMap<string, number>; reservedById?: ReadonlyMap<string, number>;
   currencyPrefix: string; canOverridePrice: boolean; locked: boolean; isOffline?: boolean;
   searchInputRef: RefObject<HTMLInputElement | null>; catalogNavRef?: RefObject<PosCatalogKeyboardHandle | null>;
   saleEpoch: number; pendingSearch?: PendingSearchHandle; onReserveSeq?: () => number;

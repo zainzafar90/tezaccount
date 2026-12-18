@@ -10,7 +10,7 @@ import { usePosProductCatalog } from './use-pos-product-catalog';
 import { useEpochSearchDraft, type PendingSearchHandle } from './use-pos-pending-search';
 
 export interface PosHandheldViewProps {
-  cartQtyById: ReadonlyMap<string, number>; currencyPrefix: string;
+  cartQtyById: ReadonlyMap<string, number>; reservedById?: ReadonlyMap<string, number>; currencyPrefix: string;
   searchInputRef: RefObject<HTMLInputElement | null>; catalogNavRef: RefObject<PosCatalogKeyboardHandle | null>;
   saleEpoch: number; isOffline: boolean; pendingSearch?: PendingSearchHandle; cart: ReactNode;
   onReserveSeq?: () => number;
@@ -21,7 +21,7 @@ const HANDHELD_RESULT_LIMIT = 20;
 const POS_IN_STOCK_FIRST = { inStockFirst: true };
 
 export function PosHandheldView(props: PosHandheldViewProps) {
-  const { cartQtyById, currencyPrefix, searchInputRef, catalogNavRef, saleEpoch, isOffline, pendingSearch, cart, onReserveSeq, onAdd } = props;
+  const { cartQtyById, reservedById, currencyPrefix, searchInputRef, catalogNavRef, saleEpoch, isOffline, pendingSearch, cart, onReserveSeq, onAdd } = props;
   const { t } = useTranslation('pos');
   const { search, searchRef, inputGenRef, setSearchValue } = useEpochSearchDraft(saleEpoch);
   const activeSubmittedGenRef = useRef(-1);
@@ -30,7 +30,7 @@ export function PosHandheldView(props: PosHandheldViewProps) {
   const debouncedTerm = useDebouncedValue(parsed.term, 150);
   const isSearching = parsed.term.length > 0;
   const catalogSource = usePosProductCatalog({
-    term: parsed.term, debouncedTerm, isOffline, pageSize: HANDHELD_RESULT_LIMIT, searchEnabled: isSearching,
+    term: parsed.term, debouncedTerm, isOffline, pageSize: HANDHELD_RESULT_LIMIT, searchEnabled: isSearching, reservedById,
   });
   const { useLocal, queryMatches, isFetching } = catalogSource;
 

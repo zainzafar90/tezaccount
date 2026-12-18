@@ -49,7 +49,7 @@ export function PosPage({ data }: { data: KhataOverviewResponse }) {
   const tenderInputRef = useRef<HTMLInputElement | null>(null);
   const catalogNavRef = useRef<PosCatalogKeyboardHandle | null>(null);
   const posCart = usePosCart(restored.cart, {
-    isLocked: () => posCheckout.isLocked, onChange: () => setOverrideCreditLimit(false),
+    isLocked: () => posCheckout.isLocked, onChange: () => setOverrideCreditLimit(false), reservedById: offline.reservedById,
     onQtyLimitExceeded: (max) => toast.error(t('page.toast.maxQtyExceeded', { max: max.toLocaleString() })),
     onStockBlocked: (name, available) => toast.error(available <= 0 ? t('page.toast.outOfStock', { name }) : t('page.toast.stockLimitExceeded', { name, available })),
   }, restored.lineDrafts);
@@ -158,7 +158,7 @@ export function PosPage({ data }: { data: KhataOverviewResponse }) {
   );
 
   const searchProps = {
-    cartQtyById, currencyPrefix, isOffline, searchInputRef, catalogNavRef, pendingSearch,
+    cartQtyById, reservedById: offline.reservedById, currencyPrefix, isOffline, searchInputRef, catalogNavRef, pendingSearch,
     saleEpoch: posCart.saleEpoch, onReserveSeq: posCart.reserveSeq, onAdd: posCart.add,
   };
 

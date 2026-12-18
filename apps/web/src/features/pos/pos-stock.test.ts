@@ -1,6 +1,22 @@
 import { describe, expect, it } from 'vitest';
+import type { SearchProductHit } from '../masters/masters-search.api';
 import { MAX_POS_LINE_QTY } from './pos-cart-lines';
-import { availablePosStock, cartLineStockCapHit, isPosOutOfStock, posStockBlock } from './pos-stock';
+import {
+  applyOfflineReservedStock,
+  availablePosStock,
+  cartLineStockCapHit,
+  isPosOutOfStock,
+  posStockBlock,
+  reservedOfflineQtyById,
+} from './pos-stock';
+
+function hit(id: string, stockOnHand: number, productType = 'stock'): SearchProductHit {
+  return {
+    id, code: id.toUpperCase(), sku: null, barcode: null, name: `Item ${id}`, productType,
+    categoryId: null, defaultBusinessUnitId: null, salePrice: 500, purchaseCost: 200,
+    lowStockThreshold: 1, stockOnHand, lots: [], status: 'active',
+  };
+}
 
 describe('Web POS stock guards', () => {
   it('treats zero and below-one fractional stock as out of stock while keeping services unlimited', () => {
@@ -23,5 +39,21 @@ describe('Web POS stock guards', () => {
     expect(cartLineStockCapHit(cart, caps, 'p1', 3)).toBeNull();
     expect(cartLineStockCapHit(cart, caps, 'p1', 4)).toEqual({ name: 'Flex Cable', available: 3 });
     expect(cartLineStockCapHit(cart, caps, 'p1', 1)).toBeNull();
+  });
+
+  it('deducts pending offline queued sales immediately while ignoring failed orders and services', () => {
+    const reserved = reservedOfflineQtyById([
+      { payload: { lines: [{ productId: 'p1', qty: 1 }, { productId: 'srv', qty: 2 }] } },
+      { payload: { lines: [{ productId: 'p1', qty: 2 }] } },
+      { failedMessage: 'Insufficient stock', payload: { lines: [{ productId: 'p1', qty: 5 }] } },
+    ]);
+
+    expect(reserved.get('p1')).toBe(3);
+
+    const adjusted = applyOfflineReservedStock([hit('p1', 3), hit('p2', 4), hit('srv', 0, 'service')], reserved);
+
+    expect(adjusted.find((p) => p.id === 'p1')?.stockOnHand).toBe(0);
+    expect(adjusted.find((p) => p.id === 'p2')?.stockOnHand).toBe(4);
+    expect(adjusted.find((p) => p.id === 'srv')?.stockOnHand).toBe(0);
   });
 });

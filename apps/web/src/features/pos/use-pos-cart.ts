@@ -7,11 +7,11 @@ import {
 import { cartLineStockCapHit, posStockBlock, usePosMaxQtyById } from './pos-stock';
 
 export interface PosCartOptions {
-  isLocked: () => boolean; onChange: () => void; onQtyLimitExceeded?: (maxQty: number) => void; onStockBlocked?: (name: string, available: number) => void;
+  isLocked: () => boolean; onChange: () => void; reservedById?: ReadonlyMap<string, number>; onQtyLimitExceeded?: (maxQty: number) => void; onStockBlocked?: (name: string, available: number) => void;
 }
 
-export function usePosCart(initial: PosCartLine[], { isLocked, onChange, onQtyLimitExceeded, onStockBlocked }: PosCartOptions, initialLineDrafts: Record<string, PosLineDraft> = {}) {
-  const maxQtyById = usePosMaxQtyById();
+export function usePosCart(initial: PosCartLine[], { isLocked, onChange, reservedById, onQtyLimitExceeded, onStockBlocked }: PosCartOptions, initialLineDrafts: Record<string, PosLineDraft> = {}) {
+  const maxQtyById = usePosMaxQtyById(reservedById);
   const [cart, setCart] = useState<PosCartLine[]>(initial);
   const [lineDrafts, setLineDrafts] = useState<Record<string, PosLineDraft>>(initialLineDrafts);
   const [saleEpoch, setSaleEpoch] = useState(0);

@@ -58,7 +58,49 @@ export function cartLineStockCapHit(
   return { name: existing.name, available: maxStock };
 }
 
-export function usePosMaxQtyById(): ReadonlyMap<string, number> {
+export interface OfflineOrderStockRef {
+  failedMessage?: string;
+  payload: { lines: ReadonlyArray<{ productId: string; qty: number }> };
+}
+
+export function reservedOfflineQtyById(orders: readonly OfflineOrderStockRef[]): ReadonlyMap<string, number> {
+  const reserved = new Map<string, number>();
+
+  for (const order of orders) {
+    if (order.failedMessage) {
+      continue;
+    }
+
+    for (const line of order.payload.lines) {
+      if (line.qty > 0) {
+        reserved.set(line.productId, (reserved.get(line.productId) ?? 0) + line.qty);
+      }
+    }
+  }
+
+  return reserved;
+}
+
+export function applyOfflineReservedStock(
+  items: readonly SearchProductHit[],
+  reservedById?: ReadonlyMap<string, number>
+): SearchProductHit[] {
+  if (!reservedById || reservedById.size === 0) {
+    return [...items];
+  }
+
+  return items.map((item) => {
+    const reserved = reservedById.get(item.id);
+
+    if (!reserved || item.productType === 'service') {
+      return item;
+    }
+
+    return { ...item, stockOnHand: Math.max(0, item.stockOnHand - reserved) };
+  });
+}
+
+export function usePosMaxQtyById(reservedById?: ReadonlyMap<string, number>): ReadonlyMap<string, number> {
   const synced = useSyncedMasters<SearchProductHit>('products', true);
 
   return useMemo(() => {
@@ -70,10 +112,12 @@ export function usePosMaxQtyById(): ReadonlyMap<string, number> {
 
     for (const prod of synced.items) {
       if (prod.productType !== 'service') {
-        map.set(prod.id, availablePosStock(prod));
+        const reserved = reservedById?.get(prod.id) ?? 0;
+
+        map.set(prod.id, Math.max(0, availablePosStock(prod) - reserved));
       }
     }
 
     return map;
-  }, [synced.ready, synced.capped, synced.items]);
+  }, [synced.ready, synced.capped, synced.items, reservedById]);
 }

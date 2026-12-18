@@ -4,6 +4,7 @@ import { useMastersSearch, type SearchProductHit } from '../masters/masters-sear
 import { filterSyncedProducts, paginateSyncedProducts } from '../masters/masters-sync-filter';
 import { useSyncedMasters } from '../masters/use-synced-masters';
 import { cachedPosProductLists, paginateCachedCatalogPage, searchCachedProducts } from './pos-offline-catalog';
+import { applyOfflineReservedStock } from './pos-stock';
 
 export interface PosProductCatalogParams {
   term: string;
@@ -14,6 +15,7 @@ export interface PosProductCatalogParams {
   categoryIds?: string[];
   expandedCategoryIds?: string[];
   searchEnabled?: boolean;
+  reservedById?: ReadonlyMap<string, number>;
 }
 
 export function usePosProductCatalog(params: PosProductCatalogParams) {
@@ -26,6 +28,7 @@ export function usePosProductCatalog(params: PosProductCatalogParams) {
     categoryIds,
     expandedCategoryIds = [],
     searchEnabled = true,
+    reservedById,
   } = params;
   const qc = useQueryClient();
   const synced = useSyncedMasters<SearchProductHit>('products', true);
@@ -42,7 +45,15 @@ export function usePosProductCatalog(params: PosProductCatalogParams) {
     searchOpts,
     page * pageSize
   );
-  const cachedLists = cachedPosProductLists(qc);
+  const rawCachedLists = cachedPosProductLists(qc);
+  const cachedLists = useMemo(
+    () => (reservedById?.size ? rawCachedLists.map((list) => applyOfflineReservedStock(list, reservedById)) : rawCachedLists),
+    [rawCachedLists, reservedById]
+  );
+  const syncedItems = useMemo(
+    () => (useLocal ? applyOfflineReservedStock(synced.items, reservedById) : synced.items),
+    [useLocal, synced.items, reservedById]
+  );
   const queryMatches = useLocal
     || (!isOffline
       && !query.isPlaceholderData
@@ -50,9 +61,9 @@ export function usePosProductCatalog(params: PosProductCatalogParams) {
 
   const localPage = useMemo(
     () => (useLocal
-      ? paginateSyncedProducts(synced.items, term, { inStockFirst: true, categoryIds: expandedCategoryIds }, pageSize, page)
+      ? paginateSyncedProducts(syncedItems, term, { inStockFirst: true, categoryIds: expandedCategoryIds }, pageSize, page)
       : null),
-    [useLocal, synced.items, term, expandedCategoryIds, pageSize, page]
+    [useLocal, syncedItems, term, expandedCategoryIds, pageSize, page]
   );
 
   const offlinePage = !useLocal && isOffline
@@ -60,13 +71,17 @@ export function usePosProductCatalog(params: PosProductCatalogParams) {
     : null;
 
   const activePage = localPage?.activePage ?? offlinePage?.activePage ?? page;
-  const items = localPage?.items ?? offlinePage?.items ?? (query.data?.items ?? []);
+  const fallbackItems = useMemo(
+    () => applyOfflineReservedStock(query.data?.items ?? [], reservedById),
+    [query.data?.items, reservedById]
+  );
+  const items = localPage?.items ?? offlinePage?.items ?? fallbackItems;
   const total = localPage?.total ?? offlinePage?.total ?? (query.data?.total ?? items.length);
 
   function resolveScanItems(scanTerm: string): SearchProductHit[] {
     if (useLocal) {
       return filterSyncedProducts(
-        synced.items,
+        syncedItems,
         scanTerm,
         { inStockFirst: true, categoryIds: expandedCategoryIds },
         pageSize

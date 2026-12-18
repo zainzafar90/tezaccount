@@ -140,4 +140,50 @@ test.describe('POS real-world keyboard selling', () => {
     await expect(search).toBeFocused();
     guard.assertClean();
   });
+
+  test('deducts queued offline sale stock immediately while offline and stays disabled after reconnect sync', async ({ page, request }) => {
+    const guard = attachBrowserErrorGuards(page);
+    const code = `OFFSTK-${Date.now().toString(36).toUpperCase()}`;
+    const created = await request.post('/api/masters/products', {
+      data: { code, name: `Offline Flex ${code}`, salePriceMajor: '450', purchaseCostMajor: '150' },
+    });
+
+    expect(created.status(), await created.text()).toBe(201);
+    const productId = (await created.json()).product.id as string;
+    const stocked = await request.post('/api/inventory/adjustments', {
+      headers: { 'Idempotency-Key': `offstk-${code}` },
+      data: { productId, direction: 'in', qty: 1, date: new Date().toISOString().slice(0, 10), unitCostMajor: '150' },
+    });
+
+    expect(stocked.status(), await stocked.text()).toBe(201);
+
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto('/pos');
+    await page.locator('[data-pos-mode-btn="catalog"]').click();
+    const search = page.locator('[data-pos-search="true"]');
+    const tile = page.locator(`[data-pos-product-id="${productId}"]`);
+
+    await search.fill(code);
+    await expect(tile).toBeEnabled();
+    await expect(tile).toContainText('1 in stock');
+
+    await page.context().setOffline(true);
+    await tile.click();
+    await page.locator('[data-pos-checkout-btn="true"]').click();
+    await expect(page.getByRole('button', { name: /Sync Queue \(1\)/ })).toBeVisible();
+
+    /* While still offline, the last unit is reserved and the card is immediately disabled */
+    await search.fill(code);
+    await expect(tile).toBeVisible();
+    await expect(tile).toBeDisabled();
+    await expect(tile).toHaveAttribute('data-pos-out-of-stock', '1');
+    await expect(tile).toContainText('Out of stock');
+
+    await page.context().setOffline(false);
+    await expect(page.getByRole('button', { name: /Sync Queue/ })).toHaveCount(0);
+    await search.fill(code);
+    await expect(tile).toBeDisabled();
+    await expect(tile).toContainText('Out of stock');
+    guard.assertClean();
+  });
 });

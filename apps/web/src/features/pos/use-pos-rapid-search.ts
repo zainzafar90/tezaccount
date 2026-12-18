@@ -14,7 +14,7 @@ export interface UsePosRapidSearchParams {
   catalogNavRef?: RefObject<PosCatalogKeyboardHandle | null>;
   qtyRefs: RefObject<Map<string, HTMLInputElement | null>>;
   activeRowRef: RefObject<HTMLTableRowElement | null>;
-  saleEpoch: number; isOffline?: boolean; pendingSearch?: PendingSearchHandle;
+  saleEpoch: number; isOffline?: boolean; reservedById?: ReadonlyMap<string, number>; pendingSearch?: PendingSearchHandle;
   onReserveSeq?: () => number;
   onAdd: (prod: SearchProductHit, qty?: number, saleEpoch?: number, scanSeq?: number) => boolean | void;
   onAdjustLastQty?: (delta: number) => void;
@@ -30,7 +30,7 @@ export function usePosRapidSearch(params: UsePosRapidSearchParams) {
   const keyboardNavRef = useRef(false);
   const parsed = parsePosSearchQuery(search);
   const debouncedTerm = useDebouncedValue(parsed.term, 120);
-  const catalogSource = usePosProductCatalog({ term: parsed.term, debouncedTerm, isOffline, pageSize: RAPID_PAGE_SIZE });
+  const catalogSource = usePosProductCatalog({ term: parsed.term, debouncedTerm, isOffline, pageSize: RAPID_PAGE_SIZE, reservedById: params.reservedById });
   const { useLocal, queryMatches, cachedLists } = catalogSource;
   const catalog = useLocal || isOffline || queryMatches ? catalogSource.items : [];
   const activeOptionId = dropdownOpen && catalog.length > 0 ? `pos-rapid-opt-${Math.min(highlightedIndex, catalog.length - 1)}` : undefined;
